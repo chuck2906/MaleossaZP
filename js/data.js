@@ -13,14 +13,12 @@ const RIDERS = [
   {id:'bernardelli', name:'Luca Bernardelli', num:12, note:'Campione Velocità Replica 2026', skill:.95, cons:.9, f:2, r:2, c:['#111111','#e1121b','#ffd400']},
   {id:'vacchiano', name:'Nando Vacchiano', num:33, note:'Titolo Regioni Sud', skill:.945, cons:.88, f:1, r:1, c:['#1fa84a','#ffffff','#e1121b']},
 ];
-const POINTS = [25,20,16,13,11,10,9,8,7,6,5,4];
-const PRIZE = [900,720,580,470,390,330,280,240,200,170,140,120];
 const DIFF = {
   amatore:{name:'Amatore', p:9.8, grip:.84, pay:1},
   esperto:{name:'Esperto', p:14.5, grip:.98, pay:1.35},
   pro:{name:'Pro', p:20, grip:1.1, pay:1.8},
 };
-// Sfide a soldi sulla SS624: personaggi inventati, ognuno con il suo scooter. max è la puntata più alta che accettano, k la mano in partenza.
+// Sfide a soldi: personaggi inventati, ognuno con il suo scooter. max è la puntata più alta che accettano, k la mano in partenza.
 const SFIDANTI = [
   {id:'s1', name:'Peppe', num:50, max:50, k:.93, m:{pil:{kg:75,cm:175}}, d:'50 di serie, casco del fratello', f:1, r:1, c:['#1f5fbf','#1f5fbf','#22252a']},
   {id:'s2', name:'Giusy', num:7, max:100, k:.95, m:{m:'sfera',pil:{kg:75,cm:175},cil:'black',mar:'nardo',var:'multi'}, d:'Sfera con Top Black Trophy e Top Nardò', f:2, r:2, c:['#f4f4f0','#c23b78','#3a3d42']},
@@ -33,20 +31,6 @@ const SFIDANTI = [
   {id:'s9', name:'Ercole', num:180, max:10000, k:1, m:{m:'runner',pil:{kg:75,cm:175},aer:'filante',car:'rcar',cil:'r210',alb:'rmhr',mar:'rmhr',carb:'c30',var:'rovr',fri:'rdel',lam:'rlam',acc:'rdig',raf:'race',gom:'slick',peso:'corsa'}, d:'Runner 180 con il 210 Malossi', f:1, r:1, c:['#d3151d','#111111','#ffffff']},
 ];
 const PUNTATE = [20,50,100,200,400,800,1500,3000,6000];
-// Piste di fantasia. Punti di controllo in metri.
-// Anello di velocità, di fantasia: due rettilinei in piano da 2,4 km uniti da curve di 180 m di raggio
-const PROVA={id:'prova',prova:1,big:2.4,name:'Anello di velocità',place:'Pianura',temp:15,alt:20,bump:.1,w:13,sky:['#3d93dc','#dfeaf0'],sun:[-.5,.7,.45],sunC:'#fff1d6',grass:['#7d8a4a','#68763c'],theme:'poplar',hill:'#93a996',
-  pts:(()=>{const p=[],r=180,l=1200;for(const e of[1,-1]){for(let x=-l;x<l;x+=240)p.push([e*x,-e*r]);for(let a=0;a<8;a++){const t=-Math.PI/2+a*Math.PI/8;p.push([e*(l+Math.cos(t)*r),e*Math.sin(t)*r])}}return p})()};
-const TRACKS = [
-  {id:'emilia', name:'Kartodromo Valle dei Motori', place:'Pianura emiliana', temp:17, alt:30, bump:.35, w:9.5, sky:['#4f9fe0','#dcecf2'], sun:[.5,.75,.35], sunC:'#fff2d8', grass:['#5b7440','#4a6335'], theme:'poplar', hill:'#8fae9a',
-   pts:[[-150,-70],[-60,-72],[40,-72],[130,-70],[168,-46],[160,-14],[118,-4],[84,8],[92,36],[134,48],[142,80],[104,98],[52,88],[34,54],[22,16],[-8,-12],[-42,2],[-50,42],[-74,76],[-118,82],[-146,54],[-126,22],[-134,-8],[-176,-22],[-182,-54]]},
-  {id:'riviera', name:'Pista Riviera Adriatica', place:'Costa romagnola', temp:27, alt:3, bump:.2, w:10, sky:['#2387d8','#fbe3b4'], sun:[-.6,.5,.4], sunC:'#ffe2ab', grass:['#a2a254','#8c9147'], theme:'pine', hill:'#4aa6c9',
-   pts:[[-130,-90],[-30,-90],[80,-90],[160,-86],[190,-56],[172,-26],[128,-28],[84,-34],[56,-10],[80,20],[136,24],[176,46],[170,84],[126,98],[60,88],[10,92],[-30,70],[-20,34],[-50,8],[-94,18],[-104,58],[-140,82],[-178,58],[-176,6],[-176,-54]]},
-  {id:'umbria', name:'Circuito dei Colli Umbri', place:'Umbria', temp:21, alt:420, bump:.6, w:9, sky:['#5b8fd0','#ffe0c0'], sun:[.7,.38,-.4], sunC:'#ffd29a', grass:['#727d45','#606b38'], theme:'cypress', hill:'#7f9a78',
-   pts:[[-140,-60],[-60,-76],[30,-80],[100,-74],[128,-46],[106,-20],[66,-22],[34,-6],[48,24],[96,20],[140,28],[160,60],[136,92],[90,90],[56,66],[16,70],[-14,96],[-62,100],[-88,72],[-62,42],[-30,24],[-40,-12],[-84,-14],[-108,16],[-150,20],[-178,-10],[-174,-44]]},
-  {id:'sicilia', name:"Autodromo dell'Etna", place:'Sicilia, tappa finale', temp:31, alt:160, bump:.45, w:10, sky:['#2b5aa8','#ffc79a'], sun:[-.75,.36,-.35], sunC:'#ffdcb4', grass:['#7a7850','#666440'], theme:'etna', hill:'#4b3f52',
-   pts:[[-160,-84],[-50,-84],[60,-84],[150,-82],[196,-60],[200,-20],[166,0],[126,-16],[92,-40],[52,-34],[44,0],[76,26],[124,40],[150,72],[122,102],[72,96],[28,66],[-14,48],[-50,66],[-64,100],[-110,106],[-138,76],[-116,40],[-76,14],[-82,-20],[-124,-22],[-160,-2],[-196,-18],[-200,-60]]},
-];
 // Scooter del garage. dk: kg rispetto allo Zip SP; cx aria, wl impennata, gr tenuta, ag agilità, st stabilità, br freni (1 = Zip SP); ci: circonferenza della ruota in metri.
 // Pesi a secco pubblicati: Free 73 kg, Scarabeo 71 kg, Runner FXR 180 107 kg. Sfera, coefficienti e prezzi dell'usato sono stime.
 const MODELLI={
@@ -56,11 +40,11 @@ const MODELLI={
   sfera:{n:'Piaggio Sfera', price:750, dk:-3,cx:.975,wl:1.03,gr:1.02,ag:1.02,st:1.02,br:1,ci:1.31, d:'Un po’ più filante e composto dello Zip.', c:['#1f5fbf','#f4f4f0','#22252a']},
   runner125:{n:'Gilera Runner FX 125', price:1500, cc:125, dk:28,cx:.93,wl:1.08,gr:1.05,ag:.93,st:1.08,br:1.05,ci:1.5, d:'Pesante ma potente già di serie. Accetta i kit 172 e 210 del Runner 180.', c:['#1f4fa8','#dfe3e6','#22252a']},
   runner:{n:'Gilera Runner FXR 180', dk:30,cx:.93,wl:1.08,gr:1.05,ag:.93,st:1.08,br:1.08,ci:1.5, d:'176 cc, 2 tempi. Pesa 30 kg in più, ma la coppia è un’altra cosa. Vuole ricambi suoi.', c:['#d3151d','#f4f4f0','#22252a']}};
-// Premi del campionato: p = titoli che servono. Preparazione al massimo del catalogo, travasi e scarico compresi
+// Premi speciali: p = strade su cui bisogna battere l'ultimo sfidante. Preparazione al massimo del catalogo, travasi e scarico compresi
 const CORSA={raf:'race',fre:'hur',forc:'ergal',amm:'rs24',aer:'filante',peso:'corsa'};
 const TROFEI={
   sfera:{p:1, vale:2500, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,oil:'mtop',car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
-  runner:{p:2, vale:3000, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,oil:'mtop',car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
+  runner:{p:5, vale:3000, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,oil:'mtop',car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
 // Ricambi. r: solo per i Runner 125 e 180 (per: solo per quel modello); u: anche per i Runner. Potenze alla ruota indicative. b: marca con etichetta (top = Top Performances, pol = Polini); st: pezzo da strada, gli altri sono da pista.
 // Prezzi Top e Polini da listini e negozi online. Stimati: carter P.R.E. 70, albero P.R.E. 70. Top Nardò: prezzo del 2007. Frizione Polini: del 2012 circa.
 const PARTS = {

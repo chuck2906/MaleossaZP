@@ -99,21 +99,21 @@ function perf(c){ // prova strumentale simulata: 0-60, 0-100, velocità massima
   return {t60,t100,vmax:v*3.6};
 }
 const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazione
-function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<90){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
-// Rapporti migliori: da fermi sulla distanza della drag, oppure sul rettilineo medio in uscita di curva
-const pista=trk=>trk.prova?[2300,11,0]:trk.id==='drag'?[UI.dr?.dist||605,0,.047]:[230,9,0];
-function rapporti(c,trk){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q)[trk.prova?'v':'t']*(trk.prova?-1:1);if(!b||t<b.t)b={...k,t}}return b}
+function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=m>700?.1:.04,tx=60+m/6;while(s<m&&t<tx){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?999+m-s:t-(s-m)/v,v}}
+// Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
+const pista=trk=>{const d=distPer(trk,UI.dr?.dist||402);return[d,0,pendenza(trk,d)]};
+function rapporti(c,trk){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}
 function autoSetup(mount,trk){
   const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk);a.zp=k.zp;a.zs=k.zs;return a;
 }
 function baseSetup(mount,trk){
-  const I=ideals(mount,trk),drag=trk.id==='drag',cil=part('cil',mount.cil);
+  const I=ideals(mount,trk),cil=part('cil',mount.cil);
   const fit=(k,x)=>{const d=ADJ[k];return +clamp(Math.round(x/d.step)*d.step,d.min,d.max).toFixed(2)};
-  return {mix:fit('mix',I.mix),jet:fit('jet',I.jet),pil:fit('pil',I.pil),spi:3,adv:17,sq:.6,vc:fit('vc',camera(cil,I.rc+(drag?.9:0),.6)),zp:3,zs:2,rol:fit('rol',I.rol),mol:1,cl:fit('cl',I.cl),
-    fp:fit('fp',I.fp),fd:fit('fd',I.fd),rp:fit('rp',I.rp),rd:fit('rd',I.rd),alt:drag?20:5,pf:fit('pf',I.press),pr:fit('pr',I.press),bb:70};
+  return {mix:fit('mix',I.mix),jet:fit('jet',I.jet),pil:fit('pil',I.pil),spi:3,adv:17,sq:.6,vc:fit('vc',camera(cil,I.rc+.9,.6)),zp:3,zs:2,rol:fit('rol',I.rol),mol:1,cl:fit('cl',I.cl),
+    fp:fit('fp',I.fp),fd:fit('fd',I.fd),rp:fit('rp',I.rp),rd:fit('rd',I.rd),alt:20,pf:fit('pf',I.press),pr:fit('pr',I.press),bb:70};
 }
-// Temperatura che il motore raggiunge tirando: in pieno sull'anello, meno in drag (dura poco) e nei circuiti (si chiude il gas)
-const tiro=(c,trk)=>{const T=45+(c.heat-48)*1.05;return trk.id==='drag'?62+(T+6-62)*.66:trk.prova?T:T-6};
+// Temperatura che il motore raggiunge tirando: nelle prove corte si ferma prima, sui rettilinei lunghi arriva a regime
+const tiro=(c,trk)=>{const T=51+(c.heat-48)*1.05,d=distPer(trk,UI.dr?.dist||402);return 62+(T-62)*Math.max(.66,1-Math.exp(-(8+d/38)/16))};
 function rischi(c,trk){
   const o=[],n=x=>Math.round(x),T=tiro(c,trk),m=c.tmax-T,g=perf(c).vmax/3.6/CIRC*60*c.hi,r=Math.max(Math.min(c.shift,c.lim+250),Math.min(g,c.lim+250))-c.max;
   if(m<0)o.push('<b>Così grippa:</b> arriva a '+n(T)+' °C e questo olio, con questa miscela, regge fino a '+n(c.tmax)+' °C. Più raffreddamento, olio migliore o getto più grande.');
@@ -156,13 +156,13 @@ function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   if(I.use<I.peak-300)o.push('Il motore darebbe il meglio a '+Math.round(I.peak/100)*100+' giri, ma accensione o albero si fermano a '+Math.round(Math.min(c.lim,c.max+300))+'.');
   if(a.fd>I.fd+2)o.push('Davanti saltella: togli idraulica.'); if(a.fd<I.fd-2)o.push('Davanti pompa: aggiungi idraulica.');
   if(a.rd>I.rd+2)o.push('Dietro saltella: togli idraulica.'); if(a.rd<I.rd-2)o.push('Dietro pompa: aggiungi idraulica.');
-  if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa pista.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa pista.');
+  if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa strada.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa strada.');
   if(part('cil',mount.cil).cc&&part('cil',mount.cil).p>22&&part('carb',mount.carb).cap<31)o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
   if(part('carb',mount.carb).big&&(part('cil',mount.cil).cc||70)<100)o.push('Questo carburatore è troppo grande per il cilindro: tienilo per i 100 cc e oltre.');
   const lu=mount.lu||LU0;
   if(rientro(lu)>.1)o.push('Travasi troppo alti rispetto allo scarico: alza lo scarico o abbassa i travasi.');
   if(lu.la>2.4)o.push('Scarico troppo largo: la fascia lavora male e il motore scalda.');
   if(lu.sc>1.8)o.push('Scarico troppo alto: perdi compressione e coppia.');
-  if(!o.length)o.push('Per me è a posto. Dentro in pista.');
+  if(!o.length)o.push('Per me è a posto. Si va a correre.');
   return {plug,tips:o,c};
 }

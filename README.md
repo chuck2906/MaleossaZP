@@ -1,12 +1,12 @@
 # Maleossa ZP
 
-Gioco di corse 3D per browser, su PC e smartphone. Progetto amatoriale tra amici, senza scopo di lucro.
+Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto amatoriale tra amici, senza scopo di lucro.
 
 **Non è un prodotto ufficiale** e non ha legami con Malossi, Piaggio o gli altri marchi citati: i marchi appartengono ai rispettivi proprietari. I nomi dei piloti sono reali, ma abilità, colori e numeri di gara sono inventati (tranne il 46).
 
 ## Comandi
 
-- Tastiera: frecce o WASD, C cambia visuale, R rimette in pista, P pausa
+- Tastiera: frecce o WASD, C cambia visuale, P pausa
 - Gamepad: levetta e grilletti
 - Telefono: barra per la piega, pulsanti per gas e freno
 
@@ -15,6 +15,12 @@ Gioco di corse 3D per browser, su PC e smartphone. Progetto amatoriale tra amici
 Online > Crea una stanza, poi "Invita con un link". I browser si collegano direttamente fra loro (WebRTC), con il server pubblico di PeerJS per trovarsi. Chi crea la stanza deve tenere la pagina aperta. Chi partecipa può vedere l'indirizzo IP degli altri collegati direttamente.
 
 Si gioca qui: https://chuck2906.github.io/MaleossaZP/
+
+## Strade
+
+SS624 (svincolo di Pioppo) e viale Regione Siciliana a Palermo vengono dai luoghi reali. Litoranea delle Saline, Piano delle Aquile e Aviosuperficie Contrada Grano sono inventate. Sono strade chiuse al traffico solo nel gioco: su quelle vere si rispettano i limiti.
+
+Dati: strade ed edifici di viale Regione © OpenStreetMap contributors (licenza ODbL) e Overture Maps Foundation; quote AWS Terrain Tiles (Mapzen); alberi e tracciato della SS624 ricavati da foto aeree Esri.
 
 ## Statistiche
 
