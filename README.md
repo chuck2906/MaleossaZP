@@ -16,6 +16,10 @@ Online > Crea una stanza, poi "Invita con un link". I browser si collegano diret
 
 Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 
+## Statistiche
+
+Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. Nomi dei giocatori e codici delle stanze non vengono inviati.
+
 ## Pubblicazione
 
 È un sito statico, senza compilazione. Settings > Pages > Deploy from a branch > `main`, cartella `/ (root)`.
