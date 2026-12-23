@@ -215,8 +215,8 @@ const PARTS = {
     {id:'rs24', name:'Malossi RS24', g:1.035, price:390}]},
   // cx: resistenza all'aria rispetto allo scooter completo (stime)
   aer:{label:'Aerodinamica', tab:'assetto', items:[
-    {id:'orig', name:'Completa, con specchi e portatarga', cx:1, price:0},
-    {st:1, id:'pulita', name:'Senza specchi e portatarga', cx:.97, price:20},
+    {id:'orig', name:'Completa, con portatarga', cx:1, price:0},
+    {st:1, id:'pulita', name:'Senza portatarga', cx:.97, price:20},
     {id:'gara', name:'Tabella portanumero e fessure chiuse', cx:.945, price:90},
     {id:'filante', name:'Kit filante: sella bassa e manubrio stretto', note:'Il pilota si raccoglie dietro lo scudo.', cx:.905, price:260},
     {id:'record', name:'Carenatura da record di velocità', note:'Pilota sdraiato, ruote coperte: 5 kg in più e meno agile in curva.', cx:.74, ag:.9, kg:5, price:1100}]},

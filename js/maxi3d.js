@@ -151,8 +151,6 @@ function manubrio(Z,g,W,N,lo,sc,cop,blk='#17181a',dk='#232528'){const[gx,gy,gz]=
     Z.plast.add(tornio([[.0175,0],[.0185,.018],[.0205,.02],[.0205,.026],[.017,.028],[0,.028]],N(16)),'#1e2022',verso([X+.04,gy+.014,s*(gz-.125)],[.1,1,0]));
     Z.metal.add(tubo([[X+.045,gy+.002,s*(gz-.1),.0068],[X+.066,gy+.004,s*(gz-.07),.0056],[X+.068,gy,s*(gz-.01),.005],[X+.062,gy-.004,s*(gz+.045),.0046],[X+.054,gy-.004,s*(gz+.068),.0052],[X+.053,gy-.004,s*(gz+.074),.006],[X+.053,gy-.004,s*(gz+.079),.002]],N(8)),'#9ba1a6');
     if(!cop)Z.gomma.add(tubo([[X+.05,gy+.004,s*(gz-.14),.0036],[X+.095,gy+.03,s*.15*k,.0036],[X+.13,gy+.02,s*.09,.0036],[X+.17,gy-.03,s*.06,.0036]],N(6)),'#0b0b0c')}}
-function specchio(A,s,N,dk='#232528'){const pr=v=>Math.pow(Math.max(0,1-Math.pow(Math.abs(v*2-1),2.6)),.42),SP=(u,v)=>{const a=u*Math.PI*2,k=pr(v),c=Math.cos(a),h=.043-.012*v;return[1.32+(c>0?c*.034:c*.006)*k-v*.018,1.205+.012*v+Math.sin(a)*h*k,s*(.272+v*.165)]};
-    A.plast.add(surf(N(24),N(16),SP),dk);A.metal.add(surf(N(20),N(10),(u,v)=>{const a=u*Math.PI*2,k=v*.9,vv=.5;const z=.5+Math.cos(a)*.44*k,h=(.043-.012*z)*Math.pow(1-Math.pow(Math.abs(Math.cos(a)*.88*k),2.6),.42)*Math.sin(a)*k;return[1.3118-z*.018,1.205+.012*z+h,s*(.272+z*.165)]}),'#dfe8ee')}
 // chiusura piatta di un loft nella sua prima sezione
 function tappo(G,S,n,seg,col,dx=0,k=1){const[x,t,b,w]=S;G.add(surf(seg,1,(u,v)=>{const a=u*Math.PI*2;return[x+dx,(t+b)/2+(t-b)/2*k*sp(Math.cos(a),2/n)*v,w*k*sp(Math.sin(a),2/n)*v]}),col)}
 function geoFine(mo,lo,tb){
@@ -253,9 +251,6 @@ function geoFine(mo,lo,tb){
     const cW=p=>[p[0]-.3,p[1]-.3,0],ws=pan(W,{nu:N(24),nv:N(12),c:cW,g:0,b:.0012,sp:.0032,nofl:1,hs:[[0,0],[.22,0],[.26,.004],[.5,.005],[.74,.004],[.78,0],[1,0]],sfuma:.3});A.vetro.add(ws.g);
     A.gomma.add(tubo([0,.15,.3,.5,.7,.85,1].map(a=>[...ws.Q(a,.012,-.001),.0045]),N(8)),blk);A.plast.add(surf(N(20),2,(u,v)=>{const p=W(u,0),m=Mu((u*2-1)*.86,y1-.025);return[mix(p[0],m[0],v),mix(p[1]+.004,m[1]+.002,v),mix(p[2],m[2],v)]}),blk);
     for(const a of[.12,.36,.64,.88]){vite(A,ws,a,.07,.0065)}}
-  // ===== specchi =====
-  {const A0=A;{const A=gruppi();for(const s of[1,-1]){A.plast.add(tubo([[1.34,1.045,s*.15,.011],[1.345,1.09,s*.185,.0085],[1.34,1.15,s*.245,.0075],[1.325,1.19,s*.3,.009]],N(10)),blk);A.gomma.add(tornio([[.02,-.004],[.018,.006],[.012,.014]],N(12)),'#0d0e0f',verso([1.34,1.042,s*.148],[0,.8,s*.5]));
-    specchio(A,s,N)}sposta(A,A0,m5?-.052:0,m5?-.034:0)}}
   // ===== sella a sei pezze con cuciture =====
   const SE=(x,v)=>{const t=tab(O.sella,x,1),b=tab(O.sella,x,2),w=tab(O.sella,x,3),a=v*1.85;return[x,(t+b)/2+(t-b)/2*sp(Math.cos(a),.72),w*sp(Math.sin(a),.72)]},cS=p=>[p[0],p[1]-.08,0],BR=k=>K.se[1]-.03*k*k;
   for(const[i,x0,x1]of[[0,()=>K.se[0],BR],[1,BR,()=>K.se[2]]])for(const[a,b]of[[-1,-.42],[-.42,.42],[.42,1]]){const m=a===-.42,P=(s,t)=>{const k=mix(a,b,t);return SE(mix(x0(k),x1(k),s),k)},p=pan(P,{nu:N(i?24:18),nv:N(m?12:7),c:cS,g:.0006,b:.0045,sp:.009});A.sella.add(p.g,m?'#26272b':'#16171a');for(const f of p.fl)A.sella.add(f,'#050506');
@@ -519,5 +514,4 @@ function geoPic(look,lo,tb){const mo=look.f,sh=mo==='sh300',zip=!FORME[mo]&&!sh,
     if(mo==='scarabeo'){const F=(z,y)=>[PX(866)-W+.056-1.2*z*z-1.2*Math.pow(PY(y)-PY(152),2),PY(y),z],c=n=>Array.from({length:n},(_,i)=>[Math.sin(i/n*6.28319)*.064,152+Math.cos(i/n*6.28319)*.064/.001644]);Z.metal.add(tornio([[0,-.07],[.03,-.062],[.054,-.036],[.066,-.004],[.068,.006],[.064,.01],[.058,.006]],N(30)),'#c9ced2',verso([PX(866)-W+.045,PY(152),0],[1,0,0]));incavo(Z,F,{t:'faro',l:[[0,152,.036]]},c(12))}}
   {const n=U3.uni([-.55,.83,0]),e=U3.uni([.83,.55,0]),c=sh?[.985-W,1.128,0]:[PX(806)-W,PY(102)+.004,0],w=sh?.15:.105,h=w*.5,bk=()=>[c[0]+.1,c[1]-.2,0];Z.plast.add(piatto(U3.mad(c,n,.006),[0,0,1],e,w+.014,h+.014,{c:bk,b:.003,sp:.022}).g,blk);Z.dec.add(surf(2,2,(u,v)=>{const p=U3.mad(U3.mad(U3.mad(c,[0,0,1],(u-.5)*w),e,(.5-v)*h),n,.0072);p[3]=u;p[4]=v;return p},DP.cru));Z.cristallo.add(piatto(U3.mad(c,n,.0088),[0,0,1],e,w+.004,h+.004,{c:bk}).g)}
   manubrio(Z,O.pil.g,W,N,lo,sh?'#2c2e32':'#6d7277',1);
-  if(!zip){const S=gruppi(),k=sh?1:.9;for(const s of[1,-1]){specchio(S,s,N);S.plast.add(tubo([[1.3,1.02,s*.2,.008],[1.305,1.08,s*.215,.0065],[1.315,1.15,s*.25,.006],[1.325,1.19,s*.3,.008]],N(8)),blk)}sposta(S,Z,X+.03-1.3,gy+.012-1.02,k)}
   return geoCache[key]={corpo:chiudi(A),sterzo:chiudi(Z)}}
