@@ -26,6 +26,10 @@ Ponte a Ponte (SS624, svincolo di Pioppo) e viale Regione Siciliana a Palermo ve
 
 Dati: strade ed edifici di viale Regione © OpenStreetMap contributors (licenza ODbL) e Overture Maps Foundation; quote AWS Terrain Tiles (Mapzen); alberi e tracciato della SS624 ricavati da foto aeree Esri.
 
+## Migliori tempi
+
+Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
+
 ## Statistiche
 
 Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. Nomi dei giocatori e codici delle stanze non vengono inviati.
