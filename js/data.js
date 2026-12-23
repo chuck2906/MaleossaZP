@@ -56,8 +56,8 @@ const MODELLI={
 // Premi del campionato: p = titoli che servono. Preparazione al massimo del catalogo, travasi e scarico compresi
 const CORSA={raf:'race',fre:'hur',forc:'ergal',amm:'rs24',aer:'filante',peso:'corsa'};
 const TROFEI={
-  sfera:{p:1, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
-  runner:{p:2, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
+  sfera:{p:1, vale:2500, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
+  runner:{p:2, vale:3000, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
 // Ricambi. r: solo per i Runner 125 e 180 (per: solo per quel modello); u: anche per i Runner. Potenze alla ruota indicative. b: marca con etichetta (top = Top Performances, pol = Polini); st: pezzo da strada, gli altri sono da pista.
 // Prezzi Top e Polini da listini e negozi online. Stimati: carter P.R.E. 70, albero P.R.E. 70. Top Nardò: prezzo del 2007. Frizione Polini: del 2012 circa.
 const PARTS = {
