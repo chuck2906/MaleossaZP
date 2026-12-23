@@ -2,19 +2,25 @@
 // Si disegna in piano, nelle misure della fiancata, e poi si adatta alla forma della prima o della seconda serie.
 function saetta(x,c){ // rivolta a destra, larga circa 150, centrata sul corpo
   const O='#1a1210',pel=(f,col,w=4)=>{x.beginPath();f();if(col){x.fillStyle=col;x.fill()}if(w){x.strokeStyle=O;x.lineWidth=w;x.stroke()}};x.save();x.lineJoin=x.lineCap='round';
-  // zampe corte con stivaletti, in piena falcata
-  const gamba=(P,rot,a)=>{x.strokeStyle=O;x.lineWidth=13;x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke();x.strokeStyle=a;x.lineWidth=7;x.stroke();const e=P.at(-1);x.save();x.translate(...e);x.rotate(rot);pel(()=>{x.moveTo(-9,-12);x.lineTo(8,-12);x.lineTo(9,-3);x.quadraticCurveTo(27,-3,27,9);x.lineTo(-10,9);x.closePath()},'#f4f4f0',4);x.fillStyle=c[2];x.fillRect(-8,-10,15,5);x.restore()};
-  gamba([[-14,34],[-40,48],[-62,40]],1.15,'#c94a35');
-  // coda corta a ventaglio
-  for(const[a,k]of[[-.5,'#6b4a36'],[-.18,'#8a6045'],[.14,'#6b4a36']]){x.save();x.translate(-44,-4);x.rotate(a);pel(()=>{x.moveTo(6,-9);x.quadraticCurveTo(-26,-15,-38,-3);x.quadraticCurveTo(-28,9,6,9);x.closePath()},k,3.5);x.restore()}
-  // corpo tondo
-  pel(()=>x.ellipse(0,4,54,43,.12,0,7),'#a8643f');
-  x.save();x.beginPath();x.ellipse(0,4,52,41,.12,0,7);x.clip();x.fillStyle='#ffe3b5';x.beginPath();x.ellipse(22,34,52,30,-.25,0,7);x.fill();
+  // zampe da velocista: coscia piumata e muscolosa, stinco sottile, stivaletto
+  const gamba=(A,G,E,rot,a,b)=>{x.strokeStyle=O;x.lineWidth=12;x.beginPath();x.moveTo(...G);x.lineTo(...E);x.stroke();x.strokeStyle=a;x.lineWidth=6;x.stroke();
+    const d=Math.atan2(G[1]-A[1],G[0]-A[0]),l=Math.hypot(G[0]-A[0],G[1]-A[1]);x.save();x.translate(...A);x.rotate(d);pel(()=>{x.moveTo(-9,-3);x.bezierCurveTo(-7,-17,l*.45,-15,l+4,-5);x.quadraticCurveTo(l+7,3,l-1,5);x.bezierCurveTo(l*.5,9,-10,14,-9,-3);x.closePath()},b,3.5);x.restore();
+    x.save();x.translate(...E);x.rotate(rot);pel(()=>{x.moveTo(-8,-11);x.lineTo(7,-11);x.lineTo(8,-3);x.quadraticCurveTo(25,-3,25,7);x.lineTo(-9,7);x.closePath()},'#f4f4f0',3.5);x.fillStyle=c[2];x.fillRect(-7,-9,13,4);x.restore()};
+  gamba([-20,10],[-48,30],[-76,26],1.3,'#c94a35','#7d4a30');
+  // coda corta e affusolata
+  for(const[a,k]of[[-.2,'#6b4a36'],[.06,'#8a6045']]){x.save();x.translate(-44,2);x.rotate(a);pel(()=>{x.moveTo(8,-7);x.quadraticCurveTo(-22,-10,-36,-1);x.quadraticCurveTo(-22,6,8,7);x.closePath()},k,3.5);x.restore()}
+  // busto a V: petto in fuori, vita stretta
+  const busto=()=>{x.moveTo(-50,-2);x.quadraticCurveTo(-20,-22,20,-34);x.quadraticCurveTo(54,-40,58,-12);x.quadraticCurveTo(58,10,30,17);x.quadraticCurveTo(2,17,-20,15);x.quadraticCurveTo(-42,12,-50,-2);x.closePath()};
+  pel(busto,'#a8643f');x.save();x.beginPath();busto();x.clip();x.fillStyle='#ffe3b5';x.beginPath();x.moveTo(62,-24);x.quadraticCurveTo(34,-12,20,2);x.quadraticCurveTo(-8,9,-34,10);x.lineTo(-30,40);x.lineTo(64,40);x.fill();
   // fianchi a barre bianche e nere
-  for(let i=0;i<6;i++){x.save();x.translate(-30+i*13,28-i*1.5);x.rotate(.35);x.fillStyle='#fff';x.fillRect(-5,-15,10,32);x.fillStyle='#1a1210';x.fillRect(-1,-15,5,32);x.restore()}x.restore();
-  gamba([[12,38],[40,44],[50,62]],-.25,'#e2583f');
-  // ala stretta al corpo
-  pel(()=>{x.moveTo(18,-14);x.quadraticCurveTo(-18,-30,-58,-20);x.quadraticCurveTo(-46,-10,-52,-6);x.quadraticCurveTo(-36,-2,-38,5);x.quadraticCurveTo(-4,18,18,-14)},'#7d4a30',4);
+  for(let i=0;i<4;i++){x.save();x.translate(-24+i*10,9);x.rotate(.45);x.fillStyle='#fff';x.fillRect(-4,-8,8,22);x.fillStyle='#1a1210';x.fillRect(-1,-8,4,22);x.restore()}
+  // taglio del pettorale
+  x.strokeStyle='#c98f5a';x.lineWidth=3;x.beginPath();x.moveTo(53,-1);x.quadraticCurveTo(42,8,30,3);x.stroke();x.restore();
+  gamba([10,11],[42,20],[55,48],-.2,'#e2583f','#a8643f');
+  // ala raccolta come il braccio di chi scatta
+  pel(()=>{x.moveTo(30,-22);x.quadraticCurveTo(4,-30,-24,-25);x.quadraticCurveTo(-46,-24,-62,-32);x.quadraticCurveTo(-54,-18,-44,-14);x.quadraticCurveTo(-48,-10,-54,-10);x.quadraticCurveTo(-38,0,-20,-1);x.quadraticCurveTo(18,4,30,-22)},'#7d4a30',3.5);x.strokeStyle='#5c3522';x.lineWidth=3;for(const[a,b]of[[-6,-12],[-14,-6]]){x.beginPath();x.moveTo(a+14,b);x.quadraticCurveTo(a-8,b,a-26,b-5);x.stroke()}
+  // testa più piccola, col collo corto e proteso
+  x.translate(17,-9);x.scale(.78,.78);x.rotate(.06);
   // gola bianca col collare nero, testa grande e casco
   pel(()=>x.ellipse(44,-26,24,22,.3,0,7),'#fff',4);x.strokeStyle=O;x.lineWidth=7;x.beginPath();x.arc(42,-28,23,.35,2.2);x.stroke();
   pel(()=>{x.moveTo(70,-44);x.quadraticCurveTo(92,-42,96,-31);x.quadraticCurveTo(82,-25,68,-28);x.closePath()},'#e2402c',3.5);pel(()=>{x.moveTo(70,-28);x.quadraticCurveTo(82,-25,86,-24);x.quadraticCurveTo(78,-16,66,-20);x.closePath()},'#b52a1c',3);
