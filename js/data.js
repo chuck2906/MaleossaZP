@@ -40,14 +40,14 @@ const PARTS = {
     {id:'team', name:'Malossi MHR Team 70, 7 travasi', p:17.2, rpm:12300, rc:14, price:760},
     {id:'cone', name:'Malossi C-One 70 con carter dedicati', p:20.6, rpm:13300, rc:14.5, price:2400},
     // 52x44 e 52x47: chiedono carter e albero dedicati, compresi nel kit
-    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Con carter e albero dedicati.', p:24.6, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{m:1.04,max:15200}},
-    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Con carter e albero dedicati.', p:27.6, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{m:1.04,max:15200}},
+    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Con carter e albero dedicati.', p:24.6, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
+    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Con carter e albero dedicati.', p:27.6, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
     // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr), nascoste finché non si trova l'easter egg. Misure dai siti, prestazioni stimate.
     {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc su carter Fireblade', note:'Alesaggio 47,6, corsa 39,3, luci booster. Carter dal pieno raffreddato ad acqua e aria.', p:21.8, rpm:13700, rc:14.5, cool:3, price:0},
-    {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc su carter Fireblade', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', p:29, rpm:14100, rc:14, cool:3, price:0, cc:100, k:1.36, top:1.1, alb:{m:1.05,max:15600}},
+    {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc su carter Fireblade', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', p:29, rpm:14100, rc:14, cool:3, price:0, cc:100, k:1.36, top:1.1, alb:{name:'8.1 R-18 corsa 47', note:'Per il 100 cc 8.1. Biella 100, inserti in tungsteno, circa 1,8 kg.', m:1.05,max:15600}},
     {x:'lmr', id:'l70', name:'LMR 70 cc 2026', note:'Alesaggio 47,6, corsa 39,3, RDC 14,6:1, scarico booster.', p:22, rpm:13700, rc:14.6, price:0},
-    {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso.', p:30, rpm:14000, rc:15.7, price:0, cc:100, k:1.36, top:1.1, alb:{m:1.05,max:15600}},
-    {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso.', p:32.5, rpm:13500, rc:15, cool:3, price:0, cc:115, k:1.5, top:1.14, alb:{m:1.05,max:15600}}]},
+    {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso.', p:30, rpm:14000, rc:15.7, price:0, cc:100, k:1.36, top:1.1, alb:{name:'LMR corsa 47', note:'Per il 100 cc LMR. Biella 100, 4 inserti in tungsteno, 1740 g.', m:1.05,max:15600}},
+    {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso.', p:32.5, rpm:13500, rc:15, cool:3, price:0, cc:115, k:1.5, top:1.14, alb:{name:'LMR corsa 50', note:'Per il 115 cc LMR. Biella 105, 4 inserti in tungsteno, 1800 g.', m:1.05,max:15600}}]},
   alb:{label:'Albero motore', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, max:11200, price:0},
     {id:'rhq', name:'Malossi RHQ', m:1.02, max:13000, price:210},
