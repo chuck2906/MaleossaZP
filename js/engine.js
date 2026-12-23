@@ -71,8 +71,8 @@ function calc(mount,a,trk){
   const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(mount.pil||PIL0).kg,cx:MD.cx*q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+((mount.pil||PIL0).kg-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
-    agile:MD.ag*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
+    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+(mount.pil||PIL0).kg,cx:MD.cx*q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+((mount.pil||PIL0).kg-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
+    agile:MD.ag*(q('aer').ag||1)*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
 function rpmAt(c,v,thr){
@@ -92,15 +92,15 @@ function driveForce(c,v,thr){
 // Le potenze dei ricambi sono alla ruota con il variatore migliore: il rendimento è relativo a .88
 function perf(c){ // prova strumentale simulata: 0-60, 0-100, velocità massima
   let v=0,t=0,t60=null,t100=null,F=0;
-  while(t<40){F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*.42*c.cx*v*v-.018*c.mass*G; v+=F/(c.mass+INE)*.02; t+=.02;
+  while(t<150){F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*.42*c.cx*v*v-.018*c.mass*G; v+=F/(c.mass+INE)*.02; t+=.02;
     if(!t60&&v>16.67)t60=t; if(!t100&&v>27.78)t100=t; if(F<1)break;}
   return {t60,t100,vmax:v*3.6};
 }
 const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazione
-function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<60){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
+function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<90){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
 // Rapporti migliori: da fermi sulla distanza della drag, oppure sul rettilineo medio in uscita di curva
-const pista=trk=>trk.id==='drag'?[UI.dr?.dist||605,0,.047]:[230,9,0];
-function rapporti(c,trk){const q=pista(trk);let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}
+const pista=trk=>trk.prova?[2300,11,0]:trk.id==='drag'?[UI.dr?.dist||605,0,.047]:[230,9,0];
+function rapporti(c,trk){const q=pista(trk);let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q)[trk.prova?'v':'t']*(trk.prova?-1:1);if(!b||t<b.t)b={...k,t}}return b}
 function autoSetup(mount,trk){
   const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk);a.zp=k.zp;a.zs=k.zs;return a;
 }

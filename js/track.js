@@ -23,7 +23,7 @@ class Track{
   line(){ // traiettoria: minimizza la curvatura entro i limiti della pista
     const N=this.N,o=new Float32Array(N),lim=this.hw-.9,X=i=>this.x[i]-Math.sin(this.h[i])*o[i],Z=i=>this.z[i]+Math.cos(this.h[i])*o[i];
     // prima avvicinamento elastico, poi minima curvatura (esterno, corda, esterno)
-    for(const st of[12,8,5,3])for(let it=0;it<500;it++)for(let i=0;i<N;i++){const a=(i-st+N)%N,b=(i+st)%N,a2=(i-2*st+N)%N,b2=(i+2*st)%N;
+    if(!this.def.prova)for(const st of[12,8,5,3])for(let it=0;it<500;it++)for(let i=0;i<N;i++){const a=(i-st+N)%N,b=(i+st)%N,a2=(i-2*st+N)%N,b2=(i+2*st)%N;
       const mx=(4*(X(a)+X(b))-X(a2)-X(b2))/6-this.x[i],mz=(4*(Z(a)+Z(b))-Z(a2)-Z(b2))/6-this.z[i];const t=-mx*Math.sin(this.h[i])+mz*Math.cos(this.h[i]);o[i]=clamp(o[i]+(t-o[i])*.6,-lim,lim);}
     for(let r=0;r<4;r++){const c=o.slice();for(let i=0;i<N;i++)o[i]=(c[(i-1+N)%N]+2*c[i]+c[(i+1)%N])/4;}
     this.o=o;this.lk=new Float32Array(N);this.lh=new Float32Array(N);
@@ -31,19 +31,19 @@ class Track{
     for(let i=0;i<N;i++)this.lk[i]=angD(this.lh[(i+3)%N],this.lh[(i-3+N)%N])/(6*this.ds);
   }
   profile(mu,brk,accel,win=0){ // velocità ideale lungo la traiettoria
-    const N=this.N,v=new Float32Array(N);for(let i=0;i<N;i++){let k=Math.abs(this.lk[i]),dk=0;for(let j=-win;j<=win;j++){const q=this.lk[(i+j+N)%N];k=Math.max(k,Math.abs(q)*(1-Math.abs(j)*.035));dk=Math.max(dk,Math.abs(q-this.lk[i]))}if(win)k=Math.max(k,dk*.8);v[i]=Math.min(60,Math.sqrt(mu*G/Math.max(k,.0012)))}
+    const N=this.N,v=new Float32Array(N);for(let i=0;i<N;i++){let k=Math.abs(this.lk[i]),dk=0;for(let j=-win;j<=win;j++){const q=this.lk[(i+j+N)%N];k=Math.max(k,Math.abs(q)*(1-Math.abs(j)*.035));dk=Math.max(dk,Math.abs(q-this.lk[i]))}if(win)k=Math.max(k,dk*.8);v[i]=Math.min(110,Math.sqrt(mu*G/Math.max(k,.0012)))}
     for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=v[(i+1)%N],lat=Math.min(1,v[i]*v[i]*Math.abs(this.lk[i])/(mu*G));v[i]=Math.min(v[i],Math.sqrt(n*n+2*brk*Math.sqrt(1-lat*lat*.8)*this.ds));}
     if(accel)for(let r=0;r<2;r++)for(let i=0;i<N;i++){const j=(i+1)%N;v[j]=Math.min(v[j],Math.sqrt(v[i]*v[i]+2*Math.max(0,accel(v[i]))*this.ds));}
     return v;}
   lapTime(v){let t=0;for(let i=0;i<this.N;i++)t+=this.ds/Math.max(4,v[i]);return t;}
   build(scene,q){
-    const N=this.N,hw=this.hw,D=this.def,rnd=mulberry(D.id.length*977+N),R=(a,b)=>a+rnd()*(b-a);
+    const N=this.N,hw=this.hw,D=this.def,big=D.big||1,rnd=mulberry(D.id.length*977+N),R=(a,b)=>a+rnd()*(b-a);
     const g=new THREE.Group();this.group=g;scene.add(g);
     const tex=(w,h,f,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;if(rep)t.repeat.set(...rep);t.anisotropy=8;return t;};
     const noise=(x,w,h,n,cols,s)=>{for(let i=0;i<n;i++){x.fillStyle=cols[rnd()*cols.length|0];x.globalAlpha=R(.05,.4);x.fillRect(rnd()*w,rnd()*h,R(1,s),R(1,s))}x.globalAlpha=1};
     // prato
-    const gt=tex(512,512,(x,w,h)=>{x.fillStyle=D.grass[0];x.fillRect(0,0,w,h);noise(x,w,h,9000,[D.grass[1],D.grass[1],'#c9c07a','#2c3818',D.grass[0]],4)},[150,150]);
-    const gr=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800,60,60),new THREE.MeshLambertMaterial({map:gt}));gr.rotation.x=-Math.PI/2;gr.position.y=-.07;gr.receiveShadow=true;g.add(gr);
+    const gt=tex(512,512,(x,w,h)=>{x.fillStyle=D.grass[0];x.fillRect(0,0,w,h);noise(x,w,h,9000,[D.grass[1],D.grass[1],'#c9c07a','#2c3818',D.grass[0]],4)},[150*big,150*big]);
+    const gr=new THREE.Mesh(new THREE.PlaneGeometry(1800*big,1800*big,60,60),new THREE.MeshLambertMaterial({map:gt}));gr.rotation.x=-Math.PI/2;gr.position.y=-.07;gr.receiveShadow=true;g.add(gr);
     const ribbon=(a,b,y,mat,uvL,ok,rs=1)=>{const p=[],u=[],ix=[];for(let i=0;i<=N;i++){const k=i%N,h=this.h[k],sn=Math.sin(h),cs=Math.cos(h);const d0=typeof a==='function'?a(k):a,d1=typeof b==='function'?b(k):b;
         p.push(this.x[k]-sn*d0,y,this.z[k]+cs*d0,this.x[k]-sn*d1,y,this.z[k]+cs*d1);u.push(0,i*this.ds/uvL,1,i*this.ds/uvL);if(i<N&&(!ok||ok(k))){const q=i*2;ix.push(q,q+1,q+2,q+1,q+3,q+2)}}
       const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));G.setIndex(ix);G.computeVertexNormals();
@@ -105,16 +105,16 @@ class Track{
     this.noTree=[[this.at(x0,d+side*8),62],[this.at(ts,td),34]];
   }
   nature(g,rnd,clear,q){
-    const th=this.def.theme,W=c=>new THREE.MeshLambertMaterial({color:c}),geo=new Geo();
+    const th=this.def.theme,big=this.def.big||1,W=c=>new THREE.MeshLambertMaterial({color:c}),geo=new Geo();
     const t=(gm,c,...a)=>geo.add(gm,c,M(...a));
     if(th==='poplar'){t(cyl(.15,.22,3,6),'#6b5540',0,1.5,0);t(new THREE.SphereGeometry(1,8,8),'#4f7d35',0,7,0,0,0,0,1.5,5.4,1.5);t(new THREE.SphereGeometry(1,7,7),'#6b9a45',.4,8,.3,0,0,0,1.1,3.8,1.1)}
     if(th==='pine'){t(cyl(.16,.28,6,6),'#7a5540',0,3,0);t(new THREE.SphereGeometry(1,9,6),'#3c6b34',0,7,0,0,0,0,3.4,1.25,3.4);t(new THREE.SphereGeometry(1,8,6),'#54853f',.8,7.6,.4,0,0,0,2.2,.9,2.2)}
     if(th==='cypress'){t(cyl(.14,.18,1.4,6),'#5b4a36',0,.7,0);t(new THREE.ConeGeometry(1.05,9.5,8),'#2f5530',0,5.7,0);t(new THREE.SphereGeometry(1,8,6),'#38623a',0,2.6,0,0,0,0,1.1,2,1.1)}
     if(th==='etna'){for(const[a,b,c,s]of[[0,.7,0,1],[.5,1.7,.1,.8],[-.5,1.6,-.1,.85],[.15,2.5,.1,.6],[.9,2.3,.2,.5]])t(new THREE.SphereGeometry(.62,8,6),'#5f8a48',a,b,c,0,a,-a*.6,s,1.2*s,.35*s);for(const[a,b]of[[.5,2.4],[-.6,2.3],[.95,2.8]])t(new THREE.SphereGeometry(.13,6,5),'#e8542c',a,b,0)}
-    const n=(q>0?330:150),im=new THREE.InstancedMesh(geo.build(),new THREE.MeshLambertMaterial({vertexColors:true}),n),m=new THREE.Matrix4();let k=0;
-    for(let tr=0;tr<9000&&k<n;tr++){const far=rnd()<.6,x=(rnd()-.5)*(far?760:480),z=(rnd()-.5)*(far?620:300);if(!clear(x,z,this.off+5))continue;if(this.noTree.some(([p,r])=>Math.hypot(p.x-x,p.z-z)<r))continue;const s=.7+rnd()*.6;m.compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(_up,rnd()*6.3),new THREE.Vector3(s,s,s));im.setMatrixAt(k++,m)}im.count=k;im.castShadow=q>0;im.frustumCulled=false;g.add(im);
+    const n=(q>0?330:150)*(big>1?2:1),im=new THREE.InstancedMesh(geo.build(),new THREE.MeshLambertMaterial({vertexColors:true}),n),m=new THREE.Matrix4();let k=0;
+    for(let tr=0;tr<9000&&k<n;tr++){const far=rnd()<.6,x=(rnd()-.5)*(big>1?2700:far?760:480),z=(rnd()-.5)*(far?620:big>1?460:300);if(!clear(x,z,this.off+5))continue;if(this.noTree.some(([p,r])=>Math.hypot(p.x-x,p.z-z)<r))continue;const s=.7+rnd()*.6;m.compose(new THREE.Vector3(x,0,z),new THREE.Quaternion().setFromAxisAngle(_up,rnd()*6.3),new THREE.Vector3(s,s,s));im.setMatrixAt(k++,m)}im.count=k;im.castShadow=q>0;im.frustumCulled=false;g.add(im);
     // orizzonte
-    const ring=(r,h,base,col,seed,rough)=>{const p=[],ix=[],S=128;for(let i=0;i<=S;i++){const a=i/S*Math.PI*2,y=base+h*(.5+.28*Math.sin(a*3+seed)+.17*Math.sin(a*7+seed*2)+rough*Math.sin(a*23+seed));p.push(Math.cos(a)*r,-4,Math.sin(a)*r,Math.cos(a)*r,Math.max(0,y),Math.sin(a)*r);if(i<S){const q=i*2;ix.push(q,q+1,q+2,q+1,q+3,q+2)}}const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setIndex(ix);g.add(new THREE.Mesh(G,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,fog:false})))};
+    const ring=(r,h,base,col,seed,rough)=>{r*=big;h*=big;const p=[],ix=[],S=128;for(let i=0;i<=S;i++){const a=i/S*Math.PI*2,y=base+h*(.5+.28*Math.sin(a*3+seed)+.17*Math.sin(a*7+seed*2)+rough*Math.sin(a*23+seed));p.push(Math.cos(a)*r,-4,Math.sin(a)*r,Math.cos(a)*r,Math.max(0,y),Math.sin(a)*r);if(i<S){const q=i*2;ix.push(q,q+1,q+2,q+1,q+3,q+2)}}const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setIndex(ix);g.add(new THREE.Mesh(G,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,fog:false})))};
     const sky=C3(this.def.sky[1]),mix=(c,t)=>C3(c).lerp(sky,t);
     if(th==='pine'){ring(760,3,4,mix('#3fa7c9',.12),1,0);ring(700,8,0,mix('#7d8f55',.25),3,.05)}
     else{ring(820,th==='poplar'?26:95,0,mix(this.def.hill,.55),1,.02);ring(740,th==='poplar'?12:52,0,mix(this.def.hill,.28),4,.04)}
@@ -125,7 +125,7 @@ class Track{
   sky(g){const D=this.def,m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:C3(D.sky[0])},b:{value:C3(D.sky[1])},s:{value:new THREE.Vector3(...D.sun).normalize()},c:{value:C3(D.sunC)}},
     vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec3 d;uniform vec3 a,b,s,c;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}void main(){vec3 q=normalize(d);float y=max(q.y,0.);vec3 k=mix(b,a,pow(y,.55));vec2 u=q.xz/(y+.12)*1.4;float w=n(u)*.5+n(u*2.1)*.28+n(u*4.3)*.15;k=mix(k,mix(vec3(1.),c,.5),smoothstep(.48,.8,w)*smoothstep(.02,.25,y)*.75);float t=max(dot(q,s),0.);k+=c*(pow(t,900.)*3.+pow(t,18.)*.28);gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}'});
-    const s=new THREE.Mesh(new THREE.SphereGeometry(880,32,20),m);s.renderOrder=-5;g.add(s);}
+    const s=new THREE.Mesh(new THREE.SphereGeometry(880*(D.big||1),32,20),m);s.renderOrder=-5;g.add(s);}
   setLights(n,go){this.lights.forEach((m,i)=>m.material.color.set(go?'#20e060':i<n?'#ff2010':'#2a0808'))}
   dispose(){this.group.removeFromParent();this.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)for(const m of[].concat(o.material)){if(m.map)m.map.dispose();m.dispose()}});}
 }

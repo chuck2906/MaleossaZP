@@ -29,7 +29,7 @@ class Garage{
 const fmt=t=>{if(!t||!isFinite(t))return'–';const m=Math.floor(t/60),s=t-m*60;return(m?m+':':'')+(m&&s<10?'0':'')+s.toFixed(3).replace('.',',')};
 class Race{
   constructor(o){Object.assign(this,{mode:'race',laps:5,assist:S.opt.assist,t:-9,ended:false,fx:{},bikes:[],msgs:[]},o);
-    this.rnd=mulberry((Math.random()*1e9)|0);const D=this.def=TRACKS.find(t=>t.id===this.track),T=this.T=new Track(D),q=GFX.q;
+    this.rnd=mulberry((Math.random()*1e9)|0);const D=this.def=trk(this.track),T=this.T=new Track(D),q=GFX.q;
     const s=this.scene=new THREE.Scene();s.fog=new THREE.Fog(D.sky[1],180,900);const sun=new THREE.Vector3(...D.sun).normalize();this.sunV=sun;
     s.add(new THREE.HemisphereLight(D.sky[1],D.grass[1],1.55));const l=this.sun=new THREE.DirectionalLight(D.sunC,3);l.castShadow=true;const ms=[1024,2048,2048][q];l.shadow.mapSize.set(ms,ms);const e=q?34:20;Object.assign(l.shadow.camera,{left:-e,right:e,top:e,bottom:-e,near:1,far:170});l.shadow.bias=-.0008;l.shadow.normalBias=.04;s.add(l,l.target);s.environment=garage.env;T.build(s,q);
     for(const m of Object.values(mats()))m.envMapIntensity=.55;
@@ -66,6 +66,7 @@ class Race{
       if(Math.abs(f)<1.55&&Math.abs(l)<.62){const rv=(P.v-b.v)*Math.sign(f||1),o=(.62-Math.abs(l))*Math.sign(l||1);P.x+=Math.sin(P.h)*o*.6;P.z-=Math.cos(P.h)*o*.6;if(b.off!=null)b.off+=o*.5;
         if(rv>0&&Math.abs(f)>.8&&f>0){if(b.down>0||rv>9){P.fall(this,-Math.sign(l)||1)}else{P.v=Math.max(0,b.v-.5);b.v+=rv*.2}}this.fx.hit=1}}
     if(this.fx.crash){Snd.thud(1.3)}else if(this.fx.hit&&!(this.hitT>this.t)){Snd.thud(.5);this.hitT=this.t+.35}this.fx={};
+    if(this.def.prova&&P.down<=0){const v=P.v*3.6;if(v>(this.vm||0))this.vm=v;else if(v<this.vm-2&&this.vm>(S.vmax?.v||0)+.1){S.vmax={v:+this.vm.toFixed(1),n:nomeSc(S.garage[S.sc])};save();this.msg('Nuovo record: '+S.vmax.v.toFixed(1).replace('.',',')+' km/h','good')}}
     if(this.endT&&this.t>this.endT&&!this.ended){this.ended=true;this.finish()}
   }
   finish(){ // stima i tempi di chi è ancora in pista
@@ -77,10 +78,10 @@ class Race{
     const c=GFX.cam;c.clearViewOffset();if(innerWidth<innerHeight)c.setViewOffset(innerWidth,innerHeight,0,innerHeight*.13,innerWidth,innerHeight);const v=P.v;let fov=58+Math.min(22,v*.55);
     if(this.cm===1&&P.down<=0){P.sc.rider&&(P.sc.rider.visible=false);const r=P.lean*.95,hx=-.36,hy=1.43-P.tuck*.05;c.position.set(P.x+Math.cos(P.h)*hx+Math.sin(P.h)*-Math.sin(r)*hy,Math.cos(r)*hy,P.z+Math.sin(P.h)*hx+Math.cos(P.h)*Math.sin(r)*hy);const a=P.h+P.st*.8;_v1.set(c.position.x+Math.cos(a)*10,c.position.y-2.1+P.pitch*6,c.position.z+Math.sin(a)*10);c.up.set(-Math.sin(P.h)*Math.sin(r*.72),Math.cos(r*.72),Math.cos(P.h)*Math.sin(r*.72));c.lookAt(_v1);fov+=10}
     else{if(P.sc.rider)P.sc.rider.visible=true;this.camH+=angD(P.h,this.camH)*Math.min(1,dt*(P.down>0?1:6.5));const D=this.cm===2?6.2:3.7,H=this.cm===2?2.6:1.72;const h=this.camH;c.position.set(P.x-Math.cos(h)*D,H+(P.shake?Math.random()*.03:0),P.z-Math.sin(h)*D);_v1.set(P.x+Math.cos(h)*3.4,.82,P.z+Math.sin(h)*3.4);const r=P.lean*.17;c.up.set(-Math.sin(h)*Math.sin(r),Math.cos(r),Math.cos(h)*Math.sin(r));c.lookAt(_v1)}
-    if(innerWidth<innerHeight)fov+=14;this.fov=this.fov?this.fov+(fov-this.fov)*Math.min(1,dt*4):fov;c.fov=this.fov;c.updateProjectionMatrix();
+    if(innerWidth<innerHeight)fov+=14;this.fov=this.fov?this.fov+(fov-this.fov)*Math.min(1,dt*4):fov;c.fov=this.fov;c.far=this.def.big?4800:1900;c.updateProjectionMatrix();
     this.sun.position.set(P.x+this.sunV.x*80,this.sunV.y*80,P.z+this.sunV.z*80);this.sun.target.position.set(P.x+Math.cos(P.h)*8,0,P.z+Math.sin(P.h)*8);
     GFX.r.render(this.scene,c);if(this.paused||this.ended)Snd.silence();else Snd.frame(P,this.bikes,c);HUD.frame(this)}
-  dispose(){this.T.dispose();for(const b of this.bikes)b.sc.dispose();GFX.cam.up.set(0,1,0);for(const m of Object.values(mats()))m.envMapIntensity=1;Snd.silence();HUD.stop();if(this.sun.shadow.map)this.sun.shadow.map.dispose()}
+  dispose(){GFX.cam.far=1900;this.T.dispose();for(const b of this.bikes)b.sc.dispose();GFX.cam.up.set(0,1,0);for(const m of Object.values(mats()))m.envMapIntensity=1;Snd.silence();HUD.stop();if(this.sun.shadow.map)this.sun.shadow.map.dispose()}
 }
 const Input={k:{},t:{s:0,g:0,b:0},s:0,
   init(){const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'g',KeyW:'g',ArrowDown:'b',KeyS:'b',Space:'b'};
@@ -105,7 +106,7 @@ const HUD={el:id=>document.getElementById(id),
   frame(r){if(this.n++%4)return;const P=r.P,q=r.rank(),set=(i,t)=>{const e=this.el(i);if(e.textContent!==t)e.textContent=t};
     set('spd',String(Math.round(P.v*3.6)));set('rpmn',(Math.round(P.rpm/100)/10).toFixed(1).replace('.',','));const on=clamp((P.rpm/1000-6)/9,0,1)*28;this.leds.forEach((l,i)=>l.classList.toggle('on',i<on));
     set('tmp',Math.round(P.temp)+' °C');this.el('tmp').classList.toggle('hot',P.temp>97);
-    const solo=r.bikes.length<2;set('posn',solo?(r.mode==='qual'?'Qualifica':'Prove'):(q.indexOf(P)+1)+'º');set('posd',solo?'':'su '+r.bikes.length);
+    const solo=r.bikes.length<2;set('posn',solo?(r.def.prova?Math.round(r.vm||0)+' km/h':r.mode==='qual'?'Qualifica':'Prove'):(q.indexOf(P)+1)+'º');set('posd',solo?(r.def.prova?'di punta':''):'su '+r.bikes.length);
     set('lapn',r.mode==='free'?'Giro '+Math.max(1,P.lap):'Giro '+clamp(P.lap,1,r.laps)+' di '+r.laps);set('cur',P.lap&&r.t>0?fmt(r.t-P.t0).slice(0,-2):'0,0');set('lst',fmt(P.last));set('bst',fmt(S.best[r.track]));
     const w=r.t<0?'Attendi il verde':P.wrong?'Contromano! Premi R':P.grass&&P.v>4?'Fuori pista':P.draft>.3?'In scia':'';set('warn',w);
     if(!solo){const i=q.indexOf(P),nr=Math.min(innerWidth,innerHeight)<500?3:5,a=clamp(i-(nr>>1),0,Math.max(0,q.length-nr));const H=q.slice(a,a+nr).map((b,j)=>{const g=b===P?'':((b.pos||0)-(P.pos||0)),t=b===P||r.t<0?'':(g>0?'−':'+')+(Math.abs(g)/Math.max(9,P.v)).toFixed(1).replace('.',',');return`<li class="${b===P?'me':''}"><b>${a+j+1}</b><span>${esc(b.info.name.split(' ').pop())}</span><em>${t}</em></li>`}).join('');if(H!==this.lh){this.el('rank').innerHTML=H;this.lh=H}}else if(this.lh!==''){this.el('rank').innerHTML='';this.lh=''}

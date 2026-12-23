@@ -34,6 +34,9 @@ const SFIDANTI = [
 ];
 const PUNTATE = [20,50,100,200,400,800,1500,3000,6000];
 // Piste di fantasia. Punti di controllo in metri.
+// Anello di velocità, di fantasia: due rettilinei in piano da 2,4 km uniti da curve di 180 m di raggio
+const PROVA={id:'prova',prova:1,big:2.4,name:'Anello di velocità',place:'Pianura',temp:15,alt:20,bump:.1,w:13,sky:['#3d93dc','#dfeaf0'],sun:[-.5,.7,.45],sunC:'#fff1d6',grass:['#7d8a4a','#68763c'],theme:'poplar',hill:'#93a996',
+  pts:(()=>{const p=[],r=180,l=1200;for(const e of[1,-1]){for(let x=-l;x<l;x+=240)p.push([e*x,-e*r]);for(let a=0;a<8;a++){const t=-Math.PI/2+a*Math.PI/8;p.push([e*(l+Math.cos(t)*r),e*Math.sin(t)*r])}}return p})()};
 const TRACKS = [
   {id:'emilia', name:'Kartodromo Valle dei Motori', place:'Pianura emiliana', temp:17, alt:30, bump:.35, w:9.5, sky:['#4f9fe0','#dcecf2'], sun:[.5,.75,.35], sunC:'#fff2d8', grass:['#5b7440','#4a6335'], theme:'poplar', hill:'#8fae9a',
    pts:[[-150,-70],[-60,-72],[40,-72],[130,-70],[168,-46],[160,-14],[118,-4],[84,8],[92,36],[134,48],[142,80],[104,98],[52,88],[34,54],[22,16],[-8,-12],[-42,2],[-50,42],[-74,76],[-118,82],[-146,54],[-126,22],[-134,-8],[-176,-22],[-182,-54]]},
@@ -200,7 +203,8 @@ const PARTS = {
     {id:'orig', name:'Completa, con specchi e portatarga', cx:1, price:0},
     {st:1, id:'pulita', name:'Senza specchi e portatarga', cx:.97, price:20},
     {id:'gara', name:'Tabella portanumero e fessure chiuse', cx:.945, price:90},
-    {id:'filante', name:'Kit filante: sella bassa e manubrio stretto', note:'Il pilota si raccoglie dietro lo scudo.', cx:.905, price:260}]},
+    {id:'filante', name:'Kit filante: sella bassa e manubrio stretto', note:'Il pilota si raccoglie dietro lo scudo.', cx:.905, price:260},
+    {id:'record', name:'Carenatura da record di velocità', note:'Pilota sdraiato, ruote coperte: 5 kg in più e meno agile in curva.', cx:.74, ag:.9, kg:5, price:1100}]},
   peso:{label:'Alleggerimento', tab:'assetto', items:[
     {id:'orig', name:'Completo', kg:85, price:0},
     {st:1, id:'medio', name:'Senza accessori, 9 kg in meno', kg:76, price:90},
