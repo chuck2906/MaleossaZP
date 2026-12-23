@@ -3,20 +3,23 @@ const G=9.81, CV=735.5, CIRC=1.31;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
 // Un pezzo si monta solo sulle cilindrate che accetta; il carter originale non prende i cilindri a flangia
-const adatto=(k,i,cil)=>{const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
+// Il Runner 180 ha motore e trasmissione suoi
+const MOTO=['car','cil','alb','carb','lam','mar','acc','raf','var','fri'];
+const perMod=(k,i,m)=>!MOTO.includes(k)||!!i.u||!!i.r===(m==='runner');
+const adatto=(k,i,cil)=>{if(!perMod(k,i,cil.r?'runner':'zip'))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0={kg:68,cm:172};
 const LU0={sc:0,la:0,tr:0,bo:0};
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
 function fasi(cil,lu){
-  const n=(cil.rpm-7600)/6100, big={94:[44,95],100:[47,100],115:[50,105]}[cil.cc]||[39.3,cil.x?90:85], r=big[0]/2, l=big[1];
+  const n=(cil.rpm-7600)/6100, big=cil.ms?[cil.ms[1],cil.ms[1]*2.1]:{94:[44,95],100:[47,100],115:[50,105]}[cil.cc]||[39.3,cil.x?90:85], r=big[0]/2, l=big[1];
   const y=t=>r*(1-Math.cos(t))+l-Math.sqrt(l*l-Math.pow(r*Math.sin(t),2));
   const alza=(d,mm)=>{const h=y((180-d/2)*Math.PI/180)-mm;let a=0,b=Math.PI;for(let i=0;i<30;i++){const m=(a+b)/2;y(m)<h?a=m:b=m}return 360-2*a*180/Math.PI};
   const sc=alza(172+26*n,lu.sc), tr=alza(112+20*n,lu.tr);
   return {sc,tr,pre:(sc-tr)/2,hs:y((180-sc/2)*Math.PI/180)};
 }
 // Alesaggio e corsa in mm, cilindrata e rapporto di compressione (geometrico, ed effettivo da quando lo scarico si chiude)
-const misure=cil=>cil.id==='orig'?[40,39.3]:{94:[52,44],100:[52,47],115:[54,50]}[cil.cc]||[47.6,39.3];
+const misure=cil=>cil.ms?cil.ms:cil.id==='orig'?[40,39.3]:{94:[52,44],100:[52,47],115:[54,50]}[cil.cc]||[47.6,39.3];
 function compressione(cil,a,lu=LU0){const[b,s]=misure(cil),A=Math.PI*b*b/4e3,vt=a.vc+A*a.sq,f=fasi(cil,lu);return{vs:A*s,vt,rc:1+A*s/vt,eff:1+A*f.hs/vt}}
 const camera=(cil,rc,sq)=>{const[b,s]=misure(cil),A=Math.PI*b*b/4e3;return A*s/(rc-1)-A*sq};
 // Rapporto totale degli ingranaggi e coppia più vicina a un rapporto dato
@@ -36,7 +39,7 @@ function ideals(mount,trk){
     fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8};
 }
 function calc(mount,a,trk){
-  const lu=mount.lu||LU0, q=k=>part(k,mount[k]), I=ideals(mount,trk);
+  const MD=MODELLI[mount.m]||MODELLI.zip, kc=CIRC/MD.ci, lu=mount.lu||LU0, q=k=>part(k,mount[k]), I=ideals(mount,trk);
   const cil=q('cil'),mar=q('mar'),carb=q('carb'),acc=q('acc'),alb=cil.alb||q('alb'),va=q('var'),fri=q('fri');
   const eMax=a.jet/I.jet-1, ePil=a.pil/I.pil-1, eMid=eMax*.45+(a.spi-3)*.055;
   const mix=e=>clamp(e>0?1-7*e*e:1-.12*e-15*e*e,.35,1.01);
@@ -61,13 +64,13 @@ function calc(mount,a,trk){
   const eff=va.eff*[1.005,1,.985][a.mol];
   const sus=1-.0011*(Math.pow(a.fp-I.fp,2)+Math.pow(a.fd-I.fd,2)+Math.pow(a.rp-I.rp,2)+Math.pow(a.rd-I.rd,2))*1.1;
   const pr=1-.32*(Math.pow(a.pf-I.press,2)+Math.pow(a.pr-I.press,2));
-  const grip=q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1);
+  const grip=MD.gr*q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1);
   const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)-(q('car').cool||0)+Math.max(0,lu.la-2.4)*5+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*3+det*4+tocca*10;
   const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
-    lo:va.lo*fin,hi:va.hi*fin,vlo:va.lo,vhi:va.hi,fin,det,tocca,
+    lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:G*(.485+a.alt*.0015)/.62,mass:q('peso').kg+(mount.pil||PIL0).kg,cx:q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+((mount.pil||PIL0).kg-68)*.002),brake:q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
-    agile:1+a.alt*.008,stab:1-a.alt*.006,bb:a.bb};
+    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(mount.pil||PIL0).kg,cx:MD.cx*q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+((mount.pil||PIL0).kg-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
+    agile:MD.ag*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
 function rpmAt(c,v,thr){
@@ -124,7 +127,7 @@ function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   if(a.fd>I.fd+2)o.push('Davanti saltella: togli idraulica.'); if(a.fd<I.fd-2)o.push('Davanti pompa: aggiungi idraulica.');
   if(a.rd>I.rd+2)o.push('Dietro saltella: togli idraulica.'); if(a.rd<I.rd-2)o.push('Dietro pompa: aggiungi idraulica.');
   if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa pista.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa pista.');
-  if(part('cil',mount.cil).cc&&part('carb',mount.carb).cap<31)o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
+  if(part('cil',mount.cil).cc&&part('cil',mount.cil).p>22&&part('carb',mount.carb).cap<31)o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
   if(part('carb',mount.carb).big&&(part('cil',mount.cil).cc||70)<100)o.push('Questo carburatore è troppo grande per il cilindro: tienilo per i 100 cc e oltre.');
   const lu=mount.lu||LU0;
   if(rientro(lu)>.1)o.push('Travasi troppo alti rispetto allo scarico: alza lo scarico o abbassa i travasi.');
