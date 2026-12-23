@@ -42,36 +42,43 @@ const PARTS = {
     // 52x44 e 52x47: chiedono carter e albero dedicati, compresi nel kit
     {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Con carter e albero dedicati.', p:24.6, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{m:1.04,max:15200}},
     {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Con carter e albero dedicati.', p:27.6, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{m:1.04,max:15200}},
-    // Voci con x: catalogo ottopuntouno.net, nascoste finché non si trova l'easter egg. Misure dal sito, prestazioni stimate.
-    {x:1, id:'r18_70', name:'8.1 R-18 70 cc su carter Fireblade', note:'Alesaggio 47,6, corsa 39,3, luci booster. Carter dal pieno raffreddato ad acqua e aria.', p:21.8, rpm:13700, rc:14.5, cool:3, price:0},
-    {x:1, id:'r18_100', name:'8.1 R-18 100 cc su carter Fireblade', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', p:29, rpm:14100, rc:14, cool:3, price:0, cc:100, k:1.36, top:1.1, alb:{m:1.05,max:15600}}]},
+    // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr), nascoste finché non si trova l'easter egg. Misure dai siti, prestazioni stimate.
+    {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc su carter Fireblade', note:'Alesaggio 47,6, corsa 39,3, luci booster. Carter dal pieno raffreddato ad acqua e aria.', p:21.8, rpm:13700, rc:14.5, cool:3, price:0},
+    {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc su carter Fireblade', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', p:29, rpm:14100, rc:14, cool:3, price:0, cc:100, k:1.36, top:1.1, alb:{m:1.05,max:15600}},
+    {x:'lmr', id:'l70', name:'LMR 70 cc 2026', note:'Alesaggio 47,6, corsa 39,3, RDC 14,6:1, scarico booster.', p:22, rpm:13700, rc:14.6, price:0},
+    {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso.', p:30, rpm:14000, rc:15.7, price:0, cc:100, k:1.36, top:1.1, alb:{m:1.05,max:15600}},
+    {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso.', p:32.5, rpm:13500, rc:15, cool:3, price:0, cc:115, k:1.5, top:1.14, alb:{m:1.05,max:15600}}]},
   alb:{label:'Albero motore', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, max:11200, price:0},
     {id:'rhq', name:'Malossi RHQ', m:1.02, max:13000, price:210},
     {id:'team', name:'Malossi MHR Team corsa', m:1.04, max:15200, price:430},
-    {x:1, id:'r18', name:'8.1 R-18 per 70 cc', note:'Corsa 39,3, biella 90, inserti in tungsteno, circa 1,6 kg.', m:1.05, max:15600, price:0}]},
+    {x:'otto', id:'r18', name:'8.1 R-18 per 70 cc', note:'Corsa 39,3, biella 90, inserti in tungsteno, circa 1,6 kg.', m:1.05, max:15600, price:0},
+    {x:'lmr', id:'l39', name:'LMR a spalle piene per 70 cc', note:'Corsa 39,3, biella 90, 1590 g, bilanciatura 47%.', m:1.05, max:15600, price:0}]},
   carb:{label:'Carburatore', tab:'motore', items:[
     {id:'c17', name:"Dell'Orto PHVA 17,5", cap:10, jet:72, min:32, price:0},
     {id:'c19', name:"Dell'Orto PHBG 19", cap:17.5, jet:86, min:42, price:90},
     {id:'c21', name:"Dell'Orto PHBG 21", cap:21, jet:98, min:46, price:120},
     {id:'c28', name:"Dell'Orto VHST 28 MHR Team", cap:31, jet:132, min:52, price:310},
     {id:'c30', name:"Dell'Orto VHSH 30", cap:40, jet:142, min:54, price:420},
-    {x:1, id:'k12', name:'Alimentazione K12 con carburatore 35', note:'Per i 100 cc: su un cilindro più piccolo perde potenza.', cap:46, jet:154, min:57, big:1, price:0}]},
+    {x:'otto', id:'k12', name:'Alimentazione K12 con carburatore 35', note:'Per i 100 cc: su un cilindro più piccolo perde potenza.', cap:46, jet:154, min:57, big:1, price:0},
+    {x:'lmr', id:'l38', name:'Alimentazione completa LMR con carburatore 38', note:'Per i 100 e 115 cc: su un cilindro più piccolo perde potenza.', cap:52, jet:162, min:58, big:1, price:0}]},
   lam:{label:'Pacco lamellare', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, price:0},
     {id:'carb', name:'Lamelle in carbonio', m:1.025, price:45},
     {id:'mhr', name:'Malossi MHR', m:1.055, price:140},
-    {x:1, id:'k4', name:'Lamelle K4 per 70 cc, K12 per 100 cc', note:'Quattro vie bipetalo in carbonio.', m:1.065, price:0}]},
+    {x:'otto', id:'k4', name:'Lamelle K4 per 70 cc, K12 per 100 cc', note:'Quattro vie bipetalo in carbonio.', m:1.065, price:0}]},
   mar:{label:'Marmitta', tab:'motore', items:[
     {id:'orig', name:'Originale catalizzata', m:.72, rpm:7600, price:0},
     {id:'sport', name:'Malossi Flip', m:.93, rpm:9300, price:170},
     {id:'replica', name:'Malossi MHR Replica', m:1.0, rpm:11100, price:290},
     {id:'team', name:'Malossi MHR Team espansione', m:1.09, rpm:12900, price:480},
-    {x:1, id:'r18', name:'8.1 R-18 artigianale', note:'Lamiera da 0,8 mm ribattuta a mano, silenziatore in alluminio.', m:1.11, rpm:13400, price:0}]},
+    {x:'otto', id:'r18', name:'8.1 R-18 artigianale', note:'Lamiera da 0,8 mm ribattuta a mano, silenziatore in alluminio.', m:1.11, rpm:13400, price:0},
+    {x:'lmr', id:'lsc', name:'Scarico LMR versione pista', note:'Specifico per 70, 100 o 115 cc.', m:1.11, rpm:13300, price:0}]},
   acc:{label:'Accensione', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, lim:11800, price:0},
     {id:'dig', name:'Centralina digitale', m:1.015, lim:13800, price:130},
-    {id:'rot', name:'MHR Team a rotore interno', m:1.035, lim:15600, price:390}]},
+    {id:'rot', name:'MHR Team a rotore interno', m:1.035, lim:15600, price:390},
+    {x:'lmr', id:'lsel', name:'LMR/Selettra a rotore interno', note:'Anticipo variabile a 2 mappe. LMR dichiara 0,7 CV in più in media.', m:1.035, cv:.7, lim:15600, price:0}]},
   raf:{label:'Radiatore', tab:'motore', items:[
     {id:'orig', name:'Originale', cool:0, price:0},
     {id:'mag', name:'Maggiorato', cool:6, price:120},
@@ -80,22 +87,24 @@ const PARTS = {
     {id:'orig', name:'Originale', eff:.78, lo:2.35, hi:.98, price:0},
     {id:'multi', name:'Malossi Multivar', eff:.83, lo:2.5, hi:.86, price:95},
     {id:'over', name:'Malossi MHR Overrange', eff:.88, lo:2.65, hi:.74, price:290},
-    {x:1, id:'hyper', name:'8.1 Hyper Torque', note:'Semipuleggia da 105 mm e correttore da 134 mm a 13°, in ergal.', eff:.9, lo:2.68, hi:.73, price:0}]},
+    {x:'otto', id:'hyper', name:'8.1 Hyper Torque', note:'Semipuleggia da 105 mm e correttore da 134 mm a 13°, in ergal.', eff:.9, lo:2.68, hi:.73, price:0},
+    {x:'lmr', id:'lcvt', name:'LMR completa per Zip SP', note:'Variatore e ventolino da 110 mm, correttori da 138 mm, cinghia 760 × 19,5.', eff:.9, lo:2.7, hi:.72, price:0}]},
   fri:{label:'Frizione', tab:'trasmissione', items:[
     {id:'orig', name:'Originale', bite:.8, price:0},
     {id:'fly', name:'Malossi Fly Clutch', bite:.92, price:110},
-    {id:'delta', name:'Malossi MHR Delta Clutch', bite:1, price:240}]},
+    {id:'delta', name:'Malossi MHR Delta Clutch', bite:1, price:240},
+    {x:'lmr', id:'stc', name:'Reveno STC 50 2T', note:'Dal catalogo LMR.', bite:1.02, price:0}]},
   gom:{label:'Gomme', tab:'assetto', items:[
     {id:'strada', name:'Stradali 100/80 e 120/70-10', mu:.97, price:0},
     {id:'sport', name:'Sportive mescola media', mu:1.05, price:120},
     {id:'tt', name:'Dunlop TT', mu:1.12, price:210},
     {id:'slick', name:'Slick da minimoto-scooter', mu:1.2, price:330},
-    {x:1, id:'pmt', name:'PMT Slick R10 mescola M', note:'90/90 e 100/85-10. Vogliono pressioni alte: da 1,6 a 1,9 bar.', mu:1.215, press:.3, price:0}]},
+    {x:'otto', id:'pmt', name:'PMT Slick R10 mescola M', note:'90/90 e 100/85-10. Vogliono pressioni alte: da 1,6 a 1,9 bar.', mu:1.215, press:.3, price:0}]},
   fre:{label:'Freni', tab:'assetto', items:[
     {id:'orig', name:'Disco 200 mm originale', b:.84, price:0},
     {id:'whoop', name:'Dischi Malossi e pastiglie racing', b:.94, price:130},
     {id:'race', name:'Pinza corsa e doppio disco', b:1.03, price:360},
-    {x:1, id:'hur', name:'8.1 Hurricane e New Era con pompe MC-11', note:'Pinze CNC a 4 pistoncini, disco anteriore da 220 mm.', b:1.05, price:0}]},
+    {x:'otto', id:'hur', name:'8.1 Hurricane e New Era con pompe MC-11', note:'Pinze CNC a 4 pistoncini, disco anteriore da 220 mm.', b:1.05, price:0}]},
   forc:{label:'Monobraccio anteriore', tab:'assetto', items:[
     {id:'orig', name:'Originale', g:1, price:0},
     {id:'f32', name:'Ammortizzatore regolabile', g:1.015, price:160},
@@ -111,11 +120,11 @@ const PARTS = {
 };
 // Regolazioni
 const ADJ = {
-  jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:160, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
+  jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:180, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
   pil:{tab:'carburazione', label:'Getto del minimo', min:26, max:66, step:1, u:'', tip:'Riapertura del gas e regolarità in basso.'},
   spi:{tab:'carburazione', label:'Tacca dello spillo', min:1, max:5, step:1, u:'ª', tip:'Medi regimi. Alzare lo spillo arricchisce.'},
   adv:{tab:'carburazione', label:"Anticipo d'accensione", min:12, max:23, step:.5, u:'°', tip:'Troppo anticipo scalda il motore e toglie allungo.'},
-  rc:{tab:'carburazione', label:'Rapporto di compressione', min:10, max:15.5, step:.1, u:':1', tip:'Più spinta, ma più calore.'},
+  rc:{tab:'carburazione', label:'Rapporto di compressione', min:10, max:16.5, step:.1, u:':1', tip:'Più spinta, ma più calore.'},
   rol:{tab:'trasmissione', label:'Peso dei rulli', min:2.4, max:10, step:.1, u:' g', tip:'Più leggeri = cambiata a giri più alti.'},
   mol:{tab:'trasmissione', label:'Molla di contrasto', min:0, max:2, step:1, names:['Bianca, morbida','Gialla, media','Rossa, dura'], tip:'Più dura = più giri e scalata più pronta, con più attrito.'},
   cl:{tab:'trasmissione', label:'Stacco della frizione', min:3500, max:11500, step:100, u:' giri', tip:'Ideale poco sotto il regime di potenza massima.'},

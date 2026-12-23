@@ -20,9 +20,10 @@ function calc(mount,a,trk){
   const mix=e=>clamp(e>0?1-7*e*e:1-.12*e-15*e*e,.35,1.01);
   const dA=a.adv-I.adv, dR=a.rc-cil.rc;
   let P=cil.p*mar.m*(1-Math.pow((cil.rpm-mar.rpm)/6500,2))*q('lam').m*alb.m*acc.m;
+  P+=acc.cv||0;
   P*=(1-.005*dA*dA)*(dR>0?1+.018*dR:1+.045*dR);
   P=P/Math.pow(1+Math.pow(P/carb.cap,6),1/6);
-  if(carb.big&&cil.cc!==100)P*=.9;
+  if(carb.big&&(cil.cc||70)<100)P*=.9;
   P*=mix(eMax);
   const peak=I.peak-dA*70, lim=Math.min(acc.lim,alb.max+300);
   const wl=.34-.012*(peak/1000-7), wr=.13;
@@ -85,7 +86,7 @@ function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   if(a.rd>I.rd+2)o.push('Dietro saltella: togli idraulica.'); if(a.rd<I.rd-2)o.push('Dietro pompa: aggiungi idraulica.');
   if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa pista.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa pista.');
   if(part('cil',mount.cil).cc&&part('carb',mount.carb).cap<31)o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
-  if(part('carb',mount.carb).big&&part('cil',mount.cil).cc!==100)o.push('Il 35 è troppo grande per questo cilindro: tienilo per i 100 cc.');
+  if(part('carb',mount.carb).big&&(part('cil',mount.cil).cc||70)<100)o.push('Questo carburatore è troppo grande per il cilindro: tienilo per i 100 cc e oltre.');
   if(!o.length)o.push('Per me è a posto. Dentro in pista.');
   return {plug,tips:o,c};
 }
