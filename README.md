@@ -2,7 +2,7 @@
 
 Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto amatoriale tra amici, senza scopo di lucro.
 
-**Non è un prodotto ufficiale** e non ha legami con Malossi, Piaggio o gli altri marchi citati: i marchi appartengono ai rispettivi proprietari. I nomi dei piloti sono reali, ma abilità, colori e numeri di gara sono inventati (tranne il 46).
+**Non è un prodotto ufficiale** e non ha legami con Malossi, Piaggio, Honda, Yamaha o gli altri marchi citati: i marchi appartengono ai rispettivi proprietari. I nomi dei piloti sono reali, ma abilità, colori e numeri di gara sono inventati (tranne il 46).
 
 ## Comandi
 
@@ -15,6 +15,10 @@ Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto am
 Online > Crea una stanza, poi "Invita con un link". I browser si collegano direttamente fra loro (WebRTC), con il server pubblico di PeerJS per trovarsi. Chi crea la stanza deve tenere la pagina aperta. Chi partecipa può vedere l'indirizzo IP degli altri collegati direttamente.
 
 Si gioca qui: https://chuck2906.github.io/MaleossaZP/
+
+## Scooter
+
+Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`, 3D in `js/maxi3d.js`). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
 
 ## Strade
 

@@ -1,4 +1,4 @@
-// Modello del motore 2 tempi, della trasmissione CVT e dell'assetto.
+// Modello del motore 2 tempi (i 4 tempi sono in js/maxi.js), della trasmissione CVT e dell'assetto.
 const G=9.81, CV=735.5, CIRC=1.31;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
@@ -6,9 +6,11 @@ const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
 // I Runner hanno motore e trasmissione loro
 const MOTO=['car','cil','alb','carb','lam','mar','acc','raf','var','fri'];
 const isRun=m=>m==='runner'||m==='runner125';
-const fam=(k,i,r)=>!MOTO.includes(k)||!!i.u||!!i.r===r;
-const perMod=(k,i,m)=>fam(k,i,isRun(m))&&(!i.per||i.per===m);
-const adatto=(k,i,cil)=>{if(!fam(k,i,!!cil.r))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
+// I maxi 4 tempi hanno un catalogo loro: in comune restano aerodinamica e benzina
+const inFam=(k,i,F)=>i.f?i.f.includes(F):F==='z'||F==='r'?!MOTO.includes(k)||!!i.u||!!i.r===(F==='r'):k==='aer'||k==='ben';
+const famCil=c=>c.f?c.f[0]:c.r?'r':'z';
+const perMod=(k,i,m)=>inFam(k,i,famiglia(m))&&(!i.per||i.per===m);
+const adatto=(k,i,cil)=>{if(!inFam(k,i,famCil(cil)))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0={cm:175}, PESO=75, pesoPil=m=>m.pil?.kg||(S.boss?60:PESO); // peso del pilota fisso, altezza fissa di 175 cm per tutti
 const LU0={sc:0,la:0,tr:0,bo:0};
@@ -22,18 +24,19 @@ function fasi(cil,lu){
 }
 // Alesaggio e corsa in mm, cilindrata e rapporto di compressione (geometrico, ed effettivo da quando lo scarico si chiude)
 const misure=cil=>cil.ms?cil.ms:cil.id==='orig'?[40,39.3]:{94:[52,44],100:[52,47],115:[54,50]}[cil.cc]||[47.6,39.3];
-function compressione(cil,a,lu=LU0){const[b,s]=misure(cil),A=Math.PI*b*b/4e3,vt=a.vc+A*a.sq,f=fasi(cil,lu);return{vs:A*s,vt,rc:1+A*s/vt,eff:1+A*f.hs/vt}}
-const camera=(cil,rc,sq)=>{const[b,s]=misure(cil),A=Math.PI*b*b/4e3;return A*s/(rc-1)-A*sq};
+function compressione(cil,a,lu=LU0){const[b,s]=misure(cil),A=Math.PI*b*b/4e3;if(cil.f){const V=A*s,rc=1+V/a.vc;return{vs:V*cil.n,vt:a.vc,rc,eff:rc}}const vt=a.vc+A*a.sq,f=fasi(cil,lu);return{vs:A*s,vt,rc:1+A*s/vt,eff:1+A*f.hs/vt}}
+const camera=(cil,rc,sq)=>{const[b,s]=misure(cil),A=Math.PI*b*b/4e3;return A*s/(rc-1)-(cil.f?0:A*sq)};
 // Rapporto totale degli ingranaggi e coppia più vicina a un rapporto dato
-const totale=(p,s)=>ZP[p][1]/ZP[p][0]*ZS[s][1]/ZS[s][0];
-const coppie=ZP.flatMap((_,p)=>ZS.map((_,s)=>({zp:p,zs:s,r:totale(p,s)})));
-const vicina=r=>coppie.reduce((a,b)=>Math.abs(b.r-r)<Math.abs(a.r-r)?b:a);
+const totale=(p,s,m='zip')=>{const P=ZPF[famiglia(m)][p],Q=ZSF[famiglia(m)][s];return P[1]/P[0]*Q[1]/Q[0]};
+const copC={},coppie=(m='zip')=>copC[famiglia(m)]||(copC[famiglia(m)]=ZP.flatMap((_,p)=>ZS.map((_,s)=>({zp:p,zs:s,r:totale(p,s,m)}))));
+const vicina=(r,m)=>coppie(m).reduce((a,b)=>Math.abs(b.r-r)<Math.abs(a.r-r)?b:a);
 const rientro=lu=>Math.max(0,lu.tr*1.6-lu.sc-.3); // travasi alti senza scarico: manca il prescarico
 const resa=lu=>Object.entries(LUCI).reduce((p,[k,d])=>p+d.gain*(1-Math.pow(lu[k]/d.best-1,2)),1)-.05*Math.pow(rientro(lu),2);
 // Classe di cilindrata: i rivali corrono con la stessa del giocatore
 const classe=()=>part('cil',S.mount.cil).cc||70;
 const rivali=d=>({...d,p:d.p*(part('cil',S.mount.cil).k||1)});
 function ideals(mount,trk){
+  if(is4(mount.m))return ideals4(mount,trk);
   const cil=part('cil',mount.cil), mar=part('mar',mount.mar), carb=part('carb',mount.carb), v=part('var',mount.var);
   const lu=mount.lu||LU0, peak=(cil.rpm+mar.rpm)/2+lu.sc*230+lu.tr*180+(part('ela',mount.ela).rpm||0), lim=Math.min(part('acc',mount.acc).lim,(cil.alb||part('alb',mount.alb)).max+part('rin',mount.rin).giri+300), use=Math.min(peak,lim-250); // giri sfruttabili prima del limitatore
   const air=(1-.0026*(trk.temp-20))*(1-.00009*trk.alt);
@@ -41,6 +44,7 @@ function ideals(mount,trk){
     fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8};
 }
 function calc(mount,a,trk){
+  if(is4(mount.m))return calc4(mount,a,trk);
   const MD=MODELLI[mount.m]||MODELLI.zip, kc=CIRC/MD.ci, lu=mount.lu||LU0, q=k=>part(k,mount[k]), I=ideals(mount,trk);
   const cil=q('cil'),mar=q('mar'),carb=q('carb'),acc=q('acc'),alb=cil.alb||q('alb'),va=q('var'),fri=q('fri'),ela=q('ela'),ben=q('ben'),oil=q('oil'),dO=(a.mix??oil.mix)-oil.mix; // dO: olio in più o in meno della dose giusta, in punti percentuali
   const eMax=a.jet/I.jet-1, ePil=a.pil/I.pil-1, eMid=eMax*.45+(a.spi-3)*.055;
@@ -73,7 +77,7 @@ function calc(mount,a,trk){
   const c={P,peak,lim,max,tmax,oil,dO,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
+    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),
     agile:MD.ag*(q('aer').ag||1)*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
@@ -102,11 +106,12 @@ const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazion
 function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=m>700?.1:.04,tx=60+m/6;while(s<m&&t<tx){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?999+m-s:t-(s-m)/v,v}}
 // Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
 const pista=trk=>{const d=distPer(trk,UI.dr?.dist||402);return[d,0,pendenza(trk,d)]};
-function rapporti(c,trk){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}
+function rapporti(c,trk,mod){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie(mod)){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}
 function autoSetup(mount,trk){
-  const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk);a.zp=k.zp;a.zs=k.zs;return a;
+  const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk,mount.m);a.zp=k.zp;a.zs=k.zs;return a;
 }
 function baseSetup(mount,trk){
+  if(is4(mount.m))return baseSetup4(mount,trk);
   const I=ideals(mount,trk),cil=part('cil',mount.cil);
   const fit=(k,x)=>{const d=ADJ[k];return +clamp(Math.round(x/d.step)*d.step,d.min,d.max).toFixed(2)};
   return {mix:fit('mix',I.mix),jet:fit('jet',I.jet),pil:fit('pil',I.pil),spi:3,adv:17,sq:.6,vc:fit('vc',camera(cil,I.rc+.9,.6)),zp:3,zs:2,rol:fit('rol',I.rol),mol:1,cl:fit('cl',I.cl),
@@ -124,20 +129,22 @@ function rischi(c,trk){
   return o;
 }
 // Usura durante la corsa. cal: grippaggio, bat: detonazione e pistone, gir: fuori giri dell'albero. A 1 il motore si rompe
-const GUASTI={grip:['Motore grippato','Il pistone si è fuso contro la canna: troppo caldo per l’olio che avevi.'],pist:['Pistone bucato','Detonazione o contatto con la testa: il cielo del pistone ha ceduto.'],alb:['Albero motore spezzato','Troppi giri per l’imbiellaggio: la biella ha ceduto.']};
+const GUASTI={grip:['Motore grippato','Il pistone si è fuso contro la canna: troppo caldo per l’olio che avevi.'],pist:['Pistone bucato','Detonazione o contatto con la testa: il cielo del pistone ha ceduto.'],alb:['Albero motore spezzato','Troppi giri per l’imbiellaggio: la biella ha ceduto.'],bie:['Biella piegata','Troppa pressione per le bielle montate: una ha ceduto.']};
 function sforzo(P,c,dt,race){
   if(P.rotto||P.done||race.boss&&race.R)return;
   P.usa=P.usa||{cal:0,bat:0,gir:0,k:.85+Math.random()*.3};const u=P.usa,o=P.temp-c.tmax,g=P.rpm-c.max-300;
   u.cal=Math.max(0,u.cal+(o>0?o*dt/22:-dt*.04));
-  if(P.thr>.2&&P.rpm>5000)u.bat+=(Math.max(0,c.det-.6)/18*P.thr+c.tocca*Math.max(0,P.rpm/c.peak-.8)*.5)*dt;
+  if(P.thr>.2&&P.rpm>(c.t4?2800:5000))u.bat+=(Math.max(0,c.det-.6)/18*P.thr+c.tocca*Math.max(0,P.rpm/c.peak-.8)*.5)*dt;
   if(g>0)u.gir+=Math.pow((g+150)/500,1.5)*dt/3;
-  for(const[k,w,m]of[['cal','c','Il motore si indurisce: chiudi il gas!'],['bat','b','Batte in testa: chiudi il gas!'],['gir','g','Fuori giri: l’albero vibra!']])if(u[k]>.45&&!u[w]){u[w]=1;race.msg(m,'bad')}
+  if(c.car>.03&&P.bo>0)u.gir+=clamp((P.bo-(c.b-c.car))/.3,0,3)*dt/5;
+  for(const[k,w,m]of[['cal','c','Il motore si indurisce: chiudi il gas!'],['bat','b','Batte in testa: chiudi il gas!'],['gir','g',c.car>.03?'Le bielle soffrono: chiudi il gas!':'Fuori giri: l’albero vibra!']])if(u[k]>.45&&!u[w]){u[w]=1;race.msg(m,'bad')}
   P.duro=clamp(1-Math.max(0,u.cal-.4)*.35,.7,1);
-  const t=u.gir>u.k?'alb':u.cal>u.k?'grip':u.bat>u.k?'pist':0;
+  const t=u.gir>u.k?(c.car>.03&&g<=0?'bie':'alb'):u.cal>u.k?'grip':u.bat>u.k?'pist':0;
   if(t){P.rotto=t;P.duro=0;S.mount.rotto=t;save();race.msg(GUASTI[t][0]+'!','bad');race.fx.crash=1}
 }
-const costoGuasto=m=>{const cil=part('cil',m.cil),alb=part('alb',m.alb),x={grip:Math.max(60,cil.price*.35),pist:Math.max(80,cil.price*.45),alb:Math.max(130,(cil.alb?cil.price*.45:alb.price*.9)+cil.price*.15)}[m.rotto]||0;return Math.round(x/5)*5};
+const costoGuasto=m=>{if(is4(m.m))return guasto4(m);const cil=part('cil',m.cil),alb=part('alb',m.alb),x={grip:Math.max(60,cil.price*.35),pist:Math.max(80,cil.price*.45),alb:Math.max(130,(cil.alb?cil.price*.45:alb.price*.9)+cil.price*.15)}[m.rotto]||0;return Math.round(x/5)*5};
 function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
+  if(is4(mount.m))return advice4(mount,a,trk);
   const c=calc(mount,a,trk),I=c.I,o=[];
   const plug=c.eMax<-.06?['Candela bianca','Magra: rischi il grippaggio. Aumenta il getto del massimo.','#f3f0e6']:c.eMax<-.025?['Candela chiara','Un filo magra: spinge, ma scalda.','#d9c9a4']:c.eMax<.035?['Candela nocciola','Carburazione giusta al massimo.','#a8713a']:c.eMax<.09?['Candela scura','Un po’ grassa: riduci il getto del massimo.','#5a3a22']:['Candela nera e bagnata','Molto grassa: il motore mura e quattro-tempeggia.','#1b1512'];
   const d=c.shift-I.use;

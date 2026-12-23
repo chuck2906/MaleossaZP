@@ -2,7 +2,9 @@
 // In alternativa si può caricare una registrazione vera: il gioco ne ricava un ciclo e lo intona sui giri.
 // Carattere per cilindrata. l: lunghezza di scarico e cassa (più lunga = più cupa), d: durezza dello scoppio,
 // b e m: spinta su bassi e medi in dB (i medi si sentono anche dal telefono), g: volume, ir: irregolarità tra un ciclo e l'altro.
-const VOCE={50:{l:.72,d:.75,b:-4,m:0,g:.66,ir:.6},70:{l:1,d:1,b:-1,m:2,g:.8,ir:1},94:{l:1.22,d:1.3,b:.5,m:6,g:.95,ir:1.25},100:{l:1.34,d:1.45,b:1.5,m:7.5,g:1.03,ir:1.4},115:{l:1.55,d:1.75,b:3,m:9.5,g:1.15,ir:1.7},125:{l:1.65,d:1.8,b:3.5,m:10,g:1.1,ir:1.4},180:{l:2,d:2.1,b:5,m:11.5,g:1.25,ir:1.6}};
+const VOCE={50:{l:.72,d:.75,b:-4,m:0,g:.66,ir:.6},70:{l:1,d:1,b:-1,m:2,g:.8,ir:1},94:{l:1.22,d:1.3,b:.5,m:6,g:.95,ir:1.25},100:{l:1.34,d:1.45,b:1.5,m:7.5,g:1.03,ir:1.4},115:{l:1.55,d:1.75,b:3,m:9.5,g:1.15,ir:1.7},125:{l:1.65,d:1.8,b:3.5,m:10,g:1.1,ir:1.4},180:{l:2,d:2.1,b:5,m:11.5,g:1.25,ir:1.6},
+  // 4 tempi. sc: scoppi per giro. Il mono dell'SH ne fa uno ogni due giri, il bicilindrico del TMAX uno per giro
+  300:{l:2.5,d:1.7,b:7,m:7,g:1.15,ir:.8,sc:.5},500:{l:2.7,d:1.8,b:7,m:8,g:1.2,ir:.7,sc:1},560:{l:2.9,d:2,b:8,m:9,g:1.25,ir:.65,sc:1}};
 const BANDE=[180,360,720,1440,2880,5760]; // centri di ottava per la taratura sul suono vero
 const voce=()=>part('cil',S.mount.cil).id==='orig'?50:classe();
 const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
@@ -10,7 +12,7 @@ const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
   init(){if(this.ctx){this.ctx.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();this.master=c.createGain();this.master.gain.value=this.vol;const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;this.master.connect(cp).connect(c.destination);
     const n=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=n;
     const nz=(type,f,q)=>{const s=c.createBufferSource();s.buffer=n;s.loop=true;const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const g=c.createGain();g.gain.value=0;s.connect(b).connect(g).connect(this.master);s.start();return{g,b}};
-    this.wind=nz('lowpass',500,.4);this.tyre=nz('bandpass',1150,5);this.rum=nz('lowpass',130,1);
+    this.wind=nz('lowpass',500,.4);this.tyre=nz('bandpass',1150,5);this.rum=nz('lowpass',130,1);this.fis=nz('bandpass',6000,14);this.sfi=nz('highpass',2600,.6);
     this.voices=[];this.tipo(voce());this.loadSaved();},
   setVol(v){this.vol=v;if(this.master)this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.05)},
   tipo(cc){ // prepara i campioni della cilindrata e li monta sulle voci
@@ -18,7 +20,7 @@ const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
     for(const V of this.voices){for(const x of[...V.on,...V.off,V.u])if(x)x.s.stop();V.g.disconnect();V.out.disconnect()}
     this.voices=[0,1,2,3].map(i=>this.voice(i===0))},
   render(rpm,load,k=VOCE[70]){ // un secondo circa di motore a regime costante, chiuso su un numero intero di cicli
-    const sr=this.ctx.sampleRate,f=rpm/60,cy=Math.max(24,Math.round(f*.85)),n=Math.round(cy/f*sr),b=this.ctx.createBuffer(1,n,sr),o=b.getChannelData(0),per=n/cy;
+    const sr=this.ctx.sampleRate,f=rpm/60*(k.sc||1),cy=Math.max(24,Math.round(f*.85)),n=Math.round(cy/f*sr),b=this.ctx.createBuffer(1,n,sr),o=b.getChannelData(0),per=n/cy;
     const D=Math.round(sr*.00205*k.l),D2=Math.round(sr*.00093*k.l),dl=new Float32Array(D+1),d2=new Float32Array(D2+1);let p=0,p2=0,lp=0,lp2=0,hp=0,prev=0,y1=0,y2=0;const amp=new Float32Array(cy),jit=new Float32Array(cy);
     for(let i=0;i<cy;i++){amp[i]=load?.96+(Math.random()-.5)*.2*k.ir:(Math.random()<.45?.18+Math.random()*.2:.75+Math.random()*.4);jit[i]=(Math.random()-.5)*(load?.012:.05)*k.ir}
     const fr=2*Math.PI*(load?2350:1500)/Math.pow(k.l,.8)/sr,rr=load?.955:.94;
@@ -35,8 +37,10 @@ const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
     if(V.u){V.u.q.gain.setTargetAtTime(us?.55+.45*load:0,t,T);if(us)V.u.s.playbackRate.setTargetAtTime(clamp(rpm*dop/this.user.rpm,.12,4),t,T)}
     for(let i=0;i<R.length;i++){const a=i?R[i-1]:0,b=R[i],e=i<R.length-1?R[i+1]:1e6;let w=i===0&&rpm<b?1:rpm<=a||rpm>=e?0:rpm<b?(rpm-a)/(b-a):i===R.length-1?1:(e-rpm)/(e-b);w=us?0:Math.sqrt(w);
       V.on[i].q.gain.setTargetAtTime(w*load,t,T);V.off[i].q.gain.setTargetAtTime(w*(1-load)*.6,t,T);const r=clamp(rpm*dop/b,.2,4);V.on[i].s.playbackRate.setTargetAtTime(r,t,T);V.off[i].s.playbackRate.setTargetAtTime(r,t,T)}},
-  silence(){if(!this.ctx)return;const t=this.ctx.currentTime;for(const V of this.voices)V.g.gain.setTargetAtTime(0,t,.05);for(const n of[this.wind,this.tyre,this.rum])n.g.gain.setTargetAtTime(0,t,.05)},
-  frame(P,bikes,cam){if(!this.ctx)return;const t=this.ctx.currentTime;this.drive(this.voices[0],P.rpm*(1+Math.sin(t*37)*.004),clamp(P.thr*1.2,0,1),P.down>0?.06:.42+.2*P.thr);
+  // turbina: fischio che sale con la pressione, sfiato quando si chiude il gas
+  turbo(bar,thr){if(!this.ctx)return;const t=this.ctx.currentTime,b=clamp(bar,0,2);this.fis.b.frequency.setTargetAtTime(2600+b*4200,t,.05);this.fis.g.gain.setTargetAtTime(b>.03?.05+b*.22:0,t,.06);if((this.tb0||0)>.3&&thr<.3&&(this.gt||0)>.5){const g=this.sfi.g.gain;g.cancelScheduledValues(t);g.setValueAtTime(.32,t);g.exponentialRampToValueAtTime(.001,t+.38);g.setValueAtTime(0,t+.39)}this.tb0=b;this.gt=thr},
+  silence(){if(!this.ctx)return;const t=this.ctx.currentTime;for(const V of this.voices)V.g.gain.setTargetAtTime(0,t,.05);for(const n of[this.wind,this.tyre,this.rum,this.fis])n.g.gain.setTargetAtTime(0,t,.05)},
+  frame(P,bikes,cam){if(!this.ctx)return;const t=this.ctx.currentTime;this.drive(this.voices[0],P.rpm*(1+Math.sin(t*37)*.004),clamp(P.thr*1.2,0,1),P.down>0?.06:.42+.2*P.thr);this.turbo(P.bo||0,P.thr);
     this.wind.g.gain.setTargetAtTime(Math.min(.3,(P.v/40)**2*.3),t,.1);this.wind.b.frequency.setTargetAtTime(300+P.v*22,t,.1);
     const sq=P.down>0&&P.v>2?.35:clamp((Math.abs(P.lean)-.7)*.5+P.slide*1.2+(P.brk>.7&&P.v>12?.05:0),0,.22);this.tyre.g.gain.setTargetAtTime(P.v>5?sq:0,t,.06);this.rum.g.gain.setTargetAtTime(P.shake*.8,t,.03);
     const o=bikes.filter(b=>b!==P&&b.v>.0).map(b=>[Math.hypot(b.x-P.x,b.z-P.z),b]).sort((a,b)=>a[0]-b[0]);
@@ -80,5 +84,5 @@ const Tara={
       d=d.map(v=>+clamp((v-md)*.8,-9,9).toFixed(1));giri.sort((a,b)=>a-b);S.timbro={...S.timbro,[cc]:d};save();
       return{d,sicuro:giri.length>n*.4,da:giri[giri.length*.1|0],a:giri[giri.length*.9|0]}
     }finally{st.getTracks().forEach(t=>t.stop())}},
-  prova(cc){Snd.init();if(!Snd.ctx)return;Snd.tipo(cc);const t0=performance.now(),k=this.k=Math.random(),top=cc===50?9000:13200,f=()=>{if(k!==this.k||race)return;const t=(performance.now()-t0)/1000;if(t>4)return Snd.silence();Snd.drive(Snd.voices[0],t<.4?2300:t<3?3000+(top-3000)*Math.pow((t-.4)/2.6,.8):top-(top-2000)*(t-3),t>.4&&t<3?1:0,.55);requestAnimationFrame(f)};f()},
+  prova(cc){Snd.init();if(!Snd.ctx)return;Snd.tipo(cc);const t0=performance.now(),k=this.k=Math.random(),top=cc>=300?8800:cc===50?9000:13200,f=()=>{if(k!==this.k||race)return;const t=(performance.now()-t0)/1000;if(t>4)return Snd.silence();Snd.drive(Snd.voices[0],t<.4?2300:t<3?3000+(top-3000)*Math.pow((t-.4)/2.6,.8):top-(top-2000)*(t-3),t>.4&&t<3?1:0,.55);requestAnimationFrame(f)};f()},
 };

@@ -201,10 +201,10 @@ const PARTS = {
     {id:'slick', name:'Slick da minimoto-scooter', mu:1.2, price:330},
     {x:'otto', id:'pmt', name:'PMT Slick R10 mescola M', note:'90/90 e 100/85-10. Vogliono pressioni alte: da 1,6 a 1,9 bar.', mu:1.215, press:.3, price:159}]},
   fre:{label:'Freni', tab:'assetto', items:[
-    {id:'orig', name:'Disco 200 mm originale', b:.84, price:0},
-    {st:1, id:'whoop', name:'Dischi Malossi e pastiglie racing', b:.94, price:130},
-    {id:'race', name:'Pinza corsa e doppio disco', b:1.03, price:360},
-    {x:'otto', id:'hur', name:'8.1 Hurricane e New Era con pompe MC-11', note:'Pinze CNC a 4 pistoncini, disco anteriore da 220 mm.', b:1.05, price:888}]},
+    {id:'orig', name:'Disco 200 mm originale', br:.84, price:0},
+    {st:1, id:'whoop', name:'Dischi Malossi e pastiglie racing', br:.94, price:130},
+    {id:'race', name:'Pinza corsa e doppio disco', br:1.03, price:360},
+    {x:'otto', id:'hur', name:'8.1 Hurricane e New Era con pompe MC-11', note:'Pinze CNC a 4 pistoncini, disco anteriore da 220 mm.', br:1.05, price:888}]},
   forc:{label:'Monobraccio anteriore', tab:'assetto', items:[
     {id:'orig', name:'Originale', g:1, price:0},
     {st:1, id:'f32', name:'Ammortizzatore regolabile', g:1.015, price:160},

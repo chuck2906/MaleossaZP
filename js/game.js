@@ -18,10 +18,10 @@ class Garage{
     // cavalletto rosso da box
     const st=new Geo(),R='#c0121a';for(const z of[-.17,.17]){rod(st,[-.12,.1,z],[-.02,.33,z*.6],.013,R);rod(st,[.16,.1,z],[.05,.33,z*.6],.013,R);st.add(cyl(.045,.045,.04,16),'#ecebe6',M(.17,.045,z*1.15,Math.PI/2))}rod(st,[-.12,.1,-.17],[-.12,.1,.17],.013,R);rod(st,[.16,.1,-.17],[.16,.1,.17],.013,R);rod(st,[-.02,.33,-.1],[.05,.33,.1],.013,R);
     const m=new THREE.Mesh(st.build(),mats().solid);m.castShadow=true;s.add(m);
-    this.sc=new Scooter(playerLook(),{tex:2048});this.sc.body.position.set(-WB/2,.06,0);s.add(this.sc.root);
+    this.sc=new Scooter(playerLook(),{tex:2048});this.sc.body.position.set(-this.sc.wb/2,.06,0);s.add(this.sc.root);
     const env=new THREE.Scene();env.add(new THREE.HemisphereLight('#fff','#667',3));const bx=(c,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshBasicMaterial({color:c}));o.position.set(x,y,z);env.add(o)};env.background=C3('#8a949b');bx('#ffffff',0,6,0,6,.1,2);bx('#ffffff',6,3,0,.1,3,4);bx('#dfe9ff',-6,3,2,.1,3,4);bx('#4a5258',0,-3,0,20,.1,20);const pm=new THREE.PMREMGenerator(GFX.r);s.environment=this.env=pm.fromScene(env,.03).texture;pm.dispose();
   }
-  refresh(){this.sc.build(playerLook());}
+  refresh(){this.sc.build(playerLook());this.sc.body.position.x=-this.sc.wb/2;}
   frame(dt){if(this.auto&&!matchMedia('(prefers-reduced-motion:reduce)').matches)this.a+=dt*.14;const c=GFX.cam,w=innerWidth,h=innerHeight,p=document.querySelector('.panel'),r=p&&p.getBoundingClientRect();
     let ox=0,oy=0,k=1;if(r&&r.width){if(r.width<w*.8)ox=-(r.right)/2*(r.right<w*.75?1:.96),k=clamp((w-r.right)/h/1.05,.45,1);else{oy=(h-r.top)/2;k=clamp(r.top/h*1.25*Math.min(1.2,1),.35,1)}}
     const z=ox?1/k:Math.max(1/k,.78*h/w*Math.min(1,1)),D=this.dist;c.fov=Math.min(88,2*Math.atan(Math.tan(.28)*z)*180/Math.PI);c.position.set(Math.cos(this.a)*D,this.y,Math.sin(this.a)*D);c.lookAt(0,.58,0);c.setViewOffset(w,h,ox,oy,w,h);c.updateProjectionMatrix();GFX.r.render(this.scene,c)}
@@ -43,7 +43,7 @@ const Input={k:{},t:{s:0,g:0,b:0},s:0,
 };
 const HUD={el:id=>document.getElementById(id),
   start(r){this.r=r;document.body.classList.add('racing');const T=r.T,c=this.el('map'),D=2;let a=1e9,b=-1e9,e=1e9,f=-1e9;for(let i=0;i<T.N;i++){a=Math.min(a,T.x[i]);b=Math.max(b,T.x[i]);e=Math.min(e,T.z[i]);f=Math.max(f,T.z[i])}const k=Math.min(132/(b-a),84/(f-e));c.width=150*D;c.height=100*D;this.m={k:k*D,x:75*D-(a+b)/2*k*D,z:50*D-(e+f)/2*k*D};this.el('msgs').textContent='';this.n=0;this.el('laps').textContent='';
-    this.el('leds').innerHTML=Array.from({length:28},(_,i)=>`<i class="${i>23?'r':i>18?'y':''}"></i>`).join('');this.leds=[...this.el('leds').children];this.el('peak').style.left=clamp((r.c.shift/1000-6)/9*100,0,100)+'%'},
+    this.el('leds').innerHTML=Array.from({length:28},(_,i)=>`<i class="${i>23?'r':i>18?'y':''}"></i>`).join('');this.leds=[...this.el('leds').children];this.el('peak').style.left=clamp((r.c.shift/1000-(r.c.t4?2:6))/9*100,0,100)+'%';document.querySelectorAll('#dash .scale span').forEach((e,i)=>e.textContent=i+(r.c.t4?2:6))},
   stop(){document.body.classList.remove('racing')},
   msg(t,k){const d=document.createElement('p');d.textContent=t;d.className=k;const m=this.el('msgs');m.append(d);while(m.children.length>2)m.firstChild.remove();setTimeout(()=>d.remove(),2600)},
 };
