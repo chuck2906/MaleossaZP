@@ -153,8 +153,8 @@ function manubrio(Z,g,W,N,lo,sc,cop,blk='#17181a',dk='#232528'){const[gx,gy,gz]=
     if(!cop)Z.gomma.add(tubo([[X+.05,gy+.004,s*(gz-.14),.0036],[X+.095,gy+.03,s*.15*k,.0036],[X+.13,gy+.02,s*.09,.0036],[X+.17,gy-.03,s*.06,.0036]],N(6)),'#0b0b0c')}}
 // chiusura piatta di un loft nella sua prima sezione
 function tappo(G,S,n,seg,col,dx=0,k=1){const[x,t,b,w]=S;G.add(surf(seg,1,(u,v)=>{const a=u*Math.PI*2;return[x+dx,(t+b)/2+(t-b)/2*k*sp(Math.cos(a),2/n)*v,w*k*sp(Math.sin(a),2/n)*v]}),col)}
-function geoFine(mo,lo,tb){
-  const key='F'+mo+(lo?'l':'')+(tb?'t':'');if(geoCache[key])return geoCache[key];
+function geoFine(mo,lo,tb,np){
+  const key='F'+mo+(lo?'l':'')+(tb?'t':'')+(np?'n':'');if(geoCache[key])return geoCache[key];
   const O=MAXI[mo],A=gruppi(),Z=gruppi(),q=lo?.36:.68,N=n=>Math.max(4,Math.round(n*q)),blk='#17181a',dk='#232528',K=O.f,sc=K.sc,m5=mo==='tmax500',yb=O.sh[0][0]+.004;
   const met=(P,o)=>({...o,nu:N(o.nu||16),nv:N(o.nv||10)});
   const posa=(G,grp,P,o,col)=>{const p=pan(P,met(P,o));G[grp].add(p.g,/^v[123]$/.test(grp)?null:col||blk);for(const f of p.fl)G.plast.add(f,'#060607');return p};
@@ -259,7 +259,7 @@ function geoFine(mo,lo,tb){
   // ===== fanale posteriore, portatarga =====
   A.plast.add(loft(O.stop.map(r=>[r[0]+.006,r[1]-.008,r[2]+.008,r[3]*.84]),3.4,N(18),N(6)),'#4d060b');A.lente.add(loft(O.stop,3.4,N(26),N(10)),'#d4101a');tappo(A.plast,O.stop[0],3.4,N(18),'#4d060b',.012,.84);
   {const A0=A;{const A=gruppi();for(const s of[1,-1]){A.luce.add(tubo([[-.186,.915,s*.018,.003],[-.166,.912,s*.05,.0042],[-.13,.902,s*.074,.0045],[-.088,.888,s*.079,.004]],N(6)),'#ff4534');A.luce.add(tubo([[-.165,.884,s*.012,.003],[-.152,.876,s*.048,.004],[-.115,.862,s*.074,.004]],N(6)),'#ff3323')}sposta(A,A0,...K.lu)}}
-  {const A0=A;{const A=gruppi();const ang=Math.atan2(-.27,-.2),pt=[-.075,.805];A.plast.add(loft([[-.02,.02,-.02,.05],[.1,.016,-.012,.034],[.22,.013,-.01,.03],[.33,.014,-.008,.062],[.36,.004,-.006,.055]],4,N(16),N(8)),blk,M(pt[0],pt[1],0,0,0,ang));
+  if(!np){const A0=A;{const A=gruppi();const ang=Math.atan2(-.27,-.2),pt=[-.075,.805];A.plast.add(loft([[-.02,.02,-.02,.05],[.1,.016,-.012,.034],[.22,.013,-.01,.03],[.33,.014,-.008,.062],[.36,.004,-.006,.055]],4,N(16),N(8)),blk,M(pt[0],pt[1],0,0,0,ang));
     const e=U3.uni([-.34,-.9,0]),n=U3.uni([-.9,.34,0]),c=[-.292,.55,0],bk=()=>[0,.6,0];A.plast.add(piatto(c,[0,0,1],e,.19,.19,{c:bk,b:.003,sp:.006}).g,blk);const tg=piatto(U3.mad(c,n,.003),[0,0,1],e,.172,.172,{c:bk,b:.0012,sp:.002});A.metal.add(tg.g,'#eceeea');A.dec.add(surf(2,2,(u,v)=>{const p=U3.mad(U3.mad(U3.mad(c,[0,0,1],(u-.5)*.164),e,(v-.5)*.164),n,.0042);p[3]=u;p[4]=v;return p},AD.tar));
     for(const s of[1,-1]){vite(A,tg,.5+s*.36,.1,.005);const ax=[-.245,.64,s*.035];A.plast.add(tubo([[...ax,.008],[-.25,.645,s*.075,.006],[-.255,.648,s*.1,.009]],N(8)),blk);const FR=(u,v)=>{const a=u*Math.PI*2,k=Math.pow(Math.max(0,1-Math.pow(Math.abs(v*2-1),2.4)),.45);return[-.26+Math.cos(a)*.015*k,.648+Math.sin(a)*.0115*k,s*(.09+v*.066)]};A.lente.add(surf(N(14),N(10),FR),'#ff8a14');A.luce.add(tubo([[-.26,.648,s*.105,.003],[-.26,.648,s*.142,.003]],6),'#c96a08')}
     A.lente.add(piatto([-.262,.655,0],[0,0,1],e,.05,.02,{c:bk}).g,'#c01018');sposta(A,A0,...K.tg)}}
@@ -406,7 +406,7 @@ function atlasTarga(look){const cv=document.createElement('canvas');cv.width=512
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 // molla elicoidale tra due punti
 function molla(G,a,b,R,r,giri,col,lo){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();d.normalize();const X=new THREE.Vector3(0,0,1).cross(d).normalize(),Y=d.clone().cross(X),n=lo?Math.ceil(giri*.6):giri;G.add(surf(lo?3:5,n*(lo?7:11),(u,v)=>{const q=v*n*6.28319,e=u*6.28319,ra=R+Math.cos(e)*r,h=v*L+Math.sin(e)*r;return[0,1,2].map(k=>A.getComponent(k)+d.getComponent(k)*h+(X.getComponent(k)*Math.cos(q)+Y.getComponent(k)*Math.sin(q))*ra)}),col)}
-function geoPic(look,lo,tb){const mo=look.f,sh=mo==='sh300',zip=!FORME[mo]&&!sh,f=mo,ro=look.r,key='P'+f+'_'+ro+(lo?'l':'')+(sh&&tb?'t':'');if(geoCache[key])return geoCache[key];
+function geoPic(look,lo,tb){const mo=look.f,sh=mo==='sh300',zip=!FORME[mo]&&!sh,f=mo,ro=look.r,key='P'+f+'_'+ro+(lo?'l':'')+(sh&&tb?'t':'')+(look.np&&!zip?'n':'');if(geoCache[key])return geoCache[key];
   const O=sh?MAXI.sh300:PIC[zip?'zip':mo],MO=FORME[f],A=gruppi(),Z=gruppi(),q=lo?.42:.86,N=n=>Math.max(4,Math.round(n*q)),blk='#17181a',dk='#232528',W=O.wb,run=mo==='runner';
   const posa=(G,grp,P,o={},col)=>{const p=pan(P,{...o,nu:N(o.nu||16),nv:N(o.nv||10)});G[grp].add(p.g,grp==='ver'?null:col||blk);for(const e of p.fl)G.plast.add(e,'#060607');return p};
   const vite=(G,p,s,t,r=.0046)=>{if(lo)return;G.metal.add(tornio([[r,-.001],[r*.86,.0026],[r*.5,.0026],[0,.0002]],8),'#a9aeb3',verso(p.Q(s,t,.0002),p.n(s,t)))};
@@ -468,8 +468,8 @@ function geoPic(look,lo,tb){const mo=look.f,sh=mo==='sh300',zip=!FORME[mo]&&!sh,
   // portapacchi e maniglie
   if(MO?.rack){const[a,b,y,w]=MO.rack,yr=PY(y);for(const s of[-1,1])A.metal.add(tubo([[PX(a),yr,s*w,.0085],[PX((a+b)/2),yr+.003,s*w,.0085],[PX(b+12),yr,s*w,.0085],[PX(b),yr,s*w*.7,.0085],[PX(b),yr,0,.0085]],N(10)),'#c9cdd1');for(const e of[.3,.65])A.metal.add(tubo([[PX(a+(b-a)*e),yr,-w,.006],[PX(a+(b-a)*e),yr,0,.006],[PX(a+(b-a)*e),yr,w,.006]],N(8)),'#c9cdd1');for(const s of[-1,1])rod(A.metal,[PX(b+24),yr,s*w],[PX(b+44),PY(y+46),s*w*.7],.008,'#c9cdd1',N(8))}
   else if(sh){const y=O.sella[1][1];for(const s of[-1,1])A.metal.add(tubo([[.06,y-.045,s*.13,.0105],[-.03,y+.002,s*.128,.0105],[-.1,y+.018,s*.112,.0105],[-.128,y+.022,s*.07,.0105],[-.13,y+.022,0,.0105]],N(10)),'#c9cdd1')}
-  // portatarga con frecce (gli scooter stradali; lo Zip da pista resta senza)
-  if(!zip){const x=L1[0]+.03,y=L1[2]+.02,ds=U3.uni({sh300:[-.36,-.93,0],runner:[-.35,-.94,0],sfera:[-.55,-.84,0]}[mo]||[-.8,-.6,0]),l=sh?.33:.2,n=U3.uni([ds[1],-ds[0],0]),pt=(a,b,z)=>[x+ds[0]*a+n[0]*b,y+ds[1]*a+n[1]*b,z],w=sh?.17:.145,c=pt(l-.03,.012,0),bk=()=>[x+1,y,0];
+  // portatarga con frecce (lo Zip da pista resta senza; np: aerodinamica senza portatarga)
+  if(!zip&&!look.np){const x=L1[0]+.03,y=L1[2]+.02,ds=U3.uni({sh300:[-.36,-.93,0],runner:[-.35,-.94,0],sfera:[-.55,-.84,0]}[mo]||[-.8,-.6,0]),l=sh?.33:.2,n=U3.uni([ds[1],-ds[0],0]),pt=(a,b,z)=>[x+ds[0]*a+n[0]*b,y+ds[1]*a+n[1]*b,z],w=sh?.17:.145,c=pt(l-.03,.012,0),bk=()=>[x+1,y,0];
     A.plast.add(pan((s,t)=>pt(mix(-.02,l+.02,s),.004,mix(-1,1,t)*mix(.05,.032,s)),{nu:N(6),nv:3,g:0,b:.003,sp:.016,nofl:1,c:bk}).g,blk);A.plast.add(piatto(c,[0,0,1],ds,w+.018,w+.018,{c:bk,b:.003,sp:.006}).g,blk);const tg=piatto(U3.mad(c,n,.003),[0,0,1],ds,w,w,{c:bk,b:.0012,sp:.002});A.metal.add(tg.g,'#eceeea');A.dec.add(surf(2,2,(u,v)=>{const p=U3.mad(U3.mad(U3.mad(c,[0,0,1],(u-.5)*w*.96),ds,(v-.5)*w*.96),n,.0044);p[3]=u;p[4]=v;return p},DP.tar));
     const e=U3.mad(c,ds,-w/2-.03);for(const s of[1,-1]){vite(A,tg,.5+s*.36,.1,.005);A.plast.add(tubo([[...U3.mad(e,[0,0,s],.03),.007],[...U3.mad(e,[0,0,s],.06),.0058],[...U3.mad(e,[0,0,s],.085),.008]],N(8)),blk);const FR=(u,v)=>{const a=u*Math.PI*2,k=Math.pow(Math.max(0,1-Math.pow(Math.abs(v*2-1),2.4)),.45);return[e[0]+Math.cos(a)*.014*k,e[1]+Math.sin(a)*.0115*k,s*(.075+v*.055)]};A.lente.add(surf(N(14),N(8),FR),'#ff8a14');A.luce.add(tubo([[e[0],e[1],s*.09,.003],[e[0],e[1],s*.118,.003]],6),'#c96a08')}A.lente.add(piatto(U3.mad(U3.mad(c,ds,-w/2-.018),n,.006),[0,0,1],ds,.05,.018,{c:bk}).g,'#c01018')}
   // ===== motore, ammortizzatore, scarico =====

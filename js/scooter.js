@@ -191,7 +191,7 @@ class Scooter{
   constructor(look,o={}){this.wb=WB;this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.o=o;this.steer=new THREE.Group();this.steer.position.set(WB,0,0);this.build(look);if(o.rider)this.buildRider(look);}
   build(l){const fm=l.m==='runner125'?'runner':l.m,mx=MAXI[fm],mo=mx||FORME[fm]?fm:null;this.buildFine(mx||PIC[mo||'zip'],mo||'zip',mo?{...l,f:mo,r:mo}:l)}
   buildFine(mx,mo,look){ // geometrie in js/maxi3d.js: un materiale per tipo di superficie
-    const lo=!!this.o.lo,m=matF(),P=!!mx.pic,G=P?geoPic(look,lo,!!look.tb):geoFine(mo,lo,!!look.tb),C=look.c;this.R=mx.R;this.wb=mx.wb;this.mx=mx;this.look=look;this.steer.position.x=this.wb;
+    const lo=!!this.o.lo,m=matF(),P=!!mx.pic,G=P?geoPic(look,lo,!!look.tb):geoFine(mo,lo,!!look.tb,!!look.np),C=look.c;this.R=mx.R;this.wb=mx.wb;this.mx=mx;this.look=look;this.steer.position.x=this.wb;
     if(this.tex)this.tex.dispose();this.tex=(P?atlasPic:atlasFine)(look,this.o.tex||1024);
     const vern=()=>new THREE.MeshPhysicalMaterial({roughness:.3,metalness:0,clearcoat:.75,clearcoatRoughness:.1,side:THREE.DoubleSide});
     if(!this.pm)this.pm=vern();if(!this.pd)this.pd=vern();if(this.pd.map)this.pd.map.dispose();if(P)Object.assign(this.pm,{map:this.tex,transparent:false,alphaTest:.5,depthWrite:true,polygonOffset:false,needsUpdate:true});
