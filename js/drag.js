@@ -158,11 +158,11 @@ class Drag{
   soffia(b){const w=vento(this.met,b.va,this.t);if(!b.done){b.wa+=w;b.wn++}return w}
   tick(dt){this.step=dt;if(this.net&&this.R&&!this.R.ready&&!this.R.gone&&(this.w0=(this.w0||0)+dt)<20){this.wt=1;return}this.wt=0;const w=this.t;this.t+=dt;for(let i=0;i<3;i++)if(w<-1.5+i*.5&&this.t>=-1.5+i*.5&&!this.foul)Snd.beep(520,.12);if(w<0&&this.t>=0&&!this.foul)Snd.beep(1040,.45);
     this.player(dt,this.test?this.auto():Input.read());if(this.R)this.rival(dt);if(this.fx.crash)Snd.thud(1.3);else if(this.fx.hit&&!(this.hT>this.t)){Snd.thud(.4);this.hT=this.t+.4}this.fx={};
-    const P=this.P,R=this.R;const mia=!R||!R.remote||R.done||R.out||R.gone||this.t>60;if(P.done&&!P.said&&mia){P.said=1;const v=!P.lost&&(!R||!R.done||(R.remote&&R.boss!==this.boss?this.boss:P.tot<R.tot));this.msg(P.lost?this.why:R?(v?'Hai vinto!':'Battuto da '+R.info.name):'Traguardo!',v?'good':'bad')}
-    if(!this.endT&&(P.done&&(!R||R.done||R.remote&&mia)||P.lost&&(P.down>0||this.foul||P.done)&&this.t>2||this.t>70))this.endT=this.t+(P.done?3.4:2.6);if(this.endT&&this.t>this.endT&&!this.ended){this.ended=true;this.finish()}}
+    const P=this.P,R=this.R;const mia=!R||!R.remote||R.done||R.out||R.gone||this.t>60;if(P.done&&!P.said&&!P.lost&&!mia&&!P.att){P.att=1;this.msg('Traguardo! Aspetto '+R.info.name,'good')}if(P.done&&!P.said&&mia){P.said=1;const v=!P.lost&&(!R||!R.done||(R.remote&&R.boss!==this.boss?this.boss:P.tot<R.tot));this.msg(P.lost?this.why:R?(v?'Hai vinto!':'Battuto da '+R.info.name):'Traguardo!',v?'good':'bad')}
+    if(!this.endT&&(P.done||P.lost&&(P.down>0||this.foul||P.done)&&this.t>2||this.t>70))this.endT=this.t+(P.done?2.4:2.6);if(this.endT&&this.t>this.endT&&!this.ended){this.ended=true;this.finish()}}
   auto(){const t=this.t,P=this.P;return{steer:clamp((2.6-P.d)*.4-P.psi*6+this.T.curv(P.s)*P.v*2,-1,1),thr:P.pitch>.3?.4:1,brk:t<.2&&!P.done?1:0}}
   finish(){const P=this.P,R=this.R;let rec=false;if(P.done&&!P.lost&&(!this.record||P.total<this.record)){S.drag={...S.drag,[this.key]:P.total};rec=true}save();
-    if(R&&!R.done&&!R.remote){let v=R.v,s=R.s,t=this.t;while(s<this.dist&&t<120){v=Math.max(0,v+this.racc(R,v,s)*.01);s+=v*.01;t+=.01}R.total=t-(R.t0??t);R.tot=R.total+(R.rt||R.react)}
+    if(R&&!R.done&&!R.remote){let v=R.v,s=R.s,t=this.t;while(s<this.dist&&t<120){v=Math.max(0,v+this.racc(R,v,s)*.01);s+=v*.01;t+=.01}R.total=t-(R.t0??t);R.vf=v*3.6;R.tot=R.total+(R.rt||R.react)}
     this.onEnd({win:!P.lost&&P.done&&(!R||R.remote&&!R.done||P.tot<R.tot),why:P.lost?this.why:'',P,R,rec,rt:P.rt,et:P.done&&!P.lost?P.total:0,vf:P.vf,split:P.split})}
   rank(){return this.bikes}
   frame(dt){if(!this.paused){this.ac=(this.ac||0)+Math.min(dt,.1);while(this.ac>1/120){this.tick(1/120);this.ac-=1/120}}const P=this.P,T=this.T,c=GFX.cam;this.light();
