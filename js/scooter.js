@@ -288,10 +288,11 @@ const limbG=()=>limbG.g||(limbG.g=new THREE.CapsuleGeometry(1,1,4,14));
 class Scooter{
   constructor(look,o={}){this.wb=WB;this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.o=o;this.steer=new THREE.Group();this.steer.position.set(WB,0,0);this.build(look);if(o.rider)this.buildRider(look);}
   build(l){const fm=l.m==='runner125'?'runner':l.m,mx=MAXI[fm],mo=mx||FORME[fm]?fm:null,look=mo?{...l,f:mo,r:mo}:l,MO=mx||FORME[mo],R=this.R=MO?MO.R:[.207,.211];
+    if(mx?.fine)return this.buildFine(mx,mo,look);
     this.wb=mx?mx.wb:WB;this.mx=mx;this.steer.position.x=this.wb;this.look=look;const m=mats(),G0=mx?geoMaxi(mo,this.o.lo,!!l.tb):buildGeo(look.f,look.r,this.o.lo);
     if(this.tex)this.tex.dispose();this.tex=(mx?atlasMaxi:drawAtlas)(look,this.o.tex||1024);
     if(!this.pm)this.pm=new THREE.MeshPhysicalMaterial({roughness:.28,metalness:0,clearcoat:.7,clearcoatRoughness:.12,side:THREE.DoubleSide});
-    this.pm.map=this.tex;this.pm.needsUpdate=true;
+    this.pm.transparent=false;this.pm.depthWrite=true;this.pm.polygonOffset=false;this.pm.map=this.tex;this.pm.needsUpdate=true;
     this.body.clear();this.steer.clear();const add=(p,g,mt)=>{const x=new THREE.Mesh(g,mt);x.castShadow=true;x.receiveShadow=!this.o.lo;p.add(x);return x};
     add(this.body,G0.paint,this.pm);add(this.body,G0.solid,m.solid);add(this.body,G0.metal,m.metal);if(G0.vetro)add(this.body,G0.vetro,m.vetro).castShadow=false;
     add(this.steer,G0.stP,this.pm);add(this.steer,G0.stS,m.solid);add(this.steer,G0.stM,m.metal);this.body.add(this.steer);
@@ -300,7 +301,21 @@ class Scooter{
     this.wf=wh(true);this.wf.position.set(MO?MO.fx:0,R[0],0);this.steer.add(this.wf);this.wr=wh(false);this.wr.position.y=R[1];this.body.add(this.wr);
     if(this.rider){this.body.add(this.rider);this.pose(0,0,0)}
   }
+  buildFine(mx,mo,look){ // modelli rifiniti (js/maxi3d.js): un materiale per tipo di superficie
+    const lo=!!this.o.lo,m=matF(),G=geoFine(mo,lo,!!look.tb),C=look.c;this.R=mx.R;this.wb=mx.wb;this.mx=mx;this.look=look;this.steer.position.x=this.wb;
+    if(this.tex)this.tex.dispose();this.tex=atlasFine(look,this.o.tex||1024);
+    const vern=()=>new THREE.MeshPhysicalMaterial({roughness:.3,metalness:0,clearcoat:.75,clearcoatRoughness:.1,side:THREE.DoubleSide});
+    if(!this.pm)this.pm=vern();Object.assign(this.pm,{map:this.tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,needsUpdate:true});
+    this.pv=this.pv||[vern(),vern(),vern()];this.pv.forEach((p,i)=>p.color.set(C[i]));const mt={...m,v1:this.pv[0],v2:this.pv[1],v3:this.pv[2],dec:this.pm};
+    this.body.clear();this.steer.clear();const add=(p,g,t,k)=>{const x=new THREE.Mesh(g,t),tr=/dec|luce|lente|cristallo|vetro/.test(k||'');x.castShadow=!tr;x.receiveShadow=!lo&&!tr;if(k==='dec')x.renderOrder=1;if(/lente|cristallo|vetro/.test(k||''))x.renderOrder=2;p.add(x);return x};
+    for(const k in G.corpo)add(this.body,G.corpo[k],mt[k],k);for(const k in G.sterzo)add(this.steer,G.sterzo[k],mt[k],k);this.body.add(this.steer);
+    const rim=this.rimM=this.rimM||new THREE.MeshStandardMaterial({roughness:.34,metalness:.45,side:THREE.DoubleSide});rim.color.set(look.rim||'#17181a');
+    const wh=fr=>{const w=new THREE.Group(),g=ruotaFine(fr,lo,mo);add(w,g.tyre,m.gommaT);add(w,g.fianco,m.gomma);add(w,g.rim,rim);add(w,g.met,m.metal);return w};
+    this.wf=wh(true);this.wf.position.set(0,mx.R[0],0);this.steer.add(this.wf);this.wr=wh(false);this.wr.position.y=mx.R[1];this.body.add(this.wr);
+    if(this.rider){this.body.add(this.rider);this.pose(0,0,0)}
+  }
   buildRider(look){
+    if(this.mx?.fine){pilotaFine(this,look);return}
     this.rider=new THREE.Group();this.body.add(this.rider);const [c1,c2,c3]=look.c;
     const mk=(c,r=.6)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const A=mk(c1),B=mk(lum(c2)>.9&&lum(c1)>.9?'#222':c2),K=mk('#141416',.7);this.L={};
     const limb=(n,mt,r1)=>{const x=new THREE.Mesh(limbG(),mt);x.castShadow=true;x.userData.r=r1;this.rider.add(x);this.L[n]=x};
@@ -312,7 +327,7 @@ class Scooter{
   }
   put(n,a,b){const x=this.L[n],r=x.userData.r,d=_v1.subVectors(b,a),l=d.length();x.position.copy(a).addScaledVector(d,.5);x.quaternion.setFromUnitVectors(_up,d.multiplyScalar(1/Math.max(l,1e-5)));x.scale.set(r,l/3+r*.33,r);}
   pose(tuck,lean,steer){ // tuck 0..1, lean rad (destra positiva)
-    this.steer.rotation.y=-steer; if(!this.rider)return;
+    this.steer.rotation.y=-steer; if(!this.rider)return;if(this.PF){posaFine(this,tuck,lean,steer);return}
     const l=clamp(lean/.85,-1,1),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=this.mx?.pil,dx=PI?PI.h[0]-.22:0,dy=PI?PI.h[1]-.98:0;
     const hip=V(.22-.05*tuck+dx,.98+dy,l*.1),chest=V(.46+.08*tuck+dx,1.27-.13*tuck+dy,l*.17),neck=V(.55+.1*tuck+dx,1.4-.15*tuck+dy,l*.19);
     this.put('torso',hip,chest);this.put('chest',V(.42+.08*tuck+dx,1.23-.12*tuck+dy,l*.16),V(.51+.09*tuck+dx,1.33-.14*tuck+dy,l*.18));this.put('hump',V(.36+.08*tuck+dx,1.36-.1*tuck+dy,l*.17),V(.46+.1*tuck+dx,1.45-.13*tuck+dy,l*.185));
@@ -326,6 +341,6 @@ class Scooter{
     }
   }
   spin(d){this.wf.rotation.z-=d/this.R[0];this.wr.rotation.z-=d/this.R[1];}
-  dispose(){this.tex.dispose();this.pm.dispose();}
+  dispose(){this.tex.dispose();this.pm.dispose();for(const p of this.pv||[])p.dispose();this.rimM?.dispose();for(const g of this.geoP||[])g.dispose();}
 }
 const _v1=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
