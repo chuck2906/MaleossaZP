@@ -3,6 +3,7 @@
 // Carattere per cilindrata. l: lunghezza di scarico e cassa (più lunga = più cupa), d: durezza dello scoppio,
 // b e m: spinta su bassi e medi in dB (i medi si sentono anche dal telefono), g: volume, ir: irregolarità tra un ciclo e l'altro.
 const VOCE={50:{l:.72,d:.75,b:-4,m:0,g:.66,ir:.6},70:{l:1,d:1,b:-1,m:2,g:.8,ir:1},94:{l:1.22,d:1.3,b:.5,m:6,g:.95,ir:1.25},100:{l:1.34,d:1.45,b:1.5,m:7.5,g:1.03,ir:1.4},115:{l:1.55,d:1.75,b:3,m:9.5,g:1.15,ir:1.7}};
+const BANDE=[180,360,720,1440,2880,5760]; // centri di ottava per la taratura sul suono vero
 const voce=()=>part('cil',S.mount.cil).id==='orig'?50:classe();
 const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
   RP:[2000,3400,5200,7200,9200,11200,13400],
@@ -26,10 +27,10 @@ const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
       const r=dl[p];lp+=(r-lp)*.55;let x=e-lp*.56;dl[p]=x;p=(p+1)%D;const q=d2[p2];lp2+=(q-lp2)*.6;let y=x+lp2*.36;d2[p2]=y;p2=(p2+1)%D2;
       const w=y*.35+2*rr*Math.cos(fr)*y1-rr*rr*y2;y2=y1;y1=w;y=y*.9+w*(load?.17:.07);hp=.992*(hp+y-prev);prev=y;o[i]=Math.tanh(hp*(load?2.1:1.35)*k.d)}
     let m=0,e=0;for(let i=0;i<n;i++){m=Math.max(m,Math.abs(o[i]));e+=o[i]*o[i]}const v=Math.min(.95/m,.26/Math.sqrt(e/n));for(let i=0;i<n;i++)o[i]*=v;return b},
-  voice(main){const c=this.ctx,g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():null,f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=main?9000:4200;g.gain.value=0;const lo=c.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=330;const me=c.createBiquadFilter();me.type='peaking';me.frequency.value=main?950:800;me.Q.value=.6;g.connect(lo).connect(me).connect(f);if(pan)f.connect(pan);const out=pan||f;out.connect(this.master);
+  voice(main){const c=this.ctx,g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():null,f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=main?9000:4200;g.gain.value=0;const lo=c.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=330;const me=c.createBiquadFilter();me.type='peaking';me.frequency.value=main?950:800;me.Q.value=.6;g.connect(lo).connect(me);const eq=BANDE.map(h=>{const b=c.createBiquadFilter();b.type='peaking';b.frequency.value=h;b.Q.value=1.1;return b});eq.reduce((a,b)=>a.connect(b),me).connect(f);if(pan)f.connect(pan);const out=pan||f;out.connect(this.master);
     const mk=B=>B.map(b=>{const s=c.createBufferSource(),q=c.createGain();s.buffer=b;s.loop=true;q.gain.value=0;s.connect(q).connect(g);s.start(0,Math.random()*b.duration);return{s,q}});
-    const V={g,f,lo,me,out,pan,on:mk(this.on),off:mk(this.off),u:null};return V},
-  drive(V,rpm,load,vol,pan=0,dop=1,cc=this.cc){const t=this.ctx.currentTime,T=.03,R=this.RP,K=VOCE[cc]||VOCE[70],vera=this.mode==='user'&&this.user;V.lo.gain.setTargetAtTime(vera?0:K.b,t,.05);V.me.gain.setTargetAtTime(vera?0:K.m,t,.05);vol*=vera?1:K.g;V.g.gain.setTargetAtTime(vol,t,.04);if(V.pan)V.pan.pan.setTargetAtTime(clamp(pan,-1,1),t,.05);
+    const V={g,f,lo,me,eq,out,pan,on:mk(this.on),off:mk(this.off),u:null};return V},
+  drive(V,rpm,load,vol,pan=0,dop=1,cc=this.cc){const t=this.ctx.currentTime,T=.03,R=this.RP,K=VOCE[cc]||VOCE[70],vera=this.mode==='user'&&this.user;V.lo.gain.setTargetAtTime(vera?0:K.b,t,.05);V.me.gain.setTargetAtTime(vera?0:K.m,t,.05);const E=!vera&&S.timbro?.[cc];V.eq.forEach((b,i)=>b.gain.setTargetAtTime(E?+E[i]||0:0,t,.05));vol*=vera?1:K.g;V.g.gain.setTargetAtTime(vol,t,.04);if(V.pan)V.pan.pan.setTargetAtTime(clamp(pan,-1,1),t,.05);
     const us=this.mode==='user'&&this.user;if(us&&!V.u){const s=this.ctx.createBufferSource(),q=this.ctx.createGain();s.buffer=this.user.buf;s.loop=true;q.gain.value=0;s.connect(q).connect(V.g);s.start();V.u={s,q}}
     if(V.u){V.u.q.gain.setTargetAtTime(us?.55+.45*load:0,t,T);if(us)V.u.s.playbackRate.setTargetAtTime(clamp(rpm*dop/this.user.rpm,.12,4),t,T)}
     for(let i=0;i<R.length;i++){const a=i?R[i-1]:0,b=R[i],e=i<R.length-1?R[i+1]:1e6;let w=i===0&&rpm<b?1:rpm<=a||rpm>=e?0:rpm<b?(rpm-a)/(b-a):i===R.length-1?1:(e-rpm)/(e-b);w=us?0:Math.sqrt(w);
@@ -53,4 +54,31 @@ const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
   idb(){return new Promise((r,j)=>{const q=indexedDB.open('zip26',1);q.onupgradeneeded=()=>q.result.createObjectStore('a');q.onsuccess=()=>r(q.result);q.onerror=j})},
   async save(){try{const d=await this.idb(),u=this.user;d.transaction('a','readwrite').objectStore('a').put({d:u.buf.getChannelData(0).slice(),sr:u.buf.sampleRate,rpm:u.rpm,name:u.name},'eng')}catch(e){}},
   async loadSaved(){try{const d=await this.idb(),q=d.transaction('a').objectStore('a').get('eng');q.onsuccess=()=>{const v=q.result;if(!v||this.user)return;const b=this.ctx.createBuffer(1,v.d.length,v.sr);b.copyToChannel(v.d,0);this.user={buf:b,rpm:v.rpm,name:v.name};if(S.opt.snd==='user')this.mode='user'}}catch(e){}},
+};
+
+// Taratura: ascolta un'altra scheda o il microfono, ne misura il timbro per ottave e corregge la voce della cilindrata.
+// Resta solo la misura (sei numeri), l'audio non viene conservato.
+const Tara={
+  puo:()=>!!navigator.mediaDevices?.getDisplayMedia&&!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),mic:()=>!!navigator.mediaDevices?.getUserMedia,
+  bande(x,s,sr){ // energia per ottava su 4096 campioni
+    const N=4096,re=new Float32Array(N),im=new Float32Array(N);for(let i=0;i<N;i++)re[i]=(x[s+i]||0)*(.5-.5*Math.cos(2*Math.PI*i/N));
+    for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){const t=re[i];re[i]=re[j];re[j]=t}}
+    for(let l=2;l<=N;l<<=1){const h=l>>1,a=-2*Math.PI/l;for(let k=0;k<h;k++){const c=Math.cos(a*k),d=Math.sin(a*k);for(let i=k;i<N;i+=l){const q=i+h,u=re[q]*c-im[q]*d,v=re[q]*d+im[q]*c;re[q]=re[i]-u;im[q]=im[i]-v;re[i]+=u;im[i]+=v}}}
+    return BANDE.map(f=>{let e=0;const a=Math.ceil(f/Math.SQRT2*N/sr),b=Math.floor(f*Math.SQRT2*N/sr);for(let i=a;i<=b;i++)e+=re[i]*re[i]+im[i]*im[i];return e})},
+  gioco(){ // timbro della voce attuale, regime per regime
+    const c=Snd.ctx,K=VOCE[Snd.cc],F=new Float32Array(BANDE),m=new Float32Array(6),p=new Float32Array(6),G=BANDE.map(()=>1);
+    for(const[t,h,g,q]of[['lowshelf',330,K.b,1],['peaking',950,K.m,.6]]){const b=c.createBiquadFilter();b.type=t;b.frequency.value=h;b.gain.value=g;b.Q.value=q;b.getFrequencyResponse(F,m,p);m.forEach((v,i)=>G[i]*=v*v)}
+    return Snd.on.map(b=>{const d=b.getChannelData(0),o=BANDE.map(()=>0);for(let k=0;k<6;k++)this.bande(d,Math.floor(k*(d.length-4096)/6),b.sampleRate).forEach((v,i)=>o[i]+=v*G[i]);const s=o.reduce((a,b)=>a+b);return o.map(v=>v/s)})},
+  async ascolta(da,cc,dire,sec=10){
+    Snd.init();const st=da==='mic'?await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}):await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false}});
+    try{if(!st.getAudioTracks().length)throw Error('muto');Snd.silence();Snd.tipo(cc);const c=Snd.ctx,sr=c.sampleRate,s=c.createMediaStreamSource(new MediaStream(st.getAudioTracks())),an=c.createAnalyser();an.fftSize=8192;s.connect(an);
+      const pz=[],t0=performance.now();while(performance.now()-t0<sec*1000){await new Promise(r=>setTimeout(r,110));dire(Math.ceil(sec-(performance.now()-t0)/1000));const x=new Float32Array(8192);an.getFloatTimeDomainData(x);let e=0;for(const v of x)e+=v*v;pz.push({x,e:Math.sqrt(e/8192)})}s.disconnect();
+      const mx=Math.max(...pz.map(p=>p.e));if(mx<.002)throw Error('silenzio');
+      const g=this.gioco(),R=BANDE.map(()=>0),A=BANDE.map(()=>0),giri=[];let n=0;
+      for(const p of pz.filter(p=>p.e>mx*.35)){const b=this.bande(p.x,2048,sr),t=b.reduce((a,b)=>a+b)||1,q=Snd.pitch(p.x,2048,sr),ok=q.c>.45;b.forEach((v,i)=>R[i]+=v/t);n++;let k=[3,4,5];if(ok){const r=q.f*60;giri.push(r);k=[Snd.RP.reduce((a,v,i)=>Math.abs(v-r)<Math.abs(Snd.RP[a]-r)?i:a,0)]}for(const j of k)g[j].forEach((v,i)=>A[i]+=v/k.length)}
+      let d=R.map((v,i)=>10*Math.log10((v/n+1e-5)/(A[i]/n+1e-5)));const w=A.map((v,i)=>v/n+R[i]/n),W=w.reduce((a,b)=>a+b),md=d.reduce((a,v,i)=>a+v*w[i],0)/W;
+      d=d.map(v=>+clamp((v-md)*.8,-9,9).toFixed(1));giri.sort((a,b)=>a-b);S.timbro={...S.timbro,[cc]:d};save();
+      return{d,sicuro:giri.length>n*.4,da:giri[giri.length*.1|0],a:giri[giri.length*.9|0]}
+    }finally{st.getTracks().forEach(t=>t.stop())}},
+  prova(cc){Snd.init();if(!Snd.ctx)return;Snd.tipo(cc);const t0=performance.now(),k=this.k=Math.random(),top=cc===50?9000:13200,f=()=>{if(k!==this.k||race)return;const t=(performance.now()-t0)/1000;if(t>4)return Snd.silence();Snd.drive(Snd.voices[0],t<.4?2300:t<3?3000+(top-3000)*Math.pow((t-.4)/2.6,.8):top-(top-2000)*(t-3),t>.4&&t<3?1:0,.55);requestAnimationFrame(f)};f()},
 };
