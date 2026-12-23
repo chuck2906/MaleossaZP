@@ -38,10 +38,10 @@ class Race{
     this.prof=T.profile(this.c.grip*(this.assist===0?.87:.94),this.c.brake*8.2,null,5);
     const df=rivali(DIFF[this.diff||S.diff]);
     if(this.mode==='race'){for(const id of this.grid){if(id==='me'){this.bikes.push(P);continue}const r=RIDERS.find(r=>r.id===id),b=new Rival(r,mk({f:r.f,r:r.r,c:r.c,num:r.num,name:r.name}));b.setup(T,df,this.rnd);this.bikes.push(b)}this.bikes.forEach((b,i)=>b.place(T,-9-i*4.5,i%2?2:-2))}
-    else if(this.mode==='online'){this.peers.forEach((p,i)=>{let b;if(p.me)b=P;else{b=new Remote({id:p.id,name:p.look.name,num:p.look.num},mk(p.look));b.peer=p.id}b.place(T,-9-i*4.5,i%2?2:-2);if(!p.me){b.tx=b.x;b.tz=b.z;b.th=b.h;b.tl=0;b.age=0;b.fresh=1}this.bikes.push(b)})}
+    else if(this.mode==='online'){this.peers.forEach((p,i)=>{let b;if(p.me)b=P;else{b=new Remote({id:p.id,name:p.look.name,num:p.look.num},mk(p.look));b.peer=p.id;b.cc=p.look.cc}b.place(T,-9-i*4.5,i%2?2:-2);if(!p.me){b.tx=b.x;b.tz=b.z;b.th=b.h;b.tl=0;b.age=0;b.fresh=1}this.bikes.push(b)})}
     else{this.bikes=[P];P.place(T,-70,0);P.v=11}
     this.roll=this.mode==='qual'||this.mode==='free';if(this.roll)this.t=0;else this.t=this.mode==='online'?-6.5:-5.2;
-    this.camP=new THREE.Vector3();this.camH=P.h;this.first=true;this.L=0;this.cm=S.opt.cam;this.record=S.best[this.track];HUD.start(this);Snd.init();
+    this.camP=new THREE.Vector3();this.camH=P.h;this.first=true;this.L=0;this.cm=S.opt.cam;this.record=S.best[this.track];HUD.start(this);Snd.init();Snd.tipo(voce());
   }
   msg(t,k=''){this.msgs.push([t,k,performance.now()]);HUD.msg(t,k)}
   onLap(b,now){
