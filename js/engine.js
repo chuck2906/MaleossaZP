@@ -10,7 +10,7 @@ const fam=(k,i,r)=>!MOTO.includes(k)||!!i.u||!!i.r===r;
 const perMod=(k,i,m)=>fam(k,i,isRun(m))&&(!i.per||i.per===m);
 const adatto=(k,i,cil)=>{if(!fam(k,i,!!cil.r))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
-const PIL0={cm:172}, PESO=75, pesoPil=m=>m.pil?.kg||(S.boss?60:PESO); // peso del pilota fisso, uguale per tutti: si sceglie solo l'altezza
+const PIL0={cm:175}, PESO=75, pesoPil=m=>m.pil?.kg||(S.boss?60:PESO); // peso del pilota fisso, altezza fissa di 175 cm per tutti
 const LU0={sc:0,la:0,tr:0,bo:0};
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
 function fasi(cil,lu){
@@ -71,7 +71,7 @@ function calc(mount,a,trk){
   const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
+    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
     agile:MD.ag*(q('aer').ag||1)*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
