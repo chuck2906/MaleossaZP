@@ -1,0 +1,49 @@
+// Suono 2 tempi: campioni sintetizzati a più regimi (scoppio, risonanza dell'espansione, aspirazione) e missati in tempo reale.
+// In alternativa si può caricare una registrazione vera: il gioco ne ricava un ciclo e lo intona sui giri.
+const Snd={ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,
+  RP:[2000,3400,5200,7200,9200,11200,13400],
+  init(){if(this.ctx){this.ctx.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();this.master=c.createGain();this.master.gain.value=this.vol;const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.ratio.value=5;this.master.connect(cp).connect(c.destination);
+    this.on=this.RP.map(r=>this.render(r,1));this.off=this.RP.map(r=>this.render(r,0));
+    const n=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=n;
+    const nz=(type,f,q)=>{const s=c.createBufferSource();s.buffer=n;s.loop=true;const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const g=c.createGain();g.gain.value=0;s.connect(b).connect(g).connect(this.master);s.start();return{g,b}};
+    this.wind=nz('lowpass',500,.4);this.tyre=nz('bandpass',1150,5);this.rum=nz('lowpass',130,1);
+    this.voices=[0,1,2,3].map(i=>this.voice(i===0));this.loadSaved();},
+  setVol(v){this.vol=v;if(this.master)this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.05)},
+  render(rpm,load){ // un secondo circa di motore a regime costante, chiuso su un numero intero di cicli
+    const sr=this.ctx.sampleRate,f=rpm/60,cy=Math.max(24,Math.round(f*.85)),n=Math.round(cy/f*sr),b=this.ctx.createBuffer(1,n,sr),o=b.getChannelData(0),per=n/cy;
+    const D=Math.round(sr*.00205),D2=Math.round(sr*.00093),dl=new Float32Array(D+1),d2=new Float32Array(D2+1);let p=0,p2=0,lp=0,lp2=0,hp=0,prev=0,y1=0,y2=0;const amp=new Float32Array(cy),jit=new Float32Array(cy);
+    for(let i=0;i<cy;i++){amp[i]=load?.86+Math.random()*.2:(Math.random()<.45?.18+Math.random()*.2:.75+Math.random()*.4);jit[i]=(Math.random()-.5)*(load?.012:.05)}
+    const fr=2*Math.PI*(load?2350:1500)/sr,rr=load?.955:.94;
+    for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const c=Math.min(cy-1,i/per|0),ph=i/per-c-jit[c]-.02;let e=0;
+      if(ph>0){const t=ph*per/sr;e=amp[c]*(Math.exp(-t*1500)*1.5-Math.exp(-t*520)*.75);if(ph<.35)e+=(Math.random()-.5)*(load?.34:.12)*amp[c]*Math.exp(-ph*9)}
+      const r=dl[p];lp+=(r-lp)*.55;let x=e-lp*.56;dl[p]=x;p=(p+1)%D;const q=d2[p2];lp2+=(q-lp2)*.6;let y=x+lp2*.36;d2[p2]=y;p2=(p2+1)%D2;
+      const w=y*.35+2*rr*Math.cos(fr)*y1-rr*rr*y2;y2=y1;y1=w;y=y*.9+w*(load?.17:.07);hp=.992*(hp+y-prev);prev=y;o[i]=Math.tanh(hp*(load?2.1:1.35))}
+    let m=0;for(let i=0;i<n;i++)m=Math.max(m,Math.abs(o[i]));for(let i=0;i<n;i++)o[i]*=.8/m;return b},
+  voice(main){const c=this.ctx,g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():null,f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=main?9000:4200;g.gain.value=0;if(pan)g.connect(f).connect(pan).connect(this.master);else g.connect(f).connect(this.master);
+    const mk=B=>B.map(b=>{const s=c.createBufferSource(),q=c.createGain();s.buffer=b;s.loop=true;q.gain.value=0;s.connect(q).connect(g);s.start(0,Math.random()*b.duration);return{s,q}});
+    const V={g,f,pan,on:mk(this.on),off:mk(this.off),u:null};return V},
+  drive(V,rpm,load,vol,pan=0,dop=1){const t=this.ctx.currentTime,T=.03,R=this.RP;V.g.gain.setTargetAtTime(vol,t,.04);if(V.pan)V.pan.pan.setTargetAtTime(clamp(pan,-1,1),t,.05);
+    const us=this.mode==='user'&&this.user;if(us&&!V.u){const s=this.ctx.createBufferSource(),q=this.ctx.createGain();s.buffer=this.user.buf;s.loop=true;q.gain.value=0;s.connect(q).connect(V.g);s.start();V.u={s,q}}
+    if(V.u){V.u.q.gain.setTargetAtTime(us?.55+.45*load:0,t,T);if(us)V.u.s.playbackRate.setTargetAtTime(clamp(rpm*dop/this.user.rpm,.12,4),t,T)}
+    for(let i=0;i<R.length;i++){const a=i?R[i-1]:0,b=R[i],e=i<R.length-1?R[i+1]:1e6;let w=i===0&&rpm<b?1:rpm<=a||rpm>=e?0:rpm<b?(rpm-a)/(b-a):i===R.length-1?1:(e-rpm)/(e-b);w=us?0:Math.sqrt(w);
+      V.on[i].q.gain.setTargetAtTime(w*load,t,T);V.off[i].q.gain.setTargetAtTime(w*(1-load)*.6,t,T);const r=clamp(rpm*dop/b,.2,4);V.on[i].s.playbackRate.setTargetAtTime(r,t,T);V.off[i].s.playbackRate.setTargetAtTime(r,t,T)}},
+  silence(){if(!this.ctx)return;const t=this.ctx.currentTime;for(const V of this.voices)V.g.gain.setTargetAtTime(0,t,.05);for(const n of[this.wind,this.tyre,this.rum])n.g.gain.setTargetAtTime(0,t,.05)},
+  frame(P,bikes,cam){if(!this.ctx)return;const t=this.ctx.currentTime;this.drive(this.voices[0],P.rpm*(1+Math.sin(t*37)*.004),clamp(P.thr*1.2,0,1),P.down>0?.06:.42+.2*P.thr);
+    this.wind.g.gain.setTargetAtTime(Math.min(.3,(P.v/40)**2*.3),t,.1);this.wind.b.frequency.setTargetAtTime(300+P.v*22,t,.1);
+    const sq=P.down>0&&P.v>2?.35:clamp((Math.abs(P.lean)-.7)*.5+P.slide*1.2+(P.brk>.7&&P.v>12?.05:0),0,.22);this.tyre.g.gain.setTargetAtTime(P.v>5?sq:0,t,.06);this.rum.g.gain.setTargetAtTime(P.shake*.8,t,.03);
+    const o=bikes.filter(b=>b!==P&&b.v>.0).map(b=>[Math.hypot(b.x-P.x,b.z-P.z),b]).sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<4;i++){const e=o[i-1],V=this.voices[i];if(!e||e[0]>70){this.drive(V,6000,0,0);continue}const[d,b]=e,a=angD(Math.atan2(b.z-P.z,b.x-P.x),P.h),vr=(b.v*Math.cos(angD(b.h,Math.atan2(P.z-b.z,P.x-b.x)))+P.v*Math.cos(a));this.drive(V,b.rpm*(1+i*.013),b.thr?1:0,.3/(1+d*.22),Math.sin(a)*.8,1+clamp(vr,-30,30)/340)}},
+  beep(f,d=.18){if(!this.ctx)return;const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.12,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d);o.connect(g).connect(this.master);o.start();o.stop(c.currentTime+d)},
+  thud(k=1){if(!this.ctx)return;const c=this.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.noise;f.type='lowpass';f.frequency.value=700;g.gain.setValueAtTime(.7*k,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.4);s.connect(f).connect(g).connect(this.master);s.start(0,Math.random());s.stop(c.currentTime+.45)},
+  // --- registrazione reale
+  async load(file){this.init();const B=await this.ctx.decodeAudioData(await file.arrayBuffer());const sr=B.sampleRate,x=new Float32Array(B.length);for(let c=0;c<B.numberOfChannels;c++){const d=B.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[i]/B.numberOfChannels}this.src={x,sr,name:file.name};
+    // cerca il tratto più forte e regolare
+    const W=Math.round(sr*.9);let best=[-1,0,0];for(let s=0;s+W<x.length&&s<sr*180;s+=Math.round(sr*.45)){let e=0;for(let i=0;i<W;i+=9)e+=x[s+i]**2;const p=this.pitch(x,s,sr);const q=p.c*Math.sqrt(e/(W/9));if(q>best[0])best=[q,s,p.f]}
+    this.cut(best[1]/sr,best[2]*60||9000);return this.user},
+  pitch(x,s,sr){const n=2048,dec=Math.max(1,Math.round(sr/12000)),r=sr/dec,y=[];for(let i=0;i<n;i++)y.push(x[s+i*dec]||0);let m=y.reduce((a,b)=>a+b)/n,e=0;for(let i=0;i<n;i++){y[i]-=m;e+=y[i]**2}let b=0,bl=r/150;const lo=Math.floor(r/255),hi=Math.ceil(r/55);const C=[];for(let l=lo;l<=hi;l++){let a=0;for(let i=0;i<n-l;i++)a+=y[i]*y[i+l];C[l]=a/(e||1)*n/(n-l);if(C[l]>b){b=C[l];bl=l}}for(const k of[3,2]){const l=Math.round(bl/k);if(l>=lo&&C[l]>b*.88){bl=l;break}}return{f:r/bl,c:b}},
+  cut(at,rpm){const{x,sr,name}=this.src,per=sr*60/rpm,n=Math.round(per*Math.max(20,Math.round(.8*sr/per))),f=Math.round(sr*.06),s=clamp(Math.round(at*sr),0,Math.max(0,x.length-n-f-1)),b=this.ctx.createBuffer(1,n,sr),o=b.getChannelData(0);let m=0;for(let i=0;i<n;i++){let v=x[s+i]||0;if(i<f){const k=i/f;v=v*Math.sqrt(k)+(x[s+n+i]||0)*Math.sqrt(1-k)}o[i]=v;m=Math.max(m,Math.abs(v))}for(let i=0;i<n;i++)o[i]*=.85/(m||1);
+    this.user={buf:b,rpm,at:s/sr,name,len:x.length/sr};this.mode='user';for(const V of this.voices)if(V.u){V.u.s.stop();V.u=null}this.save()},
+  idb(){return new Promise((r,j)=>{const q=indexedDB.open('zip26',1);q.onupgradeneeded=()=>q.result.createObjectStore('a');q.onsuccess=()=>r(q.result);q.onerror=j})},
+  async save(){try{const d=await this.idb(),u=this.user;d.transaction('a','readwrite').objectStore('a').put({d:u.buf.getChannelData(0).slice(),sr:u.buf.sampleRate,rpm:u.rpm,name:u.name},'eng')}catch(e){}},
+  async loadSaved(){try{const d=await this.idb(),q=d.transaction('a').objectStore('a').get('eng');q.onsuccess=()=>{const v=q.result;if(!v||this.user)return;const b=this.ctx.createBuffer(1,v.d.length,v.sr);b.copyToChannel(v.d,0);this.user={buf:b,rpm:v.rpm,name:v.name};if(S.opt.snd==='user')this.mode='user'}}catch(e){}},
+};

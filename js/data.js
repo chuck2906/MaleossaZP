@@ -1,0 +1,129 @@
+// Dati di gioco: piloti, piste, ricambi, regolazioni.
+// Titoli dei piloti da fonti pubbliche; numeri, livree e valori di abilità sono invenzioni di gioco (tranne il 46 e la livrea 1997 di Sanchini).
+const RIDERS = [
+  {id:'sciacca', name:'Vincenzo Sciacca', num:1, note:'Campione ScooterMatic 2024, 2025, 2026', skill:1.0, cons:.96, f:2, r:2, c:['#e1121b','#111111','#ffffff']},
+  {id:'consoli', name:'Alberto Consoli', num:17, note:'Campione 2017, 2019, 2023', skill:.99, cons:.93, f:1, r:2, c:['#0b57d0','#ffffff','#ffd400']},
+  {id:'sanchini', name:'Mauro Sanchini', num:46, note:'Campione nazionale scooter 1997', skill:.985, cons:.94, f:1, r:1, c:['#ff3b12','#ff9d1c','#b9e51e']},
+  {id:'svara', name:'Klemen Svara', num:23, note:'Campione Scooter Velocità 2023', skill:.98, cons:.94, f:2, r:2, c:['#12b0a0','#101820','#ffffff']},
+  {id:'rizzo', name:'Pietro Rizzo', num:21, note:'Campione ScooterMatic 2021', skill:.975, cons:.92, f:2, r:1, c:['#ffd400','#111111','#e1121b']},
+  {id:'marino', name:'Samuele Marino', num:18, note:'Titolo italiano 2018', skill:.97, cons:.92, f:1, r:1, c:['#ffffff','#e1121b','#111111']},
+  {id:'iannini', name:'Giuseppe Iannini', num:77, note:'Secondo nella finale 2023', skill:.972, cons:.9, f:2, r:2, c:['#7a1fd1','#ffffff','#111111']},
+  {id:'scelzo', name:'Gennaro Scelzo', num:5, note:'Titolo Girone Sud 2026', skill:.962, cons:.9, f:1, r:2, c:['#38b6ff','#0a2a66','#ffffff']},
+  {id:'bonomo', name:'Francesco Bonomo', num:91, note:'Vincitore a Triscina, Girone Sicilia', skill:.955, cons:.89, f:2, r:1, c:['#f26a00','#1b1b1b','#ffffff']},
+  {id:'bernardelli', name:'Luca Bernardelli', num:12, note:'Campione Velocità Replica 2026', skill:.95, cons:.9, f:2, r:2, c:['#111111','#e1121b','#ffd400']},
+  {id:'vacchiano', name:'Nando Vacchiano', num:33, note:'Titolo Regioni Sud', skill:.945, cons:.88, f:1, r:1, c:['#1fa84a','#ffffff','#e1121b']},
+];
+const POINTS = [25,20,16,13,11,10,9,8,7,6,5,4];
+const PRIZE = [900,720,580,470,390,330,280,240,200,170,140,120];
+const DIFF = {
+  amatore:{name:'Amatore', p:9.8, grip:.84, pay:1},
+  esperto:{name:'Esperto', p:14.5, grip:.98, pay:1.35},
+  pro:{name:'Pro', p:20, grip:1.1, pay:1.8},
+};
+// Piste di fantasia. Punti di controllo in metri.
+const TRACKS = [
+  {id:'emilia', name:'Kartodromo Valle dei Motori', place:'Pianura emiliana', temp:17, alt:30, bump:.35, w:9.5, sky:['#4f9fe0','#dcecf2'], sun:[.5,.75,.35], sunC:'#fff2d8', grass:['#5b7440','#4a6335'], theme:'poplar', hill:'#8fae9a',
+   pts:[[-150,-70],[-60,-72],[40,-72],[130,-70],[168,-46],[160,-14],[118,-4],[84,8],[92,36],[134,48],[142,80],[104,98],[52,88],[34,54],[22,16],[-8,-12],[-42,2],[-50,42],[-74,76],[-118,82],[-146,54],[-126,22],[-134,-8],[-176,-22],[-182,-54]]},
+  {id:'riviera', name:'Pista Riviera Adriatica', place:'Costa romagnola', temp:27, alt:3, bump:.2, w:10, sky:['#2387d8','#fbe3b4'], sun:[-.6,.5,.4], sunC:'#ffe2ab', grass:['#a2a254','#8c9147'], theme:'pine', hill:'#4aa6c9',
+   pts:[[-130,-90],[-30,-90],[80,-90],[160,-86],[190,-56],[172,-26],[128,-28],[84,-34],[56,-10],[80,20],[136,24],[176,46],[170,84],[126,98],[60,88],[10,92],[-30,70],[-20,34],[-50,8],[-94,18],[-104,58],[-140,82],[-178,58],[-176,6],[-176,-54]]},
+  {id:'umbria', name:'Circuito dei Colli Umbri', place:'Umbria', temp:21, alt:420, bump:.6, w:9, sky:['#5b8fd0','#ffe0c0'], sun:[.7,.38,-.4], sunC:'#ffd29a', grass:['#727d45','#606b38'], theme:'cypress', hill:'#7f9a78',
+   pts:[[-140,-60],[-60,-76],[30,-80],[100,-74],[128,-46],[106,-20],[66,-22],[34,-6],[48,24],[96,20],[140,28],[160,60],[136,92],[90,90],[56,66],[16,70],[-14,96],[-62,100],[-88,72],[-62,42],[-30,24],[-40,-12],[-84,-14],[-108,16],[-150,20],[-178,-10],[-174,-44]]},
+  {id:'sicilia', name:"Autodromo dell'Etna", place:'Sicilia, tappa finale', temp:31, alt:160, bump:.45, w:10, sky:['#2b5aa8','#ffc79a'], sun:[-.75,.36,-.35], sunC:'#ffdcb4', grass:['#7a7850','#666440'], theme:'etna', hill:'#4b3f52',
+   pts:[[-160,-84],[-50,-84],[60,-84],[150,-82],[196,-60],[200,-20],[166,0],[126,-16],[92,-40],[52,-34],[44,0],[76,26],[124,40],[150,72],[122,102],[72,96],[28,66],[-14,48],[-50,66],[-64,100],[-110,106],[-138,76],[-116,40],[-76,14],[-82,-20],[-124,-22],[-160,-2],[-196,-18],[-200,-60]]},
+];
+// Ricambi. Potenze alla ruota indicative.
+const PARTS = {
+  cil:{label:'Gruppo termico', tab:'motore', items:[
+    {id:'orig', name:'Originale 49,4 cc', p:4.6, rpm:7600, rc:11, price:0},
+    {id:'ghisa', name:'Malossi 70 ghisa', p:10.2, rpm:9400, rc:12, price:190},
+    {id:'replica', name:'Malossi MHR Replica 70 alluminio', p:13.8, rpm:11000, rc:13, price:420},
+    {id:'team', name:'Malossi MHR Team 70, 7 travasi', p:17.2, rpm:12300, rc:14, price:760},
+    {id:'cone', name:'Malossi C-One 70 con carter dedicati', p:20.6, rpm:13300, rc:14.5, price:2400},
+    // 52x44 e 52x47: chiedono carter e albero dedicati, compresi nel kit
+    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Con carter e albero dedicati.', p:24.6, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{m:1.04,max:15200}},
+    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Con carter e albero dedicati.', p:27.6, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{m:1.04,max:15200}}]},
+  alb:{label:'Albero motore', tab:'motore', items:[
+    {id:'orig', name:'Originale', m:1, max:11200, price:0},
+    {id:'rhq', name:'Malossi RHQ', m:1.02, max:13000, price:210},
+    {id:'team', name:'Malossi MHR Team corsa', m:1.04, max:15200, price:430}]},
+  carb:{label:'Carburatore', tab:'motore', items:[
+    {id:'c17', name:"Dell'Orto PHVA 17,5", cap:10, jet:72, min:32, price:0},
+    {id:'c19', name:"Dell'Orto PHBG 19", cap:17.5, jet:86, min:42, price:90},
+    {id:'c21', name:"Dell'Orto PHBG 21", cap:21, jet:98, min:46, price:120},
+    {id:'c28', name:"Dell'Orto VHST 28 MHR Team", cap:31, jet:132, min:52, price:310},
+    {id:'c30', name:"Dell'Orto VHSH 30", cap:40, jet:142, min:54, price:420}]},
+  lam:{label:'Pacco lamellare', tab:'motore', items:[
+    {id:'orig', name:'Originale', m:1, price:0},
+    {id:'carb', name:'Lamelle in carbonio', m:1.025, price:45},
+    {id:'mhr', name:'Malossi MHR', m:1.055, price:140}]},
+  mar:{label:'Marmitta', tab:'motore', items:[
+    {id:'orig', name:'Originale catalizzata', m:.72, rpm:7600, price:0},
+    {id:'sport', name:'Malossi Flip', m:.93, rpm:9300, price:170},
+    {id:'replica', name:'Malossi MHR Replica', m:1.0, rpm:11100, price:290},
+    {id:'team', name:'Malossi MHR Team espansione', m:1.09, rpm:12900, price:480}]},
+  acc:{label:'Accensione', tab:'motore', items:[
+    {id:'orig', name:'Originale', m:1, lim:11800, price:0},
+    {id:'dig', name:'Centralina digitale', m:1.015, lim:13800, price:130},
+    {id:'rot', name:'MHR Team a rotore interno', m:1.035, lim:15600, price:390}]},
+  raf:{label:'Radiatore', tab:'motore', items:[
+    {id:'orig', name:'Originale', cool:0, price:0},
+    {id:'mag', name:'Maggiorato', cool:6, price:120},
+    {id:'race', name:'Doppio radiatore corsa', cool:11, price:280}]},
+  var:{label:'Variatore', tab:'trasmissione', items:[
+    {id:'orig', name:'Originale', eff:.78, lo:2.35, hi:.98, price:0},
+    {id:'multi', name:'Malossi Multivar', eff:.83, lo:2.5, hi:.86, price:95},
+    {id:'over', name:'Malossi MHR Overrange', eff:.88, lo:2.65, hi:.74, price:290}]},
+  fri:{label:'Frizione', tab:'trasmissione', items:[
+    {id:'orig', name:'Originale', bite:.8, price:0},
+    {id:'fly', name:'Malossi Fly Clutch', bite:.92, price:110},
+    {id:'delta', name:'Malossi MHR Delta Clutch', bite:1, price:240}]},
+  gom:{label:'Gomme', tab:'assetto', items:[
+    {id:'strada', name:'Stradali 100/80 e 120/70-10', mu:.97, price:0},
+    {id:'sport', name:'Sportive mescola media', mu:1.05, price:120},
+    {id:'tt', name:'Dunlop TT', mu:1.12, price:210},
+    {id:'slick', name:'Slick da minimoto-scooter', mu:1.2, price:330}]},
+  fre:{label:'Freni', tab:'assetto', items:[
+    {id:'orig', name:'Disco 200 mm originale', b:.84, price:0},
+    {id:'whoop', name:'Dischi Malossi e pastiglie racing', b:.94, price:130},
+    {id:'race', name:'Pinza corsa e doppio disco', b:1.03, price:360}]},
+  forc:{label:'Monobraccio anteriore', tab:'assetto', items:[
+    {id:'orig', name:'Originale', g:1, price:0},
+    {id:'f32', name:'Ammortizzatore regolabile', g:1.015, price:160},
+    {id:'ergal', name:'Braccio in ergal e mono a serbatoio', g:1.035, price:420}]},
+  amm:{label:'Ammortizzatore posteriore', tab:'assetto', items:[
+    {id:'orig', name:'Originale', g:1, price:0},
+    {id:'rs1', name:'Malossi RS1', g:1.015, price:150},
+    {id:'rs24', name:'Malossi RS24', g:1.035, price:390}]},
+  peso:{label:'Alleggerimento', tab:'assetto', items:[
+    {id:'orig', name:'Completo, 85 kg', kg:85, price:0},
+    {id:'medio', name:'Senza accessori, 76 kg', kg:76, price:90},
+    {id:'corsa', name:'Allestimento corsa, 68 kg', kg:68, price:340}]},
+};
+// Regolazioni
+const ADJ = {
+  jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:160, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
+  pil:{tab:'carburazione', label:'Getto del minimo', min:26, max:66, step:1, u:'', tip:'Riapertura del gas e regolarità in basso.'},
+  spi:{tab:'carburazione', label:'Tacca dello spillo', min:1, max:5, step:1, u:'ª', tip:'Medi regimi. Alzare lo spillo arricchisce.'},
+  adv:{tab:'carburazione', label:"Anticipo d'accensione", min:12, max:23, step:.5, u:'°', tip:'Troppo anticipo scalda il motore e toglie allungo.'},
+  rc:{tab:'carburazione', label:'Rapporto di compressione', min:10, max:15.5, step:.1, u:':1', tip:'Più spinta, ma più calore.'},
+  rol:{tab:'trasmissione', label:'Peso dei rulli', min:2.4, max:10, step:.1, u:' g', tip:'Più leggeri = cambiata a giri più alti.'},
+  mol:{tab:'trasmissione', label:'Molla di contrasto', min:0, max:2, step:1, names:['Bianca, morbida','Gialla, media','Rossa, dura'], tip:'Più dura = più giri e scalata più pronta, con più attrito.'},
+  cl:{tab:'trasmissione', label:'Stacco della frizione', min:3500, max:11500, step:100, u:' giri', tip:'Ideale poco sotto il regime di potenza massima.'},
+  fin:{tab:'trasmissione', label:'Rapporto finale', min:7, max:14, step:.1, u:':1', tip:'Corto = più ripresa, lungo = più velocità di punta.'},
+  fp:{tab:'assetto', label:'Precarico anteriore', min:0, max:10, step:1, u:'', tip:'Sostegno in staccata.'},
+  fd:{tab:'assetto', label:'Idraulica anteriore', min:0, max:10, step:1, u:'', tip:'Le piste sconnesse vogliono meno freno idraulico.'},
+  rp:{tab:'assetto', label:'Precarico posteriore', min:0, max:10, step:1, u:'', tip:'Trazione in uscita di curva.'},
+  rd:{tab:'assetto', label:'Idraulica posteriore', min:0, max:10, step:1, u:'', tip:'Controlla il pompaggio sul gas.'},
+  alt:{tab:'assetto', label:'Altezza posteriore', min:-10, max:20, step:1, u:' mm', tip:'Alta = agile, bassa = stabile.'},
+  pf:{tab:'assetto', label:'Pressione anteriore', min:.8, max:2, step:.05, u:' bar', tip:"Con l'asfalto caldo serve partire più bassi."},
+  pr:{tab:'assetto', label:'Pressione posteriore', min:.8, max:2, step:.05, u:' bar', tip:"Con l'asfalto caldo serve partire più bassi."},
+  bb:{tab:'assetto', label:'Ripartizione frenata', min:50, max:90, step:1, u:'% ant.', tip:'Troppo davanti chiude lo sterzo in ingresso.'},
+};
+const LIVERIES = [
+  {name:'Ufficiale 1997', c:['#ff3b12','#ff9d1c','#b9e51e']},
+  {name:'Rosso corsa', c:['#e1121b','#ffffff','#111111']},
+  {name:'Nero e oro', c:['#141414','#d9a520','#141414']},
+  {name:'Bianco Luna', c:['#f4f4f0','#f4f4f0','#3a3d42']},
+  {name:'Azzurro e giallo', c:['#0b57d0','#ffd400','#0b57d0']},
+  {name:'Viola 90', c:['#7a1fd1','#21d0c3','#111111']},
+];
