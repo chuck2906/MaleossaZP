@@ -41,9 +41,9 @@ class Player extends Bike{
     if(b>maxB){if(as<2)b=lerp(b,maxB,as===0?1:.9);const ex=b/maxB-1;if(ex>.02)this.slide+=ex*dt*(1.6+(c.bb-70)*.03)}
     // motore
     this.rpm+=(rpmAt(c,this.v,thr)-this.rpm)*Math.min(1,dt*11);
-    let F=driveForce(c,this.v,thr)*this.pow/c.mass;const tr=mu*g*(.62+.05*F/5)*room*1.05;
+    let F=driveForce(c,this.v,thr)*this.pow/c.mass;const tr=mu*g*room*lerp(.6+.5*Math.min(F,c.wl)/g,(.62+.05*F/5)*1.05,Math.min(1,Math.abs(this.lean)/.3));
     if(F>tr){if(as===2&&Math.abs(this.lean)>.35){this.slip+=Math.sign(this.lean)*(F-tr)*dt*.22;}F=tr*(as===2?.96:1)}
-    const lim=7.3;this.wheel=F>6.1&&this.v>1?(F-6.1)*.16:0;F=Math.min(F,lim);
+    const lim=c.wl;this.wheel=F>lim-1.2&&this.v>1?(Math.min(F,lim+.4)-lim+1.2)*.16:0;F=Math.min(F,lim);
     this.slip*=1-Math.min(1,dt*(this.thr>.3?1.6:3.2));if(Math.abs(this.slip)>.5&&as===2)this.fall(race,Math.sign(this.lean));
     const tk=thr>.85&&Math.abs(this.lean)<.3&&this.v>14&&brk<.1?1:0;this.tuck+=(tk-this.tuck)*Math.min(1,dt*4);
     const drag=(.5*1.2*(.52-.1*this.tuck)*this.v*this.v*(1-.3*this.draft))/c.mass+.18+(this.grass?1.6+this.v*.09:0)+(thr<.05?.9:0);
@@ -70,7 +70,7 @@ class Player extends Bike{
 }
 class Rival extends Bike{
   setup(T,diff,rnd){const r=this.info;this.mu=diff.grip*(.93+.07*(r.skill-.94)/.06);this.P=diff.p*(.965+.07*(r.skill-.94)/.06)*(1+(rnd()-.5)*.025);this.mass=138;
-    this.acc=(v,dr=0)=>Math.min(6.4,this.P*CV/Math.max(v,7)/this.mass)-(.5*1.2*.42*v*v*(1-.3*dr))/this.mass-.18;
+    this.acc=(v,dr=0)=>Math.min(7.4,this.P*CV/Math.max(v,7)/this.mass)-(.5*1.2*.42*v*v*(1-.3*dr))/this.mass-.18;
     this.prof=T.profile(this.mu,8.2);this.ideal=T.lapTime(T.profile(this.mu,8.2,v=>this.acc(v)));this.off=0;this.form=1;this.nf=0;this.react=.12+rnd()*.35;this.oops=-1}
   step(dt,T,race){
     const N=T.N,L=T.len;this.inv=Math.max(0,this.inv-dt);

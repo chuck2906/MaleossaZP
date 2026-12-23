@@ -137,16 +137,21 @@ const LUCI = {
   tr:{label:'Altezza dei travasi', max:1.5, step:.1, best:.6, gain:.014, tip:'Va alzata insieme allo scarico, altrimenti i gas combusti rientrano.'},
   bo:{label:'Luci booster', max:2, step:.1, best:.8, gain:.008, tip:'Allargano la curva e riempiono i medi regimi.'},
 };
+// Coppie di ingranaggi, dal corto al lungo. Primari a listino: di serie 14/46, Stage6 13/39, 13/37 e 15/38, Polini e Malossi 14/39, Malossi 15/39 e 16/37.
+// Secondari: di serie 15/48, Malossi 14/47; 13/48, 16/47 e 17/46 sono su misura.
+const ZP=[[14,46],[13,39],[13,37],[14,39],[15,39],[15,38],[16,37]], ZS=[[13,48],[14,47],[15,48],[16,47],[17,46]];
 const ADJ = {
   jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:180, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
   pil:{tab:'carburazione', label:'Getto del minimo', min:26, max:66, step:1, u:'', tip:'Riapertura del gas e regolarità in basso.'},
   spi:{tab:'carburazione', label:'Tacca dello spillo', min:1, max:5, step:1, u:'ª', tip:'Medi regimi. Alzare lo spillo arricchisce.'},
   adv:{tab:'carburazione', label:"Anticipo d'accensione", min:12, max:23, step:.5, u:'°', tip:'Troppo anticipo scalda il motore e toglie allungo.'},
-  rc:{tab:'carburazione', label:'Rapporto di compressione', min:10, max:16.5, step:.1, u:':1', tip:'Più spinta, ma più calore.'},
+  vc:{tab:'testa', label:'Volume della camera di scoppio', min:2.5, max:11, step:.05, u:' cc', tip:'Meno volume = più compressione: più coppia, ma più calore e rischio di detonazione.'},
+  sq:{tab:'testa', label:'Squish (spessore alla base)', min:.3, max:1.6, step:.05, u:' mm', tip:'Distanza fra pistone e testa. Ideale 0,6 mm: sotto 0,45 il pistone può toccare, sopra 0,9 il motore detona prima.'},
   rol:{tab:'trasmissione', label:'Peso dei rulli', min:2.4, max:10, step:.1, u:' g', tip:'Più leggeri = cambiata a giri più alti.'},
   mol:{tab:'trasmissione', label:'Molla di contrasto', min:0, max:2, step:1, names:['Bianca, morbida','Gialla, media','Rossa, dura'], tip:'Più dura = più giri e scalata più pronta, con più attrito.'},
   cl:{tab:'trasmissione', label:'Stacco della frizione', min:3500, max:11500, step:100, u:' giri', tip:'Ideale poco sotto il regime di potenza massima.'},
-  fin:{tab:'trasmissione', label:'Rapporto finale', min:7, max:14, step:.1, u:':1', tip:'Corto = più ripresa, lungo = più velocità di punta.'},
+  zp:{tab:'trasmissione', label:'Ingranaggi primari', min:0, max:6, step:1, names:ZP.map(z=>z.join('/')), tip:'Pignone/corona. Verso destra si allunga: meno spunto, più velocità.'},
+  zs:{tab:'trasmissione', label:'Ingranaggi secondari', min:0, max:4, step:1, names:ZS.map(z=>z.join('/')), tip:'Si moltiplicano con i primari. Verso destra si allunga.'},
   fp:{tab:'assetto', label:'Precarico anteriore', min:0, max:10, step:1, u:'', tip:'Sostegno in staccata.'},
   fd:{tab:'assetto', label:'Idraulica anteriore', min:0, max:10, step:1, u:'', tip:'Le piste sconnesse vogliono meno freno idraulico.'},
   rp:{tab:'assetto', label:'Precarico posteriore', min:0, max:10, step:1, u:'', tip:'Trazione in uscita di curva.'},
