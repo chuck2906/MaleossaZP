@@ -265,4 +265,5 @@ const LIVERIES = [
   {name:'Bianco Luna', c:['#f4f4f0','#f4f4f0','#3a3d42']},
   {name:'Azzurro e giallo', c:['#0b57d0','#ffd400','#0b57d0']},
   {name:'Viola 90', c:['#7a1fd1','#21d0c3','#111111']},
+  {name:'Team Beep Beep', c:['#0f5f55','#fff0d2','#ff7a1a'], l:1}, // solo Zip, con la mascotte Saetta (js/saetta.js)
 ];

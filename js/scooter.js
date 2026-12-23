@@ -95,6 +95,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
   const cv=document.createElement('canvas');cv.width=cv.height=size;const x=cv.getContext('2d'),[c1,c2,c3]=look.c,K=size/1024;x.scale(K,K);
   const reg=(k,fn)=>{const r=AT[k];x.save();x.beginPath();x.rect(r[0]*1024,r[1]*1024,r[2]*1024,r[3]*1024);x.clip();x.translate(r[0]*1024,r[1]*1024);fn(r[2]*1024,r[3]*1024);x.restore();};
   const plate=lum(c1)>.7&&lum(c2)>.7?'#ffd400':'#ffffff';
+  const team=look.l&&!FORME[look.f];
   if(FORME[look.f]){ // livrea degli altri modelli: niente sponsor dello Zip, nome del modello e tabelle
     const mo=look.f,ik=inkOn(c1),i2=inkOn(c2),i3=inkOn(c3),nome={sfera:'SFERA',free:'FREE',scarabeo:'SCARABEO',runner:'RUNNER'}[mo];
     reg('sh',(W,H)=>{const T=SHIELD[mo],m=(z,py)=>[W*(.5+Math.asin(clamp(z/tab(T,py,3),-1,1))/Math.PI),(py-206)/428*H];
@@ -150,7 +151,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
     }
     const ik=inkOn(c1),i2=inkOn(c2);
     for(const s of [1,-1]){const q=m(.062*s,240);}
-    {const q=m(0,look.f===1?236:228);pathText(x,'MALOSSI',q[0],q[1],look.f===1?34:24,ik,{sx:1.5});}
+    {const q=m(0,look.f===1?236:228);pathText(x,team?'TEAM BEEP BEEP':'MALOSSI',q[0],q[1],look.f===1?34:24,ik,{sx:1.5,max:team?150:undefined});}
     if(look.f===2){const q=m(0,292);x.fillStyle='#0b57d0';x.beginPath();x.arc(q[0],q[1],8,0,7);x.fill();}
     // scritte laterali
     pathText(x,'DUNLOP',W*.085,H*.24,26,ik,{rot:-1.35});pathText(x,'DUNLOP',W*.915,H*.24,26,ik,{rot:1.35});
@@ -180,7 +181,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
     if(look.r===1)pathText(x,'DUNLOP',X(.72),H*.645,50,inkOn(c3),{sx:1.25,rot:mir?-.08:.08,max:170});else pathText(x,'SP',X(.55),H*.62,96,'#e1121b',{st:'#fff',sx:1.2});
     if(look.r===1){x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=2;x.beginPath();x.moveTo(X(0),H*.5);x.lineTo(X(.95),H*.52);x.stroke();}
   });
-  side('br',false);side('bl',true);
+  if(team){fiancoTeam(x,'br',look);fiancoTeam(x,'bl',look)}else{side('br',false);side('bl',true)}
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 const geoCache={};
