@@ -50,9 +50,15 @@ const MODELLI={
   zip:{n:'Piaggio Zip SP', price:1200, dk:0,cx:1,wl:1,gr:1,ag:1,st:1,br:1,ci:1.31, d:'Il riferimento: raffreddato a liquido, basso e corto.', c:['#ff3b12','#ff9d1c','#b9e51e']},
   free:{n:'Piaggio Free', price:650, dk:-7,cx:1.02,wl:1.03,gr:.975,ag:1.04,st:.98,br:.95,ci:1.52, d:'Leggero, ruote alte e strette. Parte bene, tiene meno.', c:['#f4f4f0','#1fa84a','#22252a']},
   scarabeo:{n:'Aprilia Scarabeo', price:850, dk:-9,cx:1.07,wl:1,gr:.985,ag:.95,st:1.08,br:.97,ci:1.68, d:'Ruote da 16: stabile e leggero, ma prende aria e vuole rapporti corti.', c:['#8c1420','#efe6d0','#3a2a22']},
-  sfera:{n:'Piaggio Sfera', premio:1, dk:-3,cx:.975,wl:1.03,gr:1.02,ag:1.02,st:1.02,br:1,ci:1.31, d:'Preparato dalla squadra: più filante e composto dello Zip.', c:['#1f5fbf','#f4f4f0','#22252a']},
-  runner:{n:'Gilera Runner FXR 180', premio:2, dk:30,cx:.93,wl:1.08,gr:1.05,ag:.93,st:1.08,br:1.08,ci:1.5, d:'176 cc, 2 tempi. Pesa 30 kg in più, ma la coppia è un’altra cosa. Vuole ricambi suoi.', c:['#d3151d','#f4f4f0','#22252a']}};
-// Ricambi. r: solo per il Runner 180; u: anche per il Runner. Potenze alla ruota indicative. b: marca con etichetta (top = Top Performances, pol = Polini); st: pezzo da strada, gli altri sono da pista.
+  sfera:{n:'Piaggio Sfera', price:750, dk:-3,cx:.975,wl:1.03,gr:1.02,ag:1.02,st:1.02,br:1,ci:1.31, d:'Un po’ più filante e composto dello Zip.', c:['#1f5fbf','#f4f4f0','#22252a']},
+  runner125:{n:'Gilera Runner FX 125', price:1500, cc:125, dk:28,cx:.93,wl:1.08,gr:1.05,ag:.93,st:1.08,br:1.05,ci:1.5, d:'Pesante ma potente già di serie. Accetta i kit 172 e 210 del Runner 180.', c:['#1f4fa8','#dfe3e6','#22252a']},
+  runner:{n:'Gilera Runner FXR 180', dk:30,cx:.93,wl:1.08,gr:1.05,ag:.93,st:1.08,br:1.08,ci:1.5, d:'176 cc, 2 tempi. Pesa 30 kg in più, ma la coppia è un’altra cosa. Vuole ricambi suoi.', c:['#d3151d','#f4f4f0','#22252a']}};
+// Premi del campionato: p = titoli che servono. Preparazione al massimo del catalogo, travasi e scarico compresi
+const CORSA={raf:'race',fre:'hur',forc:'ergal',amm:'rs24',aer:'filante',peso:'corsa'};
+const TROFEI={
+  sfera:{p:1, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
+  runner:{p:2, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
+// Ricambi. r: solo per i Runner 125 e 180 (per: solo per quel modello); u: anche per i Runner. Potenze alla ruota indicative. b: marca con etichetta (top = Top Performances, pol = Polini); st: pezzo da strada, gli altri sono da pista.
 // Prezzi Top e Polini da listini e negozi online. Stimati: carter P.R.E. 70, albero P.R.E. 70. Top Nardò: prezzo del 2007. Frizione Polini: del 2012 circa.
 const PARTS = {
   // min e max: cilindrate che il pezzo accetta. I cilindri con fl hanno il fissaggio a flangia e non vanno sul carter originale.
@@ -82,7 +88,7 @@ const PARTS = {
     // 52x44 e 52x47: prezzo del cilindro dai listini Malossi più 430 € stimati per l'albero
     {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Albero compreso, carter escluso.', car:'rcone', p:24.1, rpm:13300, rc:14, price:883, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
     {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Albero compreso, carter escluso.', car:'rcone', p:27.05, rpm:14000, rc:14, price:933, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
-    // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr), nascoste finché non si trova l'easter egg. Misure e prezzi dai siti (dicembre 2026), prestazioni stimate.
+    // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr). Misure e prezzi dai siti (dicembre 2026), prestazioni stimate.
     // Prezzo stimato dove manca a listino: carburatori, albero LMR 70 (differenza dal kit), V-Force 3, Selettra 2. I 100 e 115 sommano cilindro e albero.
     {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc', note:'Alesaggio 47,6, corsa 39,3, luci booster.', car:'fire', p:21.35, rpm:13700, rc:14.5, price:649},
     {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso, carter escluso.', car:'fire', p:28.4, rpm:14100, rc:14, price:1298, cc:100, k:1.36, top:1.1, alb:{name:'8.1 R-18 corsa 47', note:'Per il 100 cc 8.1. Biella 100, inserti in tungsteno, circa 1,8 kg.', m:1.05,max:15600}},
@@ -90,7 +96,8 @@ const PARTS = {
     {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso, carter escluso.', car:'rclmr', p:29.1, rpm:14000, rc:15.7, price:1362, cc:100, k:1.36, top:1.1, alb:{name:'LMR corsa 47', note:'Per il 100 cc LMR. Biella 100, 4 inserti in tungsteno, 1740 g.', m:1.05,max:15600}},
     {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso, carter escluso.', car:'rclmr', p:31.55, rpm:13500, rc:15, cool:3, price:1377, cc:115, k:1.5, top:1.14, alb:{name:'LMR corsa 50', note:'Per il 115 cc LMR. Biella 105, 4 inserti in tungsteno, 1800 g.', m:1.05,max:15600}},
     // Runner: 172 da listino, il 210 è un vecchio kit fuori produzione con prezzo stimato
-    {r:1, id:'rorig', name:'Originale 176 cc', note:'Alesaggio 65,6, corsa 52.', car:'rcar', ms:[65.6,52], p:20, rpm:8000, rc:10, price:0, cc:180, k:1.45, top:1.12},
+    {r:1, per:'runner125', id:'r125', name:'Originale 123,5 cc', note:'Alesaggio 55, corsa 52.', car:'rcar', ms:[55,52], p:13.5, rpm:8000, rc:10, price:0, cc:125, k:1},
+    {r:1, per:'runner', id:'rorig', name:'Originale 176 cc', note:'Alesaggio 65,6, corsa 52.', car:'rcar', ms:[65.6,52], p:20, rpm:8000, rc:10, price:0, cc:180, k:1.45, top:1.12},
     {r:1, id:'r172', name:'Malossi MHR 172', note:'Alluminio, alesaggio 65.', car:'rcar', ms:[65,52], p:27.5, rpm:9700, rc:12.5, price:403, cc:180, k:1.45, top:1.12},
     {r:1, id:'r210', name:'Malossi MHR 210', note:'Fuori produzione, trovato in un magazzino. Albero compreso.', car:'rcar', ms:[68.5,57], p:35, rpm:9500, rc:12.5, price:990, cc:180, k:1.45, top:1.12, alb:{r:1,name:'Malossi corsa 57',note:'Per il 210 cc.',m:1.03,max:12500}}]},
   alb:{label:'Albero motore', tab:'motore', items:[

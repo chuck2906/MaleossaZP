@@ -110,7 +110,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
       for(const u of[.09,.91])pathText(x,'MALOSSI',W*u,H*.62,22,i2,{max:86})});
     reg('hb',(W,H)=>{x.fillStyle=mo==='runner'?'#17191c':c1;x.fillRect(0,0,W,H)});
     reg('ff',(W,H)=>{x.fillStyle=mo==='scarabeo'||mo==='sfera'?c1:c2;x.fillRect(0,0,W,H)});
-    reg('fl',(W,H)=>{x.fillStyle=c3;x.fillRect(0,0,W,H);pathText(x,mo==='runner'?'FXR 180':'MALOSSI',W*.46,H*.52,66,i3,{sx:1.4,max:240})});
+    reg('fl',(W,H)=>{x.fillStyle=c3;x.fillRect(0,0,W,H);pathText(x,mo==='runner'?(look.m==='runner125'?'FX 125':'FXR 180'):'MALOSSI',W*.46,H*.52,66,i3,{sx:1.4,max:240})});
     const lato=(k,mir)=>reg(k,(W,H)=>{const X=s=>mir?W*(1-s):W*s;x.fillStyle=mo==='runner'?c2:c1;x.fillRect(0,0,W,H);
       x.fillStyle=mo==='runner'?c1:c2;x.beginPath();if(mo==='runner'){x.moveTo(X(0),0);x.lineTo(X(.62),0);x.lineTo(X(.34),H*.58);x.lineTo(X(0),H*.42)}else{x.moveTo(X(0),H);x.lineTo(X(0),H*.74);x.quadraticCurveTo(X(.45),H*.6,X(1),H*.72);x.lineTo(X(1),H)}x.fill();
       x.fillStyle=c3;x.beginPath();if(mo==='runner'){x.moveTo(X(.62),0);x.lineTo(X(.69),0);x.lineTo(X(.37),H*.68);x.lineTo(X(.34),H*.58)}else{x.moveTo(X(0),H*.74);x.quadraticCurveTo(X(.45),H*.6,X(1),H*.72);x.lineTo(X(1),H*.76);x.quadraticCurveTo(X(.45),H*.64,X(0),H*.78)}x.fill();
@@ -287,7 +287,7 @@ function mats(){return MAT||(MAT={solid:new THREE.MeshStandardMaterial({vertexCo
 const limbG=()=>limbG.g||(limbG.g=new THREE.CapsuleGeometry(1,1,4,14));
 class Scooter{
   constructor(look,o={}){this.root=new THREE.Group();this.body=new THREE.Group();this.root.add(this.body);this.o=o;this.steer=new THREE.Group();this.steer.position.set(WB,0,0);this.build(look);if(o.rider)this.buildRider(look);}
-  build(l){const mo=FORME[l.m]?l.m:null,look=mo?{...l,f:mo,r:mo}:l,MO=FORME[mo],R=this.R=MO?MO.R:[.207,.211];
+  build(l){const fm=l.m==='runner125'?'runner':l.m,mo=FORME[fm]?fm:null,look=mo?{...l,f:mo,r:mo}:l,MO=FORME[mo],R=this.R=MO?MO.R:[.207,.211];
     this.look=look;const m=mats(),G0=buildGeo(look.f,look.r,this.o.lo);
     if(this.tex)this.tex.dispose();this.tex=drawAtlas(look,this.o.tex||1024);
     if(!this.pm)this.pm=new THREE.MeshPhysicalMaterial({roughness:.28,metalness:0,clearcoat:.7,clearcoatRoughness:.12,side:THREE.DoubleSide});

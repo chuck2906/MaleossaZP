@@ -2,7 +2,7 @@
 // In alternativa si può caricare una registrazione vera: il gioco ne ricava un ciclo e lo intona sui giri.
 // Carattere per cilindrata. l: lunghezza di scarico e cassa (più lunga = più cupa), d: durezza dello scoppio,
 // b e m: spinta su bassi e medi in dB (i medi si sentono anche dal telefono), g: volume, ir: irregolarità tra un ciclo e l'altro.
-const VOCE={50:{l:.72,d:.75,b:-4,m:0,g:.66,ir:.6},70:{l:1,d:1,b:-1,m:2,g:.8,ir:1},94:{l:1.22,d:1.3,b:.5,m:6,g:.95,ir:1.25},100:{l:1.34,d:1.45,b:1.5,m:7.5,g:1.03,ir:1.4},115:{l:1.55,d:1.75,b:3,m:9.5,g:1.15,ir:1.7},180:{l:2,d:2.1,b:5,m:11.5,g:1.25,ir:1.6}};
+const VOCE={50:{l:.72,d:.75,b:-4,m:0,g:.66,ir:.6},70:{l:1,d:1,b:-1,m:2,g:.8,ir:1},94:{l:1.22,d:1.3,b:.5,m:6,g:.95,ir:1.25},100:{l:1.34,d:1.45,b:1.5,m:7.5,g:1.03,ir:1.4},115:{l:1.55,d:1.75,b:3,m:9.5,g:1.15,ir:1.7},125:{l:1.65,d:1.8,b:3.5,m:10,g:1.1,ir:1.4},180:{l:2,d:2.1,b:5,m:11.5,g:1.25,ir:1.6}};
 const BANDE=[180,360,720,1440,2880,5760]; // centri di ottava per la taratura sul suono vero
 const voce=()=>part('cil',S.mount.cil).id==='orig'?50:classe();
 const Snd={cc:0,banchi:{},ctx:null,vol:.7,on:[],off:[],mode:'synth',user:null,

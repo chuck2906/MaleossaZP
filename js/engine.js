@@ -3,10 +3,12 @@ const G=9.81, CV=735.5, CIRC=1.31;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
 // Un pezzo si monta solo sulle cilindrate che accetta; il carter originale non prende i cilindri a flangia
-// Il Runner 180 ha motore e trasmissione suoi
+// I Runner hanno motore e trasmissione loro
 const MOTO=['car','cil','alb','carb','lam','mar','acc','raf','var','fri'];
-const perMod=(k,i,m)=>!MOTO.includes(k)||!!i.u||!!i.r===(m==='runner');
-const adatto=(k,i,cil)=>{if(!perMod(k,i,cil.r?'runner':'zip'))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
+const isRun=m=>m==='runner'||m==='runner125';
+const fam=(k,i,r)=>!MOTO.includes(k)||!!i.u||!!i.r===r;
+const perMod=(k,i,m)=>fam(k,i,isRun(m))&&(!i.per||i.per===m);
+const adatto=(k,i,cil)=>{if(!fam(k,i,!!cil.r))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0={kg:68,cm:172};
 const LU0={sc:0,la:0,tr:0,bo:0};
