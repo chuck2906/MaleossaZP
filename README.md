@@ -22,7 +22,7 @@ Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i
 
 ## Strade
 
-SS624 (svincolo di Pioppo) e viale Regione Siciliana a Palermo vengono dai luoghi reali. Litoranea delle Saline, Piano delle Aquile e Aviosuperficie Contrada Grano sono inventate. Sono strade chiuse al traffico solo nel gioco: su quelle vere si rispettano i limiti.
+Ponte a Ponte (SS624, svincolo di Pioppo) e viale Regione Siciliana a Palermo vengono dai luoghi reali. Litoranea delle Saline, Piano delle Aquile e Aviosuperficie Contrada Grano sono inventate. Sono strade chiuse al traffico solo nel gioco: su quelle vere si rispettano i limiti.
 
 Dati: strade ed edifici di viale Regione © OpenStreetMap contributors (licenza ODbL) e Overture Maps Foundation; quote AWS Terrain Tiles (Mapzen); alberi e tracciato della SS624 ricavati da foto aeree Esri.
 

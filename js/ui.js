@@ -33,7 +33,7 @@ const valore=g=>Math.max(50,(g.tr?TROFEI[g.tr].vale:Math.round((MODELLI[g.mount.
 function vendi(){const i=S.sc,g=S.garage[i];if(S.garage.length<2)return 0;const v=valore(g);S.garage.splice(i,1);S.money+=v;prendi(Math.min(i,S.garage.length-1));save();return v}
 function haTrofeo(k){return S.garage.some(g=>g.tr===k)}
 function premi(){const o=[];for(const k in TROFEI)if((S.titles>=(k==='sfera'?1:2)||(S.re||[]).length>=TROFEI[k].p)&&!S.vinti.includes(k)){trofeo(k);o.push(TROFEI[k].n)}return o}
-function garageOk(){for(const g of S.garage||[])if(g.mount)g.mount.pil={...PIL0}; // i vecchi salvataggi avevano il pilota regolabile
+function garageOk(){if(S.punta?.st==='SS624 Palermo–Sciacca')S.punta.st='Ponte a Ponte';for(const g of S.garage||[])if(g.mount)g.mount.pil={...PIL0}; // i vecchi salvataggi avevano il pilota regolabile
   if(!Array.isArray(S.garage)||!S.garage.length){S.garage=[{n:''}];S.sc=0;posa()}S.sc=clamp(S.sc|0,0,S.garage.length-1);const u=S.sc;S.vinti=S.vinti||[];
   // chi aveva vinto i premi quando erano di serie li ritrova preparati
   if(!S.premiOk)for(const k in TROFEI)if(S.vinti.includes(k)&&!haTrofeo(k)){const g=S.garage.find(g=>g.mount.m===k);if(g)prepara(g,k)}
