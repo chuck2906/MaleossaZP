@@ -84,7 +84,7 @@ class Race{
 }
 const Input={k:{},t:{s:0,g:0,b:0},s:0,
   init(){const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'g',KeyW:'g',ArrowDown:'b',KeyS:'b',Space:'b'};
-    addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;UI.cheatKey(e.key);if(!race)return;if(map[e.code]){this.k[map[e.code]]=1;e.preventDefault()}if(e.repeat)return;if(e.code==='KeyC')this.cam();if(e.code==='KeyR'&&race.P.down<=0&&race.t>0){race.P.reset(race.T)}if(e.code==='Escape'||e.code==='KeyP')UI.pause()});
+    addEventListener('keydown',e=>{const g=e.target,tg=g.tagName;if(!(tg==='TEXTAREA'||tg==='INPUT'&&!/^(range|color|file)$/.test(g.type))&&!e.repeat)UI.cheatKey(e.key||'');if(/INPUT|SELECT|TEXTAREA/.test(tg))return;if(!race)return;if(map[e.code]){this.k[map[e.code]]=1;e.preventDefault()}if(e.repeat)return;if(e.code==='KeyC')this.cam();if(e.code==='KeyR'&&race.P.down<=0&&race.t>0){race.P.reset(race.T)}if(e.code==='Escape'||e.code==='KeyP')UI.pause()});
     addEventListener('keyup',e=>{if(map[e.code])this.k[map[e.code]]=0});addEventListener('blur',()=>{this.k={}});
     const pad=document.getElementById('steer'),nub=pad.firstElementChild;const mv=e=>{const r=pad.getBoundingClientRect(),x=clamp((e.clientX-r.left)/r.width*2-1,-1,1);this.t.s=Math.sign(x)*Math.pow(Math.abs(x),1.25);nub.style.transform=`translateX(${x*r.width*.36}px)`};
     pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);mv(e)});pad.addEventListener('pointermove',e=>{if(e.pressure>0||e.buttons)mv(e)});for(const n of['pointerup','pointercancel'])pad.addEventListener(n,()=>{this.t.s=0;nub.style.transform=''});
