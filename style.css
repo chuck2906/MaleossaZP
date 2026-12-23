@@ -99,3 +99,4 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 .touch.racing #chtab{top:36%}.touch.racing #chat #chult{top:calc(36% + 20px)}
 @media(max-height:480px){.touch.racing #chtab{top:47%;min-height:76px;padding:8px}.touch.racing #chat #chult{top:calc(47% + 14px)}}
 @media(prefers-reduced-motion:reduce){#chbox,#chat.on #chbox{transition:none}}
+.avviso{position:relative;z-index:1;max-width:354px;box-sizing:border-box;display:flex;align-items:center;gap:12px;margin:12px 0;padding:10px 12px;background:#fff;color:#111;border-left:6px solid #111;font-size:14px;line-height:1.35}.avviso button{flex:none;min-height:44px}
