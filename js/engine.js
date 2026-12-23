@@ -7,11 +7,11 @@ const classe=()=>part('cil',S.mount.cil).cc||70;
 const rivali=d=>({...d,p:d.p*(part('cil',S.mount.cil).k||1)});
 function ideals(mount,trk){
   const cil=part('cil',mount.cil), mar=part('mar',mount.mar), carb=part('carb',mount.carb), v=part('var',mount.var);
-  const peak=(cil.rpm+mar.rpm)/2;
+  const peak=(cil.rpm+mar.rpm)/2, lim=Math.min(part('acc',mount.acc).lim,(cil.alb||part('alb',mount.alb)).max+300), use=Math.min(peak,lim-250); // giri sfruttabili prima del limitatore
   const air=(1-.0026*(trk.temp-20))*(1-.00009*trk.alt);
-  return {peak, jet:carb.jet*air*(1+(mar.m-1)*.2), pil:carb.min*(.5+.5*air), rc:cil.rc, adv:17,
-    fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011, rol:6*Math.pow(9000/peak,2), cl:peak*.8,
-    fin:peak*CIRC/60/(v.hi*36*(cil.top||1))};
+  return {peak, use, jet:carb.jet*air*(1+(mar.m-1)*.2), pil:carb.min*(.5+.5*air), rc:cil.rc, adv:17,
+    fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8,
+    fin:use*CIRC/60/(v.hi*36*(cil.top||1))};
 }
 function calc(mount,a,trk){
   const q=k=>part(k,mount[k]), I=ideals(mount,trk);
@@ -22,6 +22,7 @@ function calc(mount,a,trk){
   let P=cil.p*mar.m*(1-Math.pow((cil.rpm-mar.rpm)/6500,2))*q('lam').m*alb.m*acc.m;
   P*=(1-.005*dA*dA)*(dR>0?1+.018*dR:1+.045*dR);
   P=P/Math.pow(1+Math.pow(P/carb.cap,6),1/6);
+  if(carb.big&&cil.cc!==100)P*=.9;
   P*=mix(eMax);
   const peak=I.peak-dA*70, lim=Math.min(acc.lim,alb.max+300);
   const wl=.34-.012*(peak/1000-7), wr=.13;
@@ -36,8 +37,8 @@ function calc(mount,a,trk){
   const sus=1-.0011*(Math.pow(a.fp-I.fp,2)+Math.pow(a.fd-I.fd,2)+Math.pow(a.rp-I.rp,2)+Math.pow(a.rd-I.rd,2))*1.1;
   const pr=1-.32*(Math.pow(a.pf-I.press,2)+Math.pow(a.pr-I.press,2));
   const grip=q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1);
-  const heat=66+trk.temp*.35+P*.75-q('raf').cool+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*4;
-  const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/peak-.8)*1.6,2),.6,1),
+  const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*4;
+  const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*a.fin,hi:va.hi*a.fin,mass:q('peso').kg+68,brake:q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
     agile:1+a.alt*.008,stab:1-a.alt*.006,bb:a.bb};
   return c;
@@ -71,18 +72,20 @@ function autoSetup(mount,trk){
 function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   const c=calc(mount,a,trk),I=c.I,o=[];
   const plug=c.eMax<-.06?['Candela bianca','Magra: rischi il grippaggio. Aumenta il getto del massimo.','#f3f0e6']:c.eMax<-.025?['Candela chiara','Un filo magra: spinge, ma scalda.','#d9c9a4']:c.eMax<.035?['Candela nocciola','Carburazione giusta al massimo.','#a8713a']:c.eMax<.09?['Candela scura','Un po’ grassa: riduci il getto del massimo.','#5a3a22']:['Candela nera e bagnata','Molto grassa: il motore mura e quattro-tempeggia.','#1b1512'];
-  const d=c.shift-c.peak;
-  if(d>450)o.push('La trasmissione cambia '+Math.round(d/50)*50+' giri sopra la potenza massima: rulli più pesanti.');
-  if(d<-450)o.push('La trasmissione cambia '+Math.round(-d/50)*50+' giri sotto la potenza massima: rulli più leggeri.');
-  if(a.cl<c.peak*.68)o.push('La frizione attacca troppo presto: alza lo stacco.'); if(a.cl>c.peak*.93)o.push('La frizione slitta troppo a lungo: abbassa lo stacco.');
+  const d=c.shift-I.use;
+  if(d>450)o.push('La trasmissione cambia '+Math.round(d/50)*50+' giri sopra il regime ideale: rulli più pesanti.');
+  if(d<-450)o.push('La trasmissione cambia '+Math.round(-d/50)*50+' giri sotto il regime ideale: rulli più leggeri.');
+  if(a.cl<I.use*.68)o.push('La frizione attacca troppo presto: alza lo stacco.'); if(a.cl>I.use*.93)o.push('La frizione slitta troppo a lungo: abbassa lo stacco.');
   if(c.eMid<-.05)o.push('Vuoto ai medi: alza lo spillo.'); if(c.eMid>.06)o.push('Borbotta ai medi: abbassa lo spillo.');
   if(Math.abs(c.ePil)>.12)o.push(c.ePil<0?'Riapre magro: getto del minimo più grande.':'Riapre grasso: getto del minimo più piccolo.');
   if(c.shift>c.lim)o.push('Superi il limite di accensione o albero: '+Math.round(c.lim)+' giri.');
+  if(I.use<I.peak-300)o.push('Il motore darebbe il meglio a '+Math.round(I.peak/100)*100+' giri, ma accensione o albero si fermano a '+Math.round(c.lim)+'.');
   if(c.heat>94)o.push('Temperatura a rischio: '+Math.round(c.heat)+' °C a regime.');
   if(a.fd>I.fd+2)o.push('Davanti saltella: togli idraulica.'); if(a.fd<I.fd-2)o.push('Davanti pompa: aggiungi idraulica.');
   if(a.rd>I.rd+2)o.push('Dietro saltella: togli idraulica.'); if(a.rd<I.rd-2)o.push('Dietro pompa: aggiungi idraulica.');
   if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa pista.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa pista.');
   if(part('cil',mount.cil).cc&&part('carb',mount.carb).cap<31)o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
+  if(part('carb',mount.carb).big&&part('cil',mount.cil).cc!==100)o.push('Il 35 è troppo grande per questo cilindro: tienilo per i 100 cc.');
   if(!o.length)o.push('Per me è a posto. Dentro in pista.');
   return {plug,tips:o,c};
 }

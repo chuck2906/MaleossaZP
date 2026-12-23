@@ -2,7 +2,7 @@
 
 Gioco di corse 3D per browser, su PC e smartphone. Progetto amatoriale tra amici, senza scopo di lucro.
 
-**Non è un prodotto ufficiale** e non ha legami con Malossi o Piaggio: i marchi appartengono ai rispettivi proprietari. I nomi dei piloti sono reali, ma abilità, colori e numeri di gara sono inventati (tranne il 46).
+**Non è un prodotto ufficiale** e non ha legami con Malossi, Piaggio o gli altri marchi citati: i marchi appartengono ai rispettivi proprietari. I nomi dei piloti sono reali, ma abilità, colori e numeri di gara sono inventati (tranne il 46).
 
 ## Comandi
 
