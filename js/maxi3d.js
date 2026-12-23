@@ -175,7 +175,7 @@ const verso=(p,d)=>new THREE.Matrix4().compose(new THREE.Vector3(...p),new THREE
 const tornio=(pr,s=20)=>new THREE.LatheGeometry(pr.map(p=>new THREE.Vector2(...p)),s);
 const netta=g=>{g=g.index?g.toNonIndexed():g;g.computeVertexNormals();return g}; // spigoli vivi
 const piatto=(o,a,b,w,h,x={})=>pan((s,t)=>U3.mad(U3.mad(o,a,(s-.5)*w),b,(t-.5)*h),{nu:2,nv:2,g:0,b:.0015,sp:.004,nofl:1,...x});
-const AD={num:[0,0,.25,.25],tmax:[.25,0,.5,.125],cc:[.75,0,.25,.125],mal:[.25,.125,.5,.125],yam:[.25,.25,.5,.125],yaf:[.25,.375,.5,.125],cru:[0,.25,.25,.125],tar:[0,.375,.25,.25],nuf:[.75,.125,.25,.25]};
+const AD={num:[0,0,.25,.25],tmax:[.25,0,.5,.125],cc:[.75,0,.25,.125],mal:[.25,.125,.5,.125],yam:[.25,.25,.5,.125],yaf:[.25,.375,.5,.125],mas:[.25,.5,.5,.125],cru:[0,.25,.25,.125],tar:[0,.375,.25,.25],nuf:[.75,.125,.25,.25]};
 // scritta appoggiata su un pannello, w e h in metri; su/sv: verso di lettura
 function scritta(G,Q,s,t,w,h,reg,su,sv,lo){const ls=w/Q.Ls(t),lt=h/Q.Lt(s),r=AD[reg];G.add(surf(lo?6:14,lo?3:6,(u,v)=>{const p=Q.Q(s+(u-.5)*ls,t+(v-.5)*lt,.0009);p[3]=su>0?u:1-u;p[4]=sv>0?v:1-v;return p},r))}
 let GF;
@@ -222,7 +222,7 @@ function geoFine(mo,lo,tb){
     const fi=posa(A,'v2',(a,t)=>{const vv=mix(.3,.82,t),x0=cuce(VT,VB,t),x=mix(x0,fine(1.16,vv,s,C0),a);return C0(x,mix(VT(x),VB(x),t),s)},{nu:34,nv:16,ht:[[0,0],[.4,.0085],[.45,.0005],[.78,.001],[.82,.005],[1,.002]],sfuma:.2});
     posa(A,'v3',(a,t)=>{const x0=.36,x=mix(x0,fine(1.16,mix(0,.45,t),s,C0),a);return C0(x,mix(.0,VT(x),t),s)},{nu:26,nv:8,ht:[[0,0],[.6,.003],[.66,0],[1,0]],nofl:0});
     posa(A,'v3',(a,t)=>{const x=mix(fA(mix(.82,1,t)),fine(1.16,mix(.72,1,t),s,C0),a);return C0(x,mix(VB(x),1,t),s)},{nu:28,nv:6});
-    scritta(A.dec,cod,.42,.64,.17,.0425,'tmax',s,1,lo);scritta(A.dec,fi,.24,.62,.108,.09,'num',s,1,lo);scritta(A.dec,fi,.68,.62,.15,.075,'cc',s,1,lo);
+    scritta(A.dec,cod,.46,.64,.21,.0525,'tmax',s,1,lo);scritta(A.dec,fi,.24,.6,.128,.106,'num',s,1,lo);scritta(A.dec,fi,.68,.62,.15,.075,'cc',s,1,lo);
     vite(A,cod,.12,.86);vite(A,cod,.9,.86);vite(A,fi,.06,.86);vite(A,fi,.965,.12);vite(A,fi,.965,.86);
     // ===== carena bassa: pedana, lama chiara, sottopancia =====
     const xb=v=>Math.min(1.16,fine(1.14,v,s,C1)),LA=x=>lineare([[.56,.3],[.7,.31],[.95,.44],[1.16,.64]],x),LB=x=>lineare([[.56,.34],[.8,.62],[1.05,.83],[1.16,.88]],x);
@@ -263,7 +263,7 @@ function geoFine(mo,lo,tb){
     const gu=posa(A,'v1',(a,t)=>{const k=s*mix(.8,1,a);return Mu(k,mix(YL(k),YH(k),t))},{nu:6,nv:4,c:cM});
     // ali dello scudo
     const al=posa(A,'v3',(a,t)=>{const k=s*mix(.3,1,a);return Mu(k,mix(.212,YS(k),t))},{nu:18,nv:26,c:cM,hs:[[0,0],[.3,.001],[.36,.007],[1,0]],sfuma:.16});
-    scritta(A.dec,al,.5,.42,.12,.03,'yam',-s,-1,lo);vite(A,al,.9,.06);vite(A,al,.9,.55);vite(A,men,.5+s*.47,.5);vite(A,cup,.5+s*.44,.5);
+    scritta(A.dec,al,.5,.42,.12,.03,'mas',-s,-1,lo);vite(A,al,.9,.06);vite(A,al,.9,.55);vite(A,men,.5+s*.47,.5);vite(A,cup,.5+s*.44,.5);
     // bordo in gomma che chiude scudo e retroscudo
     A.gomma.add(tubo([.212,.3,.42,.52,.61,.69,.75,.8,.88,.95,1,1.05,1.07].map(y=>[tab(T,y,2)-.005,y,s*tab(T,y,3)*.982,.0085]),N(8)),'#0d0e0f');
     // retroscudo: bauletti e parte bassa
@@ -376,7 +376,7 @@ function ruotaFine(fr,lo,mo){const key='F'+fr+lo+mo;if(wheelG[key])return wheelG
 function atlasFine(look,size){const cv=document.createElement('canvas');cv.width=cv.height=size;const x=cv.getContext('2d'),K=size/1024,[c1,c2,c3]=look.c;x.scale(K,K);
   const r=(k,f)=>{const a=AD[k].map(v=>v*1024);x.save();x.beginPath();x.rect(...a);x.clip();x.translate(a[0]+a[2]/2,a[1]+a[3]/2);f(a[2],a[3]);x.restore()},pl=lum(c1)>.7&&lum(c2)>.7?'#ffd400':'#ffffff',tx=(k,t,h,c,o)=>r(k,(W)=>pathText(x,t,0,3,h,c,{max:W*.9,...o}));
   const num=k=>r(k,(W,H)=>{x.fillStyle=pl;x.beginPath();x.ellipse(0,0,W*.46,H*.46,0,0,7);x.fill();x.lineWidth=5;x.strokeStyle='rgba(20,22,25,.8)';x.stroke();pathText(x,String(look.num),0,5,150,'#111',{max:W*.72})});num('num');num('nuf');
-  tx('tmax','TMAX',112,inkOn(c1),{sx:1.7});tx('cc','560',112,inkOn(c2),{sx:1.25});tx('mal','MALOSSI',104,inkOn(c1),{sx:1.5});tx('yam','YAMAHA',104,inkOn(c3),{sx:1.6});tx('yaf','YAMAHA',104,inkOn(c1),{sx:1.6});
+  tx('tmax','TMAX',112,inkOn(c1),{sx:1.7});tx('cc','560',112,inkOn(c2),{sx:1.25});tx('mal','MALOSSI',104,inkOn(c1),{sx:1.5});tx('yam','YAMAHA',104,inkOn(c3),{sx:1.6});tx('mas','MALOSSI',104,inkOn(c3),{sx:1.5});tx('yaf','YAMAHA',104,inkOn(c1),{sx:1.6});
   r('cru',(W,H)=>{x.fillStyle='#0a0f14';x.fillRect(-W/2,-H/2,W,H);x.strokeStyle='#ff5a2a';x.lineWidth=7;x.beginPath();x.arc(-62,18,48,Math.PI,Math.PI*1.75);x.stroke();x.strokeStyle='#3a4650';x.beginPath();x.arc(-62,18,48,Math.PI*1.75,Math.PI*2);x.stroke();pathText(x,'0',-62,20,52,'#eef4f8',{});pathText(x,'km/h',-62,48,18,'#8fa0ac',{});pathText(x,'N',42,-18,54,'#8df06a',{});pathText(x,'25°  12:46',46,34,26,'#cfdbe3',{max:110})});
   r('tar',(W,H)=>{x.strokeStyle='#1b2a55';x.lineWidth=4;x.strokeRect(-W*.46,-H*.46,W*.92,H*.92);x.fillStyle='#1f3f9c';x.fillRect(-W*.46,-H*.46,26,H*.92);pathText(x,'MZ',14,-42,88,'#15171a',{max:W*.6});pathText(x,'560'+String(look.num).padStart(2,'0'),14,50,88,'#15171a',{max:W*.72})});
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
