@@ -46,7 +46,7 @@ class Player extends Bike{
     const lim=c.wl;this.wheel=F>lim-1.2&&this.v>1?(Math.min(F,lim+.4)-lim+1.2)*.16:0;F=Math.min(F,lim);
     this.slip*=1-Math.min(1,dt*(this.thr>.3?1.6:3.2));if(Math.abs(this.slip)>.5&&as===2)this.fall(race,Math.sign(this.lean));
     const tk=thr>.85&&Math.abs(this.lean)<.3&&this.v>14&&brk<.1?1:0;this.tuck+=(tk-this.tuck)*Math.min(1,dt*4);
-    const drag=(.5*1.2*(.52-.1*this.tuck)*this.v*this.v*(1-.3*this.draft))/c.mass+.18+(this.grass?1.6+this.v*.09:0)+(thr<.05?.9:0);
+    const drag=(.5*1.2*(.52-.1*this.tuck)*c.cx*this.v*this.v*(1-.3*this.draft))/c.mass+.18+(this.grass?1.6+this.v*.09:0)+(thr<.05?.9:0);
     this.v=Math.max(0,this.v+(F-b-drag*(this.v>.2?1:0))*dt);
     // imbardata
     let yaw=latA/Math.max(this.v,2.2);yaw=clamp(yaw,-this.v/3.1,this.v/3.1);

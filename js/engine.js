@@ -4,6 +4,8 @@ const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
 // Un pezzo si monta solo sulle cilindrate che accetta; il carter originale non prende i cilindri a flangia
 const adatto=(k,i,cil)=>{const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
+// Pilota: peso e altezza cambiano massa e resistenza all'aria
+const PIL0={kg:68,cm:172};
 const LU0={sc:0,la:0,tr:0,bo:0};
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
 function fasi(cil,lu){
@@ -64,7 +66,7 @@ function calc(mount,a,trk){
   const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin,hi:va.hi*fin,vlo:va.lo,vhi:va.hi,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:G*(.485+a.alt*.0015)/.62,mass:q('peso').kg+68,brake:q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
+    wl:G*(.485+a.alt*.0015)/.62,mass:q('peso').kg+(mount.pil||PIL0).kg,cx:q('aer').cx*(1+((mount.pil||PIL0).cm-172)*.004)*(1+((mount.pil||PIL0).kg-68)*.002),brake:q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
     agile:1+a.alt*.008,stab:1-a.alt*.006,bb:a.bb};
   return c;
 }
@@ -85,12 +87,12 @@ function driveForce(c,v,thr){
 // Le potenze dei ricambi sono alla ruota con il variatore migliore: il rendimento è relativo a .88
 function perf(c){ // prova strumentale simulata: 0-60, 0-100, velocità massima
   let v=0,t=0,t60=null,t100=null,F=0;
-  while(t<40){F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*.42*v*v-.018*c.mass*G; v+=F/(c.mass+INE)*.02; t+=.02;
+  while(t<40){F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*.42*c.cx*v*v-.018*c.mass*G; v+=F/(c.mass+INE)*.02; t+=.02;
     if(!t60&&v>16.67)t60=t; if(!t100&&v>27.78)t100=t; if(F<1)break;}
   return {t60,t100,vmax:v*3.6};
 }
 const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazione
-function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<60){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
+function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<60){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
 // Rapporti migliori: da fermi sulla distanza della drag, oppure sul rettilineo medio in uscita di curva
 const pista=trk=>trk.id==='drag'?[UI.dr?.dist||605,0,.047]:[230,9,0];
 function rapporti(c,trk){const q=pista(trk);let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}

@@ -22,14 +22,14 @@ const DIFF = {
 };
 // Sfide a soldi sulla SS624: personaggi inventati, ognuno con il suo scooter. max è la puntata più alta che accettano, k la mano in partenza.
 const SFIDANTI = [
-  {id:'s1', name:'Peppe', num:50, max:50, k:.93, m:{}, d:'50 di serie, casco del fratello', f:1, r:1, c:['#1f5fbf','#1f5fbf','#22252a']},
-  {id:'s2', name:'Giusy', num:7, max:100, k:.95, m:{cil:'black',mar:'nardo',var:'multi'}, d:'Top Black Trophy e Top Nardò', f:2, r:2, c:['#f4f4f0','#c23b78','#3a3d42']},
-  {id:'s3', name:'Nino', num:13, max:200, k:.96, m:{cil:'psport',mar:'team4',carb:'c19',var:'hs',fri:'sc3',gom:'sport'}, d:'Polini Sport e Scooter Team 4', f:1, r:2, c:['#141414','#b9e51e','#141414']},
-  {id:'s4', name:'Sara', num:88, max:400, k:.97, m:{cil:'pcorsa',mar:'fr4',carb:'cp21',var:'hs',fri:'sc3',lam:'plam',alb:'rhq',gom:'sport',peso:'medio'}, d:'Polini Corsa e For Race 4', f:2, r:1, c:['#d3151d','#ffffff','#111111']},
-  {id:'s5', name:'Toni', num:34, max:800, k:.98, m:{cil:'tpr',mar:'fr4',carb:'cp21',var:'hs',fri:'tfr',lam:'tvf',alb:'rhq',acc:'dig',gom:'tt',peso:'medio'}, d:'Top TPR e V-Force, alleggerito', f:1, r:1, c:['#7a1fd1','#21d0c3','#111111']},
-  {id:'s6', name:'Rosy', num:624, max:1500, k:.985, m:{cil:'evo3',mar:'fr5',carb:'c28',var:'over',fri:'delta',lam:'tvf',alb:'ppre',acc:'dig',raf:'mag',gom:'tt',peso:'medio'}, d:'Polini Evolution 3 e For Race 5', f:2, r:2, c:['#ffd400','#111111','#ffd400']},
-  {id:'s7', name:'Mimmo', num:9, max:3000, k:.99, m:{car:'cone',cil:'cone',mar:'team',carb:'c28',var:'over',fri:'delta',lam:'mhr',alb:'team',acc:'rot',raf:'race',gom:'slick',peso:'corsa'}, d:'Malossi C-One 70, tutto da corsa', f:1, r:1, c:['#e1121b','#ffffff','#111111']},
-  {id:'s8', name:'Il Professore', num:100, max:6000, k:1, m:{car:'pre100',cil:'pre4100',mar:'team',carb:'c30',var:'over',fri:'delta',lam:'mhr',acc:'rot',raf:'race',gom:'slick',peso:'corsa'}, d:'Polini P.R.E. 4 da 100 cc', f:2, r:2, c:['#101820','#d9a520','#101820']},
+  {id:'s1', name:'Peppe', num:50, max:50, k:.93, m:{pil:{kg:74,cm:178}}, d:'50 di serie, casco del fratello', f:1, r:1, c:['#1f5fbf','#1f5fbf','#22252a']},
+  {id:'s2', name:'Giusy', num:7, max:100, k:.95, m:{pil:{kg:54,cm:163},cil:'black',mar:'nardo',var:'multi'}, d:'Top Black Trophy e Top Nardò', f:2, r:2, c:['#f4f4f0','#c23b78','#3a3d42']},
+  {id:'s3', name:'Nino', num:13, max:200, k:.96, m:{pil:{kg:72,cm:176},cil:'psport',mar:'team4',carb:'c19',var:'hs',fri:'sc3',gom:'sport'}, d:'Polini Sport e Scooter Team 4', f:1, r:2, c:['#141414','#b9e51e','#141414']},
+  {id:'s4', name:'Sara', num:88, max:400, k:.97, m:{pil:{kg:57,cm:166},aer:'pulita',cil:'pcorsa',mar:'fr4',carb:'cp21',var:'hs',fri:'sc3',lam:'plam',alb:'rhq',gom:'sport',peso:'medio'}, d:'Polini Corsa e For Race 4', f:2, r:1, c:['#d3151d','#ffffff','#111111']},
+  {id:'s5', name:'Toni', num:34, max:800, k:.98, m:{pil:{kg:66,cm:173},aer:'pulita',cil:'tpr',mar:'fr4',carb:'cp21',var:'hs',fri:'tfr',lam:'tvf',alb:'rhq',acc:'dig',gom:'tt',peso:'medio'}, d:'Top TPR e V-Force, alleggerito', f:1, r:1, c:['#7a1fd1','#21d0c3','#111111']},
+  {id:'s6', name:'Rosy', num:624, max:1500, k:.985, m:{pil:{kg:56,cm:165},aer:'gara',cil:'evo3',mar:'fr5',carb:'c28',var:'over',fri:'delta',lam:'tvf',alb:'ppre',acc:'dig',raf:'mag',gom:'tt',peso:'medio'}, d:'Polini Evolution 3 e For Race 5', f:2, r:2, c:['#ffd400','#111111','#ffd400']},
+  {id:'s7', name:'Mimmo', num:9, max:3000, k:.99, m:{pil:{kg:64,cm:170},aer:'gara',car:'cone',cil:'cone',mar:'team',carb:'c28',var:'over',fri:'delta',lam:'mhr',alb:'team',acc:'rot',raf:'race',gom:'slick',peso:'corsa'}, d:'Malossi C-One 70, tutto da corsa', f:1, r:1, c:['#e1121b','#ffffff','#111111']},
+  {id:'s8', name:'Il Professore', num:100, max:6000, k:1, m:{pil:{kg:62,cm:169},aer:'filante',car:'pre100',cil:'pre4100',mar:'team',carb:'c30',var:'over',fri:'delta',lam:'mhr',acc:'rot',raf:'race',gom:'slick',peso:'corsa'}, d:'Polini P.R.E. 4 da 100 cc', f:2, r:2, c:['#101820','#d9a520','#101820']},
 ];
 const PUNTATE = [20,50,100,200,400,800,1500,3000,6000];
 // Piste di fantasia. Punti di controllo in metri.
@@ -159,6 +159,12 @@ const PARTS = {
     {id:'orig', name:'Originale', g:1, price:0},
     {st:1, id:'rs1', name:'Malossi RS1', g:1.015, price:150},
     {id:'rs24', name:'Malossi RS24', g:1.035, price:390}]},
+  // cx: resistenza all'aria rispetto allo scooter completo (stime)
+  aer:{label:'Aerodinamica', tab:'assetto', items:[
+    {id:'orig', name:'Completa, con specchi e portatarga', cx:1, price:0},
+    {st:1, id:'pulita', name:'Senza specchi e portatarga', cx:.97, price:20},
+    {id:'gara', name:'Tabella portanumero e fessure chiuse', cx:.945, price:90},
+    {id:'filante', name:'Kit filante: sella bassa e manubrio stretto', note:'Il pilota si raccoglie dietro lo scudo.', cx:.905, price:260}]},
   peso:{label:'Alleggerimento', tab:'assetto', items:[
     {id:'orig', name:'Completo, 85 kg', kg:85, price:0},
     {st:1, id:'medio', name:'Senza accessori, 76 kg', kg:76, price:90},
