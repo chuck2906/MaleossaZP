@@ -82,3 +82,20 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 
 .parts li i.top,.parts li i.pol{display:inline-block;background:#0b3f8f;color:#fff;font:italic 800 17px/1 "Saira Extra Condensed",sans-serif;padding:3px 7px;margin-right:7px}.parts li i.pol{background:#b5121b}
 .sfide{display:grid;gap:6px}.sfide button{display:grid;grid-template-columns:1fr auto;gap:0 10px;text-align:left;padding:8px 12px;background:#fff;border:2px solid var(--line)}.sfide b{font:italic 800 22px/1.15 var(--t)}.sfide em{font:700 22px/1.15 var(--t);font-variant-numeric:tabular-nums}.sfide small{grid-column:1/-1;font-weight:400;font-size:14px;line-height:1.3}.sfide button:disabled{opacity:.55;background:none}
+
+/* chat della stanza, cassetto sul bordo destro */
+#chat{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;overflow:clip}#chat>*{pointer-events:auto}
+#chtab{position:absolute;right:env(safe-area-inset-right,0px);top:44%;writing-mode:vertical-rl;min-height:84px;min-width:44px;padding:12px 8px;background:var(--ink);color:#fff;border-radius:3px 0 0 3px;font:700 20px/1.1 var(--t);display:flex;align-items:center;justify-content:center;gap:8px}#chtab:hover{background:#33353a}
+#chtab b{writing-mode:horizontal-tb;background:var(--lime);color:var(--ink);min-width:24px;padding:3px 6px;text-align:center;border-radius:12px;font-size:16px}
+#chat.on #chtab{visibility:hidden}
+#chat #chult{pointer-events:none;position:absolute;margin:0;right:calc(54px + env(safe-area-inset-right,0px));top:calc(44% + 20px);max-width:min(300px,62vw);background:rgba(18,18,18,.86);color:#fff;padding:8px 12px;font-size:14px;line-height:1.35;overflow-wrap:anywhere;border-radius:3px}
+#chbox{position:absolute;right:0;top:0;bottom:0;width:min(340px,90vw);background:var(--pap);display:flex;flex-direction:column;padding-right:env(safe-area-inset-right,0);transform:translateX(100%);visibility:hidden;transition:transform .2s ease-out,visibility 0s .2s}
+#chat.on #chbox{transform:none;visibility:visible;transition:transform .2s ease-out}
+#chbox header{display:flex;align-items:center;background:var(--ink);color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px 16px}#chbox h2{flex:1;font-size:30px}#chbox header button{background:#33353a;color:#fff}
+#chlog{list-style:none;margin:0;padding:12px 16px;flex:1;overflow-y:auto;overscroll-behavior:contain;font-size:15px;line-height:1.4}#chlog li{margin:0 0 10px;overflow-wrap:anywhere}#chlog b{display:flex;align-items:center;gap:6px;font-size:13px}#chlog i{width:10px;height:10px;border-radius:50%;border:1px solid var(--ink)}#chlog .me{padding-left:28px}#chlog .nota{color:#55524a}
+#chfr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0}#chfr button{padding:4px 10px;font-size:14px}
+#chbox form{display:flex;gap:6px;padding:8px 12px calc(12px + env(safe-area-inset-bottom,0px))}#chin{flex:1;min-height:44px;font-size:16px;padding:8px 10px;border:2px solid var(--ink);border-radius:3px;background:#fff}
+@media(max-width:760px){body:not(.racing) #chtab{top:12px}body:not(.racing) #chat #chult{top:24px}}
+.touch.racing #chtab{top:36%}.touch.racing #chat #chult{top:calc(36% + 20px)}
+@media(max-height:480px){.touch.racing #chtab{top:47%;min-height:76px;padding:8px}.touch.racing #chat #chult{top:calc(47% + 14px)}}
+@media(prefers-reduced-motion:reduce){#chbox,#chat.on #chbox{transition:none}}
