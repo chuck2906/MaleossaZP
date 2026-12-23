@@ -35,26 +35,27 @@ const classe=()=>part('cil',S.mount.cil).cc||70;
 const rivali=d=>({...d,p:d.p*(part('cil',S.mount.cil).k||1)});
 function ideals(mount,trk){
   const cil=part('cil',mount.cil), mar=part('mar',mount.mar), carb=part('carb',mount.carb), v=part('var',mount.var);
-  const lu=mount.lu||LU0, peak=(cil.rpm+mar.rpm)/2+lu.sc*230+lu.tr*180, lim=Math.min(part('acc',mount.acc).lim,(cil.alb||part('alb',mount.alb)).max+300), use=Math.min(peak,lim-250); // giri sfruttabili prima del limitatore
+  const lu=mount.lu||LU0, peak=(cil.rpm+mar.rpm)/2+lu.sc*230+lu.tr*180+(part('ela',mount.ela).rpm||0), lim=Math.min(part('acc',mount.acc).lim,(cil.alb||part('alb',mount.alb)).max+part('rin',mount.rin).giri+300), use=Math.min(peak,lim-250); // giri sfruttabili prima del limitatore
   const air=(1-.0026*(trk.temp-20))*(1-.00009*trk.alt);
-  return {peak, use, jet:carb.jet*air*(1+(mar.m-1)*.2), pil:carb.min*(.5+.5*air), rc:cil.rc, adv:17,
+  return {peak, use, jet:carb.jet*air*(1+(mar.m-1)*.2), pil:carb.min*(.5+.5*air), rc:cil.rc, adv:17, mix:part('oil',mount.oil).mix,
     fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8};
 }
 function calc(mount,a,trk){
   const MD=MODELLI[mount.m]||MODELLI.zip, kc=CIRC/MD.ci, lu=mount.lu||LU0, q=k=>part(k,mount[k]), I=ideals(mount,trk);
-  const cil=q('cil'),mar=q('mar'),carb=q('carb'),acc=q('acc'),alb=cil.alb||q('alb'),va=q('var'),fri=q('fri');
+  const cil=q('cil'),mar=q('mar'),carb=q('carb'),acc=q('acc'),alb=cil.alb||q('alb'),va=q('var'),fri=q('fri'),ela=q('ela'),ben=q('ben'),oil=q('oil'),dO=(a.mix??oil.mix)-oil.mix; // dO: olio in più o in meno della dose giusta, in punti percentuali
   const eMax=a.jet/I.jet-1, ePil=a.pil/I.pil-1, eMid=eMax*.45+(a.spi-3)*.055;
   const mix=e=>clamp(e>0?1-7*e*e:1-.12*e-15*e*e,.35,1.01);
   const dA=a.adv-I.adv, dR=compressione(cil,a,LU0).rc-cil.rc, fin=totale(a.zp,a.zs);
-  const det=Math.max(0,dR-1)+Math.max(0,a.sq-.9)*4+Math.max(0,dA-1)*.4, tocca=Math.max(0,.45-a.sq)/.1; // detonazione, pistone contro la testa
+  const det=Math.max(0,dR-1-(ela.ott||0)-(ben.ott||0))+Math.max(0,a.sq-.9)*4+Math.max(0,dA-1)*.4, tocca=Math.max(0,.45-a.sq)/.1; // detonazione, pistone contro la testa
   let P=cil.p*resa(lu)*q('car').m*mar.m*(1-Math.pow((cil.rpm-mar.rpm)/6500,2))*q('lam').m*alb.m*acc.m;
   P+=acc.cv||0;
   P*=(1-.005*dA*dA)*(dR>0?1+.018*dR:1+.045*dR);
   P*=(1-.12*Math.pow(a.sq-.6,2))*(1-.02*Math.min(25,det*det))*(1-.05*tocca);
+  P*=ela.m*ben.m*oil.m*(1-.006*Math.max(0,dO));
   P=P/Math.pow(1+Math.pow(P/carb.cap,6),1/6);
   if(carb.big&&(cil.cc||70)<100)P*=.9;
   P*=mix(eMax);
-  const peak=I.peak-dA*70-dR*60, lim=Math.min(acc.lim,alb.max+300);
+  const peak=I.peak-dA*70-dR*60, lim=acc.lim, max=alb.max+q('rin').giri+Math.min(0,dO)*250; // max: giri che l'albero regge, oltre c'è una tolleranza di 300
   const wl=Math.max(.15,.34-.012*(peak/1000-7)-.016*lu.sc-.008*lu.tr-.006*lu.la+.018*lu.bo), wr=.13;
   const curve=r=>{ // potenza (CV) al regime r, a gas aperto
     const x=r/peak, s=x<1?Math.exp(-Math.pow((1-x)/wl,2))*.72+.28*x:Math.exp(-Math.pow((x-1)/wr,2));
@@ -67,8 +68,9 @@ function calc(mount,a,trk){
   const sus=1-.0011*(Math.pow(a.fp-I.fp,2)+Math.pow(a.fd-I.fd,2)+Math.pow(a.rp-I.rp,2)+Math.pow(a.rd-I.rd,2))*1.1;
   const pr=1-.32*(Math.pow(a.pf-I.press,2)+Math.pow(a.pr-I.press,2));
   const grip=MD.gr*q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1);
-  const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)-(q('car').cool||0)+Math.max(0,lu.la-2.4)*5+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*3+det*4+tocca*10;
-  const c={P,peak,lim,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
+  const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)-(q('car').cool||0)+Math.max(0,lu.la-2.4)*5+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*3+det*4+tocca*10+(ela.heat||0)+(ben.heat||0)+Math.max(0,-dO)*2;
+  const tmax=93+oil.film+Math.min(0,dO)*8+Math.min(.8,Math.max(0,dO))+Math.min(0,eMax+.03)*50; // temperatura oltre la quale il velo d'olio cede e il pistone grippa
+  const c={P,peak,lim,max,tmax,oil,dO,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
     wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').b*(1-Math.pow((a.bb-70)/60,2)),
@@ -100,16 +102,41 @@ const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazion
 function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=.04;while(s<m&&t<90){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?99:t-(s-m)/v,v}}
 // Rapporti migliori: da fermi sulla distanza della drag, oppure sul rettilineo medio in uscita di curva
 const pista=trk=>trk.prova?[2300,11,0]:trk.id==='drag'?[UI.dr?.dist||605,0,.047]:[230,9,0];
-function rapporti(c,trk){const q=pista(trk);let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q)[trk.prova?'v':'t']*(trk.prova?-1:1);if(!b||t<b.t)b={...k,t}}return b}
+function rapporti(c,trk){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q)[trk.prova?'v':'t']*(trk.prova?-1:1);if(!b||t<b.t)b={...k,t}}return b}
 function autoSetup(mount,trk){
   const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk);a.zp=k.zp;a.zs=k.zs;return a;
 }
 function baseSetup(mount,trk){
   const I=ideals(mount,trk),drag=trk.id==='drag',cil=part('cil',mount.cil);
   const fit=(k,x)=>{const d=ADJ[k];return +clamp(Math.round(x/d.step)*d.step,d.min,d.max).toFixed(2)};
-  return {jet:fit('jet',I.jet),pil:fit('pil',I.pil),spi:3,adv:17,sq:.6,vc:fit('vc',camera(cil,I.rc+(drag?.9:0),.6)),zp:3,zs:2,rol:fit('rol',I.rol),mol:1,cl:fit('cl',I.cl),
+  return {mix:fit('mix',I.mix),jet:fit('jet',I.jet),pil:fit('pil',I.pil),spi:3,adv:17,sq:.6,vc:fit('vc',camera(cil,I.rc+(drag?.9:0),.6)),zp:3,zs:2,rol:fit('rol',I.rol),mol:1,cl:fit('cl',I.cl),
     fp:fit('fp',I.fp),fd:fit('fd',I.fd),rp:fit('rp',I.rp),rd:fit('rd',I.rd),alt:drag?20:5,pf:fit('pf',I.press),pr:fit('pr',I.press),bb:70};
 }
+// Temperatura che il motore raggiunge tirando: in pieno sull'anello, meno in drag (dura poco) e nei circuiti (si chiude il gas)
+const tiro=(c,trk)=>{const T=45+(c.heat-48)*1.05;return trk.id==='drag'?62+(T+6-62)*.66:trk.prova?T:T-6};
+function rischi(c,trk){
+  const o=[],n=x=>Math.round(x),T=tiro(c,trk),m=c.tmax-T,g=perf(c).vmax/3.6/CIRC*60*c.hi,r=Math.max(Math.min(c.shift,c.lim+250),Math.min(g,c.lim+250))-c.max;
+  if(m<0)o.push('<b>Così grippa:</b> arriva a '+n(T)+' °C e questo olio, con questa miscela, regge fino a '+n(c.tmax)+' °C. Più raffreddamento, olio migliore o getto più grande.');
+  else if(m<4)o.push('Margine stretto sulla temperatura: '+n(T)+' °C previsti, il velo d’olio cede a '+n(c.tmax)+' °C.');
+  if(r>300)o.push('<b>Così spacchi l’albero:</b> gira a '+n((c.max+r)/50)*50+' giri e regge fino a '+n(c.max+300)+'. Rulli più pesanti, rapporti più lunghi o imbiellaggio rinforzato.');
+  else if(r>0)o.push('Albero al limite: qualche centinaio di giri in più e si rompe.');
+  if(c.det>.6||c.tocca)o.push('<b>'+(c.tocca?'Il pistone tocca la testa':'Detona')+':</b> insistendo '+(c.tocca?'rovini tutto.':'buchi il pistone.'));
+  return o;
+}
+// Usura durante la corsa. cal: grippaggio, bat: detonazione e pistone, gir: fuori giri dell'albero. A 1 il motore si rompe
+const GUASTI={grip:['Motore grippato','Il pistone si è fuso contro la canna: troppo caldo per l’olio che avevi.'],pist:['Pistone bucato','Detonazione o contatto con la testa: il cielo del pistone ha ceduto.'],alb:['Albero motore spezzato','Troppi giri per l’imbiellaggio: la biella ha ceduto.']};
+function sforzo(P,c,dt,race){
+  if(P.rotto||P.done||race.boss&&race.R)return;
+  P.usa=P.usa||{cal:0,bat:0,gir:0,k:.85+Math.random()*.3};const u=P.usa,o=P.temp-c.tmax,g=P.rpm-c.max-300;
+  u.cal=Math.max(0,u.cal+(o>0?o*dt/22:-dt*.04));
+  if(P.thr>.2&&P.rpm>5000)u.bat+=(Math.max(0,c.det-.6)/18*P.thr+c.tocca*Math.max(0,P.rpm/c.peak-.8)*.5)*dt;
+  if(g>0)u.gir+=Math.pow((g+150)/500,1.5)*dt/3;
+  for(const[k,w,m]of[['cal','c','Il motore si indurisce: chiudi il gas!'],['bat','b','Batte in testa: chiudi il gas!'],['gir','g','Fuori giri: l’albero vibra!']])if(u[k]>.45&&!u[w]){u[w]=1;race.msg(m,'bad')}
+  P.duro=clamp(1-Math.max(0,u.cal-.4)*.35,.7,1);
+  const t=u.gir>u.k?'alb':u.cal>u.k?'grip':u.bat>u.k?'pist':0;
+  if(t){P.rotto=t;P.duro=0;S.mount.rotto=t;save();race.msg(GUASTI[t][0]+'!','bad');race.fx.crash=1}
+}
+const costoGuasto=m=>{const cil=part('cil',m.cil),alb=part('alb',m.alb),x={grip:Math.max(60,cil.price*.35),pist:Math.max(80,cil.price*.45),alb:Math.max(130,(cil.alb?cil.price*.45:alb.price*.9)+cil.price*.15)}[m.rotto]||0;return Math.round(x/5)*5};
 function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   const c=calc(mount,a,trk),I=c.I,o=[];
   const plug=c.eMax<-.06?['Candela bianca','Magra: rischi il grippaggio. Aumenta il getto del massimo.','#f3f0e6']:c.eMax<-.025?['Candela chiara','Un filo magra: spinge, ma scalda.','#d9c9a4']:c.eMax<.035?['Candela nocciola','Carburazione giusta al massimo.','#a8713a']:c.eMax<.09?['Candela scura','Un po’ grassa: riduci il getto del massimo.','#5a3a22']:['Candela nera e bagnata','Molto grassa: il motore mura e quattro-tempeggia.','#1b1512'];
@@ -123,9 +150,10 @@ function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   if(c.fin>m.r*1.1)o.push('Rapporti troppo corti: finisci i giri presto. Prova '+nm+'.');if(c.fin<m.r*.9)o.push('Rapporti troppo lunghi: perdi spunto. Prova '+nm+'.');
   if(c.tocca)o.push('Squish troppo stretto: agli alti il pistone tocca la testa. Aggiungi spessore alla base.');else if(c.det>.6)o.push('Detona: troppa compressione, squish largo o troppo anticipo.');
   {const rc=compressione(part('cil',mount.cil),a).rc,i=part('cil',mount.cil).rc;if(rc<i-1)o.push('Compressione bassa per questo cilindro: riduci il volume della camera.')}
-  if(c.shift>c.lim)o.push('Superi il limite di accensione o albero: '+Math.round(c.lim)+' giri.');
-  if(I.use<I.peak-300)o.push('Il motore darebbe il meglio a '+Math.round(I.peak/100)*100+' giri, ma accensione o albero si fermano a '+Math.round(c.lim)+'.');
-  if(c.heat>(trk.id==='drag'?106:94))o.push('Temperatura a rischio: '+Math.round(c.heat)+' °C a regime.');
+  if(c.shift>c.lim)o.push('Superi il limitatore: '+Math.round(c.lim)+' giri.');
+  o.unshift(...rischi(c,trk));
+  if(c.dO<-.25)o.push('Poco olio nella miscela: per questo olio ci vuole il '+String(c.oil.mix).replace('.',',')+'%.');if(c.dO>1)o.push('Troppo olio: fuma, sporca la candela e perdi cavalli.');
+  if(I.use<I.peak-300)o.push('Il motore darebbe il meglio a '+Math.round(I.peak/100)*100+' giri, ma accensione o albero si fermano a '+Math.round(Math.min(c.lim,c.max+300))+'.');
   if(a.fd>I.fd+2)o.push('Davanti saltella: togli idraulica.'); if(a.fd<I.fd-2)o.push('Davanti pompa: aggiungi idraulica.');
   if(a.rd>I.rd+2)o.push('Dietro saltella: togli idraulica.'); if(a.rd<I.rd-2)o.push('Dietro pompa: aggiungi idraulica.');
   if(Math.max(a.pf,a.pr)>I.press+.2)o.push('Gomme troppo gonfie per questa pista.'); if(Math.min(a.pf,a.pr)<I.press-.2)o.push('Gomme troppo sgonfie per questa pista.');

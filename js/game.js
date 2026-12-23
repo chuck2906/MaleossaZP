@@ -57,6 +57,7 @@ class Race{
     const P=this.P,was=this.t;this.t+=dt;
     if(this.t<0){const n=clamp(Math.floor(this.t+5.2),0,5);if(n!==this.L){this.L=n;this.T.setLights(n);if(n>0)Snd.beep(520)}const I=Input.read();P.thr=I.thr;P.rpm+=((I.thr>.05?3000+I.thr*6500:1900+Math.sin(this.t*20)*80)-P.rpm)*dt*6;for(const b of this.bikes)if(b!==P)b.rpm=6500+Math.sin(this.t*5+b.info.num)*2500;return}
     if(was<0){this.T.setLights(0,true);Snd.beep(1040,.5);this.msg('Via!','good');for(const b of this.bikes)b.ps=null}
+    if(P.rotto&&!P.done&&!this.endT)this.endT=this.t+(this.mode==='online'?3:4.5);
     // scia per il giocatore
     P.draft=0;for(const b of this.bikes)if(b!==P){const dx=b.x-P.x,dz=b.z-P.z,f=dx*Math.cos(P.h)+dz*Math.sin(P.h),l=-dx*Math.sin(P.h)+dz*Math.cos(P.h);if(f>1.5&&f<12&&Math.abs(l)<1)P.draft=Math.max(P.draft,1-f/13)}
     P.step(dt,this.test||P.done?this.auto():Input.read(),this.T,this);
@@ -70,8 +71,8 @@ class Race{
     if(this.endT&&this.t>this.endT&&!this.ended){this.ended=true;this.finish()}
   }
   finish(){ // stima i tempi di chi è ancora in pista
-    const R=this.rank();let k=0;const res=R.map(b=>{let tot=b.total;if(!b.done&&this.mode==='race'){const rem=(this.laps+1)*this.T.len-(b.pos||0);tot=this.t+rem/(this.T.len/(b.best||b.ideal||70));tot=Math.max(tot,this.t+.2+k++*.1)}return{id:b.info.id,name:b.info.name,num:b.info.num,total:tot,best:b.best,done:b.done}});
-    if(this.mode==='race')res.sort((a,b)=>a.total-b.total);this.onEnd(res,this.P)}
+    const R=this.rank();let k=0;const res=R.map(b=>{let tot=b.total;if(!b.done&&this.mode==='race'){const rem=(this.laps+1)*this.T.len-(b.pos||0);tot=this.t+rem/(this.T.len/(b.best||b.ideal||70));tot=Math.max(tot,this.t+.2+k++*.1)}return{id:b.info.id,name:b.info.name,num:b.info.num,total:b.rotto?0:tot,out:!!b.rotto,best:b.best,done:b.done}});
+    if(this.mode==='race')res.sort((a,b)=>a.out-b.out||a.total-b.total);this.onEnd(res,this.P);if(this.mode==='free')UI.fermo(this.back||'veloce')}
   frame(dt){
     if(!this.paused){this.acc=(this.acc||0)+Math.min(dt,.1);while(this.acc>1/120){this.tick(1/120);this.acc-=1/120}}
     const P=this.P;for(const b of this.bikes)b.sync(this.paused?0:dt);
@@ -105,7 +106,7 @@ const HUD={el:id=>document.getElementById(id),
   lap(t){},
   frame(r){if(this.n++%4)return;const P=r.P,q=r.rank(),set=(i,t)=>{const e=this.el(i);if(e.textContent!==t)e.textContent=t};
     set('spd',String(Math.round(P.v*3.6)));set('rpmn',(Math.round(P.rpm/100)/10).toFixed(1).replace('.',','));const on=clamp((P.rpm/1000-6)/9,0,1)*28;this.leds.forEach((l,i)=>l.classList.toggle('on',i<on));
-    set('tmp',Math.round(P.temp)+' °C');this.el('tmp').classList.toggle('hot',P.temp>97);
+    set('tmp',Math.round(P.temp)+' °C');this.el('tmp').classList.toggle('hot',P.temp>(r.c.tmax||97)-2);
     const solo=r.bikes.length<2;set('posn',solo?(r.def.prova?Math.round(r.vm||0)+' km/h':r.mode==='qual'?'Qualifica':'Prove'):(q.indexOf(P)+1)+'º');set('posd',solo?(r.def.prova?'di punta':''):'su '+r.bikes.length);
     set('lapn',r.mode==='free'?'Giro '+Math.max(1,P.lap):'Giro '+clamp(P.lap,1,r.laps)+' di '+r.laps);set('cur',P.lap&&r.t>0?fmt(r.t-P.t0).slice(0,-2):'0,0');set('lst',fmt(P.last));set('bst',fmt(S.best[r.track]));
     const w=r.t<0?'Attendi il verde':P.wrong?'Contromano! Premi R':P.grass&&P.v>4?'Fuori pista':P.draft>.3?'In scia':'';set('warn',w);

@@ -59,8 +59,8 @@ const MODELLI={
 // Premi del campionato: p = titoli che servono. Preparazione al massimo del catalogo, travasi e scarico compresi
 const CORSA={raf:'race',fre:'hur',forc:'ergal',amm:'rs24',aer:'filante',peso:'corsa'};
 const TROFEI={
-  sfera:{p:1, vale:2500, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
-  runner:{p:2, vale:3000, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
+  sfera:{p:1, vale:2500, n:'Sfera Trofeo 115', d:'Motore LMR 115 completo, trasmissione LMR, freni 8.1.', c:['#101820','#ffd400','#f4f4f0'], mount:{...CORSA,oil:'mtop',car:'rclmr',cil:'l115',alb:'l39',carb:'l38',lam:'vf3',mar:'lsc',acc:'sel2',var:'lcvt',fri:'stc',gom:'pmt'}},
+  runner:{p:2, vale:3000, n:'Runner Trofeo 210', d:'FXR 180 con Malossi MHR 210, espansione, Overrange, freni 8.1.', c:['#d3151d','#111111','#f4f4f0'], mount:{...CORSA,oil:'mtop',car:'rcar',cil:'r210',alb:'rmhr',carb:'c30',lam:'rlam',mar:'rmhr',acc:'rdig',var:'rovr',fri:'rdel',gom:'slick'}}};
 // Ricambi. r: solo per i Runner 125 e 180 (per: solo per quel modello); u: anche per i Runner. Potenze alla ruota indicative. b: marca con etichetta (top = Top Performances, pol = Polini); st: pezzo da strada, gli altri sono da pista.
 // Prezzi Top e Polini da listini e negozi online. Stimati: carter P.R.E. 70, albero P.R.E. 70. Top Nardò: prezzo del 2007. Frizione Polini: del 2012 circa.
 const PARTS = {
@@ -121,6 +121,7 @@ const PARTS = {
     {u:1, id:'c30', name:"Dell'Orto VHSH 30", cap:40, jet:142, min:54, price:420},
     {x:'otto', id:'k12', name:'Alimentazione K12 con carburatore 35', note:'Per i 100 cc: su un cilindro più piccolo perde potenza.', cap:46, jet:154, min:57, big:1, price:369},
     {x:'lmr', id:'l38', name:'Alimentazione completa LMR con carburatore 38', note:'Per i 100 e 115 cc: su un cilindro più piccolo perde potenza.', cap:52, jet:162, min:58, big:1, price:407},
+    {u:1, id:'v39', name:"Dell'Orto VHSB 39", note:'Per motori da oltre 40 CV: su un cilindro più piccolo di 100 cc perde potenza.', cap:62, jet:170, min:60, big:1, price:340},
     {r:1, id:'rorig', name:'Originale', cap:24, jet:92, min:40, price:0}]},
   lam:{label:'Pacco lamellare', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, price:0},
@@ -153,12 +154,42 @@ const PARTS = {
     {id:'rot', name:'MHR Team a rotore interno', m:1.035, lim:15600, price:390},
     {x:'lmr', id:'lsel', name:'LMR/Selettra a 2 mappe', note:'Rotore interno, anticipo variabile. LMR dichiara 0,7 CV in più in media.', m:1.035, cv:.7, lim:15600, price:396},
     {x:'lmr', id:'sel2', name:'LMR Malossi Selettra 2', note:'Programmabile, montata sui motori completi LMR.', m:1.04, lim:15600, price:390},
+    {id:'lib', name:'Centralina programmabile senza limitatore', note:'Arriva a 17.500 giri: a fermarti resta solo l’albero, finché regge.', m:1.045, cv:.4, lim:17500, price:590},
     {r:1, id:'rorig', name:'Originale', m:1, lim:10300, price:0},
-    {r:1, st:1, id:'rdig', name:'Centralina digitale', m:1.02, lim:12500, price:130}]},
+    {r:1, st:1, id:'rdig', name:'Centralina digitale', m:1.02, lim:12500, price:130},
+    {r:1, id:'rlib', name:'Centralina programmabile senza limitatore', note:'Arriva a 14.500 giri: a fermarti resta solo l’albero, finché regge.', m:1.035, lim:14500, price:480}]},
+  // Lavorazioni e rinforzi: guadagni, calore e margini sono stime. m: potenza, heat: °C in più, rpm: giri in più, ott: margine sulla detonazione
+  ela:{label:'Elaborazione', tab:'motore', items:[
+    {id:'no', name:'Nessuna lavorazione', m:1, price:0},
+    {st:1, id:'racc', name:'Raccordatura di travasi, carter e collettore', m:1.02, heat:1, price:160},
+    {id:'testa', name:'Raccordi e testa ricavata dal pieno', note:'Camera toroidale scomponibile, squish regolare.', m:1.04, heat:1, ott:.4, price:480},
+    {id:'gara', name:'Preparazione da gara', note:'Raccordi, testa dal pieno, pistone alleggerito, carter barenato.', m:1.07, heat:4, rpm:150, ott:.4, price:980},
+    {id:'rec', name:'Preparazione da record', note:'Tutto al limite, per poche tirate. Scalda molto: vuole raffreddamento, olio e rinforzi all’altezza.', m:1.1, heat:9, rpm:300, ott:.2, price:2400}]},
+  rin:{label:'Rinforzo dell’imbiellaggio', tab:'motore', items:[
+    {id:'no', name:'Cuscinetti e biella di serie', giri:0, price:0},
+    {st:1, id:'c4', name:'Cuscinetti C4 rinforzati', note:'L’albero regge 300 giri in più.', giri:300, price:140},
+    {id:'cer', name:'Cuscinetti ceramici e bilanciatura dedicata', note:'L’albero regge 700 giri in più.', giri:700, price:390},
+    {id:'bie', name:'Biella racing, spinotto alleggerito e perno saldato', note:'L’albero regge 1.200 giri in più.', giri:1200, price:690}]},
+  // Oli per la miscela. film: °C in più che il velo d'olio sopporta rispetto al minerale (stima), mix: percentuale consigliata. Prodotti veri, prezzi da negozi online dove trovati, altrimenti stimati
+  oil:{label:'Olio per la miscela', tab:'carburazione', items:[
+    {id:'min', name:'Olio minerale da scooter', note:'Va bene per il 50 di serie e poco altro. Miscela al 3%.', film:0, mix:3, m:1, price:0},
+    {st:1, id:'msp', name:'Motul Scooter Power 2T', note:'100% sintetico con esteri. Dal 2 al 4%, ideale 3%.', film:4, mix:3, m:1.001, price:14},
+    {st:1, id:'m71', name:'Malossi 7.1 Racing Full Synt 2T', note:'Sintetico, SAE 20W-30. Ideale 3%.', film:5, mix:3, m:1.002, price:18},
+    {id:'m710', name:'Motul 710 2T', note:'100% sintetico con esteri. Dal 2 al 4%, ideale 3%.', film:6, mix:3, m:1.003, price:17},
+    {id:'kxt', name:'Bardahl KXT Off Road 2T', note:'100% sintetico con formula Polar Plus, per alti regimi e uso severo. Ideale 3%.', film:7.5, mix:3, m:1.004, price:27},
+    {id:'mtop', name:'Malossi 7.1 Top Racing 2T', note:'Sintetico con esteri, il migliore di Malossi. Ideale 3%.', film:8.5, mix:3, m:1.005, price:29},
+    {id:'m800', name:'Motul 800 2T Factory Line Road Racing', note:'Esteri, punto di infiammabilità 274 °C. Dal 3 al 4%, ideale 3,5%.', film:10, mix:3.5, m:1.005, price:24},
+    {id:'rav', name:'Ravenol Racing Castor 2T', note:'Olio di ricino ed esteri, nato per i kart 100 ad aria. Ideale 4%.', film:11, mix:4, m:1.002, price:22},
+    {id:'a747', name:'Castrol Power1 A747', note:'Ricino e sintetico, da kart e motori da corsa. Il velo che regge più calore. Ideale 4%.', film:12.5, mix:4, m:1.003, price:26}]},
+  ben:{label:'Benzina', tab:'carburazione', items:[
+    {id:'v95', name:'Verde 95 ottani', m:1, ott:0, price:0},
+    {st:1, id:'v100', name:'Verde 100 ottani', note:'Un po’ più di margine sulla compressione.', m:1.004, ott:.6, price:30},
+    {id:'race', name:'Benzina da corsa 102 ottani', note:'Più fresca e resistente alla detonazione.', m:1.018, ott:1.6, heat:-2, price:190}]},
   raf:{label:'Radiatore', tab:'motore', items:[
     {u:1, id:'orig', name:'Originale', cool:0, price:0},
     {u:1, st:1, id:'mag', name:'Maggiorato', cool:6, price:120},
-    {u:1, id:'race', name:'Doppio radiatore corsa', cool:11, price:280}]},
+    {u:1, id:'race', name:'Doppio radiatore corsa', cool:11, price:280},
+    {u:1, id:'max', name:'Radiatore corsa grande con pompa elettrica', cool:17, price:460}]},
   var:{label:'Variatore', tab:'trasmissione', items:[
     {id:'orig', name:'Originale', eff:.78, lo:2.35, hi:.98, price:0},
     {st:1, id:'multi', name:'Malossi Multivar', eff:.83, lo:2.5, hi:.86, price:95},
@@ -225,6 +256,7 @@ const ADJ = {
   jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:180, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
   pil:{tab:'carburazione', label:'Getto del minimo', min:26, max:66, step:1, u:'', tip:'Riapertura del gas e regolarità in basso.'},
   spi:{tab:'carburazione', label:'Tacca dello spillo', min:1, max:5, step:1, u:'ª', tip:'Medi regimi. Alzare lo spillo arricchisce.'},
+  mix:{tab:'carburazione', label:'Olio nella miscela', min:1, max:6, step:.5, u:'%', tip:'Poco olio: il pistone grippa e la biella soffre. Troppo: fuma e perde cavalli. La dose giusta dipende dall’olio.'},
   adv:{tab:'carburazione', label:"Anticipo d'accensione", min:12, max:23, step:.5, u:'°', tip:'Troppo anticipo scalda il motore e toglie allungo.'},
   vc:{tab:'testa', label:'Volume della camera di scoppio', min:2.5, max:26, step:.05, u:' cc', tip:'Meno volume = più compressione: più coppia, ma più calore e rischio di detonazione.'},
   sq:{tab:'testa', label:'Squish (spessore alla base)', min:.3, max:1.6, step:.05, u:' mm', tip:'Distanza fra pistone e testa. Ideale 0,6 mm: sotto 0,45 il pistone può toccare, sopra 0,9 il motore detona prima.'},

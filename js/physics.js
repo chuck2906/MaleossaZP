@@ -22,7 +22,7 @@ class Bike{
 class Player extends Bike{
   setup(c){this.c=c;this.temp=60;this.pow=1;this.cook=0;this.slide=0}
   step(dt,I,T,race){
-    const c=this.c;let thr=I.thr,brk=I.brk;const as=race.assist;this.inv=Math.max(0,this.inv-dt);
+    const c=this.c;let thr=this.rotto?0:I.thr,brk=I.brk;const as=race.assist;this.inv=Math.max(0,this.inv-dt);
     if(this.down>0){this.down-=dt;this.v=Math.max(0,this.v-9*dt);this.x+=Math.cos(this.h)*this.v*dt;this.z+=Math.sin(this.h)*this.v*dt;this.rpm=1900;this.thr=0;
       const q=T.locate(this.x,this.z,this.i);this.i=q.i;this.d=q.d;if(Math.abs(q.d)>T.off-1)this.v*=.7;
       if(this.down<=0)this.reset(T);return}
@@ -40,8 +40,8 @@ class Player extends Bike{
     let bm=c.brake*9.6*Math.min(1,mu),b=brk*bm;const room=Math.sqrt(Math.max(.02,1-Math.min(1,latU*latU)));const maxB=mu*g*room*.98;
     if(b>maxB){if(as<2)b=lerp(b,maxB,as===0?1:.9);const ex=b/maxB-1;if(ex>.02)this.slide+=ex*dt*(1.6+(c.bb-70)*.03)}
     // motore
-    this.rpm+=(rpmAt(c,this.v,thr)-this.rpm)*Math.min(1,dt*11);
-    let F=driveForce(c,this.v,thr)*this.pow/c.mass;const tr=mu*g*room*lerp(.6+.5*Math.min(F,c.wl)/g,(.62+.05*F/5)*1.05,Math.min(1,Math.abs(this.lean)/.3));
+    this.rpm+=((this.rotto?0:rpmAt(c,this.v,thr))-this.rpm)*Math.min(1,dt*11);
+    let F=driveForce(c,this.v,thr)*this.pow*(this.duro??1)/c.mass;const tr=mu*g*room*lerp(.6+.5*Math.min(F,c.wl)/g,(.62+.05*F/5)*1.05,Math.min(1,Math.abs(this.lean)/.3));
     if(F>tr){if(as===2&&Math.abs(this.lean)>.35){this.slip+=Math.sign(this.lean)*(F-tr)*dt*.22;}F=tr*(as===2?.96:1)}
     const lim=c.wl;this.wheel=F>lim-1.2&&this.v>1?(Math.min(F,lim+.4)-lim+1.2)*.16:0;F=Math.min(F,lim);
     this.slip*=1-Math.min(1,dt*(this.thr>.3?1.6:3.2));if(Math.abs(this.slip)>.5&&as===2)this.fall(race,Math.sign(this.lean));
@@ -61,7 +61,7 @@ class Player extends Bike{
     const pt=clamp(this.wheel-b*.012,-.13,.3);this.pitch+=(pt-this.pitch)*Math.min(1,dt*7);this.shake=(this.grass?1:this.kerb?.7:0)*Math.min(1,this.v/12);
     // temperatura
     const load=thr*(.35+.65*Math.min(1,this.rpm/c.peak)),tt=48+(c.heat-48)*(.45+.6*load)-Math.min(6,this.v*.12)+3;this.temp+=(tt-this.temp)*dt/16;
-    if(this.temp>97&&!this.seized){this.cook+=dt;this.pow=Math.max(.8,this.pow-dt*.006);if(this.cook>14){this.seized=true;this.pow=.5;race.msg('Grippaggio! Motore danneggiato','bad')}}
+    sforzo(this,c,dt,race);
     this.progress(T,q.s,race.t,race);
     this.wrong=Math.abs(angD(this.h,q.h))>2&&this.v>3;
   }
