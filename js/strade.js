@@ -1,6 +1,6 @@
 // Le strade della drag race. "drag" (SS624) e "regione" vengono dai luoghi reali, le altre tre sono inventate ma con condizioni fisiche plausibili.
 // temp: media in °C (dt: escursione), alt: quota in metri, um: umidità minima e massima, vento: [medio, variazione] in m/s, tra: vento di traverso, mu: aderenza del fondo, dist: traguardi
-const DRAGDEF={id:'drag',name:'Ponte a Ponte',breve:'Ponte a Ponte',place:'Monreale (PA)',temp:24,dt:10,alt:250,bump:.25,um:[35,85],vento:[0,4.2],tra:1,mu:1,dist:[150,201,402,605],sky:['#2f77c8','#cfe0ea'],sunC:'#fff0d2',sun:[-.75,.62,.45],hemi:'#a08c60',
+const DRAGDEF={id:'drag',name:'Ponte a Ponte',breve:'Ponte a Ponte',place:'Altofonte (PA)',temp:24,dt:10,alt:250,bump:.25,um:[35,85],vento:[0,4.2],tra:1,mu:1,dist:[150,201,402,605],sky:['#2f77c8','#cfe0ea'],sunC:'#fff0d2',sun:[-.75,.62,.45],hemi:'#a08c60',
   d:'Salita vera, verso il viadotto. Si parte sotto il cavalcavia.',f:'Quote: Mapzen/AWS Terrain Tiles. Case, vegetazione e tracciato ricavati da foto aeree Esri.'};
 const RETTI=[DRAGDEF,
   {id:'regione',name:'Viale Regione Siciliana',breve:'Viale Regione, Palermo',place:'Palermo',temp:25,dt:9,alt:74,bump:.4,um:[45,85],vento:[0,3.4],tra:.8,mu:.99,dist:[150,201,402,1000,3640],sky:['#3480d2','#d3e2ec'],sunC:'#fff1d8',sun:[-.35,.72,.6],hemi:'#9a917e',
