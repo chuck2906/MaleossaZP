@@ -84,7 +84,7 @@ class Track{
     // portale di partenza
     const red=W('#d3151d'),wh=W('#eeeeea'),dk=W('#26282c');
     for(const s of[-1,1])placed(new THREE.BoxGeometry(.5,6.4,.5),dk,3,s*(hw+2.6),3.2);
-    const gt=tex(1024,128,(x,w,h)=>{x.fillStyle='#d3151d';x.fillRect(0,0,w,h);pathText(x,'TROFEO MALOSSI 2026',w/2,h*.53,104,'#fff',{sx:1.25,max:760})});
+    const gt=tex(1024,128,(x,w,h)=>{x.fillStyle='#d3151d';x.fillRect(0,0,w,h);pathText(x,'MALEOSSA ZP',w/2,h*.53,104,'#fff',{sx:1.25,max:760})});
     const bm=[red,red,red,red,red,red];bm[0]=new THREE.MeshLambertMaterial({map:gt});bm[1]=bm[0];
     placed(new THREE.BoxGeometry(.6,1.7,hw*2+5.6),bm,3,0,6);
     this.lights=[];for(let i=0;i<5;i++){const m=placed(new THREE.SphereGeometry(.24,12,8),new THREE.MeshBasicMaterial({color:'#2a0808'}),2.6,(i-2)*.75,4.85);this.lights.push(m)}placed(new THREE.BoxGeometry(.2,.7,4),dk,2.85,0,4.85);

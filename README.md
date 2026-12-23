@@ -1,4 +1,4 @@
-# Trofeo Malossi Zip SP 2026
+# Maleossa ZP
 
 Gioco di corse 3D per browser, su PC e smartphone. Progetto amatoriale tra amici, senza scopo di lucro.
 
