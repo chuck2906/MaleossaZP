@@ -43,12 +43,12 @@ const PARTS = {
   cil:{label:'Gruppo termico', tab:'motore', items:[
     {id:'orig', name:'Originale 49,4 cc', p:4.6, rpm:7600, rc:11, price:0},
     {id:'ghisa', name:'Malossi 70 ghisa', p:10.2, rpm:9400, rc:12, price:190},
-    {id:'replica', name:'Malossi MHR Replica 70 alluminio', p:13.8, rpm:11000, rc:13, price:420},
-    {id:'team', name:'Malossi MHR Team 70, 7 travasi', p:17.2, rpm:12300, rc:14, price:760},
-    {id:'cone', name:'Malossi C-One 70', note:'Fissaggio a flangia. Carter C-One compreso.', car:'cone', fl:1, p:20.2, rpm:13300, rc:14.5, price:2400},
-    // 52x44 e 52x47: chiedono carter e albero dedicati, compresi nel kit
-    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Carter RC-One e albero compresi.', car:'rcone', p:24.1, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
-    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Carter RC-One e albero compresi.', car:'rcone', p:27.05, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
+    {id:'replica', name:'Malossi MHR Replica 70 alluminio', p:13.8, rpm:11000, rc:13, price:290},
+    {id:'team', name:'Malossi MHR Team 70, 7 travasi', p:17.2, rpm:12300, rc:14, price:390},
+    {id:'cone', name:'Malossi C-One 70', note:'Fissaggio a flangia: vuole il carter C-One.', car:'cone', fl:1, p:20.2, rpm:13300, rc:14.5, price:456},
+    // 52x44 e 52x47: prezzo del cilindro dai listini Malossi più 430 € stimati per l'albero
+    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Albero compreso, carter escluso.', car:'rcone', p:24.1, rpm:13300, rc:14, price:883, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
+    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Albero compreso, carter escluso.', car:'rcone', p:27.05, rpm:14000, rc:14, price:933, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
     // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr), nascoste finché non si trova l'easter egg. Misure e prezzi dai siti (dicembre 2026), prestazioni stimate.
     // Prezzo stimato dove manca a listino: carburatori, albero LMR 70 (differenza dal kit), V-Force 3, Selettra 2. I 100 e 115 sommano cilindro e albero.
     {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc', note:'Alesaggio 47,6, corsa 39,3, luci booster.', car:'fire', p:21.35, rpm:13700, rc:14.5, price:649},
