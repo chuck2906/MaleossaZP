@@ -79,3 +79,6 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 .duels{list-style:none;margin:0;padding:0;display:grid;gap:8px}.duels li{border:2px solid var(--ink)}.duels div{display:flex;align-items:baseline;gap:8px;padding:7px 10px}.duels div+div{border-top:1px solid var(--line)}.duels b{flex:1;min-width:0;overflow-wrap:anywhere}.duels em{font-style:normal;font-variant-numeric:tabular-nums;font-size:14px}.duels .win{background:var(--lime)}.duels .out{opacity:.6}.champ{font:italic 800 28px/1.1 var(--t);margin:12px 0 4px}
 .dati{background:#fff;border:1px solid var(--line);padding:10px!important;margin:10px 0}.dati b{font-size:26px}
 @media(max-width:480px){.dati{grid-template-columns:1fr 1fr}}
+
+.parts li i.top,.parts li i.pol{display:inline-block;background:#0b3f8f;color:#fff;font:italic 800 17px/1 "Saira Extra Condensed",sans-serif;padding:3px 7px;margin-right:7px}.parts li i.pol{background:#b5121b}
+.sfide{display:grid;gap:6px}.sfide button{display:grid;grid-template-columns:1fr auto;gap:0 10px;text-align:left;padding:8px 12px;background:#fff;border:2px solid var(--line)}.sfide b{font:italic 800 22px/1.15 var(--t)}.sfide em{font:700 22px/1.15 var(--t);font-variant-numeric:tabular-nums}.sfide small{grid-column:1/-1;font-weight:400;font-size:14px;line-height:1.3}.sfide button:disabled{opacity:.55;background:none}
