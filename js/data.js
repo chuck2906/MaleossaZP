@@ -33,21 +33,28 @@ const TRACKS = [
 ];
 // Ricambi. Potenze alla ruota indicative.
 const PARTS = {
+  // min e max: cilindrate che il pezzo accetta. I cilindri con fl hanno il fissaggio a flangia e non vanno sul carter originale.
+  car:{label:'Carter motore', tab:'motore', items:[
+    {id:'orig', name:'Originale Piaggio', note:'Fino a 70 cc.', m:1, max:70, price:0},
+    {id:'cone', name:'Malossi C-One', note:'Fino a 70 cc. Accetta cilindri a prigionieri passanti e a flangia.', m:1.02, max:70, price:900},
+    {id:'rcone', name:'Malossi RC-One', note:'Per 94 e 100 cc, con carter pompa per alberi a corsa lunga.', m:1.02, min:94, max:100, price:1200},
+    {x:'otto', id:'fire', name:'8.1 Fireblade', note:'Per 70, 94 e 100 cc. Dal pieno, raffreddato ad acqua e aria.', m:1.02, max:100, cool:3, price:0},
+    {x:'lmr', id:'rclmr', name:'Malossi RC-One lavorato LMR', note:'Per 94, 100 e 115 cc. È il carter dei motori completi LMR.', m:1.03, min:94, max:115, price:0}]},
   cil:{label:'Gruppo termico', tab:'motore', items:[
     {id:'orig', name:'Originale 49,4 cc', p:4.6, rpm:7600, rc:11, price:0},
     {id:'ghisa', name:'Malossi 70 ghisa', p:10.2, rpm:9400, rc:12, price:190},
     {id:'replica', name:'Malossi MHR Replica 70 alluminio', p:13.8, rpm:11000, rc:13, price:420},
     {id:'team', name:'Malossi MHR Team 70, 7 travasi', p:17.2, rpm:12300, rc:14, price:760},
-    {id:'cone', name:'Malossi C-One 70 con carter dedicati', p:20.6, rpm:13300, rc:14.5, price:2400},
+    {id:'cone', name:'Malossi C-One 70', note:'Fissaggio a flangia. Carter C-One compreso.', car:'cone', fl:1, p:20.2, rpm:13300, rc:14.5, price:2400},
     // 52x44 e 52x47: chiedono carter e albero dedicati, compresi nel kit
-    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Con carter e albero dedicati.', p:24.6, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
-    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Con carter e albero dedicati.', p:27.6, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
+    {id:'bb94', name:'Malossi MHR Big Bore 94 cc', note:'Alesaggio 52, corsa 44. Carter RC-One e albero compresi.', car:'rcone', p:24.1, rpm:13300, rc:14, price:3600, cc:94, k:1.22, top:1.05, alb:{name:'Malossi corsa 44', note:'Per il Big Bore 94 cc.', m:1.04,max:15200}},
+    {id:'tr100', name:'Malossi MHR Testa Rossa 100 cc', note:'Alesaggio 52, corsa 47. Carter RC-One e albero compresi.', car:'rcone', p:27.05, rpm:14000, rc:14, price:4900, cc:100, k:1.36, top:1.1, alb:{name:'Malossi corsa 47', note:'Per il Testa Rossa 100 cc.', m:1.04,max:15200}},
     // Voci con x: cataloghi ottopuntouno.net (otto) e lmrengines.com (lmr), nascoste finché non si trova l'easter egg. Misure dai siti, prestazioni stimate.
-    {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc su carter Fireblade', note:'Alesaggio 47,6, corsa 39,3, luci booster. Carter dal pieno raffreddato ad acqua e aria.', p:21.8, rpm:13700, rc:14.5, cool:3, price:0},
-    {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc su carter Fireblade', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', p:29, rpm:14100, rc:14, cool:3, price:0, cc:100, k:1.36, top:1.1, alb:{name:'8.1 R-18 corsa 47', note:'Per il 100 cc 8.1. Biella 100, inserti in tungsteno, circa 1,8 kg.', m:1.05,max:15600}},
-    {x:'lmr', id:'l70', name:'LMR 70 cc 2026', note:'Alesaggio 47,6, corsa 39,3, RDC 14,6:1, scarico booster.', p:22, rpm:13700, rc:14.6, price:0},
-    {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso.', p:30, rpm:14000, rc:15.7, price:0, cc:100, k:1.36, top:1.1, alb:{name:'LMR corsa 47', note:'Per il 100 cc LMR. Biella 100, 4 inserti in tungsteno, 1740 g.', m:1.05,max:15600}},
-    {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso.', p:32.5, rpm:13500, rc:15, cool:3, price:0, cc:115, k:1.5, top:1.14, alb:{name:'LMR corsa 50', note:'Per il 115 cc LMR. Biella 105, 4 inserti in tungsteno, 1800 g.', m:1.05,max:15600}}]},
+    {x:'otto', id:'r18_70', name:'8.1 R-18 70 cc', note:'Alesaggio 47,6, corsa 39,3, luci booster.', car:'fire', p:21.35, rpm:13700, rc:14.5, price:0},
+    {x:'otto', id:'r18_100', name:'8.1 R-18 100 cc', note:'Alesaggio 52, corsa 47, luci booster. Albero 8.1 biella 100 compreso.', car:'fire', p:28.4, rpm:14100, rc:14, price:0, cc:100, k:1.36, top:1.1, alb:{name:'8.1 R-18 corsa 47', note:'Per il 100 cc 8.1. Biella 100, inserti in tungsteno, circa 1,8 kg.', m:1.05,max:15600}},
+    {x:'lmr', id:'l70', name:'LMR 70 cc 2026', note:'Alesaggio 47,6, corsa 39,3, RDC 14,6:1, scarico booster.', car:'cone', p:21.6, rpm:13700, rc:14.6, price:0},
+    {x:'lmr', id:'l100', name:'LMR 100 cc', note:'Alesaggio 52, corsa 47, RDC 15,7:1, squish 0,6. Albero LMR biella 100 compreso.', car:'rclmr', p:29.1, rpm:14000, rc:15.7, price:0, cc:100, k:1.36, top:1.1, alb:{name:'LMR corsa 47', note:'Per il 100 cc LMR. Biella 100, 4 inserti in tungsteno, 1740 g.', m:1.05,max:15600}},
+    {x:'lmr', id:'l115', name:'LMR 115 cc', note:'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso.', car:'rclmr', p:31.55, rpm:13500, rc:15, cool:3, price:0, cc:115, k:1.5, top:1.14, alb:{name:'LMR corsa 50', note:'Per il 115 cc LMR. Biella 105, 4 inserti in tungsteno, 1800 g.', m:1.05,max:15600}}]},
   alb:{label:'Albero motore', tab:'motore', items:[
     {id:'orig', name:'Originale', m:1, max:11200, price:0},
     {id:'rhq', name:'Malossi RHQ', m:1.02, max:13000, price:210},
@@ -66,7 +73,9 @@ const PARTS = {
     {id:'orig', name:'Originale', m:1, price:0},
     {id:'carb', name:'Lamelle in carbonio', m:1.025, price:45},
     {id:'mhr', name:'Malossi MHR', m:1.055, price:140},
-    {x:'otto', id:'k4', name:'Lamelle K4 per 70 cc, K12 per 100 cc', note:'Quattro vie bipetalo in carbonio.', m:1.065, price:0}]},
+    {x:'otto', id:'k4', name:'8.1 K4 per 70 cc', note:'Lamelle in carbonio da 9/9 o 9/12.', m:1.065, max:70, price:0},
+    {x:'otto', id:'k12', name:'8.1 K12 per 100 cc', note:'Lamelle in carbonio da 9/12 o 12/12.', m:1.065, min:94, max:115, price:0},
+    {x:'lmr', id:'vf3', name:'LMR V-Force 3 con spacer', note:'Spacer LMR da 6 mm, come sui motori completi LMR.', m:1.065, price:0}]},
   mar:{label:'Marmitta', tab:'motore', items:[
     {id:'orig', name:'Originale catalizzata', m:.72, rpm:7600, price:0},
     {id:'sport', name:'Malossi Flip', m:.93, rpm:9300, price:170},
@@ -78,7 +87,8 @@ const PARTS = {
     {id:'orig', name:'Originale', m:1, lim:11800, price:0},
     {id:'dig', name:'Centralina digitale', m:1.015, lim:13800, price:130},
     {id:'rot', name:'MHR Team a rotore interno', m:1.035, lim:15600, price:390},
-    {x:'lmr', id:'lsel', name:'LMR/Selettra a rotore interno', note:'Anticipo variabile a 2 mappe. LMR dichiara 0,7 CV in più in media.', m:1.035, cv:.7, lim:15600, price:0}]},
+    {x:'lmr', id:'lsel', name:'LMR/Selettra a 2 mappe', note:'Rotore interno, anticipo variabile. LMR dichiara 0,7 CV in più in media.', m:1.035, cv:.7, lim:15600, price:0},
+    {x:'lmr', id:'sel2', name:'LMR Malossi Selettra 2', note:'Programmabile, montata sui motori completi LMR.', m:1.04, lim:15600, price:0}]},
   raf:{label:'Radiatore', tab:'motore', items:[
     {id:'orig', name:'Originale', cool:0, price:0},
     {id:'mag', name:'Maggiorato', cool:6, price:120},
@@ -119,6 +129,13 @@ const PARTS = {
     {id:'corsa', name:'Allestimento corsa, 68 kg', kg:68, price:340}]},
 };
 // Regolazioni
+// Lavorazione delle luci, in mm asportati. best è il punto di massima resa, gain il guadagno di potenza in quel punto (stime).
+const LUCI = {
+  sc:{label:'Altezza dello scarico', max:2.5, step:.1, best:1, gain:.022, tip:'Alzarlo aumenta la fase: più giri e allungo, meno coppia in basso.'},
+  la:{label:'Larghezza dello scarico', max:4, step:.1, best:1.6, gain:.02, tip:'Più larga respira meglio. Oltre 2,4 mm la fascia lavora male e il motore scalda.'},
+  tr:{label:'Altezza dei travasi', max:1.5, step:.1, best:.6, gain:.014, tip:'Va alzata insieme allo scarico, altrimenti i gas combusti rientrano.'},
+  bo:{label:'Luci booster', max:2, step:.1, best:.8, gain:.008, tip:'Allargano la curva e riempiono i medi regimi.'},
+};
 const ADJ = {
   jet:{tab:'carburazione', label:'Getto del massimo', min:60, max:180, step:1, u:'', tip:'Comanda oltre i tre quarti di gas. Più grande = più grassa.'},
   pil:{tab:'carburazione', label:'Getto del minimo', min:26, max:66, step:1, u:'', tip:'Riapertura del gas e regolarità in basso.'},
