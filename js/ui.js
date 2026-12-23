@@ -164,9 +164,10 @@ const Chat={MAX:120,FRASI:['Pronto!','Aspetta','Bella gara!','Rivincita?'],
     this.tab.onclick=()=>this.mostra(!this.on);q('#chx').onclick=()=>this.mostra(false);
     q('form').onsubmit=e=>{e.preventDefault();if(this.invia(this.inp.value)){this.inp.value='';if(race&&!race.ended)this.mostra(false)}};
     q('#chfr').onclick=e=>{const b=e.target.closest('button');if(b&&this.invia(b.textContent)&&race&&!race.ended)this.mostra(false)};
+    addEventListener('pagehide',()=>this.via());
     addEventListener('keydown',e=>{if(d.hidden)return;if(e.key==='Escape'&&this.on){e.stopImmediatePropagation();this.mostra(false)}else if(e.code==='KeyT'&&race&&!this.on&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();this.mostra(true)}},true)},
   apri(){if(!this.d)this.init();this.visti=new Set();this.ritmo={};this.miei=[];this.log.textContent='';this.vuota=true;this.riga(null,'Nessun messaggio. Li leggono solo i piloti in questa stanza.');this.nuovi(0);this.d.hidden=false},
-  via(){if(!this.d)return;clearTimeout(this.tm);this.mostra(false);this.ult.hidden=true;this.d.hidden=true},
+  via(){if(!this.d)return;clearTimeout(this.tm);this.mostra(false);clearTimeout(this.tu);this.ult.hidden=true;this.ult.textContent='';this.log.textContent='';this.inp.value='';this.miei=[];this.visti=new Set();this.ritmo={};this.nuovi(0);this.d.hidden=true},
   mostra(v){this.on=v;this.d.classList.toggle('on',v);this.tab.setAttribute('aria-expanded',v);if(v){this.nuovi(0);this.ult.hidden=true;this.log.scrollTop=1e6;if(!isTouch||!race)this.inp.focus({preventScroll:true})}else if(this.d.contains(document.activeElement))document.activeElement.blur()},
   nuovi(n){this.nu=n;this.n.textContent=n>9?'9+':n;this.n.hidden=!n;this.tab.setAttribute('aria-label',n?`Chat, ${n} da leggere`:'Chat')},
   riga(p,t){const l=document.createElement('li');if(p){if(this.vuota){this.log.textContent='';this.vuota=false}const b=document.createElement('b'),i=document.createElement('i');i.style.background=p.look.c[0];b.append(i,p.me?'Tu':p.look.name);l.append(b);if(p.me)l.className='me'}else l.className='nota';l.append(t);const giu=this.log.scrollHeight-this.log.scrollTop-this.log.clientHeight<60;this.log.append(l);while(this.log.children.length>80)this.log.firstChild.remove();if(giu||p?.me)this.log.scrollTop=1e6},
