@@ -3,7 +3,7 @@
 // SH 300 tarato sulla prova inSella: 21,3 CV alla ruota, 132,8 km/h, 0-400 m in 17,8 s.
 // Prezzi veri dove trovati (dicembre 2026): cilindro Pinasco 340, Malossi 560, variatori e frizioni Malossi e Polini, J.Costa, cinghia e frizione Polini per SH, scarichi Akrapovic e Termignoni, kit turbo e MaxxECU di FD Motoracing per TMAX 560. Gli altri sono stimati.
 Object.assign(MODELLI,{
-  sh300:{fam:'sh',n:'Honda SH 300i', price:5490, cc:279, dk:0,cx:1.09,wl:1.3,gr:.99,ag:.9,st:1.12,br:1.02,ci:1.82, d:'Monocilindrico 4 tempi, 25 CV al motore, ruote da 16. Con cilindro, bielle e turbo grande va ben oltre i 90 CV.', c:['#5a5f66','#e9ebec','#1d1f22']},
+  sh300:{fam:'sh',n:'Honda SH 300i', price:5490, cc:279, dk:0,cx:1.09,wl:1.2,gr:.99,ag:.9,st:1.12,br:1.02,ci:1.82, d:'Monocilindrico 4 tempi, 25 CV al motore, ruote da 16. Con cilindro, bielle e turbo grande va ben oltre i 90 CV.', c:['#5a5f66','#e9ebec','#1d1f22']},
   tmax500:{fam:'t1',n:'Yamaha TMAX 500 prima serie', price:2300, cc:499, dk:0,cx:1.07,wl:1.5,gr:1.05,ag:.84,st:1.2,br:1.0,ci:1.75, d:'Quello del 2001, bicilindrico a carburatori da 40 CV al motore. Usato. La base storica delle elaborazioni.', c:['#dba400','#c9ccd0','#1b1c1f']},
   tmax560:{fam:'t5',n:'Yamaha TMAX 560', price:13499, cc:562, dk:0,cx:1.05,wl:1.52,gr:1.1,ag:.88,st:1.2,br:1.15,ci:1.77, d:'Ultima generazione, a iniezione: 48 CV al motore, freni e telaio da moto.', c:['#e4e7e9','#8d9399','#17181b']}});
 const F4=['sh','t1','t5'],TM=['t1','t5'];
@@ -112,10 +112,10 @@ function calc4(m,a,trk){
   const sus=1-.0011*(Math.pow(a.fp-I.fp,2)+Math.pow(a.fd-I.fd,2)+Math.pow(a.rp-I.rp,2)+Math.pow(a.rd-I.rd,2))*1.1,pr=1-.2*(Math.pow(a.pf-I.press,2)+Math.pow(a.pr-I.press,2));
   const grip=MD.gr*q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1),slitta=Math.max(0,Pm/tieni-1),lo=va.lo*cor.l,hi=va.hi*rul.h*cor.h;
   const heat=74+trk.temp*.3+Pm*(m.m==='sh300'?.28:.17)+b*7-q('raf').cool-(b?ic.cool||0:0)-(cpa.cool||0)+Math.max(0,-eMax)*150-Math.max(0,eMax)*25+Math.max(0,dA)*1.2+Math.max(0,dR)*2+det*5+(ela.heat||0)+(ben.heat||0);
-  const kg=q('peso').kg+(q('aer').kg||0)+(tur.kg||0);
+  const kg=q('peso').kg+(q('aer').kg||0)+(tur.kg||0)+pesoPil(m),zv=q('zav').kg;
   return{t4:1,P:Pm,peak:pk,lim,max,tmax:111+oil.film,oil,dO:0,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,b,tur:b?tur:0,kb,rc,prog,slitta,cv:Math.round(tieni),slC,cinCv,cap,clutch:a.cl,bite:fri.bite*cpa.pr*clamp(1-Math.pow((a.cl-I.cl)/I.use*1.6,2),.6,1)/(1+slitta*1.2),
     lo:lo*fin*kc,hi:hi*fin*kc,vlo:lo*kc,vhi:hi*kc,fin,det,tocca,car:Math.max(0,b-rin.bar-(cil.bar||0)*.5),
-    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:kg+pesoPil(m),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(m)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),agile:MD.ag*(q('aer').ag||1),stab:MD.st,bb:a.bb};
+    ...leva(MD.wl,a.alt,kg,zv),mass:kg+zv,cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(m)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),agile:MD.ag*(q('aer').ag||1),stab:MD.st,bb:a.bb};
 }
 function baseSetup4(m,trk){
   const I=ideals4(m,trk),cil=part('cil',m.cil),D=k=>({...ADJ[k],...(ADJF[famiglia(m.m)][k]||{})}),fit=(k,x)=>{const d=D(k);return+clamp(Math.round(x/d.step)*d.step,d.min,d.max).toFixed(2)};
@@ -141,15 +141,16 @@ function advice4(m,a,trk){
   if(c.b&&c.tur.on>a.cl+300)o.push('Alla partenza la turbina dorme: alza lo stacco della frizione.');
   const k=rapporti(c,trk,z),nm=ZPF[famiglia(z)][k.zp].join('/')+' e '+ZSF[famiglia(z)][k.zs].join('/');if(c.fin>k.r*1.1)o.push('Rapporti troppo corti: finisci i giri presto. Prova '+nm+'.');if(c.fin<k.r*.9)o.push('Rapporti troppo lunghi: perdi spunto. Prova '+nm+'.');
   if(Math.max(a.pf,a.pr)>I.press+.35)o.push('Gomme troppo gonfie per questa strada.');if(Math.min(a.pf,a.pr)<I.press-.35)o.push('Gomme troppo sgonfie per questa strada.');
+  {const z=consigliaZav(m,a,trk,c);if(z)o.push(z)}
   if(!o.length)o.push('Per me è a posto. Si va a correre.');return{plug,tips:o,c};
 }
 // Riparazioni: sui maxi costano di più
 const guasto4=m=>{const c=part('cil',m.cil),n=c.n,x={grip:180*n+c.price*.4,pist:220*n+c.price*.45,alb:520+c.price*.2,bie:260*n+part('rin',m.rin).price*.6}[m.rotto]||0;return Math.round(x/10)*10};
 // Piloti del tabellone e del duello quando corri con un maxi: stesso modello, preparazione secondo il livello
 const RIV4=(m,liv)=>{const f=famiglia(m),k=(k,i)=>{const L=PARTS[k].items.filter(x=>inFam(k,x,f));return L[Math.min(i,L.length-1)].id},n={amatore:0,esperto:1,pro:2}[liv]??1,o={m,pil:{kg:75,cm:175}};
-  for(const q of['cam','ela','mar','carb','var','fri','rul','cin','cor','cpa','rid','gom','fre','forc','amm','peso','raf','rin','acc','oil','cil'])o[q]=k(q,n);if(n===2){o.tur=k('tur',1);o.carb=k('carb',9);o.cil=k('cil',9);o.rin=k('rin',9);o.fri=k('fri',9);o.cin=k('cin',9);o.aer='gara';o.raf=k('raf',9)}return o};
+  for(const q of['cam','ela','mar','carb','var','fri','rul','cin','cor','cpa','rid','gom','fre','forc','amm','peso','raf','rin','acc','oil','cil'])o[q]=k(q,n);if(n===2){o.tur=k('tur',1);o.carb=k('carb',9);o.cil=k('cil',9);o.rin=k('rin',9);o.fri=k('fri',9);o.cin=k('cin',9);o.aer='gara';o.zav='z10';o.raf=k('raf',9)}return o};
 SFIDANTI.push(
-  {id:'s10',name:'Donna Rosalia',num:300,max:12000,k:.99,m:{m:'sh300',pil:{kg:75,cm:175},cil:'sh340t',cam:'gara',ela:'g4',rin:'b2',carb:'i2',mar:'s2',acc:'e2',raf:'w2',var:'v5',fri:'f5',rul:'r2',cin:'c3',cor:'o2',cpa:'p2',rid:'d1',gom:'m2',peso:'p2',oil:'y2',ben:'race',tur:'fs2',ic:'z1'},d:'SH 300 turbo, sembra quello della spesa',f:1,r:1,c:['#e9ebec','#8c1420','#1d1f22']},
-  {id:'s11',name:'Tano',num:500,max:18000,k:.99,m:{m:'tmax500',pil:{kg:75,cm:175},cil:'t560t',cam:'gara',ela:'g4',rin:'b2',carb:'k3',mar:'u2',acc:'a2',raf:'w2',var:'q3',fri:'g2',rul:'r2',cin:'k2',cor:'o2',cpa:'w1',rid:'d1',gom:'m2',peso:'l2',oil:'y3',ben:'race',tur:'ft2',ic:'z1',aer:'gara'},d:'TMAX 500 del 2001 turbo, 560 cc',f:1,r:1,c:['#dba400','#1b1c1f','#1b1c1f']},
-  {id:'s12',name:'Il Notaio',num:560,max:30000,k:1,m:{m:'tmax560',pil:{kg:75,cm:175},cil:'t562t',cam:'gara',ela:'g4',rin:'b3',carb:'j2',mar:'x2',acc:'e2',raf:'w3',var:'q3',fri:'g2',rul:'r3',cin:'k2',cor:'o3',cpa:'w2',rid:'d3',gom:'m3',peso:'n2',oil:'y3',ben:'race',tur:'fx3',ic:'z2',aer:'filante'},d:'TMAX 560 con turbina grande, tutto quello che si può comprare',f:1,r:1,c:['#101114','#d9a520','#101114']});
+  {id:'s10',name:'Donna Rosalia',num:300,max:12000,k:.99,m:{m:'sh300',pil:{kg:75,cm:175},cil:'sh340t',cam:'gara',ela:'g4',rin:'b2',carb:'i2',mar:'s2',acc:'e2',raf:'w2',var:'v5',fri:'f5',rul:'r2',cin:'c3',cor:'o2',cpa:'p2',rid:'d1',gom:'m2',peso:'p2',oil:'y2',ben:'race',tur:'fs2',ic:'z1',zav:'z15'},d:'SH 300 turbo, sembra quello della spesa',f:1,r:1,c:['#e9ebec','#8c1420','#1d1f22']},
+  {id:'s11',name:'Tano',num:500,max:18000,k:.99,m:{m:'tmax500',pil:{kg:75,cm:175},cil:'t560t',cam:'gara',ela:'g4',rin:'b2',carb:'k3',mar:'u2',acc:'a2',raf:'w2',var:'q3',fri:'g2',rul:'r2',cin:'k2',cor:'o2',cpa:'w1',rid:'d1',gom:'m2',peso:'l2',oil:'y3',ben:'race',tur:'ft2',ic:'z1',aer:'gara',zav:'z15'},d:'TMAX 500 del 2001 turbo, 560 cc',f:1,r:1,c:['#dba400','#1b1c1f','#1b1c1f']},
+  {id:'s12',name:'Il Notaio',num:560,max:30000,k:1,m:{m:'tmax560',pil:{kg:75,cm:175},cil:'t562t',cam:'gara',ela:'g4',rin:'b3',carb:'j2',mar:'x2',acc:'e2',raf:'w3',var:'q3',fri:'g2',rul:'r3',cin:'k2',cor:'o3',cpa:'w2',rid:'d3',gom:'m3',peso:'n2',oil:'y3',ben:'race',tur:'fx3',ic:'z2',aer:'filante',zav:'z20'},d:'TMAX 560 con turbina grande, tutto quello che si può comprare',f:1,r:1,c:['#101114','#d9a520','#101114']});
 PUNTATE.push(12000,20000,30000);

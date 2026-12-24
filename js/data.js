@@ -224,6 +224,13 @@ const PARTS = {
     {id:'orig', name:'Completo', kg:85, price:0},
     {st:1, id:'medio', name:'Senza accessori, 9 kg in meno', kg:76, price:90},
     {id:'corsa', name:'Allestimento corsa, 17 kg in meno', kg:68, price:340}]},
+  zav:{label:'Zavorra anteriore', tab:'assetto', items:[
+    {id:'no', name:'Nessuna zavorra', kg:0, price:0},
+    {st:1, id:'z3', name:'Piastra di piombo da 3 kg', note:'Imbullonata davanti alla pedana.', kg:3, price:24},
+    {st:1, id:'z6', name:'Piastre di piombo, 6 kg', kg:6, price:42},
+    {id:'z10', name:'Piastre di piombo, 10 kg', note:'Per i motori da Trofeo.', kg:10, price:65},
+    {id:'z15', name:'Piastre di piombo, 15 kg', kg:15, price:90},
+    {id:'z20', name:'Piastre di tungsteno, 20 kg', note:'Per i turbo: molto peso in poco spazio.', kg:20, price:380}]},
 };
 // Regolazioni
 // Lavorazione delle luci, in mm asportati. best è il punto di massima resa, gain il guadagno di potenza in quel punto (stime).

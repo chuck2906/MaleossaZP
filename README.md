@@ -39,3 +39,5 @@ Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.co
 È un sito statico, senza compilazione. Settings > Pages > Deploy from a branch > `main`, cartella `/ (root)`.
 
 Librerie: [three.js](https://threejs.org) e [PeerJS](https://peerjs.com), entrambe con licenza MIT.
+
+Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.

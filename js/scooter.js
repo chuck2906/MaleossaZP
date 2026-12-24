@@ -203,11 +203,13 @@ class Scooter{
     const rim=this.rimM=this.rimM||new THREE.MeshStandardMaterial({roughness:.34,metalness:.45,side:THREE.DoubleSide});rim.color.set(look.rim||(look.f===2?'#e9e9e9':'#17181a'));
     const wh=fr=>{const w=new THREE.Group(),g=ruotaFine(fr,lo,mo);add(w,g.tyre,m.gommaT);add(w,g.fianco,m.gomma);add(w,g.rim,rim);add(w,g.met,m.metal);return w};
     this.wf=wh(true);this.wf.position.set(mx.pic?mx.fx:0,mx.R[0],0);this.steer.add(this.wf);this.wr=wh(false);this.wr.position.y=mx.R[1];this.body.add(this.wr);
+    // zavorra: piastre impilate davanti alla pedana, appoggiate dove c'è la carrozzeria
+    if(look.zv){this.body.updateMatrixWorld(true);const X=this.wb-.43,o=new THREE.Vector3(X,.62,0).applyMatrix4(this.body.matrixWorld),h=new THREE.Raycaster(o,new THREE.Vector3(0,-1,0)).intersectObjects(this.body.children.filter(x=>x.isMesh))[0],y=h?.62-h.distance:.3,n=Math.max(1,Math.round(look.zv/4));this.zm=this.zm||new THREE.MeshStandardMaterial({color:'#8b9198',roughness:.55,metalness:.7});this.zg=this.zg||new THREE.BoxGeometry(.15,.017,.2);for(let i=0;i<n;i++){const p=add(this.body,this.zg,this.zm);p.position.set(X,y+.011+i*.019,0);p.scale.z=1-i*.03}}
     if(this.rider){this.body.add(this.rider);this.pose(0,0,0)}
   }
   buildRider(look){pilotaFine(this,look)}
   pose(tuck,lean,steer){this.steer.rotation.y=-steer;if(this.PF)posaFine(this,tuck,lean,steer)} // tuck 0..1, lean rad (destra positiva)
   spin(d){this.wf.rotation.z-=d/this.R[0];this.wr.rotation.z-=d/this.R[1];}
-  dispose(){this.tex.dispose();this.pm.dispose();if(this.pd){this.pd.map?.dispose();this.pd.dispose()}for(const p of this.pv||[])p.dispose();this.rimM?.dispose();for(const g of this.geoP||[])g.dispose();}
+  dispose(){this.tex.dispose();this.pm.dispose();if(this.pd){this.pd.map?.dispose();this.pd.dispose()}for(const p of this.pv||[])p.dispose();this.rimM?.dispose();this.zm?.dispose();this.zg?.dispose();for(const g of this.geoP||[])g.dispose();}
 }
 const _up=new THREE.Vector3(0,1,0);

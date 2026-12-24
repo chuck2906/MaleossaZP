@@ -7,7 +7,7 @@ const part=(k,id)=>PARTS[k].items.find(i=>i.id===id)||PARTS[k].items[0];
 const MOTO=['car','cil','alb','carb','lam','mar','acc','raf','var','fri'];
 const isRun=m=>m==='runner'||m==='runner125';
 // I maxi 4 tempi hanno un catalogo loro: in comune restano aerodinamica e benzina
-const inFam=(k,i,F)=>i.f?i.f.includes(F):F==='z'||F==='r'?!MOTO.includes(k)||!!i.u||!!i.r===(F==='r'):k==='aer'||k==='ben';
+const inFam=(k,i,F)=>i.f?i.f.includes(F):F==='z'||F==='r'?!MOTO.includes(k)||!!i.u||!!i.r===(F==='r'):['aer','ben','zav'].includes(k);
 const famCil=c=>c.f?c.f[0]:c.r?'r':'z';
 const perMod=(k,i,m)=>inFam(k,i,famiglia(m))&&(!i.per||i.per===m);
 const adatto=(k,i,cil)=>{if(!inFam(k,i,famCil(cil)))return false;const c=cil.cc||70;return c>=(i.min||0)&&c<=(i.max&&(k==='car'||k==='lam')?i.max:999)&&!(k==='car'&&i.id==='orig'&&cil.fl)};
@@ -43,6 +43,13 @@ function ideals(mount,trk){
   return {peak, use, jet:carb.jet*air*(1+(mar.m-1)*.2), pil:carb.min*(.5+.5*air), rc:cil.rc, adv:17, mix:part('oil',mount.oil).mix,
     fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8};
 }
+// Baricentro con il pilota: distanza dal perno posteriore e altezza, in metri, con la zavorra z (kg) sull'anteriore. Da qui l'accelerazione oltre la quale la ruota si alza
+function leva(wl,alt,M,z){const X=1.2*(1+(wl-1)*.6),x=(M*(.45+alt*.0012)*wl+z*X)/(M+z),h=(M*.64+z*.33)/(M+z);return{gx:x,gh:h,wl:G*x/h}}
+// Spinta massima in partenza, m/s²
+const spinta=c=>{let F=0;for(let v=.5;v<16;v+=.5)F=Math.max(F,driveForce(c,v,1)/c.mass);return F};
+// Se si impenna, il meccanico prova le zavorre e propone la più veloce sulla distanza scelta
+function consigliaZav(m,a,trk,c){const F=spinta(c);if(F<c.wl*1.04)return'';const q=pista(trk),t0=tempo(c,...q).t;let b=null;for(const i of PARTS.zav.items){if(i.id===part('zav',m.zav).id)continue;const t=tempo(calc({...m,zav:i.id},a,trk),...q).t;if(t<t0-.02&&(!b||t<b.t-.01))b={i,t}}
+  return'<b>Si impenna:</b> spinge '+(F/G).toFixed(2).replace('.',',')+' g e l’anteriore si alza oltre '+(c.wl/G).toFixed(2).replace('.',',')+' g. '+(b?(b.i.kg?'Prova '+b.i.kg+' kg di zavorra davanti':'Togli la zavorra')+': circa '+(t0-b.t).toFixed(2).replace('.',',')+' s in meno.':'La zavorra è quella giusta: il resto lo fai con il gas.')}
 function calc(mount,a,trk){
   if(is4(mount.m))return calc4(mount,a,trk);
   const MD=MODELLI[mount.m]||MODELLI.zip, kc=CIRC/MD.ci, lu=mount.lu||LU0, q=k=>part(k,mount[k]), I=ideals(mount,trk);
@@ -74,10 +81,10 @@ function calc(mount,a,trk){
   const grip=MD.gr*q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1);
   const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)-(q('car').cool||0)+Math.max(0,lu.la-2.4)*5+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*3+det*4+tocca*10+(ela.heat||0)+(ben.heat||0)+Math.max(0,-dO)*2;
   const tmax=93+oil.film+Math.min(0,dO)*8+Math.min(.8,Math.max(0,dO))+Math.min(0,eMax+.03)*50; // temperatura oltre la quale il velo d'olio cede e il pistone grippa
+  const M0=MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),zv=q('zav').kg;
   const c={P,peak,lim,max,tmax,oil,dO,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
-    // oltre questa accelerazione (m/s²) l'anteriore si alza: g per braccio diviso altezza del baricentro, circa 49 e 62 cm con il pilota avanti
-    wl:MD.wl*G*(.485+a.alt*.0015)/.62,mass:MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),
+    ...leva(MD.wl,a.alt,M0,zv),mass:M0+zv,cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),
     agile:MD.ag*(q('aer').ag||1)*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
@@ -157,6 +164,7 @@ function advice(mount,a,trk){ // lettura della candela e consigli del meccanico
   if(c.fin>m.r*1.1)o.push('Rapporti troppo corti: finisci i giri presto. Prova '+nm+'.');if(c.fin<m.r*.9)o.push('Rapporti troppo lunghi: perdi spunto. Prova '+nm+'.');
   if(c.tocca)o.push('Squish troppo stretto: agli alti il pistone tocca la testa. Aggiungi spessore alla base.');else if(c.det>.6)o.push('Detona: troppa compressione, squish largo o troppo anticipo.');
   {const rc=compressione(part('cil',mount.cil),a).rc,i=part('cil',mount.cil).rc;if(rc<i-1)o.push('Compressione bassa per questo cilindro: riduci il volume della camera.')}
+  {const z=consigliaZav(mount,a,trk,c);if(z)o.push(z)}
   if(c.shift>c.lim)o.push('Superi il limitatore: '+Math.round(c.lim)+' giri.');
   o.unshift(...rischi(c,trk));
   if(c.dO<-.25)o.push('Poco olio nella miscela: per questo olio ci vuole il '+String(c.oil.mix).replace('.',',')+'%.');if(c.dO>1)o.push('Troppo olio: fuma, sporca la candela e perdi cavalli.');
