@@ -208,7 +208,7 @@ class Scooter{
     if(this.rider){this.body.add(this.rider);this.pose(0,0,0)}
   }
   buildRider(look){pilotaFine(this,look)}
-  pose(tuck,lean,steer){this.steer.rotation.y=-steer;if(this.PF)posaFine(this,tuck,lean,steer)} // tuck 0..1, lean rad (destra positiva)
+  pose(tuck,lean,steer,peso=0){this.steer.rotation.y=-steer;if(this.PF)posaFine(this,tuck,lean,steer,peso)} // tuck 0..1, lean rad (destra positiva)
   spin(d){this.wf.rotation.z-=d/this.R[0];this.wr.rotation.z-=d/this.R[1];}
   dispose(){this.tex.dispose();this.pm.dispose();if(this.pd){this.pd.map?.dispose();this.pd.dispose()}for(const p of this.pv||[])p.dispose();this.rimM?.dispose();this.zm?.dispose();this.zg?.dispose();for(const g of this.geoP||[])g.dispose();}
 }

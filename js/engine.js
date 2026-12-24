@@ -44,9 +44,7 @@ function ideals(mount,trk){
     fp:5+trk.bump*1, fd:7-trk.bump*4, rp:6-trk.bump*2, rd:6.5-trk.bump*3.5, press:1.42-(trk.temp-15)*.011+(part('gom',mount.gom).press||0), rol:6*Math.pow(9000/use,2), cl:use*.8};
 }
 // Baricentro con il pilota: distanza dal perno posteriore e altezza, in metri, con la zavorra z (kg) sull'anteriore. Da qui l'accelerazione oltre la quale la ruota si alza
-function leva(wl,alt,M,z){const X=1.2*(1+(wl-1)*.6),x=(M*(.45+alt*.0012)*wl+z*X)/(M+z),h=(M*.64+z*.33)/(M+z);return{gx:x,gh:h,wl:G*x/h}}
-// Spinta massima in partenza, m/s²
-const spinta=c=>{let F=0;for(let v=.5;v<16;v+=.5)F=Math.max(F,driveForce(c,v,1)/c.mass);return F};
+function leva(wl,alt,M,z){const X=1.2*(1+(wl-1)*.6),x=(M*(.45+alt*.0012)*wl+z*X)/(M+z),h=(M*.65+z*.33)/(M+z);return{gx:x,gh:h,wl:G*x/h}}
 // Se si impenna, il meccanico prova le zavorre e propone la più veloce sulla distanza scelta
 function consigliaZav(m,a,trk,c){const F=spinta(c);if(F<c.wl*1.04)return'';const q=pista(trk),t0=tempo(c,...q).t;let b=null;for(const i of PARTS.zav.items){if(i.id===part('zav',m.zav).id)continue;const t=tempo(calc({...m,zav:i.id},a,trk),...q).t;if(t<t0-.02&&(!b||t<b.t-.01))b={i,t}}
   return'<b>Si impenna:</b> spinge '+(F/G).toFixed(2).replace('.',',')+' g e l’anteriore si alza oltre '+(c.wl/G).toFixed(2).replace('.',',')+' g. '+(b?(b.i.kg?'Prova '+b.i.kg+' kg di zavorra davanti':'Togli la zavorra')+': circa '+(t0-b.t).toFixed(2).replace('.',',')+' s in meno.':'La zavorra è quella giusta: il resto lo fai con il gas.')}
@@ -82,38 +80,80 @@ function calc(mount,a,trk){
   const heat=66+trk.temp*.35+P*.75-q('raf').cool-(cil.cool||0)-(q('car').cool||0)+Math.max(0,lu.la-2.4)*5+Math.max(0,-eMax)*250-Math.max(0,eMax)*40+Math.max(0,dA)*2.4+Math.max(0,dR)*3+det*4+tocca*10+(ela.heat||0)+(ben.heat||0)+Math.max(0,-dO)*2;
   const tmax=93+oil.film+Math.min(0,dO)*8+Math.min(.8,Math.max(0,dO))+Math.min(0,eMax+.03)*50; // temperatura oltre la quale il velo d'olio cede e il pistone grippa
   const M0=MD.dk+q('peso').kg+(q('aer').kg||0)+pesoPil(mount),zv=q('zav').kg;
-  const c={P,peak,lim,max,tmax,oil,dO,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,bite:fri.bite*clamp(1-Math.pow((a.cl/I.use-.8)*1.6,2),.6,1),
+  const c={P,peak,lim,max,tmax,oil,dO,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,clutch:a.cl,mor:fri.bite,cc:cil.cc||(cil.id==='orig'?50:70),
     lo:va.lo*fin*kc,hi:va.hi*fin*kc,vlo:va.lo*kc,vhi:va.hi*kc,fin,det,tocca,
     ...leva(MD.wl,a.alt,M0,zv),mass:M0+zv,cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(mount)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),
     agile:MD.ag*(q('aer').ag||1)*(1+a.alt*.008),stab:MD.st*(1-a.alt*.006),bb:a.bb};
   return c;
 }
-function rpmAt(c,v,thr){
-  const w=v/CIRC*60, lowR=w*c.lo, hiR=w*c.hi, sh=c.shift*(.72+.28*thr);
-  if(hiR>sh) return hiR;
-  if(lowR>sh) return sh;
-  return Math.max(lowR, thr>.05?lerp(2200,Math.min(c.clutch,sh),Math.min(1,thr*1.6)):1900);
-}
-function driveForce(c,v,thr){
-  if(thr<=0) return 0;
-  const r=rpmAt(c,v,thr), veq=r/60*CIRC/c.lo;
-  // più i rapporti sono lunghi, più a lungo la frizione slitta e scalda
-  const slip=v<veq?c.bite*clamp(1-(veq-8)*.05,.5,1):1;
-  const hiPos=clamp((v*60/CIRC*c.hi)/c.shift,0,1), e=c.eff*(1-.05*Math.pow(hiPos,6));
-  return c.curve(r)*CV*e/.88*slip*thr/Math.max(v,veq,2.5);
-}
-// Le potenze dei ricambi sono alla ruota con il variatore migliore: il rendimento è relativo a .88
+// --- Fisica di motore, frizione, variatore e impennata: un solo modello per giocatore, rivali, prove e assetto automatico.
+// Tutto è riportato all'albero motore con il rapporto più corto: la campana gira a (giri ruota × rapporto), le masse a (giri motore × corto / rapporto)
+const INE=9, GIRO=Math.PI/30; // kg equivalenti di ruote e pulegge condotte; da giri al minuto a radianti al secondo
+const CORPO=.08; // metri di cui il pilota sposta il baricentro andando tutto avanti o tutto indietro
+const fisC=new WeakMap();
+const coppia=(c,r)=>c.curve(r)*CV/.88/(Math.max(r,900)*GIRO); // Nm a gas aperto, riferiti alla ruota
+function costanti(c){let f=fisC.get(c.curve);if(f)return f;
+  // la frizione è dimensionata sul motore: con masse giuste e stacco ideale regge la coppia al regime di potenza. Molle e stacco diversi spostano il punto in cui morde
+  const rs=c.I.use*.985,T=coppia(c,rs),r0=Math.min(c.I.cl,rs*.85);
+  f={T,rs,K:c.mor*T/(rs*rs-r0*r0),Ie:c.t4?.0065+.000022*c.cc:.0012+.00001*c.cc,Cf:c.t4?1500:420};f.C=Array.from({length:401},(_,i)=>coppia(c,i*50));fisC.set(c.curve,f);return f}
+const leggi=(C,r)=>{const x=clamp(r/50,0,399.99),i=x|0;return C[i]+(C[i+1]-C[i])*(x-i)}; // tabella della coppia, ogni 50 giri
+// Stato iniziale allo stacco, con freno e gas tenuti
+const inizio=(c,o={})=>Object.assign(o,{v:o.v||0,rpm:Math.min(c.clutch*.985,c.lim),rap:c.lo,att:0,pitch:0,wv:0,su:0,cal:0,sfr:1,Fr:0,a:0,bo:c.tur?c.b*sali(c.clutch,c.tur):0});
+// Accelerazione che alza l'anteriore, all'angolo q: cala salendo e oltre il punto di equilibrio diventa negativa, cioè lo scooter cade all'indietro da solo
+const equilibrio=(c,peso=0)=>Math.PI/2-Math.atan2(c.gh,c.gx+CORPO*peso);
+const soglia=(c,q,peso=0)=>G/Math.tan(Math.atan2(c.gh,c.gx+CORPO*peso)+Math.max(0,q));
+// Un passo di h secondi. X: stato. u: thr gas, fermo ruota bloccata dal freno, fre frenata (m/s²), peso -1..1, aiuto 0 pieni 1 medi 2 nessuno,
+// pow potenza relativa, ter variazione dell'aderenza, res resistenze (m/s²), ade(F) spinta massima della gomma, lim spinta che il pilota si concede
+function passo(c,X,u,h){
+  const f=costanti(c),thr=u.thr,m=c.mass,w=X.v/CIRC*60,sh=c.shift*(.72+.28*thr),A=2*Math.PI/CIRC,ew=c.eff*(1-.05*Math.pow(clamp(w*c.hi/c.shift,0,1),6)-(c.t4?.045:.1)*(X.rap-c.hi)/(c.lo-c.hi)); // la cinghia piegata stretta sulla puleggia motrice, a rapporto corto, perde di più
+  let r=X.att?w*X.rap:X.rpm,tb=1;
+  if(c.tur){const s=sali(r,c.tur),o=c.b*s*clamp(thr*1.1,0,1);X.bo+=(o-X.bo)*Math.min(1,h/(o>X.bo?.22+.2*c.b:.1));tb=(1+c.kb*X.bo/c.b)/(1+c.kb*s)}
+  const Tf=.16*f.T*Math.min(1.3,r/f.rs),Tm=leggi(f.C,r)*tb*(u.pow??1),Te=thr*Tm-(1-thr)*(r>1900?Tf:Math.min(0,Tf-(1900-r)*.02)),fade=1-.5*clamp((X.cal-150)/150,0,1);
+  let F=0;
+  if(u.fermo){ // ruota ferma: il pilota tiene i giri appena sotto l'attacco delle masse
+    const want=lerp(1900,Math.min(c.clutch*.985,c.lim),thr);X.att=0;X.rap=c.lo;X.rpm=r+clamp((want-r)*GIRO*9,-Tf/f.Ie,Tm*Math.max(thr,.15)/f.Ie)/GIRO*h;X.sfr=1}
+  else{
+    // la coppia trasmessa cresce col quadrato dei giri delle masse, oltre lo stacco
+    const rd=r*c.lo/X.rap,cap=rd>c.clutch?f.K*(rd*rd-c.clutch*c.clutch)*X.rap/c.lo*fade:0;
+    if(X.att){
+      // variatore: il rapporto si allunga quanto basta per tenere il motore al regime di cambiata
+      const wp=Math.max(1,(X.v+X.a*h)/CIRC*60),k1=X.rap+clamp(clamp(sh/wp,c.hi,c.lo)-X.rap,-X.rap*Math.max(2.5*h,.02),X.rap*Math.max(1.5*h,.01)),kp=(k1-X.rap)/h,al=A*(kp*X.v+X.rap*X.a),Tc=Te-f.Ie*al;
+      if(Math.abs(Tc)>cap&&!(Tc<0&&cap>0&&-Tc<cap*1.2)){X.att=0;X.rpm=r}
+      else{F=Tc*X.rap*A*ew;X.rap=k1;X.sfr=0}
+    }
+    if(!X.att){
+      const rb=w*X.rap,sg=r>=rb?1:-1,d=cap?2*f.K*rd*c.lo/X.rap/GIRO*X.rap/c.lo:0,al=(Te-sg*cap)/(f.Ie+h*d),Tc=cap?Te-f.Ie*al:0;
+      F=Tc*X.rap*A*ew;X.cal+=Math.abs(Tc*(r-rb))*GIRO*h/f.Cf;X.rpm=Math.max(0,r+al*h/GIRO);X.sfr=X.rpm>500?clamp(1-rb/X.rpm,0,1):0;
+      if(thr>.05)X.rap=clamp(X.rap*(1-clamp(9*(X.rpm-sh)/sh,-3,3)*h),c.hi,c.lo);
+      X.gi=sg}
+  }
+  X.cal=Math.max(0,X.cal-X.cal*h/45);
+  // impennata: conta solo la spinta che arriva davvero a terra
+  const p=u.peso||0,kg=1+((u.ter??1)-1)*1.3,sq=q=>soglia(c,q,p)*kg,Fm=F/m,tr=u.ade?u.ade(Fm):1e9;let a=Math.min(Fm,tr),fp=X.pitch>0?u.fre||0:0;X.pat=Fm>tr*1.02;X.Fr=a;
+  // il pilota esperto dosa con il freno posteriore: aiuti pieni la ruota si stacca appena, medi non si ribalta, nessuno tutto a mano
+  X.su=X.pitch>.02?X.su+h:Math.max(0,X.su-h*2);
+  let ai=0;if(u.aiuto===0)ai=a-(sq(X.pitch)+50*(lerp(.12,.05,clamp((X.su-.3)/.8,0,1))-X.pitch)-11*X.wv);else if(u.aiuto===1)ai=a-(sq(X.pitch)+18*(.36-X.pitch)-5*X.wv);
+  if(u.lim)ai=Math.max(ai,a-u.lim);ai=Math.max(0,Math.min(ai,a));a-=ai;X.ai=ai;
+  if(X.pitch>0||a>sq(0)){const r1=Math.hypot(c.gx+CORPO*p,c.gh),f0=Math.atan2(c.gh,c.gx+CORPO*p),hq=r1*Math.sin(f0+Math.max(0,X.pitch));
+    X.wv+=((a-fp-sq(X.pitch))*hq/1.7-(X.pitch>0?X.wv*4:0))*h;X.pitch+=X.wv*h;if(X.pitch<=0){X.bot=X.wv<-.9&&X.v>1;X.pitch=0;X.wv=0}}else X.wv=0;
+  const v0=X.v;a=(a-(u.fre||0)-(u.res||0))*m/(m+INE);X.v=u.fermo||v0<.05&&a<0?0:Math.max(0,v0+a*h);X.a=u.fermo?0:(X.v-v0)/h;
+  if(X.att)X.rpm=X.v/CIRC*60*X.rap;
+  else if(!u.fermo){const rb=X.v/CIRC*60*X.rap;if(rb*c.lo/X.rap>c.clutch&&(X.rpm-rb)*X.gi<=0){X.att=1;X.rpm=rb;X.sfr=0}}
+  if(X.att&&X.rpm*c.lo/X.rap<c.clutch*.97)X.att=0;
+  return X}
+// Prova strumentale senza vento: tempo e velocità sulla distanza m, con pendenza media gr. Passo fine in partenza, poi più largo
+function lancio(c,fine,gr=0,o={},h0=1/60){const X=inizio(c),g=.18+G*gr,u={thr:1,aiuto:0,...o};let t=0,s=0;
+  while(t<150){const h=X.att&&t>.8&&X.pitch<=0?.05:h0;u.res=.5*1.2*(X.v>12?.42:.5)*c.cx*X.v*X.v/c.mass+g;passo(c,X,u,h);s+=X.v*h;t+=h;if(fine(X,t,s))break}return{X,t,s}}
 function perf(c){ // prova strumentale simulata: 0-60, 0-100, velocità massima
-  let v=0,t=0,t60=null,t100=null,F=0;
-  while(t<150){F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*.42*c.cx*v*v-.018*c.mass*G; v+=F/(c.mass+INE)*.02; t+=.02;
-    if(!t60&&v>16.67)t60=t; if(!t100&&v>27.78)t100=t; if(F<1)break;}
-  return {t60,t100,vmax:v*3.6};
-}
-const INE=9; // kg equivalenti di ruote, pulegge e albero da mettere in rotazione
-function tempo(c,m,v=0,gr=0){let s=0,t=0;const h=m>700?.1:.04,tx=60+m/6;while(s<m&&t<tx){const F=Math.min(driveForce(c,v,1),c.mass*c.wl)-.5*1.2*(v>12?.42:.5)*c.cx*v*v-c.mass*(.18+G*gr);v=Math.max(0,v+F/(c.mass+INE)*h);s+=v*h;t+=h;if(t>3&&v<.5)break}return{t:s<m?999+m-s:t-(s-m)/v,v}}
+  let t60=null,t100=null;const R=lancio(c,(X,t)=>{if(!t60&&X.v>16.67)t60=t;if(!t100&&X.v>27.78)t100=t;return t>3&&X.a<.02});return{t60,t100,vmax:R.X.v*3.6}}
+function tempo(c,m,v=0,gr=0,h0){const tx=60+m/6,{X,t,s}=lancio(c,(X,t,s)=>s>=m||t>tx||t>3&&X.v<.5,gr,{},h0);return{t:s<m?999+m-s:t-(s-m)/X.v,v:X.v}}
+// Spinta massima in partenza alla ruota, m/s², se l'anteriore restasse a terra
+const spinta=c=>{let F=0;const X=inizio(c),u={thr:1,aiuto:0,lim:0};for(let i=0;i<260;i++){u.res=.18+.3*c.cx*X.v*X.v/c.mass;X.pitch=X.wv=0;passo(c,X,u,1/120);if(!X.att)F=Math.max(F,X.Fr)}return F};
 // Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
 const pista=trk=>{const d=distPer(trk,UI.dr?.dist||402);return[d,0,pendenza(trk,d)]};
-function rapporti(c,trk,mod){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};let b=null;for(const k of coppie(mod)){const t=tempo({...c,lo:c.vlo*k.r,hi:c.vhi*k.r},...q).t;if(!b||t<b.t)b={...k,t}}return b}
+function rapporti(c,trk,mod){const q=pista(trk),lm=Math.min(c.lim,c.max+300),cu=c.curve;c={...c,curve:r=>cu(r)*(r>lm?Math.max(0,1-(r-lm)/250):1)};const L=coppie(mod).slice().sort((a,b)=>a.r-b.r),T=[],p=i=>T[i]??=tempo({...c,lo:c.vlo*L[i].r,hi:c.vhi*L[i].r},...q,1/30).t;let b=0;
+  // prima una coppia ogni quattro, poi le vicine della migliore
+  for(let i=0;i<L.length;i+=4)if(p(i)<p(b))b=i;for(let i=Math.max(0,b-3),e=Math.min(L.length-1,b+3);i<=e;i++)if(p(i)<p(b))b=i;return{...L[b],t:p(b)}}
 function autoSetup(mount,trk){
   const a=baseSetup(mount,trk),k=rapporti(calc(mount,a,trk),trk,mount.m);a.zp=k.zp;a.zs=k.zs;return a;
 }

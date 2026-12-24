@@ -113,7 +113,7 @@ function calc4(m,a,trk){
   const grip=MD.gr*q('gom').mu*q('forc').g*q('amm').g*clamp(sus,.86,1)*clamp(pr,.85,1),slitta=Math.max(0,Pm/tieni-1),lo=va.lo*cor.l,hi=va.hi*rul.h*cor.h;
   const heat=74+trk.temp*.3+Pm*(m.m==='sh300'?.28:.17)+b*7-q('raf').cool-(b?ic.cool||0:0)-(cpa.cool||0)+Math.max(0,-eMax)*150-Math.max(0,eMax)*25+Math.max(0,dA)*1.2+Math.max(0,dR)*2+det*5+(ela.heat||0)+(ben.heat||0);
   const kg=q('peso').kg+(q('aer').kg||0)+(tur.kg||0)+pesoPil(m),zv=q('zav').kg;
-  return{t4:1,P:Pm,peak:pk,lim,max,tmax:111+oil.film,oil,dO:0,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,b,tur:b?tur:0,kb,rc,prog,slitta,cv:Math.round(tieni),slC,cinCv,cap,clutch:a.cl,bite:fri.bite*cpa.pr*clamp(1-Math.pow((a.cl-I.cl)/I.use*1.6,2),.6,1)/(1+slitta*1.2),
+  return{t4:1,P:Pm,peak:pk,lim,max,tmax:111+oil.film,oil,dO:0,curve,shift,eff,grip,heat,eMax,eMid,ePil,I,b,tur:b?tur:0,kb,rc,prog,slitta,cv:Math.round(tieni),slC,cinCv,cap,clutch:a.cl,mor:fri.bite*cpa.pr/(1+slitta*1.2),cc:cil.cc,
     lo:lo*fin*kc,hi:hi*fin*kc,vlo:lo*kc,vhi:hi*kc,fin,det,tocca,car:Math.max(0,b-rin.bar-(cil.bar||0)*.5),
     ...leva(MD.wl,a.alt,kg,zv),mass:kg+zv,cx:MD.cx*q('aer').cx*(1+(PIL0.cm-172)*.004)*(1+(pesoPil(m)-68)*.002),brake:MD.br*q('fre').br*(1-Math.pow((a.bb-70)/60,2)),agile:MD.ag*(q('aer').ag||1),stab:MD.st,bb:a.bb};
 }

@@ -6,16 +6,17 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira+Extra+Condensed:ital,wght@0,700;1,800&display=swap">
-<link rel="stylesheet" href="style.css?v=44"></head>
+<link rel="stylesheet" href="style.css?v=45"></head>
 <body>
 <canvas id="view" aria-label="Vista 3D"></canvas>
 <div id="hud">
   <div id="pos"><b id="posn"></b><span id="posd"></span><p id="lapn"></p><ol id="rank"></ol></div>
   <div id="times"><canvas id="map"></canvas><dl><dt>Tempo</dt><dd id="cur"></dd><dt>Ultimo</dt><dd id="lst"></dd><dt>Record</dt><dd id="bst"></dd></dl></div>
   <div id="mid"><p id="warn" role="status"></p><div id="msgs" aria-live="polite"></div></div>
+  <div id="imp" aria-hidden="true"><i></i><b id="impg"></b></div>
   <div id="dash"><div class="scale"><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span></div><div class="lcd"><div id="leds"></div><i id="peak"></i></div><div class="vals"><span><b id="spd">0</b> km/h</span><span><b id="rpmn">0</b> ×1000 giri</span><span><b id="tmp"></b></span></div></div>
   <div class="hbtn"><button data-a="cam" aria-label="Cambia visuale">Visuale</button><button data-a="pause">Pausa</button></div>
-  <div id="steer" aria-label="Piega"><i></i></div><button id="brake">Freno</button><button id="gas">Gas</button><span id="laps" hidden></span>
+  <div id="steer" aria-label="Piega e peso del pilota"><i></i></div><button id="brake">Freno</button><button id="gas">Gas</button><span id="laps" hidden></span>
 </div>
 <main id="app"></main>
 <div id="pause" hidden><div><h2>Pausa</h2><button class="main" data-a="resume">Riprendi</button><button data-a="cam">Cambia visuale</button><button data-a="exit">Abbandona</button></div></div>
@@ -23,5 +24,5 @@
 <div id="toast" role="status" hidden></div>
 <div id="load"><h2>Maleossa ZP</h2><p id="loadt">Scaldo il motore…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/stats.js?v=44"></script><script src="js/data.js?v=44"></script><script src="js/maxi.js?v=44"></script><script src="js/engine.js?v=44"></script><script src="js/scooter.js?v=44"></script><script src="js/saetta.js?v=44"></script><script src="js/maxi3d.js?v=44"></script><script src="js/track.js?v=44"></script><script src="js/physics.js?v=44"></script><script src="js/audio.js?v=44"></script><script src="js/game.js?v=44"></script><script src="js/p2p.js?v=44"></script><script src="js/net.js?v=44"></script><script src="js/pioppo.js?v=44"></script><script src="js/regione.js?v=44"></script><script src="js/strade.js?v=44"></script><script src="js/ui.js?v=44"></script><script src="js/drag.js?v=44"></script><script src="js/mondi.js?v=44"></script><script src="js/main.js?v=44"></script>
+<script src="js/stats.js?v=45"></script><script src="js/data.js?v=45"></script><script src="js/maxi.js?v=45"></script><script src="js/engine.js?v=45"></script><script src="js/scooter.js?v=45"></script><script src="js/saetta.js?v=45"></script><script src="js/maxi3d.js?v=45"></script><script src="js/track.js?v=45"></script><script src="js/physics.js?v=45"></script><script src="js/audio.js?v=45"></script><script src="js/game.js?v=45"></script><script src="js/p2p.js?v=45"></script><script src="js/net.js?v=45"></script><script src="js/pioppo.js?v=45"></script><script src="js/regione.js?v=45"></script><script src="js/strade.js?v=45"></script><script src="js/ui.js?v=45"></script><script src="js/drag.js?v=45"></script><script src="js/mondi.js?v=45"></script><script src="js/main.js?v=45"></script>
 </body></html>

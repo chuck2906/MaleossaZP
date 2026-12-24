@@ -5,9 +5,9 @@ class Bike{
     if(this.down>0){const k=Math.min(1,(this.downT-this.down)*3.2);r.rotation.set(0,-this.h-(this.spinY||0)*Math.min(1,(this.downT-this.down)),0);c.body.rotation.set(this.downS*(1.42)*k,0,0,'YZX');c.body.position.set(-c.wb/2,.12*k,0);
       if(c.rider){const t=this.downT-this.down;c.rider.position.set(-Math.min(2.4,t*2.6),-.55*k+Math.max(0,Math.sin(t*7))*.25*Math.max(0,1-t),this.downS*-.5*k);c.rider.rotation.set(-this.downS*.3*k,0,t<1?-t*5:-5+0)}return}
     if(c.rider){c.rider.position.set(0,0,0);c.rider.rotation.set(0,0,0)}
-    r.rotation.set(0,-this.h-this.slip,0);c.body.rotation.order='YZX';c.body.rotation.set(this.lean,0,this.pitch+this.shake*(Math.random()-.5)*.02);
-    c.body.position.set(-c.wb/2,Math.max(0,-this.pitch)*c.wb*.95+this.shake*Math.random()*.015,0);
-    c.spin(this.v*dt);c.pose(this.tuck,this.lean,this.st);
+    r.rotation.set(0,-this.h-this.slip,0);c.body.rotation.order='YZX';c.body.rotation.set(this.lean,0,this.pitch+(this.mus||0)+this.shake*(Math.random()-.5)*.02);
+    c.body.position.set(-c.wb/2,Math.max(0,-this.pitch-(this.mus||0))*c.wb*.95+this.shake*Math.random()*.015,0);
+    c.spin(this.v*dt);c.pose(this.tuck,this.lean,this.st,this.peso||0);
   }
   crash(side){if(this.down>0||this.inv>0)return false;this.down=this.downT=2.6;this.downS=side||Math.sign(this.lean)||1;this.spinY=this.downS*2.2;this.crashes=(this.crashes||0)+1;return true}
 }

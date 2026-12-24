@@ -27,19 +27,19 @@ class Garage{
     const z=ox?1/k:Math.max(1/k,.78*h/w*Math.min(1,1)),D=this.dist;c.fov=Math.min(88,2*Math.atan(Math.tan(.28)*z)*180/Math.PI);c.position.set(Math.cos(this.a)*D,this.y,Math.sin(this.a)*D);c.lookAt(0,.58,0);c.setViewOffset(w,h,ox,oy,w,h);c.updateProjectionMatrix();GFX.r.render(this.scene,c)}
 }
 const fmt=t=>{if(!t||!isFinite(t))return'–';const m=Math.floor(t/60),s=t-m*60;return(m?m+':':'')+(m&&s<10?'0':'')+s.toFixed(3).replace('.',',')};
-const Input={k:{},t:{s:0,g:0,b:0},s:0,
-  init(){const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'g',KeyW:'g',ArrowDown:'b',KeyS:'b',Space:'b'};
+const Input={k:{},t:{s:0,g:0,b:0,p:0},s:0,
+  init(){const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'g',KeyW:'g',ArrowDown:'b',KeyS:'b',Space:'b',KeyQ:'i',KeyE:'a'};
     addEventListener('keydown',e=>{const g=e.target,tg=g.tagName;if(!(tg==='TEXTAREA'||tg==='INPUT'&&!/^(range|color|file)$/.test(g.type))&&!e.repeat)UI.cheatKey(e.key||'');if(/INPUT|SELECT|TEXTAREA/.test(tg))return;if(!race)return;if(map[e.code]){this.k[map[e.code]]=1;e.preventDefault()}if(e.repeat)return;if(e.code==='KeyC')this.cam();if(e.code==='Escape'||e.code==='KeyP')UI.pause()});
     addEventListener('keyup',e=>{if(map[e.code])this.k[map[e.code]]=0});addEventListener('blur',()=>{this.k={}});
-    const pad=document.getElementById('steer'),nub=pad.firstElementChild;const mv=e=>{const r=pad.getBoundingClientRect(),x=clamp((e.clientX-r.left)/r.width*2-1,-1,1);this.t.s=Math.sign(x)*Math.pow(Math.abs(x),1.25);nub.style.transform=`translateX(${x*r.width*.36}px)`};
-    pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);mv(e)});pad.addEventListener('pointermove',e=>{if(e.pressure>0||e.buttons)mv(e)});for(const n of['pointerup','pointercancel'])pad.addEventListener(n,()=>{this.t.s=0;nub.style.transform=''});
+    const pad=document.getElementById('steer'),nub=pad.firstElementChild;const mv=e=>{const r=pad.getBoundingClientRect(),x=clamp((e.clientX-r.left)/r.width*2-1,-1,1);this.t.s=Math.sign(x)*Math.pow(Math.abs(x),1.25);const y=clamp((e.clientY-r.top)/r.height*2-1,-1,1),q=Math.max(0,Math.abs(y)-.25)/.75;this.t.p=-Math.sign(y)*q;nub.style.transform=`translate(${x*r.width*.36}px,${y*r.height*.24}px)`};
+    pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);mv(e)});pad.addEventListener('pointermove',e=>{if(e.pressure>0||e.buttons)mv(e)});for(const n of['pointerup','pointercancel'])pad.addEventListener(n,()=>{this.t.s=this.t.p=0;nub.style.transform=''});
     for(const[id,k]of[['gas','g'],['brake','b']]){const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);this.t[k]=1});for(const n of['pointerup','pointercancel'])b.addEventListener(n,()=>this.t[k]=0)}},
   cam(){race.cm=(race.cm+1)%3;S.opt.cam=race.cm;save()},
   read(){const now=performance.now(),dt=Math.min(.05,(now-(this.last||now))/1000);this.last=now;let s=(this.k.r?1:0)-(this.k.l?1:0),g=this.k.g?1:0,b=this.k.b?1:0;const gp=[...(navigator.getGamepads?.()||[])].find(Boolean);
     // rampa della tastiera: tocchi brevi = piccole correzioni
-    this.s+=clamp(s-this.s,-dt*(s?4.2:7),dt*(s?4.2:7));let st=this.s;if(this.t.s)st=this.t.s;g=Math.max(g,this.t.g);b=Math.max(b,this.t.b);
-    if(gp){const a=gp.axes[0]||0;if(Math.abs(a)>.09)st=Math.sign(a)*Math.pow((Math.abs(a)-.09)/.91,1.35);g=Math.max(g,gp.buttons[7]?.value||0,gp.buttons[0]?.pressed?1:0);b=Math.max(b,gp.buttons[6]?.value||0,gp.buttons[1]?.pressed?1:0);const c=gp.buttons[3]?.pressed,p=gp.buttons[9]?.pressed;if(c&&!this.gc)this.cam();if(p&&!this.gp)UI.pause();this.gc=c;this.gp=p}
-    return{steer:st,thr:g,brk:b}}
+    this.s+=clamp(s-this.s,-dt*(s?4.2:7),dt*(s?4.2:7));let st=this.s;if(this.t.s)st=this.t.s;let p=this.t.p||(this.k.a?1:0)-(this.k.i?1:0);g=Math.max(g,this.t.g);b=Math.max(b,this.t.b);
+    if(gp){const a=gp.axes[0]||0,y=gp.axes[1]||0;if(Math.abs(y)>.2)p=-Math.sign(y)*(Math.abs(y)-.2)/.8;if(Math.abs(a)>.09)st=Math.sign(a)*Math.pow((Math.abs(a)-.09)/.91,1.35);g=Math.max(g,gp.buttons[7]?.value||0,gp.buttons[0]?.pressed?1:0);b=Math.max(b,gp.buttons[6]?.value||0,gp.buttons[1]?.pressed?1:0);const c=gp.buttons[3]?.pressed,q=gp.buttons[9]?.pressed;if(c&&!this.gc)this.cam();if(q&&!this.gp)UI.pause();this.gc=c;this.gp=q}
+    return{steer:st,thr:g,brk:b,peso:clamp(p,-1,1)}}
 };
 const HUD={el:id=>document.getElementById(id),
   start(r){this.r=r;document.body.classList.add('racing');const T=r.T,c=this.el('map'),D=2;let a=1e9,b=-1e9,e=1e9,f=-1e9;for(let i=0;i<T.N;i++){a=Math.min(a,T.x[i]);b=Math.max(b,T.x[i]);e=Math.min(e,T.z[i]);f=Math.max(f,T.z[i])}const k=Math.min(132/(b-a),84/(f-e));c.width=150*D;c.height=100*D;this.m={k:k*D,x:75*D-(a+b)/2*k*D,z:50*D-(e+f)/2*k*D};this.el('msgs').textContent='';this.n=0;this.el('laps').textContent='';

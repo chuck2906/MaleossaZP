@@ -362,7 +362,7 @@ function pilotaFine(sc,look){const lo=sc.o.lo,N=n=>Math.max(4,Math.round(n*(lo?.
   for(const s of[1,-1]){b.add(pan((u,t)=>Cs(s*mix(.9,2.9,u),mix(1.78,2.02,t),.0025),{nu:N(12),nv:N(4),g:0,b:.0015,sp:.004,nofl:1,c:cC}).g,cA);b.add(tornio([[.019,-.002],[.019,.004],[.015,.007],[0,.007]],N(16)),'#1a1b1e',verso(Cs(s*1.32,1.5,.002),[.1,0,s]))}
   b.add(loft([[-.185,.052,.044,.05],[-.16,.082,.05,.062],[-.11,.106,.07,.06],[-.06,.12,.1,.04]],3.4,N(14),N(8)),cA);b.add(pan((s,t)=>Cs(mix(-.3,.3,s),mix(2.02,2.2,t),.002),{nu:4,nv:3,g:0,b:.0015,sp:.004,nofl:1,c:cC}).g,'#1a1b1e');me('testa',b,G.casco);sc.head=sc.PF.testa;sc.pose(0,0,0)}
 const _mb=new THREE.Matrix4();
-function posaFine(sc,tuck,lean,steer){const l=clamp(lean/.85,-1,1),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=sc.mx.pil,H=sc.PF,hip=V(PI.h[0]-.035*tuck,PI.h[1],l*.09),neck=V(hip.x+.225+.2*tuck,hip.y+.445-.135*tuck,l*.17+clamp(steer,-.5,.5)*.12);
+function posaFine(sc,tuck,lean,steer,peso=0){const l=clamp(lean/.85,-1,1),V=(x,y,z)=>new THREE.Vector3(x,y,z),PI=sc.mx.pil,H=sc.PF,hip=V(PI.h[0]-.035*tuck+(peso>0?.05:.07)*peso,PI.h[1],l*.09),neck=V(hip.x+.225+.2*tuck+.13*peso*(1-tuck*.7),hip.y+.445-.135*tuck-.05*Math.max(0,peso)*(1-tuck),l*.17+clamp(steer,-.5,.5)*.12);
   const orienta=(m,a,d,fr)=>{const Y=d.clone().normalize(),X=fr.clone().addScaledVector(Y,-fr.dot(Y)).normalize(),Zz=X.clone().cross(Y);_mb.makeBasis(X,Y,Zz);m.quaternion.setFromRotationMatrix(_mb);m.position.copy(a)};
   const asse=neck.clone().sub(hip),up=asse.clone().normalize();orienta(H.torso,hip,asse,V(1,-.4,-steer*.5));
   H.testa.position.copy(neck).add(V(.062+.02*tuck,.148-.012*tuck,l*.03));H.testa.rotation.set(-l*.35,-l*.3,-.1+.14*tuck);

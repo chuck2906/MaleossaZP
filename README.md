@@ -6,9 +6,9 @@ Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto am
 
 ## Comandi
 
-- Tastiera: frecce o WASD, C cambia visuale, P pausa
-- Gamepad: levetta e grilletti
-- Telefono: barra per la piega, pulsanti per gas e freno
+- Tastiera: frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa
+- Gamepad: levetta (di lato piega, su e giù sposta il peso) e grilletti
+- Telefono: joystick (di lato piega, su peso avanti, giù peso indietro), pulsanti per gas e freno
 
 ## Online
 
