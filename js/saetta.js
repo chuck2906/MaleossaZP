@@ -35,14 +35,20 @@ function scia(x,x0,y0,x1,y1,r0,r1,n=9){const P=Array.from({length:n},(_,i)=>{con
   x.fillStyle='#fffdf6';x.beginPath();for(const[a,b,r]of B){x.moveTo(a+r*.92,b-r*.12);x.arc(a,b-r*.12,r*.9,0,7)}x.fill()}
 // Altezza lungo la fiancata: la curva vera del pannello, spezzata negli stessi punti in cui geoPic la divide in facce
 const alt=(()=>{const f=v=>{const e=Math.cos(clamp(v,0,1)*Math.PI);return .5-.5*Math.sign(e)*Math.pow(Math.abs(e),2/3.2)},T=[...[0,1,2,3,4,5,6,7,7.2,7.92,9,10,11,12].map(j=>j/12*.6),...[1,2,3,4,5,6,7,8].map(j=>.6+j/8*.4)].map(v=>[v,f(v)]);return v=>lineare(T,v)})();
+// Sfondo della fiancata per gli altri team: bandiera a scacchi, onde sonore, graffi
+function sfondoTeam(x,te,c){x.save();x.lineCap='round';x.lineJoin='round';
+  if(te===2){x.transform(1,.24,-.35,1,452,300);for(let i=0;i<4;i++)for(let j=0;j<13;j++){x.globalAlpha=.95-i*.12;x.fillStyle=(i+j)%2?c[1]:c[2];x.fillRect(-i*17,j*15,17,15)}}
+  else if(te===3){x.strokeStyle=c[1];for(let i=0;i<5;i++){x.globalAlpha=.85-i*.13;x.lineWidth=11-i*1.4;x.beginPath();x.arc(560,476,96+i*30,2.55,4.1);x.stroke()}}
+  else{x.fillStyle=c[2];for(let i=0;i<4;i++){const a=470+i*17,b=318+i*10;x.beginPath();x.moveTo(a+34,b);x.quadraticCurveTo(a-2,b+66,a-34,b+146-i*14);x.quadraticCurveTo(a-16,b+66,a+22,b-2);x.fill()}}
+  x.restore()}
 function fiancoTeam(X,reg,look){const mir=reg==='bl',B=BODY[look.r],S=X.canvas.width,k=S/512,ox=215,oy=292,w=445,h=332,c=look.c,cv=document.createElement('canvas');cv.width=Math.ceil(w*k);cv.height=Math.ceil(h*k);const x=cv.getContext('2d',{willReadFrequently:true});
-  const flip=f=>{x.save();x.scale(k,k);if(mir){x.translate(w,0);x.scale(-1,1)}x.translate(-ox,-oy);f();x.restore()},testo=(t,a,b,H,col,o)=>{x.save();x.scale(k,k);pathText(x,t,mir?w-(a-ox):a-ox,b-oy,H,col,{...o,rot:mir?-o.rot:o.rot});x.restore()};
+  const flip=f=>{x.save();x.scale(k,k);if(mir){x.translate(w,0);x.scale(-1,1)}x.translate(-ox,-oy);f();x.restore()},te=okTeam(look.l)||1,testo=(t,a,b,H,col,o)=>{x.save();x.scale(k,k);pathText(x,t,mir?w-(a-ox):a-ox,b-oy,H,col,{...o,rot:mir?-o.rot:o.rot});x.restore()};
   flip(()=>{x.fillStyle=c[0];x.fillRect(ox,oy,w,h);
     // fascia bassa e linee di velocità
     x.fillStyle=c[2];x.beginPath();x.moveTo(ox,410);x.quadraticCurveTo(400,528,670,556);x.lineTo(670,640);x.lineTo(ox,640);x.fill();x.strokeStyle=c[1];x.lineWidth=5;x.beginPath();x.moveTo(ox,404);x.quadraticCurveTo(400,522,670,550);x.stroke();
     x.lineCap='round';x.lineWidth=4;for(const[a,b,l]of[[455,372,60],[588,388,50],[596,470,40]]){x.beginPath();x.moveTo(a,b);x.lineTo(a+l,b+5);x.stroke()}
-    scia(x,470,486,250,340,30,74);x.translate(519,470);x.rotate(.06);x.scale(.86,.86);saetta(x,c)});
-  testo('TEAM',366,386,36,c[0],{rot:.24,sx:1.2});testo('BEEP BEEP',378,425,48,'#d3151d',{rot:.24,sx:1.05,max:140,st:'#fff'});testo('MALOSSI',560,580,24,inkOn(c[2]),{rot:.06,sx:1.3});
+    if(te===1)scia(x,470,486,250,340,30,74);else sfondoTeam(x,te,c);x.translate(519,470);x.rotate(te===1?.06:.1);const g=te===1?.86:.92;x.scale(g,g);FIGURE[te](x,c,mir)});
+  {const[a,b]=TEAM[te].r,k=[0,[c[0],'#d3151d','#fff',48],['#fff','#fff',_O,te===2?74:62],['#fff',c[1],_O,58],['#fff',c[2],_O,66]][te];testo(a,366,te===1?386:382,36,k[0],{rot:.24,sx:1.2,max:140,...(te>1?{st:_O}:{})});testo(b,378,te===1?425:430,k[3],k[1],{rot:.24,sx:te===2?1.5:1.05,max:140,st:k[2]})}testo('MALOSSI',560,580,24,inkOn(c[2]),{rot:.06,sx:1.3});
   // dal piano alla texture: per ogni punto (s, q) della carrozzeria si legge il disegno dove quel punto sta davvero
   const s=x.getImageData(0,0,cv.width,cv.height).data,W=cv.width,H=cv.height,a=AT[reg],n=Math.round(a[2]*S),D=new ImageData(n,n),d=D.data,top=[],bot=[];for(let i=0;i<n;i++){const u=mir?1-(i+.5)/n:(i+.5)/n;top[i]=tab(B.top,u,1);bot[i]=tab(B.bot,u,1)}
   for(let j=0;j<n;j++){const v=(j+.5)/n,r=tab(B.rear,v,1),f=tab(B.front,v,1),q=alt(v);for(let i=0;i<n;i++){const u=mir?1-(i+.5)/n:(i+.5)/n,px=lerp(r,f,u)-ox,X1=clamp((mir?w-px:px)*k-.5,0,W-1.01),Y1=clamp((lerp(top[i],bot[i],q)-oy)*k-.5,0,H-1.01),xi=X1|0,yi=Y1|0,e=X1-xi,g=Y1-yi,p=(yi*W+xi)*4,o=(j*n+i)*4;for(let m=0;m<3;m++)d[o+m]=(s[p+m]*(1-e)+s[p+4+m]*e)*(1-g)+(s[p+W*4+m]*(1-e)+s[p+W*4+4+m]*e)*g;d[o+3]=255}}

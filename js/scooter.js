@@ -95,7 +95,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
   const cv=document.createElement('canvas');cv.width=cv.height=size;const x=cv.getContext('2d'),[c1,c2,c3]=look.c,K=size/1024;x.scale(K,K);
   const reg=(k,fn)=>{const r=AT[k];x.save();x.beginPath();x.rect(r[0]*1024,r[1]*1024,r[2]*1024,r[3]*1024);x.clip();x.translate(r[0]*1024,r[1]*1024);fn(r[2]*1024,r[3]*1024);x.restore();};
   const plate=lum(c1)>.7&&lum(c2)>.7?'#ffd400':'#ffffff';
-  const team=look.l&&!FORME[look.f];
+  const team=!FORME[look.f]&&okTeam(look.l),te=okTeam(look.te);
   if(FORME[look.f]){ // livrea degli altri modelli: niente sponsor dello Zip, nome del modello e tabelle
     const mo=look.f,ik=inkOn(c1),i2=inkOn(c2),i3=inkOn(c3),nome={sfera:'SFERA',free:'FREE',scarabeo:'SCARABEO',runner:'RUNNER'}[mo];
     reg('sh',(W,H)=>{const T=SHIELD[mo],m=(z,py)=>[W*(.5+Math.asin(clamp(z/tab(T,py,3),-1,1))/Math.PI),(py-206)/428*H];
@@ -116,7 +116,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
       x.fillStyle=mo==='runner'?c1:c2;x.beginPath();if(mo==='runner'){x.moveTo(X(0),0);x.lineTo(X(.62),0);x.lineTo(X(.34),H*.58);x.lineTo(X(0),H*.42)}else{x.moveTo(X(0),H);x.lineTo(X(0),H*.74);x.quadraticCurveTo(X(.45),H*.6,X(1),H*.72);x.lineTo(X(1),H)}x.fill();
       x.fillStyle=c3;x.beginPath();if(mo==='runner'){x.moveTo(X(.62),0);x.lineTo(X(.69),0);x.lineTo(X(.37),H*.68);x.lineTo(X(.34),H*.58)}else{x.moveTo(X(0),H*.74);x.quadraticCurveTo(X(.45),H*.6,X(1),H*.72);x.lineTo(X(1),H*.76);x.quadraticCurveTo(X(.45),H*.64,X(0),H*.78)}x.fill();
       const px=mo==='runner'?.25:.3,py=.43;x.fillStyle=plate;x.beginPath();x.ellipse(X(px),H*py,W*.125,H*.17,0,0,7);x.fill();pathText(x,String(look.num),X(px),H*(py+.01),112,'#111',{max:105});
-      pathText(x,nome,X(.73),H*.4,mo==='scarabeo'?52:66,mo==='runner'?i2:ik,{sx:1.15,max:210});pathText(x,'MALOSSI',X(.72),H*.88,34,mo==='runner'?i2:i2,{sx:1.2,max:180})});
+      pathText(x,nome,X(.73),H*.4,mo==='scarabeo'?52:66,mo==='runner'?i2:ik,{sx:1.15,max:210});pathText(x,'MALOSSI',X(.72),H*.88,34,i2,{sx:1.2,max:180});if(te)stemma(x,te,X(.73),H*.555,45)});
     lato('br',false);lato('bl',true);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
   // --- scudo: coordinate (z in metri, py) proiettate sul parametro di sezione
   reg('sh',(W,H)=>{
@@ -151,7 +151,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
     }
     const ik=inkOn(c1),i2=inkOn(c2);
     for(const s of [1,-1]){const q=m(.062*s,240);}
-    {const q=m(0,look.f===1?236:228);pathText(x,team?'TEAM BEEP BEEP':'MALOSSI',q[0],q[1],look.f===1?34:24,ik,{sx:1.5,max:team?150:undefined});}
+    {const q=m(0,look.f===1?236:228);pathText(x,team?TEAM[team].n.toUpperCase():'MALOSSI',q[0],q[1],look.f===1?34:24,ik,{sx:1.5,max:team?150:undefined});}
     if(look.f===2){const q=m(0,292);x.fillStyle='#0b57d0';x.beginPath();x.arc(q[0],q[1],8,0,7);x.fill();}
     // scritte laterali
     pathText(x,'DUNLOP',W*.085,H*.24,26,ik,{rot:-1.35});pathText(x,'DUNLOP',W*.915,H*.24,26,ik,{rot:1.35});
@@ -176,7 +176,7 @@ function drawAtlas(look,size){ // look:{f,r,c:[c1,c2,c3],num,name}
     x.fillStyle=plate;x.beginPath();x.moveTo(X(.13),H*.1);x.lineTo(X(.47),H*.17);x.lineTo(X(.47),H*.7);x.lineTo(X(.36),H*.74);x.lineTo(X(.16),H*.66);x.closePath();x.fill();
     pathText(x,String(look.num),X(.305),H*.4,176,'#111',{max:150});
     const ik=look.r===1?inkOn(c2):inkOn(c3);
-    pathText(x,'MALOSSI',X(look.r===1?.73:.84),look.r===1?H*.42:H*.46,look.r===1?64:38,ik,{sx:1.25,max:look.r===1?200:112,rot:mir?-.12:.12});
+    if(te)stemma(x,te,X(look.r===1?.74:.84),H*(look.r===1?.4:.42),look.r===1?66:54);else pathText(x,'MALOSSI',X(look.r===1?.73:.84),look.r===1?H*.42:H*.46,look.r===1?64:38,ik,{sx:1.25,max:look.r===1?200:112,rot:mir?-.12:.12});
     pathText(x,'RS24',X(.62),H*.22,40,'#e1121b',{st:'#fff'});pathText(x,'MHR',X(.27),H*.07,24,inkOn(c2));
     if(look.r===1)pathText(x,'DUNLOP',X(.72),H*.645,50,inkOn(c3),{sx:1.25,rot:mir?-.08:.08,max:170});else pathText(x,'SP',X(.55),H*.62,96,'#e1121b',{st:'#fff',sx:1.2});
     if(look.r===1){x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=2;x.beginPath();x.moveTo(X(0),H*.5);x.lineTo(X(.95),H*.52);x.stroke();}

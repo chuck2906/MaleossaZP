@@ -126,3 +126,6 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 @media(max-width:760px),(max-height:480px){.off .tabs,.off .bench canvas{display:none}.off .bench.graf canvas{display:block;height:100px}.off .bench .nums{padding-top:8px;padding-bottom:8px}.off .nums b{font-size:28px}.off .foot{flex-wrap:nowrap}.off .foot button{padding:6px 8px;font-size:14px;line-height:1.2;flex:1 1 0}}
 .off .tabs button{padding:8px 6px;font-size:14px}
 @media(max-width:360px){.off>header h1{font-size:25px}}
+/* team corsa */
+.stemma{flex:none;vertical-align:middle}.teams{display:grid;gap:8px}.teams button{display:flex;align-items:center;gap:16px;text-align:left;padding:10px 14px}.teams b{display:block;font:italic 800 28px/1.05 var(--t)}.teams small{display:block;font:400 14px/1.35 Inter,sans-serif;margin-top:3px}.teams em{display:inline-block;margin-top:6px;font:600 13px Inter,sans-serif;background:var(--lime);color:var(--ink);padding:2px 8px}
+.squadre{list-style:none;margin:0;padding:0}.squadre li{display:flex;align-items:center;gap:12px;padding:4px 0;border-bottom:1px solid var(--line)}.squadre span{flex:1;font-weight:600}.squadre b{font:italic 800 30px/1 var(--t)}.duels .stemma{margin-right:6px}
