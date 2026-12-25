@@ -71,9 +71,10 @@ Object.assign(UI,{tab:'',pz:null,vuoi:null,
     for(const[i,h]of[['dati',()=>this.dati()],['tips',()=>this.righe(A.tips)]]){const e=document.getElementById(i);if(e)e.innerHTML=h()}this.dyno();this.segna()}});
 Object.assign(ACT,{
   tab(v){UI.tab=v;UI.pz=UI.vuoi=null;UI.go('officina')},pz(v){UI.tab=v==='luci'?'testa':zonaDi(v);if(v!=='car')UI.vuoi=null;UI.pz=v;UI.go('officina')},su(){if(UI.pz)UI.pz=UI.vuoi=null;else UI.tab='';UI.go('officina')},uso(v){UI.uso=v;UI.re()},
-  carter(id){UI.vuoi=id;UI.tab='motore';UI.pz='car';UI.go('officina');UI.toast('Ora scegli un carter adatto')},
-  mount(v){const[k,id]=v.split(',');if(k==='cil'&&!is4(S.mount.m)&&!carterPer(part(k,id))){ACT.carter(id);return}if(k==='car'&&UI.vuoi){const c=UI.vuoi;UI.vuoi=null;mountPart('cil',c)}mountPart(k,id);UI.re();UI.toast(part(k,id).name+' montato')},
-  buy(v){const[k,id]=v.split(','),i=part(k,id);if(mio(k,id)){ACT.mount(v);return}if(S.money<i.price){UI.toast('Ti mancano '+eur(i.price-S.money));return}S.money-=i.price;S.owned[k].push(id);
+  carter(id){if(!mio('cil',id))return;UI.vuoi=id;UI.tab='motore';UI.pz='car';UI.go('officina');UI.toast('Ora scegli un carter adatto')},
+  esiste(k,id){return Object.hasOwn(PARTS,k)&&PARTS[k].items.some(i=>i.id===id&&perMod(k,i,S.mount.m))},
+  mount(v){const[k,id]=v.split(',');if(!ACT.esiste(k,id)||!mio(k,id)||k!=='cil'&&!UI.vaCon(k,part(k,id)))return;if(k==='cil'&&!is4(S.mount.m)&&!carterPer(part(k,id))){ACT.carter(id);return}if(k==='car'&&UI.vuoi){const c=UI.vuoi;UI.vuoi=null;mountPart('cil',c)}mountPart(k,id);UI.re();UI.toast(part(k,id).name+' montato')},
+  buy(v){const[k,id]=v.split(',');if(!ACT.esiste(k,id))return;const i=part(k,id);if(mio(k,id)){ACT.mount(v);return}if(S.money<i.price){UI.toast('Ti mancano '+eur(i.price-S.money));return}S.money-=i.price;S.owned[k].push(id);
     if(k==='cil'&&!is4(S.mount.m)&&!carterPer(i)){save();ACT.carter(id);return}if(k==='cil'||UI.vaCon(k,i)){ACT.mount(v);return}save();UI.re();UI.toast(i.name+' in garage, pronto per il cilindro giusto')},
   bench(){UI.graf=1;app.querySelector('.bench')?.classList.add('graf');UI.dyno();UI.rev(true)},
   autoset(){S.adj[UI.tr]=autoSetup(S.mount,trk(UI.tr));save();UI.re();UI.toast('Regolazioni per '+trk(UI.tr).breve)}});

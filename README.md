@@ -51,7 +51,11 @@ Officina: `js/officina.js` mostra un riepilogo con i consigli, le zone dello sco
 
 Team corsa: `js/team.js` disegna stemmi, livree dello Zip e toppa del pilota, e dà il nome al meccanico. Il team viaggia nello stato della stanza (`te`), i punti squadra li tiene il direttore di gara (`tp`).
 
-In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le corsie e mette il semaforo su un portale. Online `batterie` in `js/net.js` divide i piloti in gare da tre e da due. Il tabellone a tre parte solo se tutti nella stanza hanno una versione che lo conosce (`v3`).
+In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le corsie e mette il semaforo su un portale. Online `batterie` in `js/net.js` divide i piloti in gare da tre e da due. Corre solo chi ha la stessa versione delle regole (`vg`).
+
+Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`. Dopo ogni modifica va rigenerato con `node strumenti/pacchetto.js <versione>`, che aggiorna anche i `?v=` di `index.html`.
+
+Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERS` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. Il salvataggio ha un sigillo e una copia di riserva. Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 
 Codici: `js/codici.js` riconosce trucchi e buoni dalla loro impronta SHA-256. Senza server ogni buono vale una volta per browser. Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
