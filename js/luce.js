@@ -5,8 +5,19 @@
 // Foschia: nelle strade con il nuovo cielo (fogNear < 100) cresce in modo esponenziale e si scalda verso il sole.
 const LUCE2=(()=>{const C=window.THREE&&THREE.ShaderChunk;if(!C?.lights_fragment_begin)return false;let s=C.lights_fragment_begin,i=s.indexOf('NUM_DIR_LIGHTS > 0');if(i<0)return false;
   let a=s.slice(0,i),b=s.slice(i);const r=/directLight\.color \*= [^;]*getShadow\( directionalShadowMap\[ i \][^;]*;/,m=b.match(r),k='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';if(!m||!b.includes(k))return false;
-  const om=n=>`getShadow( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, directionalLightShadows[ ${n} ].shadowBias, directionalLightShadows[ ${n} ].shadowRadius, vDirectionalShadowCoord[ ${n} ] )`;
-  b=b.replace(m[0],`\n#if NUM_DIR_LIGHT_SHADOWS == 2\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= receiveShadow ? ${om(0)} * mix( ${om(1)}, 1.0, smoothstep( 0.8, 1.0, max( abs( vDirectionalShadowCoord[ 1 ].x * 2.0 - 1.0 ), abs( vDirectionalShadowCoord[ 1 ].y * 2.0 - 1.0 ) ) ) ) : 1.0;\n#endif\n#else\n${m[0]}\n#endif\n`)
+  // filtri leggeri: 16 letture vicino allo scooter e solo dentro la sua mappa, 4 per il mondo, nessuna sulle facce già in ombra (three ne faceva circa 50 per pixel)
+  const P='float getShadow( sampler2D shadowMap';if(!C.shadowmap_pars_fragment.includes(P))return false;C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace(P,`#if NUM_DIR_LIGHT_SHADOWS == 2
+  float ombM( sampler2D m, vec2 sz, float bias, vec4 c ) { vec2 p = c.xy * sz - 0.5, f = fract( p ), e = 1.0 / sz, b = ( floor( p ) + 0.5 ) * e; float z = c.z + bias;
+    if ( c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || z > 1.0 ) return 1.0;
+    return mix( mix( texture2DCompare( m, b, z ), texture2DCompare( m, b + vec2( e.x, 0.0 ), z ), f.x ), mix( texture2DCompare( m, b + vec2( 0.0, e.y ), z ), texture2DCompare( m, b + e, z ), f.x ), f.y ); }
+  float ombV( sampler2D m, vec2 sz, float bias, vec4 c ) { if ( c.x < 0.005 || c.x > 0.995 || c.y < 0.005 || c.y > 0.995 || c.z > 1.0 ) return 1.0;
+    vec2 p = c.xy * sz - 0.5, f = fract( p ), e = 1.0 / sz, b = ( floor( p ) + 0.5 ) * e; float z = c.z + bias, s = 0.0; vec4 wx = vec4( 1.0 - f.x, 1.0, 1.0, f.x ), wy = vec4( 1.0 - f.y, 1.0, 1.0, f.y );
+    for ( int i = 0; i < 4; i ++ ) for ( int j = 0; j < 4; j ++ ) s += wx[ i ] * wy[ j ] * texture2DCompare( m, b + e * vec2( float( i ) - 1.0, float( j ) - 1.0 ), z );
+    return s / 9.0; }
+#endif
+${P}`);
+  const om=(n,f)=>`${f}( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, directionalLightShadows[ ${n} ].shadowBias, vDirectionalShadowCoord[ ${n} ] )`;
+  b=b.replace(m[0],`\n#if NUM_DIR_LIGHT_SHADOWS == 2\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ? ${om(0,'ombV')} * mix( ${om(1,'ombM')}, 1.0, smoothstep( 0.8, 1.0, max( abs( vDirectionalShadowCoord[ 1 ].x * 2.0 - 1.0 ), abs( vDirectionalShadowCoord[ 1 ].y * 2.0 - 1.0 ) ) ) ) : 1.0;\n#endif\n#else\n${m[0]}\n#endif\n`)
      .replace(k,`\n#if NUM_DIR_LIGHT_SHADOWS != 2 || UNROLLED_LOOP_INDEX != 1\n${k}\n#endif\n`);
   C.lights_fragment_begin=a+b;
   C.fog_fragment=`#ifdef USE_FOG
@@ -55,13 +66,25 @@ class Ombre{
     this.v=L([512,1024,2048][q],this.mv=[4.5,5.5,6][q],.012);this.v.intensity=forza;this.w=L([1024,2048,4096][q],this.mw=[40,62,80][q],.05);this.w.shadow.autoUpdate=false;this.w.shadow.needsUpdate=true;this.w.shadow.bias=-.0006;this.o=null;
     const up=Math.abs(this.dir.y)>.99?new THREE.Vector3(1,0,0):_up;this.ax=new THREE.Vector3().crossVectors(up,this.dir).normalize();this.ay=new THREE.Vector3().crossVectors(this.dir,this.ax)}
   // chi proietta in quale mappa: si decide un attimo prima di disegnarla
-  lega(mondo,scooter){const f=(l,m)=>{const s=l.shadow,u=s.updateMatrices.bind(s);s.updateMatrices=(...a)=>{mondo.visible=m;scooter().forEach((r,i)=>r.visible=!m&&this.vis[i]);u(...a)}};f(this.v,false);f(this.w,true);this.mondo=mondo;this.sco=scooter;this.vis=[]}
+  lega(mondo,scooter,T,dist){this.taglia(mondo,T,dist);
+    // pezzi minuscoli (viti, molle, leve) non disegnano un'ombra visibile
+    for(const r of scooter())r.traverse(m=>{if(m.isMesh&&m.castShadow){m.geometry.boundingSphere||m.geometry.computeBoundingSphere();if(m.geometry.boundingSphere.radius<(GFX.q>1?.085:.165))m.castShadow=false}});
+    const f=(l,m)=>{const s=l.shadow,u=s.updateMatrices.bind(s);s.updateMatrices=(...a)=>{mondo.visible=m;for(const p of this.pro)p.visible=m;scooter().forEach((r,i)=>r.visible=!m&&this.vis[i]);u(...a)}};f(this.v,false);f(this.w,true);this.mondo=mondo;this.sco=scooter;this.vis=[]}
+  // Il mondo a fette lungo la strada. Oggetti ripetuti: dal più lontano al più vicino, così quelli già alle spalle si tolgono abbassando il conteggio, senza riscrivere niente.
+  // Le ombre usano copie a fette da 45 m, quelle fuori dalla mappa non si disegnano
+  taglia(mondo,T,dist){const a=T.at(0,0),b=T.at(dist,0),L=Math.hypot(b.x-a.x,b.z-a.z),ux=(b.x-a.x)/L,uz=(b.z-a.z)/L;this.st=(x,z)=>(x-a.x)*ux+(z-a.z)*uz;const la=(x,z)=>Math.abs((z-a.z)*ux-(x-a.x)*uz);this.pro=[];this.ord=[];const M=[];mondo.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)M.push(m)});
+    for(const m of M){if(m.isInstancedMesh){if(m.count<60)continue;const n=m.count,A=m.instanceMatrix.array,C=m.instanceColor?.array,o=[...Array(n).keys()].map(i=>[this.st(A[i*16+12],A[i*16+14]),i]).sort((p,q)=>q[0]-p[0]),A2=new Float32Array(n*16),C2=C&&new Float32Array(n*3);o.forEach(([,i],k)=>{A2.set(A.subarray(i*16,i*16+16),k*16);if(C)C2.set(C.subarray(i*3,i*3+3),k*3)});A.set(A2);if(C)C.set(C2);m.instanceMatrix.needsUpdate=true;this.ord.push({m,st:o.map(p=>p[0]),n});
+        if(m.castShadow){m.castShadow=false;const F={};for(let k=0;k<n;k++){const x=A[k*16+12],z=A[k*16+14],s=o[k][0];if(la(x,z)<this.mw+30&&s>-120&&s<dist+260)(F[Math.floor(s/45)]||=[]).push(k)}for(const f of Object.values(F)){const p=new THREE.InstancedMesh(m.geometry,m.material,f.length);f.forEach((k,i)=>p.instanceMatrix.array.set(A.subarray(k*16,k*16+16),i*16));p.castShadow=true;p.visible=false;p.computeBoundingSphere();m.parent.add(p);this.pro.push(p)}}}
+      else if(m.castShadow){const g=m.geometry,P=g.attributes.position,I=g.index,n=I?I.count:P.count;if(n<9000)continue;m.updateMatrix();const F={},v=new THREE.Vector3(),w=[];for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrix);const s=this.st(v.x,v.z);w.push(la(v.x,v.z)<this.mw+30&&s>-120&&s<dist+260?Math.floor(s/60):null)}for(let i=0;i<n;i+=3){const k=[0,1,2].map(j=>I?I.getX(i+j):i+j),s=w[k[0]];if(s!=null)(F[s]||=[]).push(...k)}m.castShadow=false;
+        for(const f of Object.values(F)){const G=new THREE.BufferGeometry(),B=new THREE.Box3();G.setAttribute('position',P);G.setIndex(f);for(const i of f)B.expandByPoint(v.fromBufferAttribute(P,i));G.boundingBox=B;G.boundingSphere=B.getBoundingSphere(new THREE.Sphere());const p=new THREE.Mesh(G,m.material);p.position.copy(m.position);p.quaternion.copy(m.quaternion);p.scale.copy(m.scale);p.castShadow=true;p.visible=false;m.parent.add(p);this.pro.push(p)}}}}
+  // quanti oggetti ripetuti restano davanti alla visuale (tutti, per le riprese che non guardano avanti)
+  davanti(P){const s=this.tutti?-1e9:this.st(P.x,P.z)-40;for(const o of this.ord){let n=o.m.count;while(n>0&&o.st[n-1]<s)n--;while(n<o.n&&o.st[n]>=s)n++;o.m.count=n}}
   metti(l,x,y,z){l.target.position.set(x,y,z);l.position.set(x,y,z).addScaledVector(this.dir,90)}
-  prima(P,R,T){const f=Math.cos(P.h),g=Math.sin(P.h),vic=R&&Math.abs(R.s-P.s)<5,k=vic?(R.s-P.s)/2:.6,l=vic?clamp((P.d-R.d)/2,-2.6,2.6):0;this.metti(this.v,P.x+f*k+g*l,P.y+.4,P.z+g*k-f*l);
-    if(!this.o||Math.hypot(P.x-this.o[0],P.z-this.o[1])>5){this.o=[P.x,P.z];const a=this.mw*.62,p=new THREE.Vector3(P.x+f*a,P.y,P.z+g*a),t=this.mw*2/this.w.shadow.mapSize.x,u=p.dot(this.ax),v=p.dot(this.ay);p.addScaledVector(this.ax,Math.round(u/t)*t-u).addScaledVector(this.ay,Math.round(v/t)*t-v);this.metti(this.w,p.x,p.y,p.z);this.w.shadow.needsUpdate=true}
+  prima(P,R){this.davanti(P);const f=Math.cos(P.h),g=Math.sin(P.h),vic=R&&Math.abs(R.s-P.s)<5,k=vic?(R.s-P.s)/2:.6,l=vic?clamp((P.d-R.d)/2,-2.6,2.6):0;this.metti(this.v,P.x+f*k+g*l,P.y+.4,P.z+g*k-f*l);
+    if(!this.o||Math.hypot(P.x-this.o[0],P.z-this.o[1])>7){this.o=[P.x,P.z];const a=this.mw*.62,p=new THREE.Vector3(P.x+f*a,P.y,P.z+g*a),t=this.mw*2/this.w.shadow.mapSize.x,u=p.dot(this.ax),v=p.dot(this.ay);p.addScaledVector(this.ax,Math.round(u/t)*t-u).addScaledVector(this.ay,Math.round(v/t)*t-v);this.metti(this.w,p.x,p.y,p.z);this.w.shadow.needsUpdate=true}
     this.vis=this.sco().map(r=>r.visible)}
-  dopo(){this.mondo.visible=true;this.sco().forEach((r,i)=>r.visible=this.vis[i])}
-  dispose(){for(const l of[this.v,this.w]){l.shadow.dispose();l.dispose()}}}
+  dopo(){this.mondo.visible=true;for(const p of this.pro)p.visible=false;this.sco().forEach((r,i)=>r.visible=this.vis[i])}
+  dispose(){for(const p of this.pro)p.dispose?.();for(const l of[this.v,this.w]){l.shadow.dispose();l.dispose()}}}
 
 // --- Ombra di contatto: scura sotto le gomme, larga e leggera sotto il corpo. La parte davanti sparisce quando la ruota si alza
 let CONT=null;

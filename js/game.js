@@ -6,14 +6,15 @@ const GFX={q:1,sc:1,
   quality(q){this.auto=!['bassa','media','alta'].includes(q);this.q=q==='bassa'?0:q==='alta'?2:1;this.riparti();this.size()},
   size(){const w=innerWidth,h=innerHeight;this.pr=Math.max(.7,Math.min(devicePixelRatio||1,[1.25,2,2][this.q])*this.sc);this.r.setPixelRatio(this.pr);this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()},
   // risoluzione dinamica: scende solo se i fotogrammi calano davvero, e se scendere non serve a niente torna nitida
-  riparti(){this.sc=1;this.m={n:-20,t:0,f:0,ok:0,vani:0,att:4,fermo:false}},
-  passo(dt){const m=this.m;if(dt>.12||this.fisso)return;if(++m.n<=0){m.t=0;return}m.t+=dt;if(m.n<40)return;const f=m.n/m.t,sc=this.sc;m.n=0;m.t=0;this.fps=f;if(m.fermo)return;
-    if(f<54){if(m.giu&&f<m.f*1.04)m.vani++;else m.vani=0;m.ok=0;if(m.vani>2){m.fermo=true;if(this.auto&&f<36)this.lento=1;this.sc=1}else if(sc>.5){if(m.su)m.att=Math.min(40,m.att*2);this.sc=Math.max(.5,sc*clamp(Math.sqrt(f/60),.8,.94));m.giu=1;m.su=0}else if(this.auto&&f<36)this.lento=1}
-    else{m.giu=0;if(f>58&&sc<1&&++m.ok>=m.att){m.ok=0;m.su=1;this.sc=Math.min(1,sc*1.07)}}
+  riparti(){this.sc=1;this.m={n:-20,d:[],f:0,ok:0,vani:0,att:4,fermo:false}},
+  passo(dt){const m=this.m;if(dt>.12||this.fisso)return;if(++m.n<=0)return;m.d.push(dt);if(m.n<40)return;const d=m.d.sort((a,b)=>a-b),som=n=>d.slice(0,n).reduce((a,b)=>a+b,0),f=36/som(36),sc=this.sc;this.fps=40/som(40);this.peg=d[39]*1000;m.n=0;m.d=[];if(m.fermo)return; // uno scatto isolato non deve abbassare la risoluzione
+    
+    if(f<56.5){if(m.giu){if(f<m.f*1.04)m.vani++;else m.vani=0}m.giu=0;m.ok=0;if(m.vani>2){m.fermo=true;if(this.auto&&f<36)this.lento=1;this.sc=1}else if(sc>.5){if(m.su)m.att=Math.min(40,m.att*2);this.sc=Math.max(.5,sc*clamp(Math.sqrt(f/60),.8,.94));m.giu=1;m.su=0}else if(this.auto&&f<36)this.lento=1}
+    else{m.giu=0;if(f>58.5&&sc<1&&++m.ok>=m.att){m.ok=0;m.su=1;this.sc=Math.min(1,sc*1.07)}}
     m.f=f;if(this.sc!==sc){this.size();m.n=-6}},
   // si chiama all'inizio di ogni gara: se in automatico era troppo lenta, da qui in poi scene più leggere
   gara(){if(this.lento&&this.auto&&this.q>0){this.q=0}this.lento=0;this.riparti();this.size()},
-  disegna(s,c){this.r.render(s,c);if(S.opt.fps&&performance.now()>(this.tf||0)){this.tf=performance.now()+500;const e=document.getElementById('fps'),i=this.r.info.render;e.hidden=!race;e.textContent=`${this.fps?Math.round(this.fps):'–'} fps · ${this.pr.toFixed(2).replace('.',',')}x · ${i.calls} draw · ${Math.round(i.triangles/1000)}k tri · ${['bassa','media','alta'][this.q]}`}}};
+  disegna(s,c){this.r.render(s,c);if(S.opt.fps&&performance.now()>(this.tf||0)){this.tf=performance.now()+500;const e=document.getElementById('fps'),i=this.r.info.render;e.hidden=!race;e.textContent=`${this.fps?Math.round(this.fps):'–'} fps · max ${Math.round(this.peg||0)} ms · js ${(this.js||0).toFixed(1).replace('.',',')} · ${this.pr.toFixed(2).replace('.',',')}x · ${i.calls} dr · ${Math.round(i.triangles/1000)}k · ${['bassa','media','alta'][this.q]}`}}};
 class Garage{
   constructor(){const s=this.scene=new THREE.Scene();s.background=C3('#8f9aa0');s.fog=new THREE.Fog('#8f9aa0',9,20);this.a=.8;this.y=1.2;this.dist=3.5;this.auto=true;
     s.add(new THREE.HemisphereLight('#ffffff','#55606a',1.7));const d=new THREE.DirectionalLight('#fff6e6',3.1);d.position.set(3,5,3.5);d.castShadow=true;d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5});d.shadow.bias=-.0006;d.shadow.normalBias=.02;s.add(d);const b=new THREE.DirectionalLight('#cfe3ff',1.5);b.position.set(-3,2.5,-4);s.add(b);
