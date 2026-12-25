@@ -13,7 +13,7 @@ const GFX={q:1,sc:1,
     m.f=f;if(this.sc!==sc){this.size();m.n=-6}},
   // si chiama all'inizio di ogni gara: se in automatico era troppo lenta, da qui in poi scene più leggere
   gara(){if(this.lento&&this.auto&&this.q>0){this.q=0}this.lento=0;this.riparti();this.size()},
-  disegna(s,c){this.r.render(s,c);if(S.opt.fps&&performance.now()>(this.tf||0)){this.tf=performance.now()+500;const e=document.getElementById('fps'),i=this.r.info.render;e.hidden=false;e.textContent=`${this.fps?Math.round(this.fps):'–'} fps · ${this.pr.toFixed(2).replace('.',',')}x · ${i.calls} draw · ${Math.round(i.triangles/1000)}k tri · ${['bassa','media','alta'][this.q]}`}}};
+  disegna(s,c){this.r.render(s,c);if(S.opt.fps&&performance.now()>(this.tf||0)){this.tf=performance.now()+500;const e=document.getElementById('fps'),i=this.r.info.render;e.hidden=!race;e.textContent=`${this.fps?Math.round(this.fps):'–'} fps · ${this.pr.toFixed(2).replace('.',',')}x · ${i.calls} draw · ${Math.round(i.triangles/1000)}k tri · ${['bassa','media','alta'][this.q]}`}}};
 class Garage{
   constructor(){const s=this.scene=new THREE.Scene();s.background=C3('#8f9aa0');s.fog=new THREE.Fog('#8f9aa0',9,20);this.a=.8;this.y=1.2;this.dist=3.5;this.auto=true;
     s.add(new THREE.HemisphereLight('#ffffff','#55606a',1.7));const d=new THREE.DirectionalLight('#fff6e6',3.1);d.position.set(3,5,3.5);d.castShadow=true;d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5});d.shadow.bias=-.0006;d.shadow.normalBias=.02;s.add(d);const b=new THREE.DirectionalLight('#cfe3ff',1.5);b.position.set(-3,2.5,-4);s.add(b);
