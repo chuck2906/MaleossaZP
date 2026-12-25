@@ -1,7 +1,7 @@
 // Unisce i file di js/ in gioco.js, chiusi in una sola funzione: dalla console del browser non si raggiungono più soldi, catalogo e gara.
 // Uso: node strumenti/pacchetto.js [versione]. Va lanciato prima di ogni pubblicazione, il sito carica solo gioco.js.
 const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..');
-const FILE=['stats','data','maxi','engine','scooter','saetta','maxi3d','luce','effetti','track','physics','audio','game','p2p','net','pioppo','linea','strade','ui','officina','team','codici','regia','drag','scena','pineta','guardia','main'];
+const FILE=['aggiorna','stats','data','maxi','engine','scooter','saetta','maxi3d','luce','effetti','track','physics','audio','game','p2p','net','pioppo','linea','strade','ui','officina','team','codici','regia','drag','scena','pineta','guardia','main'];
 module.exports=FILE;
 if(require.main===module){
   const mancano=fs.readdirSync(R+'/js').map(f=>f.replace('.js','')).filter(f=>!FILE.includes(f));if(mancano.length)throw Error('File non elencati: '+mancano);
