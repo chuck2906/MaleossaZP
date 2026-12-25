@@ -37,6 +37,7 @@ const FILE = [
   'pineta',
   'paesaggio',
   'guardia',
+  'recupero',
   'main',
 ];
 

@@ -56,7 +56,7 @@ const nuovoSalvataggio = () => ({
 });
 
 // Salvataggio con sigillo: se il testo è stato cambiato a mano il sigillo non torna e si riprende
-// l'ultima copia buona. zip26, il formato di prima, non si legge più: non aveva sigillo
+// l'ultima copia buona. zip26, il formato di prima, non ha sigillo: si legge una volta sola
 const sigillo = testo => {
   const impasto = seme => {
     let a = 0x9e3779b9 ^ seme;
@@ -91,6 +91,24 @@ const leggiSalvataggio = chiave => {
   }
 };
 
+// Il vecchio formato si può scrivere a mano: i soldi recuperati hanno un tetto
+const TETTO_RECUPERO = 100000;
+
+const leggiVecchio = () => {
+  try {
+    const dati = JSON.parse(localStorage.getItem('zip26') || 'null');
+
+    if (!dati || dati.v !== 1) {
+      return null;
+    }
+
+    dati.money = clamp(Math.round(+dati.money) || 0, 0, TETTO_RECUPERO);
+    return dati;
+  } catch (e) {
+    return null;
+  }
+};
+
 let salvataggio = nuovoSalvataggio();
 let eraBoss = false;
 let ripreso = false;
@@ -110,6 +128,15 @@ let ripreso = false;
   } else {
     dati = leggiSalvataggio('zip27b');
     ripreso = esisteva && !!dati;
+
+    // mai passato al formato nuovo: si converte adesso
+    if (!dati && !esisteva) {
+      dati = leggiVecchio();
+
+      if (dati) {
+        dati.da26 = 1;
+      }
+    }
   }
 
   if (dati && dati.v === 1) {
@@ -780,6 +807,14 @@ const UI = {
       `<section class="panel home"><h1>Maleossa ZP</h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
       `<nav>` +
+      (Recupero.vecchio && !salvataggio.da26
+        ? pulsante(
+            'recupera',
+            `Recupera i progressi di prima<small>${euro(Recupero.vecchio.money)} e ` +
+              `${Recupero.scooter(Recupero.vecchio).length} scooter</small>`,
+            'main',
+          )
+        : '') +
       pulsante(
         'go',
         `Drag race<small>${strada(this.scelteGara.strada).breve}</small>`,
@@ -2214,6 +2249,7 @@ const AZIONI = {
     salvataggio = nuovoSalvataggio();
     salvataggio.boss = boss;
     salvataggio.codici = codici || {};
+    salvataggio.da26 = 1;
     sistemaGarage();
     regalo();
     salva();
