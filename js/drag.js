@@ -18,7 +18,7 @@ const curvaLim=(T,c,M,g=1)=>{const m=c.grip*.9*M.grip*g*G*.95;return T.lim(m*.94
 const sfT=new WeakMap();
 function sfTempo(c,k,dist){const D=strada(UI.dr.st),T=via3d(D),M=UI.met(),o=sfT.get(c);if(o&&o.M===M&&o.d===dist&&o.k===k&&o.D===D)return o.t;const X=inizio(c),u={thr:1,aiuto:0,pow:k*M.dens},L=D.curve&&curvaLim(T,c,M);let s=0,t=0;while(s<dist&&t<600){if(L)X.v=Math.min(X.v,L(s));const h=X.att&&t>.8&&X.pitch<=0?.05:1/60;X.tuck=X.v>12?1:0;suStrada(c,X,u,M,T.grade(s),M.w,h);s+=X.v*h;t+=h}sfT.set(c,{M,D,k,d:dist,t});return t}
 // Quota: probabilità di vittoria stimata dai due scooter, con una partenza umana normale. Il banco tiene il 6%
-function quota(r,mio){const D=strada(UI.dr.st),d=distPer(D,UI.dr.dist),io=mio||calc(S.mount,getAdj(D.id),D),me=sfTempo(io,.97,d)+.42+(io.tur?.12:0),lui=sfTempo(sfScooter(r),r.k,d)+.27+(1-r.k)*2,p=1/(1+Math.exp((me-lui)/(.35+.0011*d)));return Math.round(clamp(.94/p,1.05,6)*20)/20}
+function quota(r,mio){const D=strada(UI.dr.st),d=distPer(D,UI.dr.dist),io=mio||calc(S.mount,getAdj(D.id),D),me=sfTempo(io,.97,d)+.42+(io.tur?.12:0),lui=sfTempo(sfScooter(r),r.k,d)+.27+(1-r.k)*2,p=1/(1+Math.exp((me-lui)/(.35+.0011*d)));return Math.round(clamp(1+(.94/p-1)*1.25,r.max<=3000?1.5:r.max<=6000?1.3:1.15,6)*20)/20} // il minimo tiene viva la vincita anche contro chi è più lento
 // Pilota del tabellone: motore e trasmissione dello sfidante più vicino per potenza, con i cavalli che servono per il tempo previsto dal suo livello.
 // cv e lim: potenza e spinta massima in partenza che definiscono il livello
 const rivC={};
@@ -149,7 +149,7 @@ Object.assign(UI,{
   met(){return this.dr.met||(this.dr.met=giornata(Math.random))},
   rkey(D,d){return(D.id==='drag'?'':D.id+'_')+d+'_'+voce()},
   prof(T,d){let lo=1e9,hi=-1e9;for(let s=0;s<=d;s+=10){const y=T.Y(s);lo=Math.min(lo,y);hi=Math.max(hi,y)}return{lo,hi,top:Math.max(8,hi-lo)}},
-  dr:{st:'drag',dist:605,mode:'soldi',r:0,bet:50},DR:['Quarti di finale','Semifinale','Finale'],PZ:[120,220,480],
+  dr:{st:'drag',dist:605,mode:'soldi',r:0,bet:50},DR:['Quarti di finale','Semifinale','Finale'],PZ:[200,350,700],
   // scelta della strada e della distanza, uguale da soli e online
   strade(net){const q=this.dr,D=strada(q.st);return`<h3>Strada</h3><div class="sfide">${RETTI.map(r=>{const p=pendenza(r,r.dist.at(-1))*100;return`<button data-a="dst" data-v="${r.id}" aria-pressed="${r===D}"><b>${r.name}</b><em>${String(r.dist.at(-1)).replace(/(\d)(\d{3})$/,'$1.$2')} m</em><small>${r.place}. ${r.alt} m di quota, ${Math.abs(p)<.15?'in piano':(p>0?'in salita':'in discesa')+' al '+Math.abs(p).toFixed(1).replace('.',',')+'%'}</small></button>`}).join('')}</div>${net?'':`<p>${D.d}</p>${this.dprof(D)}<h3>Oggi sulla strada</h3><p>${meteo(this.met())}</p><p class="fine">Vento e aria cambiano a ogni gara.</p>`}
     <h3>Distanza</h3>${opts('ddist',D.dist.map(k=>[k,distN(k)]),distPer(D,q.dist))}`},

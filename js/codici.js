@@ -1,0 +1,27 @@
+// Codici: trucchi e buoni da riscattare. Qui ci sono solo le impronte SHA-256: per un buono nuovo si aggiunge l'impronta del codice
+// scritto in maiuscolo, senza spazi né trattini. Ogni buono vale una volta per giocatore, il gioco non ha un server che li conti.
+const BONUS=2000; // regalo a tutti, una volta sola: chi giocava già lo trova alla prima apertura
+const BUONI={
+  '6be5019c4f9139810b580f4c73708226fd9f571261b12657efd1bd81ad449439':500,
+  'f7c9ad279e7233465db2e2a2d24713bb7cfe1af0cdfe67d20accc570167d563f':500,
+  '44fd70caddbf80f234f64ccd255aa7ff48aa7c416977da2ed32bc840472f0ca0':500,
+  '63f01d2d2fa29e068263657bf490645f279f785697f9333d1448cce6290a6f94':500,
+  'c2494062dc6d2e3196e8a6101683249f2920f5fd6edfcd5fc76f9fcb3a7d51d6':1000,
+  '7ab4ccd8756a14e630c1e53500e05643137c9729d127e7f4c1edf64126635fa1':1000,
+  '7eced8b646c3b95ff207dfb8429f0d010914edfb538d7b96f078a9c7fab06e26':1000,
+  '32083dadad27f05e9d60a0da395204dbdb803ffe39ed2f1aefe8119774256fc6':1000,
+  'fc22b44152f03e67026880ee88771e1538f179d523a0abf25205b125516b7a57':2000,
+  '61c48fcb8b982086aba113ecbb48efd178fcbb7997ed41c777c91c873257dd5c':2000,
+  '7c0e89fcf831f2beb7190f6dc9305f2887f0db3056c87acfd21de9d6e21720a4':2000,
+  '5dc56b799b9c1e7fefa7fd0adb9442af1fd3a934fe03eca3896ece9ef81457cf':5000,
+};
+const TRUCCHI={'9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2':()=>UI.cheat(),'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0':()=>UI.tutti()};
+const impronta=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function regalo(){if(S.bonus)return 0;S.bonus=1;S.money+=BONUS;save();return BONUS}
+Object.assign(UI,{
+  codici(){const L=Object.entries(S.codici||{}).sort((a,b)=>b[1]-a[1]);return`<section class="panel">${head('Codici',`<span class="cash">${eur(S.money)}</span>`)}<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p><div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Codice" placeholder="Il tuo codice">${btn('riscatta','Riscatta','main')}</div><p id="cmsg" role="status">${this.cm||''}</p>
+    ${L.length?`<h3>Buoni riscattati</h3><ul class="parts">${L.map(([h,d])=>`<li><span>Buono da ${eur(BUONI[h]||0)}</span><small>${new Date(d).toLocaleDateString('it-IT')}</small></li>`).join('')}</ul>`:''}<p class="fine">Maiuscole, spazi e trattini non contano. Ogni buono vale una volta per giocatore.</p></div></section>`}});
+Object.assign(ACT,{async riscatta(){const e=document.getElementById('cod'),t=e?.value||'',c=t.toUpperCase().replace(/[^A-Z0-9]/g,''),di=m=>{UI.cm=m;const p=document.getElementById('cmsg');if(p)p.textContent=m};if(!c){di('Scrivi un codice.');return}if(!window.crypto?.subtle){di('Questo browser non può controllare i codici: apri il gioco dal link https.');return}
+  if(await INP.capo(t)){di('Modalità Boss attiva.');return}const h=await impronta(c);if(TRUCCHI[h]){UI.cm='';TRUCCHI[h]();return}const v=BUONI[h];if(!v){di('Codice non valido. Controlla di averlo scritto giusto.');return}S.codici=S.codici||{};if(S.codici[h]){di('Hai già riscattato questo buono.');return}
+  S.codici[h]=Date.now();S.money+=v;save();UI.cm='Buono riscattato: +'+eur(v)+'.';Snd.init();[660,880,1320].forEach((f,i)=>setTimeout(()=>Snd.beep(f,.18),i*110));UI.re()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='cod'&&e.key==='Enter'){e.preventDefault();ACT.riscatta()}});
