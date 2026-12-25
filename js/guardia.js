@@ -2,7 +2,7 @@
 // Il codice gira sul dispositivo di chi gioca, quindi in casa propria nessun controllo è assoluto. Online invece conta quello che verificano gli altri:
 // ognuno dichiara lo scooter con cui corre (cf) e tutti ricalcolano dal proprio catalogo il tempo migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve ricaricare la pagina
-const VERS=54;
+const VERS=56;
 const Guardia={
   // limiti di una regolazione per lo scooter dato
   campo(k,m){if(!Object.hasOwn(ADJ,k))return null;const d=adjD(k,m.m);if(k==='bst')d.max=part('tur',m.tur).bar||2.1;return d},
