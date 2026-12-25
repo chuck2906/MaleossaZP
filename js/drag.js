@@ -302,40 +302,11 @@ class Drag {
     // in tre: corsie più strette, la mia sempre a destra. cor: centro della mia corsia, inv: dove
     // comincia quella accanto
     this.a3 = foes.length === 2;
-    this.cor = this.a3 ? (T.hw < 5 ? 1.75 : 2.7) : T.cor;
+    this.cor = this.a3 ? (T.hw < 5 ? Math.max(1.75, T.hw * 0.54) : 2.7) : T.cor;
     this.inv = this.a3 ? this.cor / 2 : T.inv;
     this.rnd = mulberry((Math.random() * 1e9) | 0);
-    const s = (this.scene = new THREE.Scene());
-    const L = LUCE2 && D.luce;
-    s.fog = new THREE.Fog(D.sky[1], ...(L ? L.foschia : [260, 2300]));
-    this.sunV = new THREE.Vector3(...D.sun).normalize();
-    s.add(new THREE.HemisphereLight(L ? L.medio : D.sky[1], D.hemi, L ? L.cielo : 1.5));
-    GFX.r.toneMappingExposure = L ? L.esp : 1.06;
-
-    if (L && q && Finale.puo(GFX.r)) {
-      this.eff = new Finale(GFX.r, q);
-      s.fog.far *= 1.75;
-      s.fog.color.multiplyScalar(1.12);
-    }
-
-    if (L) {
-      this.omb = new Ombre(s, this.sunV, D.sunC, L.sole, q);
-      this.cieloT = Luce.bozza(D, GFX.r, [1024, 2048, 4096][q]);
-      this.envT = Luce.riflessi(D, this.cieloT, GFX.r);
-      s.environment = this.envT.texture;
-    } else {
-      const l = (this.sun = new THREE.DirectionalLight(D.sunC, 3.1));
-      const ms = [1024, 2048, 2048][q];
-      const e = q ? 34 : 20;
-      l.castShadow = true;
-      l.shadow.mapSize.set(ms, ms);
-      Object.assign(l.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 190 });
-      l.shadow.bias = -0.0008;
-      l.shadow.normalBias = 0.04;
-      s.add(l, l.target);
-      s.environment = garage.env;
-    }
-
+    const L = this.apriScena(D, q);
+    const s = this.scene;
     this.boss = !!salvataggio.boss && salvataggio.bossOn !== false;
     this.mb = 1.2 + Math.random() * 5;
     this.met = this.net ? giornata(mulberry(this.rid), D) : UI.meteoDelGiorno();
@@ -488,6 +459,42 @@ class Drag {
     }
   }
 
+  // cielo, sole, ombre e riflessi della strada. Rende la luce della scheda, se si può usare
+  apriScena(D, q) {
+    const s = (this.scene = new THREE.Scene());
+    const L = LUCE2 && D.luce;
+    s.fog = new THREE.Fog(D.sky[1], ...(L ? L.foschia : [260, 2300]));
+    this.sunV = new THREE.Vector3(...D.sun).normalize();
+    s.add(new THREE.HemisphereLight(L ? L.medio : D.sky[1], D.hemi, L ? L.cielo : 1.5));
+    GFX.r.toneMappingExposure = L ? L.esp : 1.06;
+
+    if (L && q && Finale.puo(GFX.r)) {
+      this.eff = new Finale(GFX.r, q);
+      s.fog.far *= 1.75;
+      s.fog.color.multiplyScalar(1.12);
+    }
+
+    if (L) {
+      this.omb = new Ombre(s, this.sunV, D.sunC, L.sole, q);
+      this.cieloT = Luce.bozza(D, GFX.r, [1024, 2048, 4096][q]);
+      this.envT = Luce.riflessi(D, this.cieloT, GFX.r);
+      s.environment = this.envT.texture;
+    } else {
+      const l = (this.sun = new THREE.DirectionalLight(D.sunC, 3.1));
+      const ms = [1024, 2048, 2048][q];
+      const e = q ? 34 : 20;
+      l.castShadow = true;
+      l.shadow.mapSize.set(ms, ms);
+      Object.assign(l.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 1, far: 190 });
+      l.shadow.bias = -0.0008;
+      l.shadow.normalBias = 0.04;
+      s.add(l, l.target);
+      s.environment = garage.env;
+    }
+
+    return L;
+  }
+
   put(b) {
     const p = this.T.at(b.s, b.d);
     b.x = p.x;
@@ -502,7 +509,8 @@ class Drag {
 
   world(s, q) {
     const K = this.attrezzi(s, q);
-    this['m_' + this.def.id](K);
+    // le strade di Altofonte hanno la loro scena, le piste dell'editor una sola per tutte
+    this[this.T instanceof PistaLibera ? 'm_libera' : 'm_' + this.def.id](K);
     this.allestisci(K);
   }
 
@@ -719,8 +727,9 @@ class Drag {
     const PI = this.def.id === 'drag';
     const st = T.hw < 5;
     const Lr = st ? T.riga + 0.1 : 5;
-    const Cs = st ? 4.2 : 7.5;
-    const Pa = st ? 3.95 : 7;
+    const Cs = st ? T.hw + 1.2 : Math.max(7.5, T.hw + 1.5);
+    const Pa = st ? T.hw + 0.95 : Math.max(7, T.hw + 1);
+    const Ba = st ? Math.floor((T.hw - 0.8) / 1.85) * 1.85 : 4.6; // barriere di fondo
 
     const ck = tex(256, 64, x => {
       for (let i = 0; i < 16; i++) {
@@ -932,11 +941,11 @@ class Drag {
     this.gente(K, K.posti(q ? 260 : 120));
 
     for (const v of [-34, Math.min(this.dist + 330, this.def.fine || 1e9)]) {
-      for (let d = st ? -1.85 : -4.6; d < (st ? 2 : 5); d += 1.85) {
+      for (let d = -Ba; d < Ba + 0.4; d += 1.85) {
         const p = T.at(v, d);
         W(
           box(0.3, 0.8, 1.6),
-          La(Math.round((d + (st ? 1.85 : 4.6)) / 1.85) % 2 ? '#d3151d' : '#f1f1ee'),
+          La(Math.round((d + Ba) / 1.85) % 2 ? '#d3151d' : '#f1f1ee'),
           p.x,
           p.y + 0.4,
           p.z,
@@ -3077,6 +3086,7 @@ Object.assign(AZIONI, {
   },
 
   dst(idStrada) {
+    Foto.prendi(strada(idStrada).asfalto);
     UI.cambia(() => {
       UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
       UI.scelteGara.meteo = null;

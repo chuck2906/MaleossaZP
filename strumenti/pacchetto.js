@@ -1,9 +1,10 @@
-// Unisce i file di js/ in gioco.js, chiusi in una sola funzione: dalla console del browser non si
-// raggiungono più soldi, catalogo e gara.
+// Unisce i file di js/ e le piste di piste/ in gioco.js, chiusi in una sola funzione: dalla console
+// del browser non si raggiungono più soldi, catalogo e gara.
 // Uso: node strumenti/pacchetto.js [versione]. Va lanciato prima di ogni pubblicazione, il sito
 // carica solo gioco.js.
 const fs = require('fs');
 const path = require('path');
+const Piste = require('./piste.js');
 const R = path.join(__dirname, '..');
 
 const FILE = [
@@ -23,8 +24,7 @@ const FILE = [
   'game',
   'p2p',
   'net',
-  'pioppo',
-  'linea',
+  'libera',
   'strade',
   'ui',
   'officina',
@@ -32,17 +32,21 @@ const FILE = [
   'codici',
   'regia',
   'drag',
+  'foto',
   'scena',
   'pineta',
+  'paesaggio',
   'guardia',
   'main',
 ];
 
-module.exports = FILE;
+const versione = () => /\?v=(\d+)/.exec(fs.readFileSync(path.join(R, 'index.html'), 'utf8'))[1];
 
-if (require.main === module) {
+// Il testo di gioco.js. file: percorsi dei sorgenti da R, piste: contenuto dei file di piste/.
+// L'editor lo usa per provare le piste senza toccare gioco.js
+function componi(v, piste, file = FILE.map(f => 'js/' + f + '.js')) {
   const mancano = fs
-    .readdirSync(R + '/js')
+    .readdirSync(path.join(R, 'js'))
     .map(f => f.replace('.js', ''))
     .filter(f => !FILE.includes(f));
 
@@ -50,20 +54,37 @@ if (require.main === module) {
     throw Error('File non elencati: ' + mancano);
   }
 
-  const f = R + '/index.html';
-  const pagina = fs.readFileSync(f, 'utf8');
-  const v = process.argv[2] || /\?v=(\d+)/.exec(pagina)[1];
+  return (
+    '// Generato da strumenti/pacchetto.js: non modificare qui, i sorgenti sono in js/ e piste/\n' +
+    '(()=>{\n' +
+    `const VERSIONE_GIOCO = ${v};\n` +
+    `const PISTE = ${JSON.stringify(piste)};\n` +
+    file.map(f => fs.readFileSync(path.join(R, f), 'utf8')).join('\n;\n') +
+    '\n})();\n'
+  );
+}
+
+module.exports = { FILE, componi, versione };
+
+if (require.main === module) {
+  const v = process.argv[2] || versione();
 
   if (!/^\d+$/.test(v)) {
     throw Error('La versione deve essere un numero: ' + v);
   }
 
-  fs.writeFileSync(
-    R + '/gioco.js',
-    '// Generato da strumenti/pacchetto.js: non modificare qui, i sorgenti sono in js/\n(()=>{\n' +
-      `const VERSIONE_GIOCO = ${v};\n` +
-      FILE.map(f => fs.readFileSync(R + '/js/' + f + '.js', 'utf8')).join('\n;\n') +
-      '\n})();\n',
+  const { pubblicate, bozze, errori } = Piste.leggi();
+
+  if (errori.length) {
+    console.error('Piste da correggere, gioco.js non è stato toccato:\n- ' + errori.join('\n- '));
+    process.exit(1);
+  }
+
+  const f = path.join(R, 'index.html');
+  fs.writeFileSync(path.join(R, 'gioco.js'), componi(v, pubblicate));
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\?v=\d+/g, '?v=' + v));
+  console.log(
+    `Versione ${v}, piste: ${pubblicate.map(p => p.name).join(', ')}` +
+      (bozze.length ? `. Bozze lasciate fuori: ${bozze.map(p => p.name).join(', ')}` : ''),
   );
-  fs.writeFileSync(f, pagina.replace(/\?v=\d+/g, '?v=' + v));
 }

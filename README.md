@@ -22,7 +22,7 @@ Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i
 
 ## Strade
 
-Tutte e due ad Altofonte (PA), ricostruite dal luogo reale:
+Due sono ad Altofonte (PA), ricostruite dal luogo reale:
 
 - **Ponte a Ponte**: SS624, svincolo di Pioppo. Quasi dritta, in salita al 5%, fino a 605 m.
 - **Linea**: Via Ferrovia Est, la vecchia ferrovia nella pineta. Larga 6 m, in salita, con due curve vere: chi arriva troppo forte si allarga. Fino a 497 m.
@@ -32,6 +32,24 @@ Sono chiuse al traffico solo nel gioco: su quelle vere si rispettano i limiti.
 Dati di Ponte a Ponte: quote AWS Terrain Tiles (Mapzen); alberi, case e tracciato ricavati da foto aeree Esri.
 
 Dati di Linea: tracciato, gallerie, case e strade © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via Overture Maps; quote AWS Terrain Tiles (Mapzen); vegetazione, casello e spiazzo ricavati da foto aeree Esri; larghezza dalla relazione della Città Metropolitana di Palermo. Sono stime: la salita media del 2,8%, l’altezza degli edifici, gli imbocchi delle gallerie, il guardrail e la riga in mezzo.
+
+Foto dell’asfalto: [Poly Haven](https://polyhaven.com) (`clean_asphalt`, `asphalt_01`, `road_damaged_clean`), licenza CC0, ridotte in `foto/`.
+
+## Creare una pista
+
+Serve [Node.js](https://nodejs.org). Doppio clic su `editor.cmd`, oppure `node strumenti/editor.js`, e l’editor si apre su `http://localhost:8770`. Funziona solo sul proprio computer: la pagina `editor/` sul sito pubblico resta vuota.
+
+1. **Nuova** parte da una pista corta, **Copia** da quella aperta.
+2. **Punti strada**: si clicca oltre la fine per allungarla, sopra la strada per aggiungere un punto in mezzo. I punti si trascinano. Raggio minimo delle curve 25 m.
+3. Sotto la mappa c’è il profilo delle quote: doppio clic per un punto nuovo, poi si trascina. Pendenza massima 18%.
+4. Guardrail, muretti, balle e lampioni vogliono due clic, inizio e fine. Alberi, case e cartelloni uno solo.
+5. A destra c’è l’anteprima, fatta con lo stesso codice della gara.
+6. **Prova in gara** salva e apre il gioco vero su quella pista.
+7. **Mettila nel gioco** toglie la pista dalle bozze. **Aggiorna il gioco** rigenera `gioco.js` con la versione successiva. Poi commit e push.
+
+Ogni pista è un file in `piste/`. Il nome del file è l’`id`, che finisce nei record dei giocatori: dopo la pubblicazione non va cambiato. Se si cambia il percorso di una pista già pubblicata, i record vecchi restano.
+
+Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor si cambiano solo testi, traguardi, clima e asfalto.
 
 ## Migliori tempi
 
@@ -55,7 +73,9 @@ In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le c
 
 Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`. Dopo ogni modifica va rigenerato con `node strumenti/pacchetto.js <versione>`, che aggiorna anche i `?v=` di `index.html`.
 
-Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.prettierrc.json`. Prima di rigenerare `gioco.js` si lancia `npx prettier@3 --write .`, che salta `gioco.js` e `lib/`.
+Piste: `strumenti/piste.js` controlla i file di `piste/` e `strumenti/pacchetto.js` li mette in `gioco.js`, tranne le bozze. Se una pista ha errori il pacchetto non si genera. `js/libera.js` ricava il tracciato dai punti (lo usano gioco, editor e controlli), `js/paesaggio.js` costruisce la scena, `js/foto.js` carica le foto dell’asfalto. Se le foto mancano resta l’asfalto disegnato dal codice.
+
+Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.prettierrc.json`. Prima di rigenerare `gioco.js` si lancia `npx prettier@3 --write .`, che salta `gioco.js`, `lib/` e `piste/`.
 
 Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERSIONE_REGOLE` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. In una stanza si entra solo con la stessa versione del gioco (`VERSIONE_GIOCO`, il numero passato a `strumenti/pacchetto.js`): chi ne ha una vecchia legge di riavviarlo. Il salvataggio ha un sigillo e una copia di riserva; il vecchio formato `zip26`, senza sigillo, non si legge più. `js/blinda.js` va per primo nel pacchetto e blocca le funzioni di base del browser (`JSON`, `Math`, array, `crypto`), che dalla console si potevano sostituire per cambiare i dati. Puntata, quota e avversari si fissano alla partenza (`biglietto` in `js/drag.js`). Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 

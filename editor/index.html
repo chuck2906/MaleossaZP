@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Editor piste, Maleossa ZP</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/editor/editor.css" />
+  </head>
+  <body>
+    <p id="spento">
+      L'editor si apre solo dal tuo computer, con il comando
+      <code>node strumenti/editor.js</code>
+      .
+    </p>
+    <header>
+      <h1>Editor piste</h1>
+      <select id="scelta" aria-label="Pista"></select>
+      <button data-a="nuova">Nuova</button>
+      <button data-a="copia">Copia</button>
+      <button data-a="elimina">Elimina</button>
+      <span class="spazio"></span>
+      <button data-a="annulla" title="Ctrl+Z">Annulla</button>
+      <button data-a="ripeti" title="Ctrl+Y">Ripeti</button>
+      <button data-a="salva" class="main" title="Ctrl+S">Salva</button>
+      <button data-a="prova">Prova in gara</button>
+      <button data-a="pubblica">Aggiorna il gioco</button>
+    </header>
+    <main>
+      <aside>
+        <div id="campi"></div>
+      </aside>
+      <section id="centro">
+        <div id="attrezzi" role="toolbar" aria-label="Attrezzi"></div>
+        <canvas id="mappa" tabindex="0" aria-label="Mappa della pista vista dall'alto"></canvas>
+        <canvas id="profilo" tabindex="0" aria-label="Quote lungo la strada"></canvas>
+      </section>
+      <section id="destra">
+        <iframe id="vista" src="/vista.html" title="Anteprima 3D"></iframe>
+        <div class="barra">
+          <button data-a="occhio" data-v="partenza">Partenza</button>
+          <button data-a="occhio" data-v="arrivo">Arrivo</button>
+          <button data-a="occhio" data-v="alto">Dall'alto</button>
+          <input id="corri" type="range" aria-label="Punto della strada" />
+        </div>
+        <p class="aiuto">
+          Trascina per guardarti attorno, rotella per andare avanti, WASD per muoverti, Q ed E per
+          scendere e salire.
+        </p>
+        <div id="esito" role="status"></div>
+      </section>
+    </main>
+    <script src="/js/libera.js"></script>
+    <script src="/editor/editor.js"></script>
+  </body>
+</html>

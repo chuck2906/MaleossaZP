@@ -704,7 +704,8 @@ Object.assign(Drag.prototype, {
   // montagne vere attorno alla Conca d'Oro, in scala ridotta dietro a tutto
   // ox, oz: posto della partenza sulla griglia, che è centrata su quella della SS624. giu: quanto
   // abbassarla dove c'è già il terreno dettagliato
-  sfondo(K, quota, ox = 0, oz = 0, giu = (x, z, r) => (r < 650 ? 25 : 0)) {
+  // alto: 1 le montagne vere, meno di 1 le schiaccia (pianura)
+  sfondo(K, quota, ox = 0, oz = 0, giu = (x, z, r) => (r < 650 ? 25 : 0), alto = 1) {
     const { mesh, rnd } = K;
     const o = PIOPPO.far;
     const w = o.w;
@@ -723,7 +724,7 @@ Object.assign(Drag.prototype, {
         const z = -o.r + j * o.d - oz;
         const h = d[j * w + i] / o.k + o.o;
         const r = Math.hypot(x, z);
-        p.push(x * F, (h - quota - giu(x, z, r)) * F, z * F);
+        p.push(x * F, ((h - quota) * alto - giu(x, z, r)) * F, z * F);
         U.push(x / 520, z / 520);
         const gx = (d[j * w + Math.min(w - 1, i + 1)] - d[j * w + Math.max(0, i - 1)]) / o.k / 600;
         const gz = (d[Math.min(w - 1, j + 1) * w + i] - d[Math.max(0, j - 1) * w + i]) / o.k / 600;
@@ -788,9 +789,34 @@ Object.assign(Drag.prototype, {
     this.farK = F;
   },
 
+  // terra con erba corta, chiara: il colore lo dà ogni vertice
+  telaPrato(K) {
+    const { tex, noise, rnd, R } = K;
+    return tex(512, 512, (x, w, h) => {
+      x.fillStyle = '#cfc9b6';
+      x.fillRect(0, 0, w, h);
+      noise(x, w, h, 8000, ['#fff', '#b0a988', '#8f9468', '#e9dfc2', '#77704f'], 5);
+
+      for (let i = 0; i < 5200; i++) {
+        const px = rnd() * w;
+        const py = rnd() * h;
+        const a = R(-0.9, 0.9);
+        x.strokeStyle = ['#8e8a58', '#d9cfa4', '#6f7446', '#b9ac78', '#f0e6c4'][(rnd() * 5) | 0];
+        x.globalAlpha = R(0.25, 0.7);
+        x.lineWidth = R(0.7, 1.8);
+        x.beginPath();
+        x.moveTo(px, py);
+        x.lineTo(px + Math.sin(a) * R(5, 13), py - Math.cos(a) * R(5, 13));
+        x.stroke();
+      }
+
+      x.globalAlpha = 1;
+    });
+  },
+
   // terreno vicino, a strisce parallele alla strada; fitto vicino ai muri della trincea
   terreno624(K) {
-    const { T, g, mesh, tex, noise, La, rnd, R, s0, s1 } = K;
+    const { T, g, mesh, La, rnd, s0, s1 } = K;
     const D = PIOPPO;
     const cb = atob(D.cls.b);
 
@@ -813,27 +839,7 @@ Object.assign(Drag.prototype, {
     const LN = [...off.map(v => -v).reverse(), ...off];
     const ns = Math.floor((s1 - s0) / 10);
 
-    const gt = tex(512, 512, (x, w, h) => {
-      x.fillStyle = '#cfc9b6';
-      x.fillRect(0, 0, w, h);
-      noise(x, w, h, 8000, ['#fff', '#b0a988', '#8f9468', '#e9dfc2', '#77704f'], 5);
-
-      for (let i = 0; i < 5200; i++) {
-        const px = rnd() * w;
-        const py = rnd() * h;
-        const a = R(-0.9, 0.9);
-        x.strokeStyle = ['#8e8a58', '#d9cfa4', '#6f7446', '#b9ac78', '#f0e6c4'][(rnd() * 5) | 0];
-        x.globalAlpha = R(0.25, 0.7);
-        x.lineWidth = R(0.7, 1.8);
-        x.beginPath();
-        x.moveTo(px, py);
-        x.lineTo(px + Math.sin(a) * R(5, 13), py - Math.cos(a) * R(5, 13));
-        x.stroke();
-      }
-
-      x.globalAlpha = 1;
-    });
-
+    const gt = this.telaPrato(K);
     const p = [];
     const u = [];
     const c = [];
@@ -914,9 +920,12 @@ Object.assign(Drag.prototype, {
   },
 
   // --- asfalto: disegno grande (scie, crepe, bordi) + grana fine ripetuta che piega la luce
-  // hw: mezza larghezza della strada, per tenere la grana della misura giusta
+  // hw: mezza larghezza della strada, per tenere la grana della misura giusta. Sopra ci va la foto
+  // del fondo scelto per la strada (js/foto.js)
   matAsfalto(K, hw = 6) {
     const { q, tex, noise, rnd, R } = K;
+    const tipo = FONDI[this.def.asfalto] ? this.def.asfalto : 'vecchio';
+    const { tono, crepe: rotto } = FONDI[tipo];
     // grana: sassolini in rilievo, normale in RGB e altezza in A
     const n = q ? 256 : 128;
     const H = new Float32Array(n * n);
@@ -994,9 +1003,9 @@ Object.assign(Drag.prototype, {
     const h = q > 1 ? 2048 : 1024;
 
     const base = tex(W, h, x => {
-      x.fillStyle = '#64615b';
+      x.fillStyle = tono;
       x.fillRect(0, 0, W, h);
-      noise(x, W, h, 15000, ['#48463f', '#837f78', '#716d66', '#53504a'], 4);
+      noise(x, W, h, rotto ? 15000 : 4000, ['#48463f', '#837f78', '#716d66', '#53504a'], 4);
       x.save();
 
       for (const e of [-h, 0, h]) {
@@ -1045,8 +1054,8 @@ Object.assign(Drag.prototype, {
 
       x.fillStyle = 'rgba(20,20,23,.5)';
       x.fillRect(W * 0.5 - 1, 0, 2, h);
-      crepe(x, W, h, h / 200, 'rgba(24,23,22,.45)');
-      crepe(x, W, h, h / 500, 'rgba(18,17,16,.7)');
+      crepe(x, W, h, (h / 200) * rotto, 'rgba(24,23,22,.45)');
+      crepe(x, W, h, (h / 500) * rotto, 'rgba(18,17,16,.7)');
     });
 
     base.anisotropy = q > 1 ? 16 : 8;
@@ -1083,17 +1092,26 @@ Object.assign(Drag.prototype, {
       ...(q ? { normalMap: gr, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: ru } : {}),
     }));
 
-    if (q) {
-      mat.onBeforeCompile = s => {
-        s.fragmentShader = s.fragmentShader.replace(
+    const foto = Foto.stendi(mat, tipo, hw * 2, 24);
+
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, foto);
+      s.fragmentShader =
+        'uniform sampler2D foto;uniform float quanta;uniform vec2 scala;uniform vec3 medio;\n' +
+        s.fragmentShader.replace(
           '#include <map_fragment>',
           `#include <map_fragment>\n      ` +
-            `{float a=texture2D(normalMap,vNormalMapUv).a,b=` +
-            (q > 1 ? 'texture2D(normalMap,vNormalMapUv*.113+.31).a' : me.toFixed(3)) +
-            `;diffuseColor.rgb*=(1.+(a-${me.toFixed(3)})*.75)*(1.+(b-${me.toFixed(3)})*.32);}`,
+            // la grana disegnata lascia il posto alla foto appena arriva
+            (q
+              ? `{float a=texture2D(normalMap,vNormalMapUv).a,b=` +
+                (q > 1 ? 'texture2D(normalMap,vNormalMapUv*.113+.31).a' : me.toFixed(3)) +
+                `;diffuseColor.rgb*=mix((1.+(a-${me.toFixed(3)})*.75)*(1.+(b-${me.toFixed(3)})*.32),1.,quanta);}`
+              : '') +
+            `{vec2 p=vMapUv*scala;vec3 u=texture2D(foto,p).rgb/medio,` +
+            `v=texture2D(foto,mat2(.8,.6,-.6,.8)*p*.29+.37).rgb/medio;` +
+            `diffuseColor.rgb*=mix(vec3(1.),pow(u,vec3(1.5))*pow(v,vec3(1.3)),quanta);}`,
         );
-      };
-    }
+    };
 
     return mat;
   },
@@ -3151,6 +3169,10 @@ Object.assign(Drag.prototype, {
 
   // P: elenco di [x, y, z, verso]
   gente(K, P) {
+    if (!P.length) {
+      return;
+    }
+
     const { T, g, q, rnd, R } = K;
     const ve = new Geo();
     const re = new Geo();

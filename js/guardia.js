@@ -514,6 +514,7 @@ const Guardia = {
       ZSF,
       RUL,
       RETTI,
+      DATI,
       TEAM,
       PIL0,
       LU0,

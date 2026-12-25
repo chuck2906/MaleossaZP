@@ -6,6 +6,8 @@
     Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
+    // la foto dell'asfalto arriva mentre si guarda il menu
+    Foto.prendi(strada(UI.scelteGara.strada).asfalto);
     Input.init();
     const dono = regalo();
 

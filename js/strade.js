@@ -1,87 +1,32 @@
-// Le strade della drag race, tutte da luoghi reali. "drag" è la SS624 allo svincolo di Pioppo,
-// "linea" è Via Ferrovia Est.
+// Le strade della drag race. Ogni strada è un file in piste/, che strumenti/pacchetto.js unisce al
+// gioco nella lista PISTE.
+// Le due di Altofonte vengono da luoghi reali e hanno la scena scritta a mano: "drag" è la SS624
+// allo svincolo di Pioppo (js/scena.js), "linea" è Via Ferrovia Est (js/pineta.js). Le misure
+// stanno in "dati". Le altre si fanno con l'editor: vedi js/libera.js e js/paesaggio.js.
+// Campi della scheda:
 // sez: sezione della strada se diversa dalla statale (hw mezza larghezza, cor centro corsia, bor
 // limite del bordo, riga riga bianca, inv soglia di invasione).
 // curve: le curve vere limitano la velocità. frena: frenata automatica dopo il traguardo. fine:
 // dove stanno le barriere di fondo
 // temp: media in °C (dt: escursione), alt: quota in metri, um: umidità minima e massima, vento:
 // [medio, variazione] in m/s, tra: vento di traverso, mu: aderenza del fondo, dist: traguardi
-const DRAGDEF = {
-  id: 'drag',
-  name: 'Ponte a Ponte',
-  breve: 'Ponte a Ponte',
-  place: 'Altofonte (PA)',
-  temp: 24,
-  dt: 10,
-  alt: 250,
-  bump: 0.25,
-  um: [35, 85],
-  vento: [0, 4.2],
-  tra: 1,
-  mu: 1,
-  dist: [150, 201, 402, 605],
-  sky: ['#2a66b4', '#e9d9bf'],
-  sunC: '#ffdcae',
-  sun: [-0.75, 0.36, 0.45],
-  hemi: '#8f8166',
-  // luce del nuovo motore grafico: cielo a mezza altezza, forza del sole, del cielo e della mappa
-  // dei riflessi, colori di terra e alberi che si riflettono
-  luce: {
-    medio: '#9dbbd8',
-    sole: 3.9,
-    cielo: 1.75,
-    env: 1.1,
-    esp: 1.06,
-    terra: '#8d7a52',
-    bosco: '#4c5836',
-    foschia: [30, 2300],
-  },
-  d: 'Salita vera, verso il viadotto. Si parte sotto il cavalcavia.',
-  f: 'Quote: Mapzen/AWS Terrain Tiles. Case, vegetazione e tracciato ricavati da foto aeree Esri.',
-};
+// luce: cielo a mezza altezza (medio), forza del sole, del cielo e della mappa dei riflessi, colori
+// di terra e alberi che si riflettono. asfalto: le foto da usare (cartella foto/)
+const DATI = {};
+const RETTI = PISTE.map(({ ordine, dati, strada, terreno, oggetti, bozza, ...scheda }) => {
+  if (dati) {
+    DATI[scheda.id] = dati;
+    return scheda;
+  }
 
-const LINEADEF = {
-  id: 'linea',
-  name: 'Linea',
-  breve: 'Linea',
-  place: 'Altofonte (PA)',
-  temp: 22,
-  dt: 9,
-  alt: 450,
-  bump: 0.4,
-  um: [40, 85],
-  vento: [0, 2.6],
-  tra: 0.5,
-  mu: 0.985,
-  dist: [150, 201, 402, 497],
-  sky: ['#2f74c4', '#dfe3dc'],
-  sunC: '#ffe0b4',
-  sun: [-0.8, 0.52, -0.24],
-  hemi: '#6f7448',
-  sez: { hw: 3, cor: 1.4, bor: 2.65, riga: 2.3, inv: 0.1 },
-  curve: 1,
-  frena: 0.8,
-  fine: 716,
-  luce: {
-    medio: '#a6c3dc',
-    sole: 4.3,
-    cielo: 1.9,
-    env: 1,
-    esp: 1.1,
-    terra: '#7d6644',
-    bosco: '#3c4f2a',
-    foschia: [30, 2500],
-  },
-  d:
-    'Via Ferrovia Est, la vecchia ferrovia nella pineta. Stretta, in salita e con due ' +
-    'curve vere: con i motori grossi si chiude il gas.',
-  f:
-    'Strada, gallerie e case: © OpenStreetMap contributors (ODbL) e Overture Maps. ' +
-    'Quote: Mapzen/AWS Terrain Tiles, con salita media stimata. Vegetazione ricavata da ' +
-    'foto aeree Esri. Larghezza: relazione della Città Metropolitana di Palermo.',
-};
-
-const RETTI = [DRAGDEF, LINEADEF];
+  const tracciato = tracciatoLibero(strada);
+  DATI[scheda.id] = { tracciato, strada, terreno, oggetti };
+  return schedaPista({ strada, ...scheda }, tracciato);
+});
+const DRAGDEF = RETTI.find(r => r.id === 'drag');
+const PIOPPO = DATI.drag;
+const LINEA = DATI.linea; // sal è la salita media delle quote AWS su 900 m: i valori punto per punto
+// seguono il fianco della collina, non la strada
 const DRAGLEN = { 150: '150 m', 201: '1/8 di miglio', 402: '1/4 di miglio' };
 const distN = d => DRAGLEN[d] || 'Tutto, ' + String(d).replace(/(\d)(\d{3})$/, '$1.$2') + ' m';
 const strada = id => RETTI.find(r => r.id === id) || DRAGDEF;
@@ -91,7 +36,9 @@ const distPer = (D, d) =>
   D.dist.includes(d) ? d : D.dist.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a));
 
 const vie = {};
-const via3d = D => vie[D.id] || (vie[D.id] = new DragRoad(D)); // tracciati già calcolati
+// tracciati già calcolati
+const via3d = D =>
+  vie[D.id] || (vie[D.id] = new (DATI[D.id].tracciato ? PistaLibera : DragRoad)(D));
 const pendenza = (D, d) => via3d(D).Y(d) / d;
 
 const u16 = b => {
@@ -108,8 +55,7 @@ const u16 = b => {
 // d positivo = lato destro nel senso di marcia (corsia del giocatore). s = 0 alla partenza
 class DragRoad {
   constructor(def = DRAGDEF) {
-    const D = (this.D = def.id === 'linea' ? LINEA : PIOPPO);
-    const [fx, fz] = D.far.length ? D.far : [0, 0];
+    this.D = DATI[def.id];
     this.def = def;
     this.ds = 5;
     Object.assign(this, { hw: 5.6, cor: 2.6, bor: 5.75, riga: 4.9, inv: 0.25 }, def.sez);
@@ -117,6 +63,12 @@ class DragRoad {
     this.z = [];
     this.y = [];
     this.h = [];
+    this.misura(this.D);
+  }
+
+  // posizione, quota e direzione ogni 5 m, più il terreno attorno
+  misura(D) {
+    const [fx, fz] = D.far.length ? D.far : [0, 0];
 
     if (D.sal) {
       this.A = D.a;
@@ -127,13 +79,7 @@ class DragRoad {
       this.punti(D);
     }
 
-    const n = (this.N = this.x.length);
-
-    for (let i = 0; i < n; i++) {
-      const a = Math.max(0, i - 2);
-      const b = Math.min(n - 1, i + 2);
-      this.h.push(Math.atan2(this.z[b] - this.z[a], this.x[b] - this.x[a]));
-    }
+    this.direzioni();
 
     if (!D.sal) {
       this.impalcato();
@@ -181,6 +127,16 @@ class DragRoad {
       }
 
       this.sc = k;
+    }
+  }
+
+  direzioni() {
+    const n = (this.N = this.x.length);
+
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 2);
+      const b = Math.min(n - 1, i + 2);
+      this.h.push(Math.atan2(this.z[b] - this.z[a], this.x[b] - this.x[a]));
     }
   }
 
@@ -422,5 +378,78 @@ class DragRoad {
           v,
         )
       : n;
+  }
+}
+
+// numero fra 0 e 1 che cambia con dolcezza da un posto all'altro, sempre lo stesso per lo stesso
+// posto
+const caso2 = (i, j) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+const rumore = (x, z) => {
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  const m = t => t * t * (3 - 2 * t);
+  const u = m(x - i);
+  const v = m(z - j);
+  return lerp(
+    lerp(caso2(i, j), caso2(i + 1, j), u),
+    lerp(caso2(i, j + 1), caso2(i + 1, j + 1), u),
+    v,
+  );
+};
+
+// Pista fatta con l'editor: il terreno segue la strada, poi scende o sale come dice il file
+class PistaLibera extends DragRoad {
+  misura(D) {
+    const { x, z, y, a, raggio } = D.tracciato;
+    this.x = x;
+    this.z = z;
+    this.y = y;
+    this.A = a;
+    this.raggio = raggio;
+    this.direzioni();
+    // lontano dalla strada conta solo la tendenza: così il terreno non fa gradini dove due tratti
+    // sono alla stessa distanza
+    const n = x.length - 1;
+    const L = Math.hypot(x[n] - x[0], z[n] - z[0]) || 1;
+    this.u = [(x[n] - x[0]) / L, (z[n] - z[0]) / L];
+    this.g = (y[n] - y[0]) / L;
+  }
+
+  taglio() {
+    return 0;
+  }
+
+  via() {
+    return 0;
+  }
+
+  dem(x, z) {
+    return this.ground(x, z);
+  }
+
+  ground(x, z, q) {
+    q = q || this.loc(x, z);
+    const { sinistra = 0, destra = 0, colline = 0 } = this.D.terreno;
+    const sm = t => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t));
+    const y = this.Y(q.s);
+    const k = Math.abs(q.d) - this.hw - 1.2;
+
+    if (k <= 0) {
+      return y - 0.12;
+    }
+
+    const piano = this.y[0] + this.g * ((x - this.x[0]) * this.u[0] + (z - this.z[0]) * this.u[1]);
+    const n =
+      lerp(y, piano, sm((k - 50) / 220)) +
+      (q.d > 0 ? destra : sinistra) * (1 - Math.exp(-k / 40)) +
+      colline *
+        sm((k - 8) / 90) *
+        ((rumore(x / 150, z / 150) - 0.5) * 1.5 + (rumore(x / 47 + 9, z / 47) - 0.5) * 0.5);
+    return lerp(y - 0.12, n, sm(k / 12));
   }
 }
