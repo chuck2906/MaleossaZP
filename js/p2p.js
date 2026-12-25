@@ -4,12 +4,11 @@ const WEB=!window.claude&&!/claude/.test(location.hostname);
 const P2P={
   opt:null, // solo per le prove: configurazione al posto di quella vera
   // STUN trova l'indirizzo pubblico. TURN è un ripetitore, per le reti che non si parlano direttamente (spesso i dati del telefono).
-  // PeerJS ha chiuso il suo: si usa Open Relay di Metered, gratuito, con la chiave che pubblicano per tutti. I dati passano cifrati
-  async reti(){const S=['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478'].map(urls=>({urls}));try{const te=x=>new TextEncoder().encode(x),u=String((Date.now()/1e3|0)+86400),k=await crypto.subtle.importKey('raw',te('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']),f=new Uint8Array(await crypto.subtle.sign('HMAC',k,te(u))),h='staticauth.openrelay.metered.ca';
-    S.push({urls:[`turn:${h}:80`,`turn:${h}:443?transport=tcp`,`turns:${h}:443?transport=tcp`],username:u,credential:btoa(String.fromCharCode(...f))})}catch(e){}return{config:{iceServers:S,sdpSemantics:'unified-plan'}}},
+  // Il ripetitore è ExpressTURN, piano gratuito: nome e chiave sono per forza pubblici, se vengono abusati si cambiano qui. I dati passano cifrati
+  async reti(){const T='turn:free.expressturn.com:3478';return{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:[T+'?transport=udp',T+'?transport=tcp'],username:'000000002113592205',credential:'E4qUiKQuGMWSzGN7aRh/b+cMX4c='}],sdpSemantics:'unified-plan'}}},
   // prova su questo telefono: server delle stanze, collegamento diretto, ripetitore
   async prova(){const R={server:false,diretto:false,ponte:false};if(!window.RTCPeerConnection)return R;const o=this.opt||await this.reti(),s=fetch('https://0.peerjs.com/peerjs/id?ts='+Date.now(),{signal:AbortSignal.timeout?.(8000)}).then(r=>{R.server=r.ok},()=>{}),c=new RTCPeerConnection(o.config);
-    await Promise.all([s,new Promise(ok=>{const t=setTimeout(ok,9000),fine=()=>{clearTimeout(t);ok()};c.onicecandidate=e=>{if(!e.candidate)return fine();const k=/ typ (\w+)/.exec(e.candidate.candidate)?.[1];if(k==='srflx')R.diretto=true;if(k==='relay')R.ponte=true;if(R.diretto&&R.ponte)fine()};c.createDataChannel('x');c.createOffer().then(d=>c.setLocalDescription(d)).catch(fine)})]);c.close();return R},
+    await Promise.all([s,new Promise(ok=>{const t=setTimeout(ok,9000),fine=()=>{clearTimeout(t);ok()};c.onicecandidate=e=>{if(!e.candidate)return fine();const k=/ typ (\w+)/.exec(e.candidate.candidate)?.[1];if(k==='srflx')R.diretto=true;if(k==='relay')R.ponte=true;if(R.diretto&&R.ponte)fine()};c.onicecandidateerror=e=>{if(/^turn/.test(e.url||''))R.err=e.errorCode};c.createDataChannel('x');c.createOffer().then(d=>c.setLocalDescription(d)).catch(fine)})]);c.close();return R},
   max:12, attesa:45000, dice:null, // attesa: per quanto si aspetta chi sparisce (telefono su un'altra app, rete che cambia)
   lib(){return window.Peer?Promise.resolve():this.l||(this.l=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/peerjs.min.js';s.onload=ok;s.onerror=()=>{this.l=null;no(Error('rete'))};document.head.append(s)}))},
   err(t){const e=Error(t);e.msg=t;return e},
