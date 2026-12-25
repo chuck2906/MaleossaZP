@@ -22,9 +22,16 @@ Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i
 
 ## Strade
 
-Ponte a Ponte (SS624, svincolo di Pioppo, Altofonte) viene dal luogo reale. È chiusa al traffico solo nel gioco: su quella vera si rispettano i limiti.
+Tutte e due ad Altofonte (PA), ricostruite dal luogo reale:
 
-Dati: quote AWS Terrain Tiles (Mapzen); alberi, case e tracciato della SS624 ricavati da foto aeree Esri.
+- **Ponte a Ponte**: SS624, svincolo di Pioppo. Quasi dritta, in salita al 5%, fino a 605 m.
+- **Linea**: Via Ferrovia Est, la vecchia ferrovia nella pineta. Larga 6 m, in salita, con due curve vere: chi arriva troppo forte si allarga. Fino a 497 m.
+
+Sono chiuse al traffico solo nel gioco: su quelle vere si rispettano i limiti.
+
+Dati di Ponte a Ponte: quote AWS Terrain Tiles (Mapzen); alberi, case e tracciato ricavati da foto aeree Esri.
+
+Dati di Linea: tracciato, gallerie, case e strade © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via Overture Maps; quote AWS Terrain Tiles (Mapzen); vegetazione, casello e spiazzo ricavati da foto aeree Esri; larghezza dalla relazione della Città Metropolitana di Palermo. Sono stime: la salita media del 2,8%, l’altezza degli edifici, gli imbocchi delle gallerie, il guardrail e la riga in mezzo.
 
 ## Migliori tempi
 
