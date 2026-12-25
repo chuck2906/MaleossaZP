@@ -12,7 +12,7 @@ Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto am
 
 ## Online
 
-Online > Crea una stanza, poi "Invita con un link". I browser si collegano direttamente fra loro (WebRTC), con il server pubblico di PeerJS per trovarsi. Chi crea la stanza deve tenere la pagina aperta. Chi partecipa può vedere l'indirizzo IP degli altri collegati direttamente.
+Online > Crea una stanza, poi "Invita con un link". I browser si collegano direttamente fra loro (WebRTC), con il server pubblico di PeerJS per trovarsi. Se due reti non si parlano, i dati passano cifrati da un ripetitore gratuito, [Open Relay](https://www.metered.ca/tools/openrelay/). Chi crea la stanza deve tenere la pagina aperta. Chi partecipa può vedere l'indirizzo IP degli altri collegati direttamente.
 
 Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 

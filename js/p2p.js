@@ -2,13 +2,19 @@
 // Chi crea la stanza fa da ripetitore. Stesso contratto delle stanze di Claude, usato da net.js.
 const WEB=!window.claude&&!/claude/.test(location.hostname);
 const P2P={
-  // STUN: serve a trovare l'indirizzo pubblico. TURN: ripetitore gratuito di PeerJS, per le reti che non si parlano direttamente
-  opt:{config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}},
+  opt:null, // solo per le prove: configurazione al posto di quella vera
+  // STUN trova l'indirizzo pubblico. TURN è un ripetitore, per le reti che non si parlano direttamente (spesso i dati del telefono).
+  // PeerJS ha chiuso il suo: si usa Open Relay di Metered, gratuito, con la chiave che pubblicano per tutti. I dati passano cifrati
+  async reti(){const S=['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478'].map(urls=>({urls}));try{const te=x=>new TextEncoder().encode(x),u=String((Date.now()/1e3|0)+86400),k=await crypto.subtle.importKey('raw',te('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']),f=new Uint8Array(await crypto.subtle.sign('HMAC',k,te(u))),h='staticauth.openrelay.metered.ca';
+    S.push({urls:[`turn:${h}:80`,`turn:${h}:443?transport=tcp`,`turns:${h}:443?transport=tcp`],username:u,credential:btoa(String.fromCharCode(...f))})}catch(e){}return{config:{iceServers:S,sdpSemantics:'unified-plan'}}},
+  // prova su questo telefono: server delle stanze, collegamento diretto, ripetitore
+  async prova(){const R={server:false,diretto:false,ponte:false};if(!window.RTCPeerConnection)return R;const o=this.opt||await this.reti(),s=fetch('https://0.peerjs.com/peerjs/id?ts='+Date.now(),{signal:AbortSignal.timeout?.(8000)}).then(r=>{R.server=r.ok},()=>{}),c=new RTCPeerConnection(o.config);
+    await Promise.all([s,new Promise(ok=>{const t=setTimeout(ok,9000),fine=()=>{clearTimeout(t);ok()};c.onicecandidate=e=>{if(!e.candidate)return fine();const k=/ typ (\w+)/.exec(e.candidate.candidate)?.[1];if(k==='srflx')R.diretto=true;if(k==='relay')R.ponte=true;if(R.diretto&&R.ponte)fine()};c.createDataChannel('x');c.createOffer().then(d=>c.setLocalDescription(d)).catch(fine)})]);c.close();return R},
   max:12, attesa:45000, dice:null, // attesa: per quanto si aspetta chi sparisce (telefono su un'altra app, rete che cambia)
   lib(){return window.Peer?Promise.resolve():this.l||(this.l=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/peerjs.min.js';s.onload=ok;s.onerror=()=>{this.l=null;no(Error('rete'))};document.head.append(s)}))},
   err(t){const e=Error(t);e.msg=t;return e},
   async join(name,host){
-    this.ferma?.();await this.lib();const HID='trofeozip26-'+name,VIA=this.attesa,dice=t=>this.dice?.(t);
+    this.ferma?.();await this.lib();const opt=this.opt||await this.reti(),HID='trofeozip26-'+name,VIA=this.attesa,dice=t=>this.dice?.(t);
     const data=new Map(),conns=new Map();let peer=null,me=null,cb=null,lost=null,open=true,up=null,timer=0,mine=false,seen=Date.now(),dentro=false,perso=0,motivo='',riprova=0,ok_,no_;
     const small=d=>d&&typeof d==='object'&&!Array.isArray(d)&&JSON.stringify(d).length<4096;
     const fire=()=>{if(cb&&open)cb({peers:[...data].map(([id,d])=>({peer:id,isMe:id===me,sameTab:id===me,kind:'viewer',presence:d}))})};
@@ -24,7 +30,7 @@ const P2P={
     let nas=0;const vista=()=>{if(document.hidden)nas=Date.now();else if(nas&&Date.now()-nas>4000)torna()}; // al ritorno il vecchio collegamento può essere morto senza dirlo
     addEventListener('pagehide',via);addEventListener('online',torna);document.addEventListener('visibilitychange',vista);
     const T1=Date.now()+VIA,poi=(f,ms)=>{clearTimeout(riprova);riprova=setTimeout(()=>{if(open)f()},ms)};
-    const arreso=()=>this.err(motivo==='rete'?'La stanza c’è, ma le vostre due reti non si collegano. Provate tutti e due con il Wi-Fi, oppure tutti e due con i dati del telefono.':motivo==='muta'?'La stanza c’è, ma chi l’ha creata non risponde: deve avere il gioco aperto in primo piano.':motivo==='server'?'Il server di collegamento non risponde. Riprova tra poco.':'Nessuna stanza con questo codice. Controlla il codice: chi l’ha creata deve tenere il gioco aperto.');
+    const arreso=()=>this.err(motivo==='rete'?'La stanza c’è, ma le vostre due reti non si collegano. Premete tutti e due “Prova la connessione” qui sotto. Intanto provate con lo stesso Wi-Fi.':motivo==='muta'?'La stanza c’è, ma chi l’ha creata non risponde: deve avere il gioco aperto in primo piano.':motivo==='server'?'Il server di collegamento non risponde. Riprova tra poco.':'Nessuna stanza con questo codice. Controlla il codice: chi l’ha creata deve tenere il gioco aperto.');
     // chi entra: si riprova finché la stanza risponde o scade il tempo. Vale anche per rientrare dopo una caduta
     const collega=()=>{if(host||!open)return;const lim=dentro?perso+VIA:motivo==='assente'?T1-15000:T1;if(Date.now()>lim){if(dentro)fail();else no_(arreso());return}
       if(peer.destroyed)return dentro?fail():nuovo();if(peer.disconnected){server();return poi(collega,1500)}
@@ -37,7 +43,7 @@ const P2P={
         for(const e of Array.isArray(m.u)?m.u:[])if(Array.isArray(e)&&typeof e[0]==='string'&&e[0]!==me&&small(e[1])&&(data.has(e[0])||data.size<this.max))data.set(e[0],e[1]);
         if(perso){perso=0;dice('Di nuovo in stanza')}dentro=true;ok_();fire()});
       c.on('close',cade);c.on('error',cade)};
-    const nuovo=()=>{const p=peer=host?new Peer(HID,this.opt):new Peer(this.opt);
+    const nuovo=()=>{const p=peer=host?new Peer(HID,opt):new Peer(opt);
       p.on('error',e=>{if(peer!==p||!open)return;const t=e.type;
         if(t==='browser-incompatible')return no_(this.err('Questo browser non permette il gioco online.'));
         if(t==='peer-unavailable'){motivo='assente';up=null;if(!dentro)dice('Cerco la stanza. Chi l’ha creata deve avere il gioco aperto…');return poi(collega,2500)}
