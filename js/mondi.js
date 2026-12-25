@@ -1,58 +1,5 @@
-// Paesaggi della drag race: SS624 e viale Regione dai luoghi reali, gli altri tre inventati.
+// Paesaggi della drag race: viale Regione dal luogo reale, tre strade inventate. La SS624 è in js/scena.js.
 Object.assign(Drag.prototype,{
-  // --- SS624, svincolo di Pioppo
-  m_drag(K){const{T,g,q,rnd,R,tex,noise,La,mesh,strip,asf,con,cem,bi,gm,rail,W,road,s0,s1}=K,D=PIOPPO;
-    // --- montagne vere attorno alla Conca d'Oro, in scala ridotta dietro a tutto
-    {const o=D.far,w=o.w,d=u16(o.b),p=[],c=[],ix=[],col=new THREE.Color(),hz=C3('#b4c3cf'),F=.14;for(let j=0;j<w;j++)for(let i=0;i<w;i++){const x=-o.r+i*o.d,z=-o.r+j*o.d,h=d[j*w+i]/o.k+o.o,r=Math.hypot(x,z);p.push(x*F,(h-D.quota-(r<650?25:0))*F,z*F);const gx=(d[j*w+Math.min(w-1,i+1)]-d[j*w+Math.max(0,i-1)])/o.k/600,gz=(d[Math.min(w-1,j+1)*w+i]-d[Math.max(0,j-1)*w+i])/o.k/600,li=clamp(.66-gx*this.sunV.x*1.7-gz*this.sunV.z*1.7,.3,1.3);
-        col.set(h<3?'#3d83ad':h<110?'#a9a58c':h<450?'#6f7d45':h<800?'#7c7a55':'#9a917a').multiplyScalar(h<3?1:li*(.9+rnd()*.15)).lerp(hz,clamp(.08+r/19000,0,.72));c.push(col.r,col.g,col.b);if(i<w-1&&j<w-1){const a=j*w+i;ix.push(a,a+w,a+1,a+1,a+w,a+w+1)}}
-      const m=mesh(p,null,ix,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,side:THREE.DoubleSide}),0);m.geometry.setAttribute('color',new THREE.Float32BufferAttribute(c,3));m.renderOrder=-4;m.frustumCulled=false;m.onAfterRender=r=>r.clearDepth();this.farM=m;this.farK=F}
-    // --- terreno vicino, a strisce parallele alla strada
-    const cb=atob(D.cls.b),cls=(x,z)=>{const i=Math.floor((x-D.cls.x)/D.cls.d),j=Math.floor((z-D.cls.z)/D.cls.d);if(i<0||j<0||i>=D.cls.w||j>=D.cls.h)return 1;const k=j*D.cls.w+i;return cb.charCodeAt(k>>2)>>(k&3)*2&3};
-    const off=[6.6,8.5,11,15,20,27,36,48,64,85,110,145,190,250,330,430,560],LN=[...off.map(v=>-v).reverse(),...off],ns=Math.floor((s1-s0)/10);
-    const gt=tex(512,512,(x,w,h)=>{x.fillStyle='#d9d4c4';x.fillRect(0,0,w,h);noise(x,w,h,11000,['#fff','#b0a988','#8f9468','#e9dfc2','#77704f'],5)});
-    {const p=[],u=[],c=[],ix=[],w=LN.length,C=['#a8935f','#7f8648','#4d6330','#a79c84'].map(C3),cc=new THREE.Color();for(let j=0;j<=ns;j++)for(let i=0;i<w;i++){const S0=s0+j*10,P=T.at(S0,LN[i]);p.push(P.x,T.ground(P.x,P.z,{s:S0,d:LN[i]}),P.z);u.push(P.x/9,P.z/9);cc.set(0);for(const[a,b]of[[0,0],[7,0],[-7,0],[0,7],[0,-7]])cc.add(C[cls(P.x+a,P.z+b)]);cc.multiplyScalar(.2*(.92+rnd()*.16));if(Math.abs(LN[i])<9)cc.lerp(C3('#a59b80'),.6);c.push(cc.r,cc.g,cc.b,clamp((560-Math.abs(LN[i]))/200,0,1)*clamp(Math.min(j,ns-j)/22,0,1));if(j<ns&&i<w-1&&i!==off.length-1){const a=j*w+i;ix.push(a,a+1,a+w,a+1,a+w+1,a+w)}
-        }
-      const m=mesh(p,u,ix,La('#fff',{map:gt,vertexColors:true,transparent:true,side:THREE.DoubleSide}));m.renderOrder=-1;m.geometry.setAttribute('color',new THREE.Float32BufferAttribute(c,4))}
-    // --- nastri lungo la strada
-    strip(-6.7,6.7,-.03,La('#8e8878',{side:THREE.DoubleSide}),4);strip(-6,6,0,asf,16);
-    for(const d of[-.17,.07])strip(d,d+.1,.012,bi,4);for(const d of[-5.05,4.9])strip(d,d+.15,.012,bi,4);
-    // corsia di immissione a sinistra con zebratura
-    strip(-9.8,-5.9,-.012,asf,16,96,214);const zt=tex(128,128,(x)=>{x.fillStyle='#fff';x.beginPath();x.moveTo(0,0);x.lineTo(128,64);x.lineTo(128,116);x.lineTo(0,52);x.fill()});strip(-9.5,-6.1,.014,new THREE.MeshLambertMaterial({map:zt,transparent:true,depthWrite:false,side:THREE.DoubleSide}),4,124,186);
-    strip(5.9,10.5,-.012,asf,16,470,520); // piazzola a destra
-    strip(6.9,7.3,0,cem,3,520,612,1.25);strip(7.3,7.3,0,cem,3,520,612,1.25);{const a=strip(6.9,6.9,0,cem,3,520,612,1.25);a.material=La('#d8c7a0',{side:THREE.DoubleSide})}
-    // guardrail e parapetti
-    rail(-6.35,s0,96);rail(-10,96,214);rail(-6.35,214,s1);rail(6.35,s0,470);rail(10.8,470,520);rail(6.35,520,s1);
-    {const n=Math.floor((s1-s0)/4),im=new THREE.InstancedMesh(box(.1,.8,.14),gm,n*2),m=new THREE.Matrix4();let k=0;for(let i=0;i<n;i++)for(const e of[-1,1]){const v=s0+i*4,d=e<0?(v>96&&v<214?-10.05:-6.4):(v>470&&v<520?10.85:6.4),p=T.at(v,d);m.makeRotationY(-p.h).setPosition(p.x,p.y+.36,p.z);im.setMatrixAt(k++,m)}im.frustumCulled=false;g.add(im)}
-    // --- viadotto: soletta, cordoli e pile
-    for(const e of[-1,1]){strip(e*6.75,e*6.75,-1.5,cem,3,606,s1,1.75);strip(e*6.45,e*6.75,.25,cem,3,606,s1)}strip(-6.75,6.75,-1.5,cem,4,606,s1);
-    for(let v=640;v<1110;v+=32){const p=T.at(v),y=T.ground(p.x,p.z,{s:v,d:0}),h=p.y-1.5-y;if(h>1.5){W(box(1.6,h,8.4),cem,p.x,y+h/2,p.z,-p.h);W(box(2.2,1,12.4),cem,p.x,p.y-1.95,p.z,-p.h)}strip(-6,6,.008,La('#26272a',{side:THREE.DoubleSide}),1,v,v+.35)}
-    // --- cavalcavia dello svincolo: parte dalla strada, la scavalca alla partenza e scende tra le case
-    const wall=(C,wd,e,y0,y1,mat)=>{const p=[],u=[],ix=[];C.forEach((c,i)=>{const x=c[0]-Math.sin(c[2])*wd/2*e,z=c[1]+Math.cos(c[2])*wd/2*e;p.push(x,c[4]+y0,z,x,c[4]+y1,z);u.push(c[3]/3,0,c[3]/3,1);if(i){const k=i*2;ix.push(k-2,k,k-1,k-1,k,k+1)}});mesh(p,u,ix,mat).castShadow=true};
-    {let lx=0,b=1e9,l=0;const L=D.ramp;for(let i=0;i<L.length;i++){if(i)l+=Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]);const r=Math.hypot(...L[i]);if(r<b){b=r;lx=l}}const f0=lx/l,p0=T.loc(...L[0]),y0=T.Y(p0.s),yc=T.Y(0)+6.6,e=L.at(-1),ye=T.dem(...e);
-      const C=road(L,8.4,(c,f)=>{const a=f<f0?lerp(y0,yc,Math.pow(f/f0,1.1)):lerp(yc,ye,Math.pow((f-f0)/(1-f0),1.5));return Math.hypot(c[0],c[1])<34?Math.max(a,yc-.2):Math.max(a,T.ground(c[0],c[1])+.25)},asf);
-      for(const s of[-1,1]){wall(C,8.4,s,-1.1,.75,cem);wall(C,7.7,s,.012,.03,bi)}const B=C.filter(c=>Math.hypot(c[0],c[1])<34);const fl=[],fi=[];B.forEach((c,i)=>{for(const s of[-1,1])fl.push(c[0]-Math.sin(c[2])*4.2*s,c[4]-1.1,c[1]+Math.cos(c[2])*4.2*s);if(i){const k=i*2;fi.push(k-2,k-1,k,k-1,k+1,k)}});mesh(fl,null,fi,La('#8f8b80',{side:THREE.DoubleSide})).castShadow=true;
-      for(const c of C){const q=T.loc(c[0],c[1]),h=c[4]-1.1-T.ground(c[0],c[1],q);if(Math.abs(Math.abs(q.d)-10.5)<2.6&&Math.abs(q.s)<40&&h>3&&!(c.k=this['pl'+Math.sign(q.d)])){this['pl'+Math.sign(q.d)]=1;W(box(1.1,h,7.6),cem,c[0],c[4]-1.1-h/2,c[1],-c[2])}}
-      // terrapieno sotto le rampe
-      for(const s of[-1,1]){const p=[],ix=[];let n=0,pr=0;C.forEach((c,i)=>{const q=T.loc(c[0],c[1]);if(Math.abs(q.d)<13&&Math.abs(q.s)<60){pr=0;return}const x=c[0]-Math.sin(c[2])*4.2*s,z=c[1]+Math.cos(c[2])*4.2*s,X=c[0]-Math.sin(c[2])*9*s,Z=c[1]+Math.cos(c[2])*9*s;p.push(x,c[4]-.3,z,X,T.ground(X,Z)-.6,Z);if(pr){const k=n*2;ix.push(k-2,k,k-1,k-1,k,k+1)}n++;pr=1});mesh(p,null,ix,La('#7d7f4c',{side:THREE.DoubleSide}))}}
-    const vm=new THREE.MeshStandardMaterial({color:'#e6e0d2',map:con,roughness:1,side:THREE.DoubleSide});for(const L of D.strade)road(L,5,c=>{const e=[-2.4,0,2.4].map(k=>T.ground(c[0]-Math.sin(c[2])*k,c[1]+Math.cos(c[2])*k));return Math.max(...e)+.3},vm);
-    // --- case: pareti intonacate e tetti in cotto, posizione e misura dalle foto
-    {const wg=new Geo(),rg=new Geo(),K=['#ecdcbc','#f2ead8','#e6c9a0','#f5f1e6','#dfb993','#e9d3b4','#f0dfb0'],C=['#b9613a','#c4714a','#a9573a','#bd6b4c','#ad5f42'],h=D.case;
-      for(let i=0;i<h.length;i+=5){const[x,z,l,w,a100]=h.slice(i,i+5),a=-a100/100,q=T.loc(x,z),dd=Math.abs(q.d);if(dd>520||(q0(q)&&dd<11))continue;const H=l*w>150&&rnd()<.6?R(6.2,7.6):R(3.4,6.4),gy=Math.min(...[[0,0],[l/2,0],[-l/2,0],[0,w/2],[0,-w/2]].map(([u,v])=>T.ground(x+u,z+v))),top=T.ground(x,z,q)+H,hh=top-gy+1;
-        const col=K[rnd()*7|0];wg.add(box(l*.94,hh,w*.94),col,M(x,top-hh/2,z,0,a,0));
-        const rh=Math.min(2.2,w*.19),L=l/2+.35,Q=w/2+.35,rd=Math.max(.2,L-Q),v=[[-L,0,-Q],[L,0,-Q],[L,0,Q],[-L,0,Q],[-rd,rh,0],[rd,rh,0]],F=[[0,4,1],[1,4,5],[1,5,2],[2,5,4],[2,4,3],[3,4,0]],G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(F.flat().flatMap(k=>v[k]),3));G.computeVertexNormals();rg.add(G,C[rnd()*5|0],M(x,top,z,0,a,0));
-        if(dd<230){for(const e of[-1,1]){const n=Math.max(1,Math.round(l/3.6));for(let f=0;f<(H>6?2:1);f++)for(let k=0;k<n;k++){const u=(k+.5)/n*l*.9-l*.45,vz=e*(w*.47+.02),y=top-1.6-f*3;wg.add(box(1.05,1.25,.06),rnd()<.5?'#4c5a4a':'#5d4a38',new THREE.Matrix4().multiplyMatrices(M(x,y,z,0,a,0),M(u,0,vz)))}}if(rnd()<.35)rg.add(box(.7,1.3,.7),'#c9b79a',new THREE.Matrix4().multiplyMatrices(M(x,top+.7,z,0,a,0),M(l*.2,0,w*.12)))}}
-      function q0(q){return q.s>-420&&q.s<1150}
-      for(const G of[wg,rg]){const m=new THREE.Mesh(G.build(),La('#fff',{vertexColors:true,side:THREE.DoubleSide}));m.castShadow=q>0;m.receiveShadow=true;g.add(m)}}
-    // --- vegetazione: macchia e ulivi, pineta sul versante est
-    {const pine=new Geo(),oli=new Geo(),t=(G,gm,c,...a)=>G.add(gm,c,M(...a)),sp=(a,b)=>new THREE.IcosahedronGeometry(1,q>1?1:0);
-      t(pine,cyl(.14,.24,4,5),'#6b4f3a',0,2,0);t(pine,sp(),'#3a5a2c',0,5.2,0,0,0,0,2.3,2.4,2.3);t(pine,sp(),'#4a6d36',.5,6.7,.3,0,1,0,1.5,1.5,1.5);
-      t(oli,cyl(.12,.2,1.5,5),'#6a5a44',0,.7,0);t(oli,sp(),'#6d7d4a',0,2.3,0,0,0,0,1.8,1.45,1.8);t(oli,sp(),'#80905c',.7,2.9,.4,0,1,0,1.1,.95,1.1);
-      const A=[],B=[],cap=[600,1300,2400][q],Cn=D.cls.d;for(let j=0;j<D.cls.h;j++)for(let i=0;i<D.cls.w;i++){const x0=D.cls.x+i*Cn,z0=D.cls.z+j*Cn,c=cls(x0+6,z0+6);if(c===3)continue;const w=T.loc(x0+6,z0+6),n=c===2?(Math.abs(w.d)<120?3:2):c===1?(rnd()<.75?1:0):(rnd()<.18?1:0);for(let k=0;k<n;k++){const x=x0+rnd()*Cn,z=z0+rnd()*Cn,l=T.loc(x,z),d=Math.abs(l.d);if(d<(T.via(l.s)?9:l.s>90&&l.s<220&&l.d<0?13:10.5)||d>420||l.s<-300)continue;if(Math.hypot(x,z)<24)continue;(c===2&&l.d<-140?A:B).push([x,z,d+(l.s<0?120:0),c,l])}}
-      const clearR=[D.ramp,...D.strade].flatMap(L=>L.slice(1).flatMap((b,i)=>{const a=L[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6);return Array.from({length:n},(_,k)=>[lerp(a[0],b[0],k/n),lerp(a[1],b[1],k/n)])}));
-      for(const[L,G]of[[A,pine],[B,oli]]){const F=L.sort((a,b)=>a[2]-b[2]).filter(p=>!clearR.some(r=>Math.abs(r[0]-p[0])<6&&Math.abs(r[1]-p[1])<6)).slice(0,cap),im=new THREE.InstancedMesh(G.build(),La('#fff',{vertexColors:true}),F.length),m=new THREE.Matrix4(),cc=new THREE.Color();F.forEach((p,i)=>{const s=p[3]===2?R(.85,1.5):R(.6,1.05);m.compose(new THREE.Vector3(p[0],T.ground(p[0],p[1],p[4])-.15,p[1]),new THREE.Quaternion().setFromAxisAngle(_up,rnd()*6.3),new THREE.Vector3(s,s*R(.85,1.15),s));im.setMatrixAt(i,m);im.setColorAt(i,cc.setHSL(.22+rnd()*.05,.15,.78+rnd()*.2))});im.castShadow=q>0;im.frustumCulled=false;g.add(im)}
-      // erba secca e cespugli a bordo strada
-      const bu=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.5,0),La('#fff'),q?900:350),m=new THREE.Matrix4(),cc=new THREE.Color();for(let i=0;i<bu.count;i++){let v,e;do{v=R(-150,1000);e=rnd()<.5?-1:1}while(T.via(v)>0||e<0&&v>90&&v<220||e>0&&v>462&&v<618);const p=T.at(v,e*R(7,10)),s=R(.35,1.2);m.compose(new THREE.Vector3(p.x,T.ground(p.x,p.z)+.05,p.z),new THREE.Quaternion().setFromAxisAngle(_up,rnd()*6),new THREE.Vector3(s,s*R(.6,1.1),s));bu.setMatrixAt(i,m);bu.setColorAt(i,cc.set(['#b5a262','#8b8a4c','#66753d','#c4b272'][rnd()*4|0]))}bu.frustumCulled=false;g.add(bu)}
-  },
   // --- pezzi in comune fra le strade
   // manto, righe e guardrail
   manto(K,o={}){const{strip,asf,bi,La,rail,s0,s1}=K,w=o.w||6;strip(-w-.7,w+.7,-.03,La(o.bordo||'#8e8878',{side:THREE.DoubleSide}),4);strip(-w,w,0,o.mat||asf,o.uv||16);if(o.gialla)strip(-.09,.09,.012,La('#e8b820',{side:THREE.DoubleSide}),4);else for(const d of[-.17,.07])strip(d,d+.1,.012,bi,4);for(const d of[-5.05,4.9])strip(d,d+.15,.012,bi,4);if(o.rail!==0)for(const e of[-1,1])rail(6.35*e,s0,s1);if(o.rail!==0)this.paletti(K,6.4,4)},
