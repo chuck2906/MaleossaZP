@@ -16,7 +16,7 @@ const GFX = {
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(55, 1, 0.12, 1900);
-    this.quality(S.opt.gfx);
+    this.quality(salvataggio.opt.gfx);
     addEventListener('resize', () => this.size());
   },
 
@@ -147,11 +147,11 @@ const GFX = {
       this.r.render(s, c);
     }
 
-    if (S.opt.fps && performance.now() > (this.tf || 0)) {
+    if (salvataggio.opt.fps && performance.now() > (this.tf || 0)) {
       this.tf = performance.now() + 500;
       const e = document.getElementById('fps');
       const i = this.r.info.render;
-      e.hidden = !race;
+      e.hidden = !gara;
       e.textContent =
         `${this.fps ? Math.round(this.fps) : '–'} fps · max ${Math.round(this.peg || 0)} ms ` +
         `· js ${(this.js || 0).toFixed(1).replace('.', ',')} ` +
@@ -264,7 +264,7 @@ class Garage {
     const m = new THREE.Mesh(st.build(), mats().solid);
     m.castShadow = true;
     s.add(m);
-    this.sc = new Scooter(playerLook(), { tex: 2048 });
+    this.sc = new Scooter(aspettoPilota(), { tex: 2048 });
     this.sc.body.position.set(-this.sc.wb / 2, 0.06, 0);
     s.add(this.sc.root);
     const env = new THREE.Scene();
@@ -291,7 +291,7 @@ class Garage {
   }
 
   refresh() {
-    this.sc.build(playerLook());
+    this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
   }
 
@@ -367,7 +367,7 @@ const Input = {
         return;
       }
 
-      if (!race) {
+      if (!gara) {
         return;
       }
 
@@ -443,9 +443,9 @@ const Input = {
   },
 
   cam() {
-    race.cm = (race.cm + 1) % 3;
-    S.opt.cam = race.cm;
-    save();
+    gara.cm = (gara.cm + 1) % 3;
+    salvataggio.opt.cam = gara.cm;
+    salva();
   },
 
   read() {

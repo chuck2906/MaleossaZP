@@ -1,6 +1,6 @@
 // Drag race: gara, sfide a soldi e tabellone. Le strade sono in js/strade.js, i paesaggi in
 // js/scena.js.
-const DWHY = [
+const MOTIVI_STOP = [
   'Fermo',
   'Partenza anticipata',
   'Invasione di corsia',
@@ -12,18 +12,18 @@ const DWHY = [
 ];
 
 // Sfidanti a soldi: stesso modello di motore e trasmissione del giocatore, regolati dal meccanico
-const sfC = {};
+const cacheScooterSfidanti = {};
 
-function sfScooter(r) {
-  const D = strada(UI.dr.st);
-  const k = r.id + D.id + distPer(D, UI.dr.dist);
+function scooterSfidante(sfidante) {
+  const percorso = strada(UI.scelteGara.strada);
+  const chiave = sfidante.id + percorso.id + distPer(percorso, UI.scelteGara.distanza);
 
-  if (!sfC[k]) {
-    const m = { ...START, ...r.m };
-    sfC[k] = calc(m, autoSetup(m, D), D);
+  if (!cacheScooterSfidanti[chiave]) {
+    const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
+    cacheScooterSfidanti[chiave] = calc(montaggio, autoSetup(montaggio, percorso), percorso);
   }
 
-  return sfC[k];
+  return cacheScooterSfidanti[chiave];
 }
 
 // Un passo di fisica su strada: stessa funzione per giocatore, rivali e quota. o: comandi e pilota;
@@ -49,114 +49,138 @@ const suStrada = (c, X, o, M, gr, w, h, g = 1) => {
 
 // Condizioni del giorno: vento lungo la strada (m/s, positivo se contrario) e di traverso, aria e
 // asfalto. La pressione scende con la quota. Densità relativa a 26 °C e 1013 hPa
-function giornata(r, D = strada(UI.dr.st)) {
-  const temp = Math.round(D.temp + (r() * 2 - 1) * D.dt);
-  const hpa = Math.round((1000 + r() * 25) * Math.pow(1 - 2.25577e-5 * D.alt, 5.2559));
-  const um = Math.round(lerp(D.um[0], D.um[1], r()));
-  const asf = Math.round(temp + 4 + r() * 20);
-  const [m, x] = D.vento;
-  const w = (m && r() < 0.5 ? -1 : 1) * m + (r() + r() - 1) * x + (m ? 0 : 0.4);
-  const tr = (r() * 2 - 1) * D.tra;
+function giornata(casuale, percorso = strada(UI.scelteGara.strada)) {
+  const temp = Math.round(percorso.temp + (casuale() * 2 - 1) * percorso.dt);
+  const hpa = Math.round((1000 + casuale() * 25) * Math.pow(1 - 2.25577e-5 * percorso.alt, 5.2559));
+  const umidita = Math.round(lerp(percorso.um[0], percorso.um[1], casuale()));
+  const asfalto = Math.round(temp + 4 + casuale() * 20);
+  const [ventoMedio, ventoVariabile] = percorso.vento;
+  const ventoLungo =
+    (ventoMedio && casuale() < 0.5 ? -1 : 1) * ventoMedio +
+    (casuale() + casuale() - 1) * ventoVariabile +
+    (ventoMedio ? 0 : 0.4);
+  const ventoTraverso = (casuale() * 2 - 1) * percorso.tra;
 
-  const ro = (t, p, u) => {
-    const e = (u / 100) * 6.112 * Math.exp((17.67 * t) / (t + 243.5));
-    return (p - 29 - 0.378 * e) / (t + 273.15);
+  const densita = (gradi, pressione, umiditaAria) => {
+    const vapore = (umiditaAria / 100) * 6.112 * Math.exp((17.67 * gradi) / (gradi + 243.5));
+    return (pressione - 29 - 0.378 * vapore) / (gradi + 273.15);
   };
 
   return {
     temp,
     hpa,
-    um,
-    asf,
-    w,
-    tr,
-    dens: ro(temp, hpa, um) / ro(26, 1013, 55),
-    grip: clamp(1.015 - 0.00009 * Math.pow(asf - 44, 2), 0.93, 1.015) * D.mu,
+    um: umidita,
+    asf: asfalto,
+    w: ventoLungo,
+    tr: ventoTraverso,
+    dens: densita(temp, hpa, umidita) / densita(26, 1013, 55),
+    grip: clamp(1.015 - 0.00009 * Math.pow(asfalto - 44, 2), 0.93, 1.015) * percorso.mu,
   };
 }
 
-const aria = (cda, v, M) => 0.5 * 1.2 * M.dens * cda * v * Math.abs(v);
+const aria = (resistenza, velocita, condizioni) =>
+  0.5 * 1.2 * condizioni.dens * resistenza * velocita * Math.abs(velocita);
 
-const meteo = M =>
+const meteo = condizioni =>
   `` +
-  (Math.abs(M.w) < 0.4
+  (Math.abs(condizioni.w) < 0.4
     ? 'Vento quasi assente'
-    : `Vento ${Math.round(Math.abs(M.w) * 3.6)} km/h ${M.w > 0 ? 'contro' : 'a favore'}`) +
-  `, ${M.temp} °C, ${M.hpa} hPa, umidità ${M.um}%. Asfalto a ${M.asf} °C: ` +
-  (M.grip > 1
+    : `Vento ${Math.round(Math.abs(condizioni.w) * 3.6)} km/h ${condizioni.w > 0 ? 'contro' : 'a favore'}`) +
+  `, ${condizioni.temp} °C, ${condizioni.hpa} hPa, umidità ${condizioni.um}%. Asfalto a ${condizioni.asf} °C: ` +
+  (condizioni.grip > 1
     ? 'tiene bene'
-    : M.grip > 0.97
+    : condizioni.grip > 0.97
       ? 'tiene'
-      : M.asf > 44
+      : condizioni.asf > 44
         ? 'è scivoloso, troppo caldo'
         : 'è freddo, tiene poco') +
   `.`;
 
 // Due scooter uguali non rendono mai allo stesso modo: motore, presa della frizione a terra,
 // raffiche sulla propria corsia
-const varia = r => ({
-  p: 1 + (r() + r() - 1) * 0.022,
-  g: 1 + (r() + r() - 1) * 0.05,
-  f: r() * 6.3,
-  h: r() * 6.3,
+const variazioneScooter = casuale => ({
+  p: 1 + (casuale() + casuale() - 1) * 0.022,
+  g: 1 + (casuale() + casuale() - 1) * 0.05,
+  f: casuale() * 6.3,
+  h: casuale() * 6.3,
 });
 
-const vento = (M, a, t) =>
-  M.w + (0.5 + Math.abs(M.w) * 0.3) * (Math.sin(t * 1.1 + a.f) * 0.6 + Math.sin(t * 0.37 + a.h));
+const vento = (condizioni, variazione, secondi) =>
+  condizioni.w +
+  (0.5 + Math.abs(condizioni.w) * 0.3) *
+    (Math.sin(secondi * 1.1 + variazione.f) * 0.6 + Math.sin(secondi * 0.37 + variazione.h));
 
 // Velocità che uno scooter può tenere in ogni punto di una strada con curve vere; i piloti lasciano
 // un piccolo margine
-const curvaLim = (T, c, M, g = 1) => {
+const limiteInCurva = (T, c, M, g = 1) => {
   const m = c.grip * 0.9 * M.grip * g * G * 0.95;
   return T.lim(m * 0.94, Math.min(c.brake * 9.6, m) * 0.65);
 };
 
-const sfT = new WeakMap();
+const cacheTempiSfidanti = new WeakMap();
 
-function sfTempo(c, k, dist) {
-  const D = strada(UI.dr.st);
-  const T = via3d(D);
-  const M = UI.met();
-  const o = sfT.get(c);
+function tempoSfidante(prestazioni, resa, distanza) {
+  const percorso = strada(UI.scelteGara.strada);
+  const tracciato = via3d(percorso);
+  const condizioni = UI.meteoDelGiorno();
+  const salvato = cacheTempiSfidanti.get(prestazioni);
 
-  if (o && o.M === M && o.d === dist && o.k === k && o.D === D) {
-    return o.t;
+  if (
+    salvato &&
+    salvato.M === condizioni &&
+    salvato.d === distanza &&
+    salvato.k === resa &&
+    salvato.D === percorso
+  ) {
+    return salvato.t;
   }
 
-  const X = inizio(c);
-  const u = { thr: 1, aiuto: 0, pow: k * M.dens };
-  const L = D.curve && curvaLim(T, c, M);
-  let s = 0;
-  let t = 0;
+  const stato = inizio(prestazioni);
+  const comandi = { thr: 1, aiuto: 0, pow: resa * condizioni.dens };
+  const limite = percorso.curve && limiteInCurva(tracciato, prestazioni, condizioni);
+  let spazio = 0;
+  let secondi = 0;
 
-  while (s < dist && t < 600) {
-    if (L) {
-      X.v = Math.min(X.v, L(s));
+  while (spazio < distanza && secondi < 600) {
+    if (limite) {
+      stato.v = Math.min(stato.v, limite(spazio));
     }
 
-    const h = X.att && t > 0.8 && X.pitch <= 0 ? 0.05 : 1 / 60;
-    X.tuck = X.v > 12 ? 1 : 0;
-    suStrada(c, X, u, M, T.grade(s), M.w, h);
-    s += X.v * h;
-    t += h;
+    const passo = stato.att && secondi > 0.8 && stato.pitch <= 0 ? 0.05 : 1 / 60;
+    stato.tuck = stato.v > 12 ? 1 : 0;
+    suStrada(prestazioni, stato, comandi, condizioni, tracciato.grade(spazio), condizioni.w, passo);
+    spazio += stato.v * passo;
+    secondi += passo;
   }
 
-  sfT.set(c, { M, D, k, d: dist, t });
-  return t;
+  cacheTempiSfidanti.set(prestazioni, {
+    M: condizioni,
+    D: percorso,
+    k: resa,
+    d: distanza,
+    t: secondi,
+  });
+  return secondi;
 }
 
 // Quota: probabilità di vittoria stimata dai due scooter, con una partenza umana normale. Il banco
 // tiene il 6%
-function quota(r, mio) {
-  const D = strada(UI.dr.st);
-  const d = distPer(D, UI.dr.dist);
-  const io = mio || calc(S.mount, getAdj(D.id), D);
-  const me = sfTempo(io, 0.97, d) + 0.42 + (io.tur ? 0.12 : 0);
-  const lui = sfTempo(sfScooter(r), r.k, d) + 0.27 + (1 - r.k) * 2;
-  const p = 1 / (1 + Math.exp((me - lui) / (0.35 + 0.0011 * d)));
+function quota(sfidante, prestazioniMie) {
+  const percorso = strada(UI.scelteGara.strada);
+  const distanza = distPer(percorso, UI.scelteGara.distanza);
+  const mioScooter =
+    prestazioniMie || calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+  const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
+  const tempoSuo =
+    tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) + 0.27 + (1 - sfidante.k) * 2;
+  const probabilita = 1 / (1 + Math.exp((tempoMio - tempoSuo) / (0.35 + 0.0011 * distanza)));
   return (
     Math.round(
-      clamp(1 + (0.94 / p - 1) * 1.25, r.max <= 3000 ? 1.5 : r.max <= 6000 ? 1.3 : 1.15, 6) * 20,
+      clamp(
+        1 + (0.94 / probabilita - 1) * 1.25,
+        sfidante.max <= 3000 ? 1.5 : sfidante.max <= 6000 ? 1.3 : 1.15,
+        6,
+      ) * 20,
     ) / 20
   );
 } // il minimo tiene viva la vincita anche contro chi è più lento
@@ -164,65 +188,75 @@ function quota(r, mio) {
 // Pilota del tabellone: motore e trasmissione dello sfidante più vicino per potenza, con i cavalli
 // che servono per il tempo previsto dal suo livello.
 // cv e lim: potenza e spinta massima in partenza che definiscono il livello
-const rivC = {};
+const cacheRivali = {};
 
-function rivale(cv, lim, D) {
-  const id = [cv.toFixed(1), lim.toFixed(1), D.id].join();
+function rivale(potenza, spintaMax, percorso) {
+  const id = [potenza.toFixed(1), spintaMax.toFixed(1), percorso.id].join();
 
-  if (rivC[id]) {
-    return rivC[id];
+  if (cacheRivali[id]) {
+    return cacheRivali[id];
   }
 
-  let b = null;
-  let d = 1e9;
-  let v = 0;
-  let s = 0;
-  let t = 0;
+  let vicino = null;
+  let scarto = 1e9;
+  let velocita = 0;
+  let spazio = 0;
+  let tempoPrevisto = 0;
 
-  for (const r of SFIDANTI) {
-    if (!is4(r.m.m)) {
-      const m = { ...START, ...r.m };
-      const x = Math.abs(Math.log(calc(m, baseSetup(m, D), D).P / cv));
+  for (const sfidante of SFIDANTI) {
+    if (!is4(sfidante.m.m)) {
+      const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
+      const differenza = Math.abs(
+        Math.log(calc(montaggio, baseSetup(montaggio, percorso), percorso).P / potenza),
+      );
 
-      if (x < d) {
-        d = x;
-        b = r;
+      if (differenza < scarto) {
+        scarto = differenza;
+        vicino = sfidante;
       }
     }
   }
 
-  while (s < 402 && t < 60) {
-    v += (Math.min(lim, (cv * CV) / Math.max(v, 7) / 150) - (0.252 * v * v) / 150 - 0.18) * 0.02;
-    s += v * 0.02;
-    t += 0.02;
+  while (spazio < 402 && tempoPrevisto < 60) {
+    velocita +=
+      (Math.min(spintaMax, (potenza * CV) / Math.max(velocita, 7) / 150) -
+        (0.252 * velocita * velocita) / 150 -
+        0.18) *
+      0.02;
+    spazio += velocita * 0.02;
+    tempoPrevisto += 0.02;
   }
 
-  const o = sfScooter(b);
-  const g = rapporti({ ...o, curve: r => (o.curve(r) * cv) / o.P }, D, b.m.m || 'zip');
+  const base = scooterSfidante(vicino);
+  const rapporto = rapporti(
+    { ...base, curve: giri => (base.curve(giri) * potenza) / base.P },
+    percorso,
+    vicino.m.m || 'zip',
+  );
 
-  const fa = p => ({
-    ...o,
-    P: p,
-    curve: r => (o.curve(r) * p) / o.P,
-    lo: o.vlo * g.r,
-    hi: o.vhi * g.r,
+  const conPotenza = cavalli => ({
+    ...base,
+    P: cavalli,
+    curve: giri => (base.curve(giri) * cavalli) / base.P,
+    lo: base.vlo * rapporto.r,
+    hi: base.vhi * rapporto.r,
   });
 
-  let a = cv * 0.6;
-  let z = cv * 1.7;
+  let minimo = potenza * 0.6;
+  let massimo = potenza * 1.7;
 
   for (let i = 0; i < 9; i++) {
-    const m = (a + z) / 2;
-    const c = fa(m);
+    const medio = (minimo + massimo) / 2;
+    const prova = conPotenza(medio);
 
-    if (tempo(c, 402, 0, 0, 1 / 30).t > t) {
-      a = m;
+    if (tempo(prova, 402, 0, 0, 1 / 30).t > tempoPrevisto) {
+      minimo = medio;
     } else {
-      z = m;
+      massimo = medio;
     }
   }
 
-  return (rivC[id] = fa((a + z) / 2));
+  return (cacheRivali[id] = conPotenza((minimo + massimo) / 2));
 }
 
 const _fu = new THREE.Vector3();
@@ -233,7 +267,14 @@ class Drag {
     GFX.gara();
     Object.assign(
       this,
-      { mode: 'drag', assist: S.opt.assist, ended: false, bikes: [], fx: {}, track: 'drag' },
+      {
+        mode: 'drag',
+        assist: salvataggio.opt.assist,
+        ended: false,
+        bikes: [],
+        fx: {},
+        track: 'drag',
+      },
       o,
     );
 
@@ -242,15 +283,15 @@ class Drag {
       .concat(this.foe || [])
       .slice(0, 2)
       .map(f => {
-        if (this.net || f.m || !is4(S.mount.m)) {
+        if (this.net || f.m || !is4(salvataggio.mount.m)) {
           return f;
         }
 
-        const l = this.diff || S.diff;
+        const l = this.diff || salvataggio.diff;
         return {
           ...f,
-          id: f.id + S.mount.m + l,
-          m: RIV4(S.mount.m, l),
+          id: f.id + salvataggio.mount.m + l,
+          m: RIV4(salvataggio.mount.m, l),
           k: 0.93 + 0.07 * clamp((f.skill - 0.94) / 0.06, 0, 1),
         };
       });
@@ -295,10 +336,10 @@ class Drag {
       s.environment = garage.env;
     }
 
-    this.boss = !!S.boss && S.bossOn !== false;
+    this.boss = !!salvataggio.boss && salvataggio.bossOn !== false;
     this.mb = 1.2 + Math.random() * 5;
-    this.met = this.net ? giornata(mulberry(this.rid), D) : UI.met();
-    UI.dr.met = null;
+    this.met = this.net ? giornata(mulberry(this.rid), D) : UI.meteoDelGiorno();
+    UI.scelteGara.meteo = null;
     this.world(s, q);
 
     if (!L) {
@@ -314,14 +355,17 @@ class Drag {
       return c;
     };
 
-    this.setup = getAdj(D.id);
-    this.c = calc(S.mount, this.setup, D);
-    this.lm = Guardia.limite(S.mount, this.setup, D, this.dist, this.met);
-    const P = (this.P = new Bike({ id: 'me', name: S.name, num: S.num }, mk(playerLook(), 1)));
+    this.setup = regolazioniDi(D.id);
+    this.c = calc(salvataggio.mount, this.setup, D);
+    this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
+    const P = (this.P = new Bike(
+      { id: 'me', name: salvataggio.name, num: salvataggio.num },
+      mk(aspettoPilota(), 1),
+    ));
     P.reset = () => {};
     P.thrT = 0;
     P.temp = 62;
-    P.va = varia(this.rnd);
+    P.va = variazioneScooter(this.rnd);
     P.pow = P.va.p * this.met.dens;
     P.psi = 0;
     P.peso = 0;
@@ -345,7 +389,7 @@ class Drag {
           mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name, m: r.m.m, np: senzaTarga(r.m) }),
         );
 
-        b.c = sfScooter(r);
+        b.c = scooterSfidante(r);
         b.k = r.k * (1 + (this.rnd() - 0.5) * 0.03);
         b.react = 0.2 + (1 - r.k) * 2 + this.rnd() * 0.14;
         const cil = part('cil', r.m.cil || 'orig');
@@ -354,11 +398,11 @@ class Drag {
       } else {
         const r = foe;
         const b = new Bike(r, mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name }));
-        const df = rivali(DIFF[this.diff || S.diff]);
+        const df = rivali(DIFF[this.diff || salvataggio.diff]);
         const k = (r.skill - 0.94) / 0.06;
 
         const [f0, f1] = { amatore: [0.68, 0.26], esperto: [0.92, 0.16], pro: [0.98, 0.14] }[
-          this.diff || S.diff
+          this.diff || salvataggio.diff
         ] || [1, 0.1];
 
         const pw =
@@ -369,7 +413,7 @@ class Drag {
 
         b.lim =
           { amatore: 4.2 + 1.5 * k, esperto: 6.2 + 0.8 * k, pro: 7.2 + 0.8 * k }[
-            this.diff || S.diff
+            this.diff || salvataggio.diff
           ] || 7;
         b.c = rivale(pw, b.lim, D);
 
@@ -395,7 +439,7 @@ class Drag {
       b.mb = this.mb + i * 0.9;
 
       if (!this.net) {
-        b.va = varia(this.rnd);
+        b.va = variazioneScooter(this.rnd);
       }
     });
 
@@ -413,10 +457,10 @@ class Drag {
     this.tmax = Math.max(60, 30 + this.dist / 8);
     this.t = this.net ? -(4.6 + (this.rid % 17) / 10) : -(4.4 + this.rnd() * 1.6);
     this.L = 0;
-    this.cm = S.opt.cam === 1 ? 1 : S.opt.cam;
+    this.cm = salvataggio.opt.cam === 1 ? 1 : salvataggio.opt.cam;
     this.camH = P.h;
-    this.key = UI.rkey(D, this.dist);
-    this.record = S.drag?.[this.key];
+    this.key = UI.chiaveRecord(D, this.dist);
+    this.record = salvataggio.drag?.[this.key];
     HUD.start(this);
     this.dt = [...document.querySelectorAll('#times dt')];
     this.dtx = this.dt.map(e => e.textContent);
@@ -452,8 +496,8 @@ class Drag {
     b.h = p.h + (b.psi || 0);
   }
 
-  msg(t, k = '') {
-    HUD.msg(t, k);
+  msg(testo, classe = '') {
+    HUD.msg(testo, classe);
   }
 
   world(s, q) {
@@ -926,26 +970,31 @@ class Drag {
     return -(0.18 + G * this.T.grade(s));
   }
 
-  start(b) {
-    if (b.rt == null && b.s > 0.3) {
-      b.rt = Math.max(0, this.t);
-      b.t0 = this.t;
+  start(scooter) {
+    if (scooter.rt == null && scooter.s > 0.3) {
+      scooter.rt = Math.max(0, this.t);
+      scooter.t0 = this.t;
     }
   }
 
-  mark(b, ps) {
-    for (const d of [150, 201, 402, this.dist]) {
-      if (d <= this.dist && ps < d && b.s >= d && !b.split[d]) {
-        const f = (d - ps) / Math.max(1e-6, b.s - ps);
-        b.split[d] = this.t - this.step * (1 - f) - (b.t0 ?? 0);
+  mark(scooter, spazioPrima) {
+    for (const distanza of [150, 201, 402, this.dist]) {
+      if (
+        distanza <= this.dist &&
+        spazioPrima < distanza &&
+        scooter.s >= distanza &&
+        !scooter.split[distanza]
+      ) {
+        const frazione = (distanza - spazioPrima) / Math.max(1e-6, scooter.s - spazioPrima);
+        scooter.split[distanza] = this.t - this.step * (1 - frazione) - (scooter.t0 ?? 0);
 
-        if (d === this.dist) {
-          b.done = true;
-          b.total = b.split[d];
-          b.tot = b.total + (b.rt || 0);
-          b.vf = b.v * 3.6;
-        } else if (b === this.P) {
-          this.msg(distN(d) + ': ' + fmt(b.split[d]).slice(0, -1) + ' s');
+        if (distanza === this.dist) {
+          scooter.done = true;
+          scooter.total = scooter.split[distanza];
+          scooter.tot = scooter.total + (scooter.rt || 0);
+          scooter.vf = scooter.v * 3.6;
+        } else if (scooter === this.P) {
+          this.msg(distN(distanza) + ': ' + fmt(scooter.split[distanza]).slice(0, -1) + ' s');
         }
       }
     }
@@ -1210,232 +1259,249 @@ class Drag {
   // online: ognuno si vede nella corsia destra. Conta reazione + tempo misurati sul proprio
   // dispositivo, così il ritardo di rete non toglie nulla
   packet() {
-    const P = this.P;
-    const r = (x, k) => Math.round(x * k) / k;
-    const f = P.done && !P.lost ? r(P.tot, 1e3) : P.lost || this.ended || this.gone ? -1 : 0;
+    const pilota = this.P;
+    const arrotonda = (x, scala) => Math.round(x * scala) / scala;
+    const esito =
+      pilota.done && !pilota.lost
+        ? arrotonda(pilota.tot, 1e3)
+        : pilota.lost || this.ended || this.gone
+          ? -1
+          : 0;
 
-    const o = {
+    const messaggio = {
       rr: this.rid,
-      t: r(this.t, 1e3),
-      s: r(P.s, 100),
-      v: r(P.v, 100),
-      d: r(P.d, 100),
-      l: r(P.lean, 100),
-      q: r(P.pitch + (P.mus || 0), 100),
-      g: P.thr > 0.1 ? 1 : 0,
-      gi: Math.round(P.rpm / 10) * 10,
-      cp: r(P.peso, 10),
-      dn: P.down > 0 ? 1 : 0,
-      f,
+      t: arrotonda(this.t, 1e3),
+      s: arrotonda(pilota.s, 100),
+      v: arrotonda(pilota.v, 100),
+      d: arrotonda(pilota.d, 100),
+      l: arrotonda(pilota.lean, 100),
+      q: arrotonda(pilota.pitch + (pilota.mus || 0), 100),
+      g: pilota.thr > 0.1 ? 1 : 0,
+      gi: Math.round(pilota.rpm / 10) * 10,
+      cp: arrotonda(pilota.peso, 10),
+      dn: pilota.down > 0 ? 1 : 0,
+      f: esito,
     };
 
-    if (f > 0) {
-      Object.assign(o, {
-        rt: r(P.rt || 0, 1e3),
-        et: r(P.total, 1e3),
-        vf: r(P.vf, 10),
-        sp: [150, 201, 402, 1000].map(k => r(P.split[k] || 0, 1e3)),
+    if (esito > 0) {
+      Object.assign(messaggio, {
+        rt: arrotonda(pilota.rt || 0, 1e3),
+        et: arrotonda(pilota.total, 1e3),
+        vf: arrotonda(pilota.vf, 10),
+        sp: [150, 201, 402, 1000].map(distanza => arrotonda(pilota.split[distanza] || 0, 1e3)),
       });
     }
 
-    if (f < 0) {
-      o.w = Math.max(0, DWHY.indexOf(this.why));
+    if (esito < 0) {
+      messaggio.w = Math.max(0, MOTIVI_STOP.indexOf(this.why));
     }
 
-    return o;
+    return messaggio;
   }
 
-  feed(p, b = this.R) {
-    const n = (k, a, z) => clamp(Number.isFinite(p[k]) ? p[k] : 0, a, z);
+  feed(messaggio, rivale = this.R) {
+    const numero = (campo, minimo, massimo) =>
+      clamp(Number.isFinite(messaggio[campo]) ? messaggio[campo] : 0, minimo, massimo);
 
-    if (p.rr !== this.rid) {
+    if (messaggio.rr !== this.rid) {
       return;
     }
 
-    b.ready = 1;
-    const lm = b.boss ? null : Guardia.suo(p, this.rid, this.def, this.dist);
+    rivale.ready = 1;
+    const limite = rivale.boss
+      ? null
+      : Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
 
-    const k = {
-      t: n('t', -9, 900),
-      s: n('s', 0, 4500),
-      v: n('v', 0, b.boss ? 110 : lm?.v || 0),
-      d: n('d', -6, 6),
-      l: n('l', -1, 1),
-      q: n('q', -0.2, 1.2),
-      g: p.g ? 1 : 0,
-      gi: Number.isFinite(p.gi) ? clamp(p.gi, 0, 20000) : null,
-      cp: n('cp', -1, 1),
-      dn: p.dn ? 1 : 0,
+    const stato = {
+      t: numero('t', -9, 900),
+      s: numero('s', 0, 4500),
+      v: numero('v', 0, rivale.boss ? 110 : limite?.v || 0),
+      d: numero('d', -6, 6),
+      l: numero('l', -1, 1),
+      q: numero('q', -0.2, 1.2),
+      g: messaggio.g ? 1 : 0,
+      gi: Number.isFinite(messaggio.gi) ? clamp(messaggio.gi, 0, 20000) : null,
+      cp: numero('cp', -1, 1),
+      dn: messaggio.dn ? 1 : 0,
     };
 
-    const L = b.L;
+    const storia = rivale.L;
 
-    if (!L.length || k.t > L.at(-1).t) {
-      L.push(k);
+    if (!storia.length || stato.t > storia.at(-1).t) {
+      storia.push(stato);
 
-      if (L.length > 60) {
-        L.shift();
+      if (storia.length > 60) {
+        storia.shift();
       }
     }
 
-    const f = n('f', -1, 900);
+    const esito = numero('f', -1, 900);
 
     if (
-      f < 0 ||
-      (f > 0 && !b.boss && !Guardia.valido(p, { rid: this.rid, st: this.def.id, ds: this.dist }))
+      esito < 0 ||
+      (esito > 0 &&
+        !rivale.boss &&
+        !Guardia.risultatoValido(messaggio, { rid: this.rid, st: this.def.id, ds: this.dist }))
     ) {
-      b.out = 1;
-    } else if (f > 0 && !b.done) {
-      const sp = Array.isArray(p.sp) ? p.sp : [];
-      b.done = true;
-      b.tot = f;
-      b.rt = n('rt', 0, 20);
-      b.total = n('et', 0, 900);
-      b.vf = n('vf', 0, 400);
-      [150, 201, 402, 1000].forEach((d, i) => {
-        if (sp[i] > 0 && sp[i] < 900) {
-          b.split[d] = +sp[i];
+      rivale.out = 1;
+    } else if (esito > 0 && !rivale.done) {
+      const parziali = Array.isArray(messaggio.sp) ? messaggio.sp : [];
+      rivale.done = true;
+      rivale.tot = esito;
+      rivale.rt = numero('rt', 0, 20);
+      rivale.total = numero('et', 0, 900);
+      rivale.vf = numero('vf', 0, 400);
+      [150, 201, 402, 1000].forEach((distanza, indice) => {
+        if (parziali[indice] > 0 && parziali[indice] < 900) {
+          rivale.split[distanza] = +parziali[indice];
         }
       });
     }
   }
 
-  remote(dt, b) {
-    const L = b.L;
+  remote(dt, rivale) {
+    const storia = rivale.L;
 
-    if (b.gone) {
-      b.sc.root.visible = false;
+    if (rivale.gone) {
+      rivale.sc.root.visible = false;
       return;
     }
 
-    if (!L.length) {
+    if (!storia.length) {
       return;
     }
 
-    const e = L.at(-1);
-    const t = this.t;
-    let k = e;
-    let s;
+    const ultimo = storia.at(-1);
+    const adesso = this.t;
+    let stato = ultimo;
+    let spazio;
 
-    if (t >= e.t) {
-      s = e.s + e.v * Math.min(t - e.t, 0.8);
+    if (adesso >= ultimo.t) {
+      spazio = ultimo.s + ultimo.v * Math.min(adesso - ultimo.t, 0.8);
     } else {
-      let i = L.length - 1;
+      let i = storia.length - 1;
 
-      while (i > 0 && L[i - 1].t > t) {
+      while (i > 0 && storia[i - 1].t > adesso) {
         i--;
       }
 
-      const a = L[Math.max(0, i - 1)];
-      const c = L[i];
-      const u = c.t > a.t ? clamp((t - a.t) / (c.t - a.t), 0, 1) : 0;
-      s = lerp(a.s, c.s, u);
-      k = c;
+      const prima = storia[Math.max(0, i - 1)];
+      const dopo = storia[i];
+      const frazione = dopo.t > prima.t ? clamp((adesso - prima.t) / (dopo.t - prima.t), 0, 1) : 0;
+      spazio = lerp(prima.s, dopo.s, frazione);
+      stato = dopo;
     }
 
-    const m = Math.min(1, dt * 9);
-    b.v += (k.v - b.v) * m;
-    b.s +=
-      (s - b.s) * Math.min(1, dt * 7) +
-      (k.v > 0.3 && t - e.t < 0.8 ? b.v * dt * (1 - Math.min(1, dt * 7)) : 0);
+    const morbido = Math.min(1, dt * 9);
+    rivale.v += (stato.v - rivale.v) * morbido;
+    rivale.s +=
+      (spazio - rivale.s) * Math.min(1, dt * 7) +
+      (stato.v > 0.3 && adesso - ultimo.t < 0.8 ? rivale.v * dt * (1 - Math.min(1, dt * 7)) : 0);
 
     {
-      const ce = b.cs === 0;
-      b.d += ((ce ? clamp(k.d - this.cor, -1, 1) : -k.d) - b.d) * m;
-      b.lean += ((ce ? k.l : -k.l) - b.lean) * m;
+      const alCentro = rivale.cs === 0;
+      rivale.d += ((alCentro ? clamp(stato.d - this.cor, -1, 1) : -stato.d) - rivale.d) * morbido;
+      rivale.lean += ((alCentro ? stato.l : -stato.l) - rivale.lean) * morbido;
     }
 
-    b.pitch += (k.q - b.pitch) * m;
-    b.thr = k.g;
-    b.peso = (b.peso || 0) + (k.cp - (b.peso || 0)) * m;
-    b.tuck += ((k.g && b.v > 12 ? 1 : 0) - b.tuck) * Math.min(1, dt * 4);
+    rivale.pitch += (stato.q - rivale.pitch) * morbido;
+    rivale.thr = stato.g;
+    rivale.peso = (rivale.peso || 0) + (stato.cp - (rivale.peso || 0)) * morbido;
+    rivale.tuck += ((stato.g && rivale.v > 12 ? 1 : 0) - rivale.tuck) * Math.min(1, dt * 4);
 
-    if (k.dn && !(b.down > 0) && !b.fell) {
-      b.fell = 1;
-      b.crash(1);
+    if (stato.dn && !(rivale.down > 0) && !rivale.fell) {
+      rivale.fell = 1;
+      rivale.crash(1);
     }
 
-    if (b.down > 0) {
-      b.down = k.dn ? Math.max(0.05, b.down - dt) : 0;
+    if (rivale.down > 0) {
+      rivale.down = stato.dn ? Math.max(0.05, rivale.down - dt) : 0;
     }
 
-    if (k.gi != null) {
-      b.rpm += (k.gi - b.rpm) * Math.min(1, dt * 16);
+    if (stato.gi != null) {
+      rivale.rpm += (stato.gi - rivale.rpm) * Math.min(1, dt * 16);
     } else {
-      b.rpm =
-        b.cc >= 300
-          ? t < 0.1
-            ? k.g
+      rivale.rpm =
+        rivale.cc >= 300
+          ? adesso < 0.1
+            ? stato.g
               ? 4200
               : 1500
-            : clamp(5400 + b.v * 45, 1800, 9200) * (k.g ? 1 : 0.6)
-          : t < 0.1
-            ? k.g
+            : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
+          : adesso < 0.1
+            ? stato.g
               ? 7200
               : 1900
-            : clamp(8200 + b.v * 110, 2500, 13800) * (k.g ? 1 : 0.6);
+            : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
     }
 
-    this.put(b);
+    this.put(rivale);
   }
 
-  rival(dt, b) {
-    if (b.remote) {
-      return this.remote(dt, b);
+  rival(dt, rivale) {
+    if (rivale.remote) {
+      return this.remote(dt, rivale);
     }
 
-    const P = this.P;
+    const pilota = this.P;
 
-    if (b.rap == null) {
-      b.va = b.va || { p: 1, g: 1, f: 0, h: 0 };
-      inizio(b.c, b);
-      b.rpm = 1900;
-      b.bo = 0;
+    if (rivale.rap == null) {
+      rivale.va = rivale.va || { p: 1, g: 1, f: 0, h: 0 };
+      inizio(rivale.c, rivale);
+      rivale.rpm = 1900;
+      rivale.bo = 0;
     }
 
-    const ps = b.s;
-    const via = this.t >= b.react;
+    const spazioPrima = rivale.s;
+    const partito = this.t >= rivale.react;
 
-    if (b.s > this.dist + 30) {
-      b.thr = 0;
+    if (rivale.s > this.dist + 30) {
+      rivale.thr = 0;
     } else {
-      b.thr = via ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
+      rivale.thr = partito ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
     }
 
-    const v0 = b.v;
-    this.corri(b, dt, !via);
+    const velocitaPrima = rivale.v;
+    this.corri(rivale, dt, !partito);
 
-    if (b.s > this.dist + 30) {
-      b.v = Math.max(0, b.v - (this.def.frena ? 7 : 3.4) * dt);
+    if (rivale.s > this.dist + 30) {
+      rivale.v = Math.max(0, rivale.v - (this.def.frena ? 7 : 3.4) * dt);
     }
 
-    if (this.boss && !P.done) {
-      const e = b.s - P.s - lerp(3, -b.mb, clamp(P.s / (this.dist * 0.75), 0, 1));
+    if (this.boss && !pilota.done) {
+      const eccesso =
+        rivale.s - pilota.s - lerp(3, -rivale.mb, clamp(pilota.s / (this.dist * 0.75), 0, 1));
 
-      if (e > -4) {
-        b.v = Math.max(0, Math.min(b.v, Math.max(P.v - e * 0.6, v0 - 7 * dt)));
+      if (eccesso > -4) {
+        rivale.v = Math.max(
+          0,
+          Math.min(rivale.v, Math.max(pilota.v - eccesso * 0.6, velocitaPrima - 7 * dt)),
+        );
       }
     }
 
-    b.s += b.v * dt;
+    rivale.s += rivale.v * dt;
 
-    if (this.boss && !P.done && b.s > this.dist - b.mb * 0.7) {
-      b.s = this.dist - b.mb * 0.7;
-      b.v = Math.min(b.v, P.v);
+    if (this.boss && !pilota.done && rivale.s > this.dist - rivale.mb * 0.7) {
+      rivale.s = this.dist - rivale.mb * 0.7;
+      rivale.v = Math.min(rivale.v, pilota.v);
     }
 
-    b.tuck += ((b.thr && b.v > 12 && b.pitch <= 0 ? 1 : 0) - b.tuck) * Math.min(1, dt * 4);
-    this.start(b);
-    this.put(b);
+    rivale.tuck +=
+      ((rivale.thr && rivale.v > 12 && rivale.pitch <= 0 ? 1 : 0) - rivale.tuck) *
+      Math.min(1, dt * 4);
+    this.start(rivale);
+    this.put(rivale);
 
-    if (!b.done) {
-      this.mark(b, ps);
+    if (!rivale.done) {
+      this.mark(rivale, spazioPrima);
     }
   }
 
   corri(b, dt, fermo = false) {
     let thr = b.thr;
-    const L = this.def.curve && !this.boss && (b.lcu ||= curvaLim(this.T, b.c, this.met, b.va.g));
+    const L =
+      this.def.curve && !this.boss && (b.lcu ||= limiteInCurva(this.T, b.c, this.met, b.va.g));
     const vl = L ? L(b.s) : 1e9;
 
     if (b.v > vl - 0.3) {
@@ -1474,7 +1540,7 @@ class Drag {
 
     if (
       this.net &&
-      (this.wb = this.riv.find(b => !b.ready && !b.gone)) &&
+      (this.wb = this.riv.find(rivale => !rivale.ready && !rivale.gone)) &&
       (this.w0 = (this.w0 || 0) + dt) < 20
     ) {
       this.wt = 1;
@@ -1482,23 +1548,23 @@ class Drag {
     }
 
     this.wt = 0;
-    const w = this.t;
+    const tempoPrima = this.t;
     this.t += dt;
 
     for (let i = 0; i < 3; i++) {
-      if (w < -1.5 + i * 0.5 && this.t >= -1.5 + i * 0.5 && !this.foul) {
+      if (tempoPrima < -1.5 + i * 0.5 && this.t >= -1.5 + i * 0.5 && !this.foul) {
         Snd.beep(520, 0.12);
       }
     }
 
-    if (w < 0 && this.t >= 0 && !this.foul) {
+    if (tempoPrima < 0 && this.t >= 0 && !this.foul) {
       Snd.beep(1040, 0.45);
     }
 
     this.player(dt, this.test ? this.auto() : Input.read());
 
-    for (const b of this.riv) {
-      this.rival(dt, b);
+    for (const rivale of this.riv) {
+      this.rival(dt, rivale);
     }
 
     if (this.fx.crash) {
@@ -1510,42 +1576,44 @@ class Drag {
 
     this.regia?.passo(dt);
     this.fx = {};
-    const P = this.P;
-    const R = this.R;
-    const manca = this.t > this.tmax ? null : this.manca()[0];
-    const mia = !manca;
+    const pilota = this.P;
+    const rivalePrincipale = this.R;
+    const atteso = this.t > this.tmax ? null : this.manca()[0];
+    const esitoNoto = !atteso;
 
-    if (P.done && !P.said && !P.lost && !mia && !P.att) {
-      P.att = 1;
-      this.msg('Traguardo! Aspetto ' + manca.info.name, 'good');
+    if (pilota.done && !pilota.said && !pilota.lost && !esitoNoto && !pilota.att) {
+      pilota.att = 1;
+      this.msg('Traguardo! Aspetto ' + atteso.info.name, 'good');
     }
 
-    if (P.done && !P.said && mia) {
-      P.said = 1;
-      const da = this.davanti();
-      const v = !P.lost && !da.length;
+    if (pilota.done && !pilota.said && esitoNoto) {
+      pilota.said = 1;
+      const davanti = this.davanti();
+      const vittoria = !pilota.lost && !davanti.length;
       this.msg(
-        P.lost
+        pilota.lost
           ? this.why
-          : R
-            ? v
+          : rivalePrincipale
+            ? vittoria
               ? 'Hai vinto!'
               : this.a3
-                ? da.length + 1 + '° posto, vince ' + da[0].info.name
-                : 'Battuto da ' + da[0].info.name
+                ? davanti.length + 1 + '° posto, vince ' + davanti[0].info.name
+                : 'Battuto da ' + davanti[0].info.name
             : 'Traguardo!',
-        v ? 'good' : 'bad',
+        vittoria ? 'good' : 'bad',
       );
     }
 
     if (
       !this.endT &&
-      (P.done ||
-        (P.lost && (P.down > 0 || this.foul || P.done || P.rotto) && this.t > 2) ||
-        (P.s < 1 && this.t > 70) ||
+      (pilota.done ||
+        (pilota.lost &&
+          (pilota.down > 0 || this.foul || pilota.done || pilota.rotto) &&
+          this.t > 2) ||
+        (pilota.s < 1 && this.t > 70) ||
         this.t > this.tmax + 10)
     ) {
-      this.endT = this.t + (P.done ? (this.regia?.c && !this.net ? 3.8 : 2.4) : 2.6);
+      this.endT = this.t + (pilota.done ? (this.regia?.c && !this.net ? 3.8 : 2.4) : 2.6);
     }
 
     if (this.endT && this.t > this.endT && !this.ended) {
@@ -1557,14 +1625,21 @@ class Drag {
 
   // rivali online di cui non si sa ancora l'esito; rivali arrivati davanti a me, dal più veloce
   manca() {
-    return this.riv.filter(b => b.remote && !b.done && !b.out && !b.gone);
+    return this.riv.filter(rivale => rivale.remote && !rivale.done && !rivale.out && !rivale.gone);
   }
 
   davanti() {
-    const P = this.P;
+    const pilota = this.P;
     return this.riv
-      .filter(b => b.done && !(b.remote && b.boss !== this.boss ? this.boss : P.tot < b.tot))
-      .sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || a.tot - b.tot);
+      .filter(
+        rivale =>
+          rivale.done &&
+          !(rivale.remote && rivale.boss !== this.boss ? this.boss : pilota.tot < rivale.tot),
+      )
+      .sort(
+        (primo, secondo) =>
+          (secondo.boss ? 1 : 0) - (primo.boss ? 1 : 0) || primo.tot - secondo.tot,
+      );
   }
 
   auto() {
@@ -1601,80 +1676,87 @@ class Drag {
     }
 
     this.sg = 1;
-    const P = this.P;
+    const pilota = this.P;
 
-    if (this.why === 'Valori non validi' || (P.done && P.total < this.lm.t)) {
+    if (this.why === 'Valori non validi' || (pilota.done && pilota.total < this.lm.t)) {
       return (this.rec = false);
     }
 
-    let rec = false;
+    let nuovoRecord = false;
 
-    if (P.done && !P.lost && (!this.record || P.total < this.record)) {
-      S.drag = { ...S.drag, [this.key]: P.total };
-      rec = true;
+    if (pilota.done && !pilota.lost && (!this.record || pilota.total < this.record)) {
+      salvataggio.drag = { ...salvataggio.drag, [this.key]: pilota.total };
+      nuovoRecord = true;
     }
 
-    if (P.done && !P.lost && P.total > 0) {
-      this.posto = registra(this.def.id, this.dist, {
-        t: +P.total.toFixed(3),
+    if (pilota.done && !pilota.lost && pilota.total > 0) {
+      this.posto = registraTempo(this.def.id, this.dist, {
+        t: +pilota.total.toFixed(3),
         cc: voce(),
-        m: S.mount.m,
-        n: S.garage[S.sc].n || '',
+        m: salvataggio.mount.m,
+        n: salvataggio.garage[salvataggio.sc].n || '',
         cv: +this.c.P.toFixed(1),
-        v: Math.round(P.vf || 0),
+        v: Math.round(pilota.vf || 0),
         d: Date.now(),
       });
     }
 
-    if ((this.vm || 0) > (S.punta?.v || 0)) {
-      S.punta = { v: +this.vm.toFixed(1), n: nomeSc(S.garage[S.sc]), st: this.def.breve };
+    if ((this.vm || 0) > (salvataggio.punta?.v || 0)) {
+      salvataggio.punta = {
+        v: +this.vm.toFixed(1),
+        n: nomeScooter(salvataggio.garage[salvataggio.sc]),
+        st: this.def.breve,
+      };
     }
 
-    save();
-    return (this.rec = rec);
+    salva();
+    return (this.rec = nuovoRecord);
   }
 
   finish() {
-    const P = this.P;
-    const rec = this.segna();
+    const pilota = this.P;
+    const nuovoRecord = this.segna();
 
-    for (const R of this.riv) {
-      if (!R.done && !R.remote) {
-        let t = this.t;
-        R.thr = 1;
+    for (const rivale of this.riv) {
+      if (!rivale.done && !rivale.remote) {
+        let secondi = this.t;
+        rivale.thr = 1;
 
-        while (R.s < this.dist && t < 900) {
-          this.corri(R, 0.01);
-          R.s += R.v * 0.01;
-          t += 0.01;
+        while (rivale.s < this.dist && secondi < 900) {
+          this.corri(rivale, 0.01);
+          rivale.s += rivale.v * 0.01;
+          secondi += 0.01;
         }
 
-        R.total = t - (R.t0 ?? t);
-        R.vf = R.v * 3.6;
-        R.tot = R.total + (R.rt || R.react);
+        rivale.total = secondi - (rivale.t0 ?? secondi);
+        rivale.vf = rivale.v * 3.6;
+        rivale.tot = rivale.total + (rivale.rt || rivale.react);
       }
     }
 
-    const R = this.riv.slice().sort((a, b) => (a.tot || 1e9) - (b.tot || 1e9))[0];
-    const riv = this.riv;
-    const ok = !P.lost && P.done;
+    const migliore = this.riv
+      .slice()
+      .sort((primo, secondo) => (primo.tot || 1e9) - (secondo.tot || 1e9))[0];
+    const rivali = this.riv;
+    const arrivato = !pilota.lost && pilota.done;
 
-    const pos = ok
-      ? 1 + riv.filter(b => (!b.remote || b.done) && b.tot <= P.tot).length
-      : riv.length + 1;
+    const posizione = arrivato
+      ? 1 +
+        rivali.filter(rivale => (!rivale.remote || rivale.done) && rivale.tot <= pilota.tot).length
+      : rivali.length + 1;
 
     this.onEnd({
-      win: ok && pos === 1,
-      pos,
-      riv,
-      why: P.lost ? this.why : '',
-      P,
-      R,
-      rec,
-      rt: P.rt,
-      et: P.done && !P.lost ? P.total : 0,
-      vf: P.vf,
-      split: P.split,
+      vittoria: arrivato && posizione === 1,
+      posizione,
+      rivali,
+      motivo: pilota.lost ? this.why : '',
+      giocatore: pilota,
+      rivale: migliore,
+      record: nuovoRecord,
+      rt: pilota.rt,
+      et: pilota.done && !pilota.lost ? pilota.total : 0,
+      vf: pilota.vf,
+      split: pilota.split,
     });
   }
 
@@ -1824,54 +1906,57 @@ class Drag {
       return;
     }
 
-    const P = this.P;
-    const R = this.R;
-    const el = HUD.el;
+    const pilota = this.P;
+    const rivale = this.R;
+    const elemento = HUD.el;
 
-    const set = (i, t) => {
-      const e = el(i);
+    const scrivi = (i, testo) => {
+      const nodo = elemento(i);
 
-      if (e.textContent !== t) {
-        e.textContent = t;
+      if (nodo.textContent !== testo) {
+        nodo.textContent = testo;
       }
     };
 
-    set('spd', String(Math.round(P.v * 3.6)));
-    set('rpmn', (Math.round(P.rpm / 100) / 10).toFixed(1).replace('.', ','));
-    const on = clamp((P.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
-    HUD.leds.forEach((l, i) => l.classList.toggle('on', i < on));
-    set(
+    scrivi('spd', String(Math.round(pilota.v * 3.6)));
+    scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
+    const ledAccesi = clamp((pilota.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
+    HUD.leds.forEach((led, i) => led.classList.toggle('on', i < ledAccesi));
+    scrivi(
       'tmp',
-      Math.round(P.temp) +
+      Math.round(pilota.temp) +
         ' °C' +
-        (this.c.tur ? ' · ' + (P.bo || 0).toFixed(1).replace('.', ',') + ' bar' : ''),
+        (this.c.tur ? ' · ' + (pilota.bo || 0).toFixed(1).replace('.', ',') + ' bar' : ''),
     );
-    const g = this.T.grade(P.s) * 100;
-    set('posn', Math.max(0, Math.ceil(this.dist - P.s)) + ' m');
-    set('posd', '');
-    set('lapn', 'Pendenza ' + (g > 0 ? '+' : '') + g.toFixed(1).replace('.', ',') + '%');
-    set(
+    const pendenza = this.T.grade(pilota.s) * 100;
+    scrivi('posn', Math.max(0, Math.ceil(this.dist - pilota.s)) + ' m');
+    scrivi('posd', '');
+    scrivi(
+      'lapn',
+      'Pendenza ' + (pendenza > 0 ? '+' : '') + pendenza.toFixed(1).replace('.', ',') + '%',
+    );
+    scrivi(
       'cur',
-      P.done
-        ? fmt(P.total)
-        : P.t0 != null && this.t > P.t0
-          ? fmt(this.t - P.t0).slice(0, -1)
+      pilota.done
+        ? fmt(pilota.total)
+        : pilota.t0 != null && this.t > pilota.t0
+          ? fmt(this.t - pilota.t0).slice(0, -1)
           : '0,00',
     );
-    set('lst', P.split[150] ? fmt(P.split[150]) : '–');
-    set('bst', fmt(S.drag?.[this.key]));
-    set(
+    scrivi('lst', pilota.split[150] ? fmt(pilota.split[150]) : '–');
+    scrivi('bst', fmt(salvataggio.drag?.[this.key]));
+    scrivi(
       'warn',
       this.wt
-        ? 'Aspetto ' + (this.wb || R).info.name + '…'
+        ? 'Aspetto ' + (this.wb || rivale).info.name + '…'
         : this.foul
           ? ''
           : this.t < -1.6
             ? 'Freno e gas insieme'
             : this.t < 0 && !this.foul
               ? 'Aspetta il verde…'
-              : P.pitch > (this.assist === 2 ? 0.28 : 0.3) && !this.boss
-                ? P.pitch > equilibrio(this.c, P.peso) - 0.09
+              : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3) && !this.boss
+                ? pilota.pitch > equilibrio(this.c, pilota.peso) - 0.09
                   ? 'Chiudi il gas e tocca il freno!'
                   : 'Si impenna: molla il gas!'
                 : this.cv
@@ -1881,48 +1966,49 @@ class Drag {
                   : '',
     );
 
-    const H = R
+    const distacchi = rivale
       ? `` +
         this.riv
-          .filter(b => !b.gone || !this.a3)
-          .sort((a, b) => b.s - a.s)
+          .filter(rivale => !rivale.gone || !this.a3)
+          .sort((primo, secondo) => secondo.s - primo.s)
           .map(
-            b =>
-              `<li><span>${esc(b.info.name.split(' ').pop())}</span><em>` +
-              (m => (m >= 0 ? '+' : '−') + Math.abs(m).toFixed(1).replace('.', ',') + ' m')(
-                b.s - P.s,
+            rivale =>
+              `<li><span>${esc(rivale.info.name.split(' ').pop())}</span><em>` +
+              (metri =>
+                (metri >= 0 ? '+' : '−') + Math.abs(metri).toFixed(1).replace('.', ',') + ' m')(
+                rivale.s - pilota.s,
               ) +
               `</em></li>`,
           )
           .join('') +
-        (P.rt != null
+        (pilota.rt != null
           ? `<li class="me"><span>Reazione</span><em>` +
-            `${P.rt.toFixed(3).replace('.', ',')}</em></li>`
+            `${pilota.rt.toFixed(3).replace('.', ',')}</em></li>`
           : '')
       : '';
 
-    if (H !== HUD.lh) {
-      el('rank').innerHTML = H;
-      HUD.lh = H;
+    if (distacchi !== HUD.lh) {
+      elemento('rank').innerHTML = distacchi;
+      HUD.lh = distacchi;
     }
 
     // barra dell'impennata: angolo, zona di equilibrio e oltre
     {
-      const e = el('imp');
-      const on = P.pitch > 0.03 && !(P.down > 0);
+      const barra = elemento('imp');
+      const impennata = pilota.pitch > 0.03 && !(pilota.down > 0);
 
-      if (on !== this.im) {
-        this.im = on;
-        e.classList.toggle('on', on);
+      if (impennata !== this.im) {
+        this.im = impennata;
+        barra.classList.toggle('on', impennata);
       }
 
-      if (on) {
-        const q = x => clamp(((x * 57.3) / 60) * 100, 0, 100);
-        const b = equilibrio(this.c, P.peso);
-        e.style.setProperty('--a', q(b - 0.14) + '%');
-        e.style.setProperty('--b', q(b + 0.02) + '%');
-        e.style.setProperty('--p', q(P.pitch) + '%');
-        set('impg', Math.round(P.pitch * 57.3) + '°');
+      if (impennata) {
+        const percento = x => clamp(((x * 57.3) / 60) * 100, 0, 100);
+        const puntoEquilibrio = equilibrio(this.c, pilota.peso);
+        barra.style.setProperty('--a', percento(puntoEquilibrio - 0.14) + '%');
+        barra.style.setProperty('--b', percento(puntoEquilibrio + 0.02) + '%');
+        barra.style.setProperty('--p', percento(pilota.pitch) + '%');
+        scrivi('impg', Math.round(pilota.pitch * 57.3) + '°');
       }
     }
 
@@ -1932,59 +2018,63 @@ class Drag {
       return;
     }
 
-    const c = el('map').getContext('2d');
-    const pn = this.def.curve && (this.pn ||= this.T.pianta(this.dist));
-    const X = pn ? s => 14 + (pn(s)[0] / pn.n) * 272 : s => 14 + (s / this.dist) * 272;
-    const P0 = this.prf || (this.prf = UI.prof(this.T, this.dist));
-    const y0 = P0.lo;
-    const top = P0.top;
-    const Y = pn ? s => 100 - (pn(s)[1] / pn.n) * 272 : s => 176 - ((this.T.Y(s) - y0) / top) * 120;
+    const ctx = elemento('map').getContext('2d');
+    const pianta = this.def.curve && (this.pn ||= this.T.pianta(this.dist));
+    const ascissa = pianta
+      ? spazio => 14 + (pianta(spazio)[0] / pianta.n) * 272
+      : spazio => 14 + (spazio / this.dist) * 272;
+    const profilo = this.prf || (this.prf = UI.profilo(this.T, this.dist));
+    const base = profilo.lo;
+    const altezza = profilo.top;
+    const ordinata = pianta
+      ? spazio => 100 - (pianta(spazio)[1] / pianta.n) * 272
+      : spazio => 176 - ((this.T.Y(spazio) - base) / altezza) * 120;
 
     if (!this.prc) {
-      const v = (this.prc = document.createElement('canvas'));
-      v.width = 300;
-      v.height = 200;
-      const c = v.getContext('2d');
-      c.beginPath();
-      c.moveTo(X(0), 196);
+      const sfondo = (this.prc = document.createElement('canvas'));
+      sfondo.width = 300;
+      sfondo.height = 200;
+      const pennello = sfondo.getContext('2d');
+      pennello.beginPath();
+      pennello.moveTo(ascissa(0), 196);
 
-      for (let s = 0; s <= this.dist; s += this.dist / 40) {
-        c.lineTo(X(s), Y(s));
+      for (let spazio = 0; spazio <= this.dist; spazio += this.dist / 40) {
+        pennello.lineTo(ascissa(spazio), ordinata(spazio));
       }
 
-      c.lineTo(X(this.dist), 196);
-      c.closePath();
+      pennello.lineTo(ascissa(this.dist), 196);
+      pennello.closePath();
 
-      if (pn) {
-        c.beginPath();
-        c.roundRect?.(0, 40, 300, 120, 12);
+      if (pianta) {
+        pennello.beginPath();
+        pennello.roundRect?.(0, 40, 300, 120, 12);
       }
 
-      c.fillStyle = 'rgba(18,18,18,.6)';
-      c.fill();
-      c.beginPath();
+      pennello.fillStyle = 'rgba(18,18,18,.6)';
+      pennello.fill();
+      pennello.beginPath();
 
-      for (let s = 0; s <= this.dist + 0.1; s += this.dist / 40) {
-        c.lineTo(X(s), Y(s));
+      for (let spazio = 0; spazio <= this.dist + 0.1; spazio += this.dist / 40) {
+        pennello.lineTo(ascissa(spazio), ordinata(spazio));
       }
 
-      c.strokeStyle = '#fff';
-      c.lineWidth = pn ? 8 : 5;
-      c.stroke();
+      pennello.strokeStyle = '#fff';
+      pennello.lineWidth = pianta ? 8 : 5;
+      pennello.stroke();
     }
 
-    c.clearRect(0, 0, 300, 200);
-    c.drawImage(this.prc, 0, 0);
+    ctx.clearRect(0, 0, 300, 200);
+    ctx.drawImage(this.prc, 0, 0);
 
-    for (const b of this.bikes.slice().reverse()) {
-      const s = clamp(b.s, 0, this.dist);
-      c.beginPath();
-      c.arc(X(s), Y(s), b === P ? 9 : 7, 0, 7);
-      c.fillStyle = b === P ? '#b9e51e' : '#ff3b12';
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = '#111';
-      c.stroke();
+    for (const scooter of this.bikes.slice().reverse()) {
+      const spazio = clamp(scooter.s, 0, this.dist);
+      ctx.beginPath();
+      ctx.arc(ascissa(spazio), ordinata(spazio), scooter === pilota ? 9 : 7, 0, 7);
+      ctx.fillStyle = scooter === pilota ? '#b9e51e' : '#ff3b12';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#111';
+      ctx.stroke();
     }
   }
 
@@ -1999,7 +2089,7 @@ class Drag {
     if (this.net && !this.ended) {
       this.gone = 1;
       this.why = this.why || 'Ritirato';
-      Net.send(this, 1e12);
+      Net.invia(this, 1e12);
     }
 
     document.body.classList.remove('drag');
@@ -2039,78 +2129,78 @@ class Drag {
 
 // --- menu e tabellone
 Object.assign(UI, {
-  met() {
-    return this.dr.met || (this.dr.met = giornata(Math.random));
+  meteoDelGiorno() {
+    return this.scelteGara.meteo || (this.scelteGara.meteo = giornata(Math.random));
   },
 
-  rkey(D, d) {
-    return (D.id === 'drag' ? '' : D.id + '_') + d + '_' + voce();
+  chiaveRecord(percorso, distanza) {
+    return (percorso.id === 'drag' ? '' : percorso.id + '_') + distanza + '_' + voce();
   },
 
-  prof(T, d) {
-    let lo = 1e9;
-    let hi = -1e9;
+  profilo(tracciato, distanza) {
+    let minimo = 1e9;
+    let massimo = -1e9;
 
-    for (let s = 0; s <= d; s += 10) {
-      const y = T.Y(s);
-      lo = Math.min(lo, y);
-      hi = Math.max(hi, y);
+    for (let spazio = 0; spazio <= distanza; spazio += 10) {
+      const altezza = tracciato.Y(spazio);
+      minimo = Math.min(minimo, altezza);
+      massimo = Math.max(massimo, altezza);
     }
 
-    return { lo, hi, top: Math.max(8, hi - lo) };
+    return { lo: minimo, hi: massimo, top: Math.max(8, massimo - minimo) };
   },
 
-  dr: { st: 'drag', dist: 605, mode: 'soldi', r: 0, bet: 50 },
-  DR: ['Quarti di finale', 'Semifinale', 'Finale'],
-  PZ: [200, 350, 700],
+  scelteGara: { strada: 'drag', distanza: 605, modo: 'soldi', turno: 0, puntata: 50 },
+  NOMI_TURNI: ['Quarti di finale', 'Semifinale', 'Finale'],
+  PREMI_TABELLONE: [200, 350, 700],
 
   // scelta della strada e della distanza, uguale da soli e online
-  strade(net) {
-    const q = this.dr;
-    const D = strada(q.st);
+  strade(online) {
+    const scelteGara = this.scelteGara;
+    const percorso = strada(scelteGara.strada);
     return (
       `<h3>Strada</h3><div class="sfide">` +
-      RETTI.map(r => {
-        const p = pendenza(r, r.dist.at(-1)) * 100;
+      RETTI.map(voce => {
+        const pendenzaMedia = pendenza(voce, voce.dist.at(-1)) * 100;
         return (
-          `<button data-a="dst" data-v="${r.id}" aria-pressed="${r === D}"><b>${r.name}</b><em>` +
-          String(r.dist.at(-1)).replace(/(\d)(\d{3})$/, '$1.$2') +
-          ` m</em><small>${r.place}. ${r.alt} m di quota, ` +
-          (Math.abs(p) < 0.15
+          `<button data-a="dst" data-v="${voce.id}" aria-pressed="${voce === percorso}"><b>${voce.name}</b><em>` +
+          String(voce.dist.at(-1)).replace(/(\d)(\d{3})$/, '$1.$2') +
+          ` m</em><small>${voce.place}. ${voce.alt} m di quota, ` +
+          (Math.abs(pendenzaMedia) < 0.15
             ? 'in piano'
-            : (p > 0 ? 'in salita' : 'in discesa') +
+            : (pendenzaMedia > 0 ? 'in salita' : 'in discesa') +
               ' al ' +
-              Math.abs(p).toFixed(1).replace('.', ',') +
+              Math.abs(pendenzaMedia).toFixed(1).replace('.', ',') +
               '%') +
           `</small></button>`
         );
       }).join('') +
       `</div>` +
-      (net
+      (online
         ? ''
-        : `<p>${D.d}</p>${this.dprof(D)}<h3>Oggi sulla strada</h3><p>${meteo(this.met())}</p>` +
+        : `<p>${percorso.d}</p>${this.disegnaProfilo(percorso)}<h3>Oggi sulla strada</h3><p>${meteo(this.meteoDelGiorno())}</p>` +
           `<p class="fine">Vento e aria cambiano a ogni gara.</p>`) +
       `\n    ` +
       `<h3>Distanza</h3>` +
-      opts(
+      scelte(
         'ddist',
-        D.dist.map(k => [k, distN(k)]),
-        distPer(D, q.dist),
+        percorso.dist.map(metri => [metri, distN(metri)]),
+        distPer(percorso, scelteGara.distanza),
       )
     );
   },
 
   drag() {
-    const q = this.dr;
-    const D = strada(q.st);
-    const dd = distPer(D, q.dist);
-    const d = q.diff || S.diff;
-    const rec = S.drag?.[this.rkey(D, dd)];
+    const scelteGara = this.scelteGara;
+    const percorso = strada(scelteGara.strada);
+    const distanza = distPer(percorso, scelteGara.distanza);
+    const livello = scelteGara.livello || salvataggio.diff;
+    const record = salvataggio.drag?.[this.chiaveRecord(percorso, distanza)];
     return (
       `<section class="panel">` +
-      head('Drag race', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Drag race', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller">${this.strade()}<h3>Formula</h3>` +
-      opts(
+      scelte(
         'dmode',
         [
           ['soldi', 'Sfida a soldi'],
@@ -2119,16 +2209,16 @@ Object.assign(UI, {
           ['tre', 'Gara a tre'],
           ['solo', 'Contro il tempo'],
         ],
-        q.mode,
+        scelteGara.modo,
       ) +
-      `${q.mode === 'soldi' ? this.sfide() : ''}` +
-      (q.mode === 'solo' || q.mode === 'soldi'
+      `${scelteGara.modo === 'soldi' ? this.sfide() : ''}` +
+      (scelteGara.modo === 'solo' || scelteGara.modo === 'soldi'
         ? ''
         : `<h3>Avversari, classe ${classe()} cc</h3>` +
-          opts(
+          scelte(
             'ddiff',
-            Object.entries(DIFF).map(([k, x]) => [k, x.name]),
-            d,
+            Object.entries(DIFF).map(([id, voce]) => [id, voce.name]),
+            livello,
           )) +
       `\n    ` +
       `<p class="fine">Tieni freno e gas per caricare i giri, molla il freno al verde. Se ` +
@@ -2139,161 +2229,189 @@ Object.assign(UI, {
         'con gli aiuti medi correggi tu la direzione. Se si impenna non ti ribalti, ma col ' +
           'gas spalancato resta su e perdi tempo.',
         'senza aiuti, se si impenna, modula il gas o ti ribalti.',
-      ][S.opt.assist] +
-      `</p><p>Record ${voce()} cc su ${dd} m: <b>` +
-      `${rec ? fmt(rec) + ' s' : 'da stabilire'}</b>` +
-      (S.punta
-        ? `. Punta più alta: <b>${S.punta.v.toFixed(1).replace('.', ',')} km/h</b> ` +
-          `con ${esc(S.punta.n)}, ${esc(S.punta.st)}`
+      ][salvataggio.opt.assist] +
+      `</p><p>Record ${voce()} cc su ${distanza} m: <b>` +
+      `${record ? fmt(record) + ' s' : 'da stabilire'}</b>` +
+      (salvataggio.punta
+        ? `. Punta più alta: <b>${salvataggio.punta.v.toFixed(1).replace('.', ',')} km/h</b> ` +
+          `con ${esc(salvataggio.punta.n)}, ${esc(salvataggio.punta.st)}`
         : '') +
       `</p>\n    ` +
       `<div class="row">` +
-      (q.mode === 'soldi'
-        ? this.dbet()
-          ? btn('dgo', 'Punta ' + eur(this.dbet()), 'main')
+      (scelteGara.modo === 'soldi'
+        ? this.puntataValida()
+          ? pulsante('dgo', 'Punta ' + euro(this.puntataValida()), 'main')
           : ''
-        : btn('dgo', q.mode === 'tab' ? 'Entra nel tabellone' : 'Alla partenza', 'main')) +
-      btn('setupfor', 'Regola lo scooter', '', D.id) +
-      `${btn('tapri', 'Migliori tempi', '', D.id)}</div>` +
+        : pulsante(
+            'dgo',
+            scelteGara.modo === 'tab' ? 'Entra nel tabellone' : 'Alla partenza',
+            'main',
+          )) +
+      pulsante('setupfor', 'Regola lo scooter', '', percorso.id) +
+      `${pulsante('tapri', 'Migliori tempi', '', percorso.id)}</div>` +
       `<p class="fine">Strade chiuse al traffico, e solo nel ` +
-      `gioco. ${D.f || ''}</p></div></section>`
+      `gioco. ${percorso.f || ''}</p></div></section>`
     );
   },
 
   // --- migliori tempi, strada per strada
-  tm: { st: 'drag', cc: 0 },
+  filtroTempi: { st: 'drag', cc: 0 },
 
   tempi() {
-    const D = strada(this.tm.st);
-    const K = D.dist.map(d => [d, S.tempi[D.id + '_' + d] || []]);
-    const C = [...new Set(K.flatMap(([, L]) => L.map(x => x.cc)))].sort((a, b) => a - b);
-    const cc = C.includes(this.tm.cc) ? this.tm.cc : 0;
-    const n = (v, k = 0) => v.toFixed(k).replace('.', ',');
+    const percorso = strada(this.filtroTempi.st);
+    const classifiche = percorso.dist.map(distanza => [
+      distanza,
+      salvataggio.tempi[percorso.id + '_' + distanza] || [],
+    ]);
+    const cilindrate = [
+      ...new Set(classifiche.flatMap(([, tempi]) => tempi.map(tempoFatto => tempoFatto.cc))),
+    ].sort((prima, dopo) => prima - dopo);
+    const filtro = cilindrate.includes(this.filtroTempi.cc) ? this.filtroTempi.cc : 0;
+    const formatta = (numero, decimali = 0) => numero.toFixed(decimali).replace('.', ',');
 
-    const riga = (x, i) =>
-      `<li><b>${i + 1}</b><span>` +
-      (x.m ? esc(x.n || MODELLI[x.m]?.n || 'Scooter') : 'Record precedente') +
+    const riga = (tempoFatto, indice) =>
+      `<li><b>${indice + 1}</b><span>` +
+      (tempoFatto.m
+        ? esc(tempoFatto.n || MODELLI[tempoFatto.m]?.n || 'Scooter')
+        : 'Record precedente') +
       `<small>` +
-      (x.m
-        ? `${x.n ? (MODELLI[x.m]?.n || '') + ', ' : ''}` +
-          `${x.cc} cc, ${n(x.cv, 1)} CV, uscita a ${x.v} ` +
-          `km/h. ${new Date(x.d).toLocaleDateString('it-IT')}`
-        : x.cc + ' cc') +
-      `</small></span><em>${fmt(x.t)}</em></li>`;
+      (tempoFatto.m
+        ? `${tempoFatto.n ? (MODELLI[tempoFatto.m]?.n || '') + ', ' : ''}` +
+          `${tempoFatto.cc} cc, ${formatta(tempoFatto.cv, 1)} CV, uscita a ${tempoFatto.v} ` +
+          `km/h. ${new Date(tempoFatto.d).toLocaleDateString('it-IT')}`
+        : tempoFatto.cc + ' cc') +
+      `</small></span><em>${fmt(tempoFatto.t)}</em></li>`;
 
     return (
-      `<section class="panel">${head('Migliori tempi')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Migliori tempi')}<div class="scroller">` +
       `<h3>Strada</h3>` +
-      opts(
+      scelte(
         'tst',
-        RETTI.map(r => [r.id, r.breve]),
-        D.id,
+        RETTI.map(voce => [voce.id, voce.breve]),
+        percorso.id,
       ) +
-      (C.length > 1
-        ? `<h3>Cilindrata</h3>` + opts('tcc', [[0, 'Tutte'], ...C.map(c => [c, c + ' cc'])], cc)
+      (cilindrate.length > 1
+        ? `<h3>Cilindrata</h3>` +
+          scelte(
+            'tcc',
+            [[0, 'Tutte'], ...cilindrate.map(cilindrata => [cilindrata, cilindrata + ' cc'])],
+            filtro,
+          )
         : '') +
       `\n      ` +
-      K.map(([d, L]) => {
-        L = L.filter(x => !cc || x.cc === cc).slice(0, 10);
-        return (
-          `<h3>${distN(d)}</h3>` +
-          (L.length
-            ? `<ol class="tempi">${L.map(riga).join('')}</ol>`
-            : '<p class="fine">Ancora nessun tempo.</p>')
-        );
-      }).join('') +
+      classifiche
+        .map(([distanza, tempi]) => {
+          tempi = tempi.filter(tempoFatto => !filtro || tempoFatto.cc === filtro).slice(0, 10);
+          return (
+            `<h3>${distN(distanza)}</h3>` +
+            (tempi.length
+              ? `<ol class="tempi">${tempi.map(riga).join('')}</ol>`
+              : '<p class="fine">Ancora nessun tempo.</p>')
+          );
+        })
+        .join('') +
       `\n      ` +
       `<div class="row">` +
-      btn('tcorri', 'Corri su questa strada', 'main', D.id) +
+      pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
       `</div><p class="fine">Il cronometro parte quando ti muovi, quindi la reazione non ` +
       `conta. Valgono tutte le gare finite, anche online. Restano i 5 tempi migliori per ` +
       `ogni cilindrata, salvati solo in questo browser.</p></div></section>`
     );
   },
 
-  dprof(R) {
-    const T = via3d(R);
-    const L = R.dist.at(-1);
-    const D = distPer(R, this.dr.dist);
-    const P = this.prof(T, L);
-    const X = s => (s / L) * 400;
-    const Y = s => 76 - ((T.Y(s) - P.lo) / P.top) * (P.hi - P.lo < 8 ? 20 : 58);
-    let p = '';
-    let mx = 0;
+  disegnaProfilo(percorso) {
+    const tracciato = via3d(percorso);
+    const lunghezza = percorso.dist.at(-1);
+    const distanza = distPer(percorso, this.scelteGara.distanza);
+    const profilo = this.profilo(tracciato, lunghezza);
+    const ascissa = spazio => (spazio / lunghezza) * 400;
+    const ordinata = spazio =>
+      76 -
+      ((tracciato.Y(spazio) - profilo.lo) / profilo.top) * (profilo.hi - profilo.lo < 8 ? 20 : 58);
+    let linea = '';
+    let pendenzaMassima = 0;
 
-    for (let s = 0; s <= L + 0.1; s += L / 60) {
-      p += (p ? 'L' : 'M') + X(s).toFixed(1) + ' ' + Y(s).toFixed(1);
+    for (let spazio = 0; spazio <= lunghezza + 0.1; spazio += lunghezza / 60) {
+      linea += (linea ? 'L' : 'M') + ascissa(spazio).toFixed(1) + ' ' + ordinata(spazio).toFixed(1);
     }
 
-    for (let s = 0; s < D; s += 5) {
-      if (Math.abs(T.grade(s)) > Math.abs(mx)) {
-        mx = T.grade(s);
+    for (let spazio = 0; spazio < distanza; spazio += 5) {
+      if (Math.abs(tracciato.grade(spazio)) > Math.abs(pendenzaMassima)) {
+        pendenzaMassima = tracciato.grade(spazio);
       }
     }
 
-    const n = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
-    let cu = '';
-    let rg = '';
+    const percento = numero =>
+      (numero < 0 ? '−' : '') + Math.abs(numero).toFixed(1).replace('.', ',') + '%';
+    let curve = '';
+    let notaRaggio = '';
 
-    if (R.curve) {
-      const q = T.pianta(L);
-      const k = 396 / q.n;
-      const m = [];
-      let r = 1e9;
-      let a = 0;
-      let b = 0;
+    if (percorso.curve) {
+      const pianta = tracciato.pianta(lunghezza);
+      const scala = 396 / pianta.n;
+      const punti = [];
+      let raggioMinimo = 1e9;
+      let alto = 0;
+      let basso = 0;
 
-      for (let s = 0; s <= L; s += 5) {
-        const [x, y] = q(s);
-        m.push((2 + x * k).toFixed(1) + ' ' + (-y * k).toFixed(1));
-        a = Math.min(a, -y * k);
-        b = Math.max(b, -y * k);
+      for (let spazio = 0; spazio <= lunghezza; spazio += 5) {
+        const [x, y] = pianta(spazio);
+        punti.push((2 + x * scala).toFixed(1) + ' ' + (-y * scala).toFixed(1));
+        alto = Math.min(alto, -y * scala);
+        basso = Math.max(basso, -y * scala);
 
-        if (s <= D) {
-          r = Math.min(r, 1 / Math.max(1e-4, Math.abs(T.curv(s))));
+        if (spazio <= distanza) {
+          raggioMinimo = Math.min(
+            raggioMinimo,
+            1 / Math.max(1e-4, Math.abs(tracciato.curv(spazio))),
+          );
         }
       }
 
-      const [x, y] = q(D);
-      cu =
-        `<svg class="dprof" viewBox="0 ${(a - 12).toFixed(1)} ` +
-        `400 ${(b - a + 24).toFixed(1)}" role="img" aria-label="Strada vista dall'alto">` +
-        `<path d="M${m.join('L')}" fill="none" stroke="#171717" stroke-width="7"/>` +
-        `<circle cx="${Math.min(392, 2 + x * k).toFixed(1)}" cy="${(-y * k).toFixed(1)}" ` +
+      const [x, y] = pianta(distanza);
+      curve =
+        `<svg class="dprof" viewBox="0 ${(alto - 12).toFixed(1)} ` +
+        `400 ${(basso - alto + 24).toFixed(1)}" role="img" aria-label="Strada vista dall'alto">` +
+        `<path d="M${punti.join('L')}" fill="none" stroke="#171717" stroke-width="7"/>` +
+        `<circle cx="${Math.min(392, 2 + x * scala).toFixed(1)}" cy="${(-y * scala).toFixed(1)}" ` +
         `r="6" fill="#ff3b12"/></svg>`;
 
-      if (r < 400) {
-        rg =
-          ` Curva più stretta: raggio ${Math.round(r / 5) * 5} m, con i motori grossi si ` +
+      if (raggioMinimo < 400) {
+        notaRaggio =
+          ` Curva più stretta: raggio ${Math.round(raggioMinimo / 5) * 5} m, con i motori grossi si ` +
           `chiude il gas.`;
       }
     }
 
     return (
-      cu +
+      curve +
       (`<svg class="dprof" viewBox="0 0 400 84" role="img" aria-label="Profilo altimetrico">` +
-        `<path d="${p}L400 84L0 84Z" fill="#e4dfd4"/>` +
-        `<path d="${p}" fill="none" stroke="#171717" stroke-width="2.5"/>` +
-        `<path d="M${Math.min(398, X(D))} ${Y(D) - 12}V84" stroke="#ff3b12" ` +
+        `<path d="${linea}L400 84L0 84Z" fill="#e4dfd4"/>` +
+        `<path d="${linea}" fill="none" stroke="#171717" stroke-width="2.5"/>` +
+        `<path d="M${Math.min(398, ascissa(distanza))} ${ordinata(distanza) - 12}V84" stroke="#ff3b12" ` +
         `stroke-width="3"/></svg><p class="fine">Fino al traguardo: ` +
-        `dislivello ${Math.round(T.Y(D))} m, pendenza media ${n((T.Y(D) / D) * 100)}, ` +
-        `massima ${n(mx * 100)}.${rg}</p>`)
+        `dislivello ${Math.round(tracciato.Y(distanza))} m, pendenza media ${percento((tracciato.Y(distanza) / distanza) * 100)}, ` +
+        `massima ${percento(pendenzaMassima * 100)}.${notaRaggio}</p>`)
     );
   },
 
-  sfi() {
-    return clamp(this.dr.sf ?? S.sfide, 0, Math.min(S.sfide, SFIDANTI.length - 1));
+  indiceSfidante() {
+    return clamp(
+      this.scelteGara.sfidante ?? salvataggio.sfide,
+      0,
+      Math.min(salvataggio.sfide, SFIDANTI.length - 1),
+    );
   },
 
   puntate() {
-    const m = Math.min(S.money, SFIDANTI[this.sfi()].max);
-    return PUNTATE.filter(p => p <= m);
+    const massimo = Math.min(salvataggio.money, SFIDANTI[this.indiceSfidante()].max);
+    return PUNTATE.filter(puntata => puntata <= massimo);
   },
 
-  dbet() {
+  puntataValida() {
     return (
       this.puntate()
-        .filter(p => p <= this.dr.bet)
+        .filter(puntata => puntata <= this.scelteGara.puntata)
         .at(-1) ||
       this.puntate()[0] ||
       0
@@ -2301,33 +2419,33 @@ Object.assign(UI, {
   },
 
   sfide() {
-    const i = this.sfi();
-    const L = this.puntate();
-    const b = this.dbet();
-    const n = v => v.toFixed(2).replace('.', ',');
-    const D = strada(this.dr.st);
-    const c = calc(S.mount, getAdj(D.id), D);
-    const x = quota(SFIDANTI[i], c);
+    const scelto = this.indiceSfidante();
+    const puntate = this.puntate();
+    const puntata = this.puntataValida();
+    const formatta = numero => numero.toFixed(2).replace('.', ',');
+    const percorso = strada(this.scelteGara.strada);
+    const prestazioni = calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    const quotaScelta = quota(SFIDANTI[scelto], prestazioni);
     return (
       `<h3>Con chi</h3><div class="sfide">` +
-      SFIDANTI.map((r, j) =>
-        j > S.sfide
-          ? `<button disabled><b>${r.name}</b>` +
-            `<small>Batti prima ${SFIDANTI[j - 1].name}</small></button>`
-          : `<button data-a="dsf" data-v="${j}" aria-pressed="${j === i}"><b>${r.name}</b><em>` +
-            `${n(quota(r, c))}</em><small>${r.d}. Accetta fino a ${eur(r.max)}</small></button>`,
+      SFIDANTI.map((sfidante, indice) =>
+        indice > salvataggio.sfide
+          ? `<button disabled><b>${sfidante.name}</b>` +
+            `<small>Batti prima ${SFIDANTI[indice - 1].name}</small></button>`
+          : `<button data-a="dsf" data-v="${indice}" aria-pressed="${indice === scelto}"><b>${sfidante.name}</b><em>` +
+            `${formatta(quota(sfidante, prestazioni))}</em><small>${sfidante.d}. Accetta fino a ${euro(sfidante.max)}</small></button>`,
       ).join('') +
       `</div>\n    ` +
       `<h3>Puntata</h3>` +
-      (b
+      (puntata
         ? `` +
-          opts(
+          scelte(
             'dbet',
-            L.map(p => [p, eur(p)]),
-            b,
+            puntate.map(importo => [importo, euro(importo)]),
+            puntata,
           ) +
-          `<p>Se vinci incassi <b>${eur(Math.round(b * x))}</b>, ` +
-          `cioè ${eur(Math.round(b * x) - b)} di guadagno. Se perdi, parti in anticipo o ` +
+          `<p>Se vinci incassi <b>${euro(Math.round(puntata * quotaScelta))}</b>, ` +
+          `cioè ${euro(Math.round(puntata * quotaScelta) - puntata)} di guadagno. Se perdi, parti in anticipo o ` +
           `abbandoni, la puntata è persa.</p>`
         : '<p>Non hai abbastanza soldi per puntare. Rifatti con i premi del Tabellone a 8, che ' +
           'è gratis.</p>') +
@@ -2338,594 +2456,659 @@ Object.assign(UI, {
 
   // Biglietto della gara: modo, puntata, quota e avversari si fissano alla partenza e valgono per
   // una corsa sola. Cambiare i pulsanti dopo non conta
-  biglietto(foes, o) {
-    const q = this.dr;
+  biglietto(avversari, altro) {
+    const scelteGara = this.scelteGara;
     return {
-      mode: q.mode,
-      st: q.st,
-      dist: distPer(strada(q.st), q.dist),
-      diff: q.diff || S.diff,
-      r: 0,
-      foes,
-      ...o,
+      modo: scelteGara.modo,
+      strada: scelteGara.strada,
+      distanza: distPer(strada(scelteGara.strada), scelteGara.distanza),
+      livello: scelteGara.livello || salvataggio.diff,
+      turno: 0,
+      avversari,
+      ...altro,
     };
   },
 
-  dgo() {
-    const q = this.dr;
-    let foes;
+  preparaGara() {
+    const scelteGara = this.scelteGara;
+    let avversari;
 
-    if (S.mount.rotto) {
-      this.guasto(() => this.dgo(), 'drag');
+    if (salvataggio.mount.rotto) {
+      this.guasto(() => this.preparaGara(), 'drag');
       return;
     }
 
-    if (q.mode === 'soldi') {
-      const b = this.dbet();
-      const r = SFIDANTI[this.sfi()];
+    if (scelteGara.modo === 'soldi') {
+      const puntata = this.puntataValida();
+      const sfidante = SFIDANTI[this.indiceSfidante()];
 
-      if (!b) {
-        if (race) {
-          this.quit();
+      if (!puntata) {
+        if (gara) {
+          this.chiudiGara();
         }
 
         this.go('drag');
         return;
       }
 
-      q.sf = this.sfi();
-      q.bet = b;
-      q.via = this.biglietto([r], { sf: q.sf, bet: b, x: quota(r) });
-      S.money -= b;
-      save();
-      this.drun();
+      scelteGara.sfidante = this.indiceSfidante();
+      scelteGara.puntata = puntata;
+      scelteGara.biglietto = this.biglietto([sfidante], {
+        sfidante: scelteGara.sfidante,
+        puntata: puntata,
+        quota: quota(sfidante),
+      });
+      salvataggio.money -= puntata;
+      salva();
+      this.avviaGara();
       return;
     }
 
-    const L = RIDERS.slice().sort((a, b) => a.skill - b.skill);
-    const pick = (a, b) => L[a + Math.floor(Math.random() * (b - a))];
+    const piloti = RIDERS.slice().sort((primo, secondo) => primo.skill - secondo.skill);
+    const pesca = (da, fino) => piloti[da + Math.floor(Math.random() * (fino - da))];
 
-    if (q.mode === 'tab') {
-      foes = [pick(0, 4), pick(4, 8), pick(8, 11)];
-    } else if (q.mode === 'tre') {
-      const a = (Math.random() * L.length) | 0;
-      foes = [[L[a], L[(a + 1 + ((Math.random() * (L.length - 1)) | 0)) % L.length]]];
+    if (scelteGara.modo === 'tab') {
+      avversari = [pesca(0, 4), pesca(4, 8), pesca(8, 11)];
+    } else if (scelteGara.modo === 'tre') {
+      const primoAvversario = (Math.random() * piloti.length) | 0;
+      avversari = [
+        [
+          piloti[primoAvversario],
+          piloti[
+            (primoAvversario + 1 + ((Math.random() * (piloti.length - 1)) | 0)) % piloti.length
+          ],
+        ],
+      ];
     } else {
-      foes = q.mode === 'solo' ? [null] : [pick(0, 11)];
+      avversari = scelteGara.modo === 'solo' ? [null] : [pesca(0, 11)];
     }
 
-    q.via = this.biglietto(foes);
-    this.drun();
+    scelteGara.biglietto = this.biglietto(avversari);
+    this.avviaGara();
   },
 
-  drun() {
-    const g = this.dr.via;
+  avviaGara() {
+    const biglietto = this.scelteGara.biglietto;
 
-    if (!g) {
+    if (!biglietto) {
       return;
     }
 
-    this.dr.via = null;
+    this.scelteGara.biglietto = null;
 
-    if (race) {
-      this.quit(true);
+    if (gara) {
+      this.chiudiGara(true);
     }
 
-    this.run({
+    this.caricaGara({
       mode: 'drag',
-      track: g.st === 'drag' ? 'drag' : 'drag-' + g.st,
-      st: g.st,
-      dist: g.dist,
-      diff: g.diff,
-      foe: g.foes[g.r],
+      track: biglietto.strada === 'drag' ? 'drag' : 'drag-' + biglietto.strada,
+      st: biglietto.strada,
+      dist: biglietto.distanza,
+      diff: biglietto.livello,
+      foe: biglietto.avversari[biglietto.turno],
       back: 'drag',
-      onEnd: r => this.dend(r, g),
+      onEnd: esito => this.fineGara(esito, biglietto),
     });
   },
 
-  dend(r, g) {
-    const q = this.dr;
-    const R = r.R;
-    const n = v => (v == null || !isFinite(v) ? '–' : v.toFixed(3).replace('.', ','));
-    const tab = g.mode === 'tab';
-    let extra = '';
-    let b = '';
-    q.ult = g;
+  fineGara(esito, biglietto) {
+    const scelteGara = this.scelteGara;
+    const rivale = esito.rivale;
+    const formatta = secondi =>
+      secondi == null || !isFinite(secondi) ? '–' : secondi.toFixed(3).replace('.', ',');
+    const inTabellone = biglietto.modo === 'tab';
+    let dettagli = '';
+    let pulsanti = '';
+    scelteGara.ultimoBiglietto = biglietto;
 
-    if (g.mode === 'soldi') {
-      const i = g.sf;
-      const w = Math.round(g.bet * g.x);
+    if (biglietto.modo === 'soldi') {
+      const indice = biglietto.sfidante;
+      const vincita = Math.round(biglietto.puntata * biglietto.quota);
 
-      if (r.win) {
-        S.money += w;
+      if (esito.vittoria) {
+        salvataggio.money += vincita;
 
-        if (i === S.sfide && i < SFIDANTI.length - 1) {
-          S.sfide++;
-          q.sf = null;
-          extra = `<p>Adesso ti sfida <b>${SFIDANTI[i + 1].name}</b>: ${SFIDANTI[i + 1].d}.</p>`;
+        if (indice === salvataggio.sfide && indice < SFIDANTI.length - 1) {
+          salvataggio.sfide++;
+          scelteGara.sfidante = null;
+          dettagli = `<p>Adesso ti sfida <b>${SFIDANTI[indice + 1].name}</b>: ${SFIDANTI[indice + 1].d}.</p>`;
         }
 
-        if (i === ERC && !(S.re || []).includes(g.st)) {
-          S.re = [...(S.re || []), g.st];
-          const p = premi();
-          extra += p.length
-            ? `<p class="champ">Premio speciale: ${p.join(' e ')}! Lo trovi in Garage.</p>`
-            : `<p>${SFIDANTI[i].name} battuto su ${vinte()} strade su ${TROFEI.runner.p}.</p>`;
+        if (indice === INDICE_ERCOLE && !(salvataggio.re || []).includes(biglietto.strada)) {
+          salvataggio.re = [...(salvataggio.re || []), biglietto.strada];
+          const nuoviPremi = assegnaPremi();
+          dettagli += nuoviPremi.length
+            ? `<p class="champ">Premio speciale: ${nuoviPremi.join(' e ')}! Lo trovi in Garage.</p>`
+            : `<p>${SFIDANTI[indice].name} battuto su ${stradeVinte()} strade su ${TROFEI.runner.p}.</p>`;
         }
 
-        save();
+        salva();
       }
 
-      extra =
+      dettagli =
         `<p>` +
-        (r.win ? `Incassi <b>${eur(w)}</b>` : `Hai perso <b>${eur(g.bet)}</b>`) +
-        `. In cassa ${eur(S.money)}.</p>` +
-        extra;
-      b =
-        btn('endrace', 'Prossima sfida', 'main', 'drag') +
-        btn('endrace', 'Officina', '', 'officina');
-    } else if (tab && r.win) {
-      const pay = Math.round(this.PZ[g.r] * DIFF[g.diff].pay);
-      S.money += pay;
-      save();
-      extra = `<p>Premio: <b>${eur(pay)}</b></p>`;
+        (esito.vittoria
+          ? `Incassi <b>${euro(vincita)}</b>`
+          : `Hai perso <b>${euro(biglietto.puntata)}</b>`) +
+        `. In cassa ${euro(salvataggio.money)}.</p>` +
+        dettagli;
+      pulsanti =
+        pulsante('endrace', 'Prossima sfida', 'main', 'drag') +
+        pulsante('endrace', 'Officina', '', 'officina');
+    } else if (inTabellone && esito.vittoria) {
+      const premio = Math.round(
+        this.PREMI_TABELLONE[biglietto.turno] * DIFF[biglietto.livello].pay,
+      );
+      salvataggio.money += premio;
+      salva();
+      dettagli = `<p>Premio: <b>${euro(premio)}</b></p>`;
 
-      if (++g.r < 3) {
-        q.via = g;
+      if (++biglietto.turno < 3) {
+        scelteGara.biglietto = biglietto;
       }
 
-      b =
-        g.r < 3
-          ? btn('dnext', this.DR[g.r] + ' contro ' + esc(g.foes[g.r].name), 'main')
-          : btn('dgo', 'Nuovo tabellone', 'main');
+      pulsanti =
+        biglietto.turno < 3
+          ? pulsante(
+              'dnext',
+              this.NOMI_TURNI[biglietto.turno] +
+                ' contro ' +
+                esc(biglietto.avversari[biglietto.turno].name),
+              'main',
+            )
+          : pulsante('dgo', 'Nuovo tabellone', 'main');
     } else {
-      b = btn(tab ? 'dgo' : 'dagain', tab ? 'Nuovo tabellone' : 'Riprova', 'main');
+      pulsanti = pulsante(
+        inTabellone ? 'dgo' : 'dagain',
+        inTabellone ? 'Nuovo tabellone' : 'Riprova',
+        'main',
+      );
     }
 
-    const T = r.why
-      ? r.why
-      : !R
+    const titolo = esito.motivo
+      ? esito.motivo
+      : !rivale
         ? 'Tempo registrato'
-        : r.win
-          ? tab && g.r === 3
+        : esito.vittoria
+          ? inTabellone && biglietto.turno === 3
             ? 'Hai vinto il tabellone!'
             : 'Hai vinto!'
-          : (r.riv.length > 1
-              ? (r.pos === 2 ? 'Secondo' : 'Terzo') + ' posto, vince '
-              : 'Ha vinto ') + R.info.name;
+          : (esito.rivali.length > 1
+              ? (esito.posizione === 2 ? 'Secondo' : 'Terzo') + ' posto, vince '
+              : 'Ha vinto ') + rivale.info.name;
 
-    this.result(
-      R
-        ? tab
-          ? this.DR[Math.min(2, r.win ? g.r - 1 : g.r)]
-          : g.mode === 'soldi'
+    this.mostraRisultato(
+      rivale
+        ? inTabellone
+          ? this.NOMI_TURNI[Math.min(2, esito.vittoria ? biglietto.turno - 1 : biglietto.turno)]
+          : biglietto.modo === 'soldi'
             ? 'Sfida a soldi'
-            : r.riv.length > 1
+            : esito.rivali.length > 1
               ? 'Gara a tre'
               : 'Duello'
         : 'Contro il tempo',
-      `<div class="band"><h2>${esc(T)}</h2>${r.rec ? '<p>Nuovo record personale!</p>' : ''}` +
-        (R && !r.why && r.P.done
+      `<div class="band"><h2>${esc(titolo)}</h2>${esito.record ? '<p>Nuovo record personale!</p>' : ''}` +
+        (rivale && !esito.motivo && esito.giocatore.done
           ? `<p>Distacco` +
-            (r.riv.length > 1 ? (r.win ? ' sul secondo' : ' dal primo') : '') +
-            ` ${n(Math.abs(r.P.tot - R.tot))} s</p>`
+            (esito.rivali.length > 1 ? (esito.vittoria ? ' sul secondo' : ' dal primo') : '') +
+            ` ${formatta(Math.abs(esito.giocatore.tot - rivale.tot))} s</p>`
           : '') +
-        `</div>${this.dtab(r.P, r.riv, g.dist)}${extra}`,
-      b + (g.mode === 'soldi' ? '' : btn('endrace', 'Fine', '', 'drag')),
+        `</div>${this.tabellaTempi(esito.giocatore, esito.rivali, biglietto.distanza)}${dettagli}`,
+      pulsanti + (biglietto.modo === 'soldi' ? '' : pulsante('endrace', 'Fine', '', 'drag')),
     );
   },
 
-  dtab(P, L, dist) {
-    const R = L[0];
-    const t3 = L.length > 1;
-    const n = v => (v == null || !isFinite(v) ? '–' : v.toFixed(3).replace('.', ','));
+  tabellaTempi(giocatore, rivali, distanza) {
+    const rivale = rivali[0];
+    const inTre = rivali.length > 1;
+    const formatta = secondi =>
+      secondi == null || !isFinite(secondi) ? '–' : secondi.toFixed(3).replace('.', ',');
 
-    const row = (t, f) =>
-      `<tr><th>${t}</th><td>${f(P)}</td>${L.map(b => `<td>${f(b)}</td>`).join('')}</tr>`;
+    const riga = (titolo, cella) =>
+      `<tr><th>${titolo}</th><td>${cella(giocatore)}</td>${rivali.map(scooter => `<td>${cella(scooter)}</td>`).join('')}</tr>`;
 
     return (
-      `<table class="dtab${t3 ? ' d3' : ''}"><tr><td></td><th>${esc(S.name)}</th>` +
-      L.map(
-        b => `<th>` + esc(t3 && !b.remote ? b.info.name.split(' ').pop() : b.info.name) + `</th>`,
-      ).join('') +
-      `</tr>${row('Reazione', b => n(b.rt))}` +
-      [150, 201, 402, 1000]
-        .filter(d => d < dist)
-        .map(d => row(d + ' m', b => n(b.split[d])))
+      `<table class="dtab${inTre ? ' d3' : ''}"><tr><td></td><th>${esc(salvataggio.name)}</th>` +
+      rivali
+        .map(
+          scooter =>
+            `<th>` +
+            esc(inTre && !scooter.remote ? scooter.info.name.split(' ').pop() : scooter.info.name) +
+            `</th>`,
+        )
         .join('') +
-      `${row(dist + ' m', b => n(b.total || null))}` +
-      row('Uscita', b => (b.vf ? Math.round(b.vf) + ' km/h' : '–')) +
-      (R && R.va
-        ? row(
+      `</tr>${riga('Reazione', scooter => formatta(scooter.rt))}` +
+      [150, 201, 402, 1000]
+        .filter(parziale => parziale < distanza)
+        .map(parziale => riga(parziale + ' m', scooter => formatta(scooter.split[parziale])))
+        .join('') +
+      `${riga(distanza + ' m', scooter => formatta(scooter.total || null))}` +
+      riga('Uscita', scooter => (scooter.vf ? Math.round(scooter.vf) + ' km/h' : '–')) +
+      (rivale && rivale.va
+        ? riga(
             'Resa del motore',
-            b =>
-              (b.va.p >= 1 ? '+' : '−') +
-              Math.abs((b.va.p - 1) * 100)
+            scooter =>
+              (scooter.va.p >= 1 ? '+' : '−') +
+              Math.abs((scooter.va.p - 1) * 100)
                 .toFixed(1)
                 .replace('.', ',') +
               '%',
           ) +
-          row('Vento in corsia', b =>
-            b.wn
-              ? (w => (w ? Math.abs(w) + (w > 0 ? ' km/h contro' : ' km/h a favore') : 'nullo'))(
-                  Math.round((b.wa / b.wn) * 3.6),
-                )
+          riga('Vento in corsia', scooter =>
+            scooter.wn
+              ? (ventoMedio =>
+                  ventoMedio
+                    ? Math.abs(ventoMedio) + (ventoMedio > 0 ? ' km/h contro' : ' km/h a favore')
+                    : 'nullo')(Math.round((scooter.wa / scooter.wn) * 3.6))
               : '–',
           )
         : '') +
       `</table>` +
-      (race?.posto
+      (gara?.posto
         ? `<p>` +
-          (race.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + race.posto + '° tempo') +
+          (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +
           ` con ${voce()} cc su questa distanza.</p>`
         : '') +
-      (race?.met ? `<p class="fine">${meteo(race.met)}</p>` : '')
+      (gara?.met ? `<p class="fine">${meteo(gara.met)}</p>` : '')
     );
   },
 
   // --- online: tabellone a eliminazione diretta fra i piloti della stanza, tutte le sfide del
   // turno insieme
-  startDrag() {
-    const D = Net.db;
-    const foe = (D.hs.find(h => h.some(p => p.me)) || []).filter(p => !p.me);
+  avviaGaraOnline() {
+    const tabellone = Net.tabellone;
+    const avversari = (
+      tabellone.hs.find(batteria => batteria.some(pilota => pilota.me)) || []
+    ).filter(pilota => !pilota.me);
 
-    if (!foe.length) {
-      if (!race) {
-        this.netChange();
-      } else if (race.net && race.ended) {
-        this.dnet();
+    if (!avversari.length) {
+      if (!gara) {
+        this.aggiornaStanza();
+      } else if (gara.net && gara.ended) {
+        this.risultatoOnline();
       }
 
       return;
     }
 
-    if (race) {
-      this.quit(true);
+    if (gara) {
+      this.chiudiGara(true);
     }
 
     document.getElementById('pause').hidden = true;
-    getAdj(strada(D.st).id);
-    Guardia.scooter(S);
-    Net.r
-      ?.presence({ cf: Guardia.codifica(S.mount, getAdj(strada(D.st).id), D.rid) })
+    regolazioniDi(strada(tabellone.st).id);
+    Guardia.correggiScooter(salvataggio);
+    Net.collegamento
+      ?.presence({
+        cf: Guardia.codifica(
+          salvataggio.mount,
+          regolazioniDi(strada(tabellone.st).id),
+          tabellone.rid,
+        ),
+      })
       .catch(() => {});
-    this.run({
+    this.caricaGara({
       mode: 'drag',
       net: true,
-      rid: D.rid,
+      rid: tabellone.rid,
       track: 'drag',
-      st: D.st,
-      dist: D.ds,
-      foe,
+      st: tabellone.st,
+      dist: tabellone.ds,
+      foe: avversari,
       back: 'online',
-      onEnd: () => this.dnet(),
+      onEnd: () => this.risultatoOnline(),
     });
   },
 
-  dround(D) {
-    const n = D.hs.length;
-    return n <= 1
-      ? D.rd > 1
+  nomeTurno(tabellone) {
+    const gare = tabellone.hs.length;
+    return gare <= 1
+      ? tabellone.rd > 1
         ? 'Finale'
-        : D.gr.length > 2
+        : tabellone.gr.length > 2
           ? 'Gara a tre'
           : 'Duello'
-      : n <= 2
+      : gare <= 2
         ? 'Semifinali'
-        : n <= 4
+        : gare <= 4
           ? 'Quarti di finale'
           : 'Ottavi di finale';
   },
 
-  board() {
-    const D = Net.db;
+  tabellone() {
+    const tabellone = Net.tabellone;
 
-    if (!D) {
+    if (!tabellone) {
       return '';
     }
 
-    const L = Net.duels();
+    const sfide = Net.sfide();
 
-    const st = p => {
-      const r = Net.raw(p.id);
-      return !r
+    const stato = pilota => {
+      const dati = Net.datiDi(pilota.id);
+      return !dati
         ? 'uscito'
-        : Net.falso(p)
+        : Net.nonValido(pilota)
           ? 'valori non validi'
-          : r.rr !== D.rid
+          : dati.rr !== tabellone.rid
             ? 'in arrivo'
-            : r.f > 0
-              ? r.f.toFixed(3).replace('.', ',') + ' s'
-              : r.f < 0
-                ? (DWHY[r.w] || 'fermo').replace('!', '').toLowerCase()
+            : dati.f > 0
+              ? dati.f.toFixed(3).replace('.', ',') + ' s'
+              : dati.f < 0
+                ? (MOTIVI_STOP[dati.w] || 'fermo').replace('!', '').toLowerCase()
                 : 'in gara';
     };
 
-    const ch = Net.champ();
+    const campione = Net.campione();
     return (
-      `<h3>${this.dround(D)}, ${strada(D.st).breve}, ${D.ds} m</h3><ol class="duels">` +
-      L.map(
-        d =>
-          `<li>` +
-          d.L.map(
-            p =>
-              `<div class="${d.w === p ? 'win' : d.ok ? 'out' : ''}"><b>${stemmaImg(p.look.te, 26)}` +
-              `${esc(p.name)}${p.me ? ' (tu)' : ''}</b><small>${p.boss ? 'Boss, ' : ''}` +
-              `${p.cc} cc</small><em>${d.L.length > 1 ? st(p) : 'passa il turno'}</em></div>`,
-          ).join('') +
-          `</li>`,
-      ).join('') +
+      `<h3>${this.nomeTurno(tabellone)}, ${strada(tabellone.st).breve}, ${tabellone.ds} m</h3><ol class="duels">` +
+      sfide
+        .map(
+          sfida =>
+            `<li>` +
+            sfida.piloti
+              .map(
+                pilota =>
+                  `<div class="${sfida.vincitore === pilota ? 'win' : sfida.conclusa ? 'out' : ''}"><b>${stemmaImg(pilota.look.te, 26)}` +
+                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.boss ? 'Boss, ' : ''}` +
+                  `${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
+              )
+              .join('') +
+            `</li>`,
+        )
+        .join('') +
       `</ol>` +
-      (ch
+      (campione
         ? `<p class="champ">` +
-          (ch.me
-            ? D.hs.length > 1 || D.rd > 1
+          (campione.me
+            ? tabellone.hs.length > 1 || tabellone.rd > 1
               ? 'Hai vinto il tabellone!'
-              : D.gr.length > 2
+              : tabellone.gr.length > 2
                 ? 'La gara è tua!'
                 : 'Il duello è tuo!'
-            : 'Vince ' + esc(ch.name) + '!') +
+            : 'Vince ' + esc(campione.name) + '!') +
           `</p>`
         : '') +
       `<p class="fine">Conta la somma di reazione e tempo` +
-      (D.gr.some(p => p.boss) ? '. Chi è in modalità Boss vince le sue sfide' : '') +
+      (tabellone.gr.some(pilota => pilota.boss)
+        ? '. Chi è in modalità Boss vince le sue sfide'
+        : '') +
       `.</p>`
     );
   },
 
   posta() {
-    const N = Net;
-    const v = N.bt();
-    const me = N.peers.find(p => p.me);
+    const rete = Net;
+    const importo = rete.postaRichiesta();
+    const io = rete.piloti.find(pilota => pilota.me);
 
-    if (!N.r || !me) {
+    if (!rete.collegamento || !io) {
       return '';
     }
 
-    if (S.posta) {
+    if (salvataggio.posta) {
       return (
-        `<p>In gioco un piatto da <b>${eur(S.posta.tot)}</b>. Chi esce dalla stanza perde la ` +
+        `<p>In gioco un piatto da <b>${euro(salvataggio.posta.tot)}</b>. Chi esce dalla stanza perde la ` +
         `posta.</p>`
       );
     }
 
-    if (!v || (N.db && !N.champ() && !N.duels().every(d => d.ok))) {
+    if (
+      !importo ||
+      (rete.tabellone && !rete.campione() && !rete.sfide().every(sfida => sfida.conclusa))
+    ) {
       return '';
     }
 
-    const n = N.peers.filter(p => N.accetta(p)).length;
-    const si = N.accetta(me);
+    const accettano = rete.piloti.filter(pilota => rete.accettaPosta(pilota)).length;
+    const accetto = rete.accettaPosta(io);
     return (
-      `<h3>Posta: ${eur(v)} a testa</h3><p>` +
-      (n
-        ? (n === 1 ? 'Un pilota ci sta' : n + ' piloti ci stanno') + ', piatto da ' + eur(v * n)
+      `<h3>Posta: ${euro(importo)} a testa</h3><p>` +
+      (accettano
+        ? (accettano === 1 ? 'Un pilota ci sta' : accettano + ' piloti ci stanno') +
+          ', piatto da ' +
+          euro(importo * accettano)
         : 'Il piatto va') +
       ` a chi vince il tabellone. ` +
-      (N.peers.some(p => p.boss)
+      (rete.piloti.some(pilota => pilota.boss)
         ? '<b>Attenzione: ' +
           esc(
-            N.peers
-              .filter(p => p.boss)
-              .map(p => p.look.name)
+            rete.piloti
+              .filter(pilota => pilota.boss)
+              .map(pilota => pilota.look.name)
               .join(', '),
           ) +
           ' in modalità Boss, vince sempre.</b> '
         : '') +
-      `Corre solo chi accetta. Hai ${eur(S.money)}.</p><div class="row">` +
-      (si
-        ? btn('ptira', 'Mi ritiro')
-        : S.money < v
+      `Corre solo chi accetta. Hai ${euro(salvataggio.money)}.</p><div class="row">` +
+      (accetto
+        ? pulsante('ptira', 'Mi ritiro')
+        : salvataggio.money < importo
           ? '<p>Non hai abbastanza soldi per questa posta.</p>'
-          : btn('pacc', 'Ci sto, ' + eur(v), 'main')) +
+          : pulsante('pacc', 'Ci sto, ' + euro(importo), 'main')) +
       `</div>`
     );
   },
 
-  bctl() {
-    const D = Net.db;
+  comandiDirettore() {
+    const tabellone = Net.tabellone;
 
-    if (!D || !Net.isHost || !Net.r) {
+    if (!tabellone || !Net.isHost || !Net.collegamento) {
       return '';
     }
 
-    const L = Net.duels();
-    const ok = L.every(d => d.ok);
-    const ch = Net.champ();
+    const sfide = Net.sfide();
+    const concluse = sfide.every(sfida => sfida.conclusa);
+    const campione = Net.campione();
 
-    if (ch || (ok && !L.some(d => d.w))) {
-      return btn('dnew', D.hs.length < 2 && D.rd < 2 ? 'Rivincita' : 'Nuovo tabellone', 'main');
+    if (campione || (concluse && !sfide.some(sfida => sfida.vincitore))) {
+      return pulsante(
+        'dnew',
+        tabellone.hs.length < 2 && tabellone.rd < 2 ? 'Rivincita' : 'Nuovo tabellone',
+        'main',
+      );
     }
 
-    return ok
-      ? btn('dadv', 'Via al prossimo turno', 'main')
-      : btn('dadv', 'Prosegui senza aspettare');
+    return concluse
+      ? pulsante('dadv', 'Via al prossimo turno', 'main')
+      : pulsante('dadv', 'Prosegui senza aspettare');
   },
 
-  dnet() {
-    if (!race || !race.net) {
+  risultatoOnline() {
+    if (!gara || !gara.net) {
       return;
     }
 
-    const D = Net.db;
-    const r = race;
-    const P = r.P;
-    const asp = r.manca();
-    const d = D && D.rid === r.rid ? Net.duels().find(d => d.L.some(p => p.me)) : 0;
-    const mio = D && D.gr.find(p => p.me);
+    const tabellone = Net.tabellone;
+    const corsa = gara;
+    const giocatore = corsa.P;
+    const attesi = corsa.manca();
+    const sfida =
+      tabellone && tabellone.rid === corsa.rid
+        ? Net.sfide().find(sfida => sfida.piloti.some(pilota => pilota.me))
+        : 0;
+    const ioInGara = tabellone && tabellone.gr.find(pilota => pilota.me);
 
-    const T =
-      mio && D.rid === r.rid && Net.falso(mio)
+    const titolo =
+      ioInGara && tabellone.rid === corsa.rid && Net.nonValido(ioInGara)
         ? 'Squalificato: valori non validi'
-        : d && d.ok && d.w
-          ? d.w.me
+        : sfida && sfida.conclusa && sfida.vincitore
+          ? sfida.vincitore.me
             ? 'Hai vinto!'
-            : 'Ha vinto ' + d.w.name
-          : P.lost
-            ? r.why
-            : asp.length
-              ? 'Aspetto ' + asp.map(b => b.info.name).join(' e ') + '…'
+            : 'Ha vinto ' + sfida.vincitore.name
+          : giocatore.lost
+            ? corsa.why
+            : attesi.length
+              ? 'Aspetto ' + attesi.map(rivale => rivale.info.name).join(' e ') + '…'
               : 'Aspetto i risultati…';
 
-    const win = d && d.w?.me;
+    const vittoria = sfida && sfida.vincitore?.me;
 
-    if (d) {
-      this.dT1 = { rid: r.rid, T, win };
+    if (sfida) {
+      this.ultimoEsito = { rid: corsa.rid, T: titolo, win: vittoria };
     }
 
-    const X = this.dT1?.rid === r.rid ? this.dT1 : { T };
+    const mostrato = this.ultimoEsito?.rid === corsa.rid ? this.ultimoEsito : { T: titolo };
 
-    const h =
+    const html =
       `<section class="panel"><header><h1>Drag online</h1></header><div class="scroller">` +
-      `<div class="band"><h2>${esc(X.T)}</h2>` +
-      (P.lost && X.T !== r.why ? `<p>${esc(r.why)}</p>` : '') +
-      `</div>${this.avaria()}${this.dtab(P, r.riv, r.dist)}${this.board()}${this.posta()}` +
-      (!Net.r
+      `<div class="band"><h2>${esc(mostrato.T)}</h2>` +
+      (giocatore.lost && mostrato.T !== corsa.why ? `<p>${esc(corsa.why)}</p>` : '') +
+      `</div>${this.avaria()}${this.tabellaTempi(giocatore, corsa.riv, corsa.dist)}${this.tabellone()}${this.posta()}` +
+      (!Net.collegamento
         ? '<p>Collegamento con la stanza perso.</p>'
         : Net.isHost
           ? ''
-          : Net.champ()
+          : Net.campione()
             ? ''
             : '<p>Il direttore di gara dà il via al prossimo turno.</p>') +
-      `<div class="row">${this.bctl()}` +
-      `${btn('lobby', 'Torna alla stanza')}</div></div></section>`;
+      `<div class="row">${this.comandiDirettore()}` +
+      `${pulsante('lobby', 'Torna alla stanza')}</div></div></section>`;
 
     app.hidden = false;
 
-    if (this.cur === 'res' && h === this.lh) {
+    if (this.pagina === 'res' && html === this.ultimoRisultato) {
       return;
     }
 
-    const y = app.querySelector('.s-res .scroller')?.scrollTop || 0;
-    this.cur = 'res';
-    this.lh = h;
+    const scorrimento = app.querySelector('.s-res .scroller')?.scrollTop || 0;
+    this.pagina = 'res';
+    this.ultimoRisultato = html;
     app.className = 's-res';
-    app.innerHTML = h;
-    app.querySelector('.scroller').scrollTop = y;
+    app.innerHTML = html;
+    app.querySelector('.scroller').scrollTop = scorrimento;
   },
 });
 
 // Cambiando strada o distanza, le regolazioni mai toccate a mano seguono da sole
-UI.cambia = function (f) {
-  const L = RETTI.filter(
-    D => S.adj[D.id] && JSON.stringify(S.adj[D.id]) === JSON.stringify(autoSetup(S.mount, D)),
+UI.cambia = function (modifica) {
+  const automatiche = RETTI.filter(
+    percorso =>
+      salvataggio.adj[percorso.id] &&
+      JSON.stringify(salvataggio.adj[percorso.id]) ===
+        JSON.stringify(autoSetup(salvataggio.mount, percorso)),
   );
 
-  f();
+  modifica();
 
-  for (const D of L) {
-    S.adj[D.id] = autoSetup(S.mount, D);
+  for (const percorso of automatiche) {
+    salvataggio.adj[percorso.id] = autoSetup(salvataggio.mount, percorso);
   }
 
-  if (L.length) {
-    save();
+  if (automatiche.length) {
+    salva();
   }
 
-  this.re();
+  this.ridisegna();
 };
 
-Object.assign(ACT, {
-  tst(v) {
-    UI.tm.st = v;
-    UI.re();
+Object.assign(AZIONI, {
+  tst(strada) {
+    UI.filtroTempi.st = strada;
+    UI.ridisegna();
   },
 
-  tcc(v) {
-    UI.tm.cc = +v;
-    UI.re();
+  tcc(cilindrata) {
+    UI.filtroTempi.cc = +cilindrata;
+    UI.ridisegna();
   },
 
-  tapri(v) {
-    UI.tm.st = v;
+  tapri(strada) {
+    UI.filtroTempi.st = strada;
     UI.go('tempi');
   },
 
-  tcorri(v) {
-    if (UI.dr.st !== v) {
-      ACT.dst(v);
+  tcorri(strada) {
+    if (UI.scelteGara.strada !== strada) {
+      AZIONI.dst(strada);
     }
 
     UI.go('drag');
   },
 
-  dsf(v) {
-    UI.dr.sf = +v;
-    UI.re();
+  dsf(indice) {
+    UI.scelteGara.sfidante = +indice;
+    UI.ridisegna();
   },
 
-  dbet(v) {
-    UI.dr.bet = +v;
-    UI.re();
+  dbet(puntata) {
+    UI.scelteGara.puntata = +puntata;
+    UI.ridisegna();
   },
 
-  opost(v) {
-    Net.r?.presence({ bt: +v }).catch(() => {});
+  opost(importo) {
+    Net.collegamento?.presence({ bt: +importo }).catch(() => {});
 
-    if (+v && S.money < +v) {
-      Net.punta(0);
-      UI.toast('Ti mancano ' + eur(+v - S.money) + ' per questa posta');
+    if (+importo && salvataggio.money < +importo) {
+      Net.offriPosta(0);
+      UI.toast('Ti mancano ' + euro(+importo - salvataggio.money) + ' per questa posta');
     } else {
-      Net.punta(+v);
+      Net.offriPosta(+importo);
     }
   },
 
   pacc() {
-    Net.punta(Net.bt());
+    Net.offriPosta(Net.postaRichiesta());
   },
 
   ptira() {
-    Net.punta(0);
+    Net.offriPosta(0);
   },
 
   dnew() {
-    Net.dragNew(UI.dr.st, distPer(strada(UI.dr.st), UI.dr.dist));
+    Net.nuovoTabellone(
+      UI.scelteGara.strada,
+      distPer(strada(UI.scelteGara.strada), UI.scelteGara.distanza),
+    );
   },
 
-  onc(v) {
-    UI.dr.nc = +v;
-    UI.re();
+  onc(quanti) {
+    UI.scelteGara.pilotiInPista = +quanti;
+    UI.ridisegna();
   },
 
   dadv() {
-    Net.dragNext();
+    Net.prossimoTurno();
   },
 
-  ddist(v) {
-    UI.cambia(() => (UI.dr.dist = +v));
+  ddist(distanza) {
+    UI.cambia(() => (UI.scelteGara.distanza = +distanza));
   },
 
-  dst(v) {
+  dst(idStrada) {
     UI.cambia(() => {
-      UI.dr.st = UI.tr = strada(v).id;
-      UI.dr.met = null;
+      UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
+      UI.scelteGara.meteo = null;
     });
   },
 
-  dmode(v) {
-    UI.dr.mode = v;
-    UI.re();
+  dmode(modo) {
+    UI.scelteGara.modo = modo;
+    UI.ridisegna();
   },
 
-  ddiff(v) {
-    UI.dr.diff = v;
-    UI.re();
+  ddiff(livello) {
+    UI.scelteGara.livello = livello;
+    UI.ridisegna();
   },
 
   dgo() {
-    UI.dgo();
+    UI.preparaGara();
   },
 
   dnext() {
-    UI.drun();
+    UI.avviaGara();
   },
 
   dagain() {
-    const g = UI.dr.ult;
+    const biglietto = UI.scelteGara.ultimoBiglietto;
 
-    if (!g || g.mode === 'soldi' || g.mode === 'tab') {
+    if (!biglietto || biglietto.modo === 'soldi' || biglietto.modo === 'tab') {
       return;
     }
 
-    UI.dr.via = g;
-    UI.drun();
+    UI.scelteGara.biglietto = biglietto;
+    UI.avviaGara();
   },
 });

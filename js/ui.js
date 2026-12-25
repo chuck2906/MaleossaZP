@@ -1,9 +1,9 @@
 // Stato, salvataggio, menu, garage, officina.
 // Si parte da uno Zip SP 50 di serie: il primo kit si compra con i soldi in cassa o vincendo le
 // scommesse
-const ERC = 8; // posizione di Ercole fra gli sfidanti: da lui dipendono i premi
+const INDICE_ERCOLE = 8; // posizione di Ercole fra gli sfidanti: da lui dipendono i premi
 
-const ET4 = {
+const ETICHETTE_4T = {
   ela: 'Lavorazione della testa',
   rin: 'Bielle e viti',
   carb: 'Alimentazione',
@@ -14,18 +14,27 @@ const ET4 = {
   amm: 'Ammortizzatori posteriori',
 };
 
-const START = Object.fromEntries(Object.entries(PARTS).map(([k, d]) => [k, d.items[0].id]));
+const MONTAGGIO_INIZIALE = Object.fromEntries(
+  Object.entries(PARTS).map(([tipo, ricambio]) => [tipo, ricambio.items[0].id]),
+);
 
-const fresh = () => ({
+// Nomi dei campi salvati: non si cambiano, o chi gioca già perde i progressi.
+//   mount pezzi montati, adj regolazioni per strada, owned ricambi posseduti, look aspetto
+//   garage tutti gli scooter, sc quello in uso, sfide sfidanti battuti, re strade vinte con Ercole
+//   vinti premi vinti, drag record, tempi classifica, posta soldi in gioco online, at ultimo salvataggio
+const nuovoSalvataggio = () => ({
   v: 1,
   at: 0,
   name: 'Pilota',
   num: 26,
   money: 800,
   owned: Object.fromEntries(
-    Object.keys(START).map(k => [k, [...new Set([PARTS[k].items[0].id, START[k]])]]),
+    Object.keys(MONTAGGIO_INIZIALE).map(tipo => [
+      tipo,
+      [...new Set([PARTS[tipo].items[0].id, MONTAGGIO_INIZIALE[tipo]])],
+    ]),
   ),
-  mount: { ...START },
+  mount: { ...MONTAGGIO_INIZIALE },
   adj: {},
   look: { f: 1, r: 1, c: ['#ff3b12', '#ff9d1c', '#b9e51e'], rim: '#17181a' },
   titles: 0,
@@ -48,15 +57,15 @@ const fresh = () => ({
 
 // Salvataggio con sigillo: se il testo è stato cambiato a mano il sigillo non torna e si riprende
 // l'ultima copia buona. zip26, il formato di prima, non si legge più: non aveva sigillo
-const sigillo = j => {
-  const f = s => {
-    let a = 0x9e3779b9 ^ s;
-    let b = 0x5bd1e995 ^ s;
+const sigillo = testo => {
+  const impasto = seme => {
+    let a = 0x9e3779b9 ^ seme;
+    let b = 0x5bd1e995 ^ seme;
 
-    for (let i = 0; i < j.length; i++) {
-      const c = j.charCodeAt(i);
-      a = Math.imul(a ^ c, 2654435761);
-      b = Math.imul(b ^ c, 1597334677);
+    for (let i = 0; i < testo.length; i++) {
+      const codice = testo.charCodeAt(i);
+      a = Math.imul(a ^ codice, 2654435761);
+      b = Math.imul(b ^ codice, 1597334677);
     }
 
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
@@ -64,649 +73,705 @@ const sigillo = j => {
     return (b >>> 0).toString(36).padStart(7, '0') + (a >>> 0).toString(36).padStart(7, '0');
   };
 
-  return f(j.length * 31 + 7919) + f(0x6d5a56a9);
+  return impasto(testo.length * 31 + 7919) + impasto(0x6d5a56a9);
 };
 
-const leggi27 = k => {
+const leggiSalvataggio = chiave => {
   try {
-    const x = localStorage.getItem(k);
+    const contenuto = localStorage.getItem(chiave);
 
-    if (!x || x.slice(0, 28) !== sigillo(x.slice(28))) {
+    if (!contenuto || contenuto.slice(0, 28) !== sigillo(contenuto.slice(28))) {
       return null;
     }
 
-    const j = JSON.parse(x.slice(28));
-    return j && j.v === 1 ? j : null;
+    const dati = JSON.parse(contenuto.slice(28));
+    return dati && dati.v === 1 ? dati : null;
   } catch (e) {
     return null;
   }
 };
 
-let S = fresh();
+let salvataggio = nuovoSalvataggio();
 let eraBoss = false;
 let ripreso = false;
 
 {
-  let j = leggi27('zip27');
-  let c = false;
+  let dati = leggiSalvataggio('zip27');
+  let esisteva = false;
 
   try {
-    c = !!localStorage.getItem('zip27');
+    esisteva = !!localStorage.getItem('zip27');
   } catch (e) {}
 
-  if (j) {
+  if (dati) {
     try {
       localStorage.setItem('zip27b', localStorage.getItem('zip27'));
     } catch (e) {}
   } else {
-    j = leggi27('zip27b');
-    ripreso = c && !!j;
+    dati = leggiSalvataggio('zip27b');
+    ripreso = esisteva && !!dati;
   }
 
-  if (j && j.v === 1) {
-    S = { ...S, ...j, opt: { ...S.opt, ...j.opt } };
+  if (dati && dati.v === 1) {
+    salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
-  eraBoss = !!S.boss;
-  S.boss = false;
+  eraBoss = !!salvataggio.boss;
+  salvataggio.boss = false;
 }
 
-if (!S.owned.oil) {
-  S.owned.oil = ['min', 'm71'];
+if (!salvataggio.owned.oil) {
+  salvataggio.owned.oil = ['min', 'm71'];
 
-  for (const m of [S.mount, ...(S.garage || []).map(g => g.mount)]) {
-    if (m) {
-      m.oil = 'm71';
+  for (const montaggio of [
+    salvataggio.mount,
+    ...(salvataggio.garage || []).map(scooter => scooter.mount),
+  ]) {
+    if (montaggio) {
+      montaggio.oil = 'm71';
     }
   }
 } // chi giocava già riceve un olio adatto
 
-const mio = (k, id) => S.cheat || (S.owned[k] || []).includes(id);
+const posseduto = (tipo, id) => salvataggio.cheat || (salvataggio.owned[tipo] || []).includes(id);
 
 // Carter in garage da usare con un cilindro: prima il suo, poi il migliore che va bene. null se
 // manca
-const carterPer = cil =>
-  cil.car && mio('car', cil.car)
-    ? cil.car
-    : PARTS.car.items.filter(i => mio('car', i.id) && adatto('car', i, cil)).at(-1)?.id || null;
+const carterPer = cilindro =>
+  cilindro.car && posseduto('car', cilindro.car)
+    ? cilindro.car
+    : PARTS.car.items
+        .filter(carter => posseduto('car', carter.id) && adatto('car', carter, cilindro))
+        .at(-1)?.id || null;
 
 // Salvataggi precedenti ai carter separati, e pezzi che non vanno con il cilindro montato
-function sistema() {
-  const m = S.mount;
-  m.m = m.m || 'zip';
+function sistemaMontaggio() {
+  const montaggio = salvataggio.mount;
+  montaggio.m = montaggio.m || 'zip';
 
-  for (const k in PARTS) {
-    if (m[k] && !perMod(k, part(k, m[k]), m.m)) {
-      m[k] = diSerie(k, m.m);
+  for (const tipo in PARTS) {
+    if (montaggio[tipo] && !perMod(tipo, part(tipo, montaggio[tipo]), montaggio.m)) {
+      montaggio[tipo] = diSerie(tipo, montaggio.m);
     }
   }
 
-  const cil = part('cil', m.cil);
+  const cilindro = part('cil', montaggio.cil);
 
-  if (!S.owned.car) {
-    S.owned.car = ['orig'];
+  if (!salvataggio.owned.car) {
+    salvataggio.owned.car = ['orig'];
 
-    for (const id of S.owned.cil) {
-      const q = part('cil', id);
-      const c = q.car;
+    for (const id of salvataggio.owned.cil) {
+      const altroCilindro = part('cil', id);
+      const carter = altroCilindro.car;
 
-      if (c && !q.x && !S.owned.car.includes(c)) {
-        S.owned.car.push(c);
+      if (carter && !altroCilindro.x && !salvataggio.owned.car.includes(carter)) {
+        salvataggio.owned.car.push(carter);
       }
     }
   }
 
-  if (!is4(m.m) && (!m.car || !adatto('car', part('car', m.car), cil))) {
-    m.car = carterPer(cil) || cil.car || 'orig';
+  if (
+    !is4(montaggio.m) &&
+    (!montaggio.car || !adatto('car', part('car', montaggio.car), cilindro))
+  ) {
+    montaggio.car = carterPer(cilindro) || cilindro.car || 'orig';
   }
 
-  if (!is4(m.m) && !adatto('lam', part('lam', m.lam), cil)) {
-    m.lam = isRun(m.m) ? 'rorig' : m.lam === 'k4' ? 'k12' : m.lam === 'k12' ? 'k4' : 'orig';
+  if (!is4(montaggio.m) && !adatto('lam', part('lam', montaggio.lam), cilindro)) {
+    montaggio.lam = isRun(montaggio.m)
+      ? 'rorig'
+      : montaggio.lam === 'k4'
+        ? 'k12'
+        : montaggio.lam === 'k12'
+          ? 'k4'
+          : 'orig';
   }
 
-  for (const k in PARTS) {
-    S.owned[k] = S.owned[k] || [PARTS[k].items[0].id];
-    m[k] = m[k] || PARTS[k].items[0].id;
+  for (const tipo in PARTS) {
+    salvataggio.owned[tipo] = salvataggio.owned[tipo] || [PARTS[tipo].items[0].id];
+    montaggio[tipo] = montaggio[tipo] || PARTS[tipo].items[0].id;
   }
 
-  m.pil = { ...PIL0 }; // pezzi aggiunti al catalogo dopo il salvataggio
+  montaggio.pil = { ...PIL0 }; // pezzi aggiunti al catalogo dopo il salvataggio
 
   // regolazioni salvate prima degli ingranaggi a denti e della testa
-  for (const t in S.adj) {
-    if (!RETTI.some(r => r.id === t)) {
-      delete S.adj[t];
+  for (const strada in salvataggio.adj) {
+    if (!RETTI.some(percorso => percorso.id === strada)) {
+      delete salvataggio.adj[strada];
       continue;
     }
 
-    const a = S.adj[t];
+    const regolazioni = salvataggio.adj[strada];
 
-    if (a.zp != null && a.vc != null) {
+    if (regolazioni.zp != null && regolazioni.vc != null) {
       continue;
     }
 
-    if (t === 'drag') {
-      delete S.adj[t];
+    if (strada === 'drag') {
+      delete salvataggio.adj[strada];
       continue;
     }
 
-    const k = vicina(a.fin || 9, m.m);
-    a.zp = k.zp;
-    a.zs = k.zs;
-    a.sq = 0.6;
-    a.vc = +clamp(camera(cil, a.rc || cil.rc, 0.6), ADJ.vc.min, ADJ.vc.max).toFixed(2);
-    delete a.fin;
-    delete a.rc;
+    const rapporti = vicina(regolazioni.fin || 9, montaggio.m);
+    regolazioni.zp = rapporti.zp;
+    regolazioni.zs = rapporti.zs;
+    regolazioni.sq = 0.6;
+    regolazioni.vc = +clamp(
+      camera(cilindro, regolazioni.rc || cilindro.rc, 0.6),
+      ADJ.vc.min,
+      ADJ.vc.max,
+    ).toFixed(2);
+    delete regolazioni.fin;
+    delete regolazioni.rc;
   }
 }
 
 // chi chiude la pagina a tabellone aperto perde la posta. Il garage si sistema in js/guardia.js,
 // dopo i controlli
-S.posta = null;
+salvataggio.posta = null;
 
-// Garage: S.mount, S.adj, S.luci e S.look sono sempre quelli dello scooter in uso, gli altri stanno
-// in S.garage. I ricambi sono in comune
-function diSerie(k, m) {
+// Garage: salvataggio.mount, salvataggio.adj, salvataggio.luci e salvataggio.look sono sempre quelli dello scooter in uso, gli altri stanno
+// in salvataggio.garage. I ricambi sono in comune
+function diSerie(tipo, modello) {
   return (
-    (m && m !== 'zip' && PARTS[k].items.find(i => (i.f || i.r) && !i.price && perMod(k, i, m))) ||
-    PARTS[k].items[0]
+    (modello &&
+      modello !== 'zip' &&
+      PARTS[tipo].items.find(
+        pezzo => (pezzo.f || pezzo.r) && !pezzo.price && perMod(tipo, pezzo, modello),
+      )) ||
+    PARTS[tipo].items[0]
   ).id;
 }
 
-function posa() {
-  if (!S.garage) {
-    S.garage = [{ n: '' }];
-    S.sc = 0;
+function riponiScooter() {
+  if (!salvataggio.garage) {
+    salvataggio.garage = [{ n: '' }];
+    salvataggio.sc = 0;
   }
 
-  S.garage[S.sc] = { ...S.garage[S.sc], mount: S.mount, adj: S.adj, luci: S.luci, look: S.look };
+  salvataggio.garage[salvataggio.sc] = {
+    ...salvataggio.garage[salvataggio.sc],
+    mount: salvataggio.mount,
+    adj: salvataggio.adj,
+    luci: salvataggio.luci,
+    look: salvataggio.look,
+  };
 }
 
-function prendi(i) {
-  S.sc = i;
-  const g = S.garage[i];
-  S.mount = g.mount;
-  S.adj = g.adj;
-  S.luci = g.luci;
-  S.look = g.look;
+function usaScooter(indice) {
+  salvataggio.sc = indice;
+  const scooter = salvataggio.garage[indice];
+  salvataggio.mount = scooter.mount;
+  salvataggio.adj = scooter.adj;
+  salvataggio.luci = scooter.luci;
+  salvataggio.look = scooter.look;
 
-  if (S.mount) {
-    for (const k in PARTS) {
-      S.mount[k] = S.mount[k] || diSerie(k, S.mount.m);
+  if (salvataggio.mount) {
+    for (const tipo in PARTS) {
+      salvataggio.mount[tipo] = salvataggio.mount[tipo] || diSerie(tipo, salvataggio.mount.m);
     }
   }
 }
 
-function cerchi(m) {
-  return m === 'zip' || isRun(m) || is4(m) ? '#17181a' : '#c9ccd0';
+function coloreCerchi(modello) {
+  return modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0';
 }
 
-function nuovoScooter(m, usa) {
-  const mount = { m, pil: { ...PIL0, ...S.mount.pil } };
+function nuovoScooter(modello, daUsare) {
+  const montaggio = { m: modello, pil: { ...PIL0, ...salvataggio.mount.pil } };
 
-  for (const k in PARTS) {
-    mount[k] = diSerie(k, m);
+  for (const tipo in PARTS) {
+    montaggio[tipo] = diSerie(tipo, modello);
 
-    if (!S.owned[k].includes(mount[k])) {
-      S.owned[k].push(mount[k]);
+    if (!salvataggio.owned[tipo].includes(montaggio[tipo])) {
+      salvataggio.owned[tipo].push(montaggio[tipo]);
     }
   }
 
-  S.garage.push({
+  salvataggio.garage.push({
     n: '',
-    mount,
+    mount: montaggio,
     adj: {},
     luci: {},
-    look: { f: 1, r: 1, c: [...MODELLI[m].c], rim: cerchi(m) },
+    look: { f: 1, r: 1, c: [...MODELLI[modello].c], rim: coloreCerchi(modello) },
   });
 
-  if (usa) {
-    posa();
-    prendi(S.garage.length - 1);
+  if (daUsare) {
+    riponiScooter();
+    usaScooter(salvataggio.garage.length - 1);
   }
 }
 
-const nomeSc = g => g.n || MODELLI[g.mount.m]?.n || 'Zip SP';
+const nomeScooter = scooter => scooter.n || MODELLI[scooter.mount.m]?.n || 'Zip SP';
 
 // Premi speciali: Sfera a chi batte Ercole, Runner a chi lo batte su tutte le strade. Chi aveva
 // vinto dei titoli nel vecchio campionato li tiene
-function prepara(g, k) {
-  const t = TROFEI[k];
-  const lu = Object.fromEntries(Object.entries(LUCI).map(([q, d]) => [q, d.best]));
-  g.tr = k;
-  g.n = g.n || t.n;
-  g.mount = { m: k, pil: g.mount.pil, ...t.mount, lu };
-  g.adj = {};
-  g.luci = { ...g.luci, [t.mount.cil]: { ...lu } };
+function preparaTrofeo(scooter, modello) {
+  const premio = TROFEI[modello];
+  const lavorazioni = Object.fromEntries(
+    Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best]),
+  );
+  scooter.tr = modello;
+  scooter.n = scooter.n || premio.n;
+  scooter.mount = { m: modello, pil: scooter.mount.pil, ...premio.mount, lu: lavorazioni };
+  scooter.adj = {};
+  scooter.luci = { ...scooter.luci, [premio.mount.cil]: { ...lavorazioni } };
 
-  for (const q in t.mount) {
-    if (!S.owned[q].includes(t.mount[q])) {
-      S.owned[q].push(t.mount[q]);
+  for (const voce in premio.mount) {
+    if (!salvataggio.owned[voce].includes(premio.mount[voce])) {
+      salvataggio.owned[voce].push(premio.mount[voce]);
     }
   }
 }
 
-function trofeo(k) {
-  nuovoScooter(k);
-  const g = S.garage.at(-1);
-  prepara(g, k);
-  g.look.c = [...TROFEI[k].c];
+function assegnaTrofeo(modello) {
+  nuovoScooter(modello);
+  const scooter = salvataggio.garage.at(-1);
+  preparaTrofeo(scooter, modello);
+  scooter.look.c = [...TROFEI[modello].c];
 
-  if (!S.vinti.includes(k)) {
-    S.vinti.push(k);
+  if (!salvataggio.vinti.includes(modello)) {
+    salvataggio.vinti.push(modello);
   }
 }
 
 // Rivendita: 60% del prezzo in concessionaria, i premi hanno un valore fisso. I ricambi restano in
 // magazzino
-const valore = g =>
+const valoreRivendita = scooter =>
   Math.max(
     50,
-    (g.tr ? TROFEI[g.tr].vale : Math.round((MODELLI[g.mount.m].price || 2000) * 0.06) * 10) -
-      costoGuasto(g.mount),
+    (scooter.tr
+      ? TROFEI[scooter.tr].vale
+      : Math.round((MODELLI[scooter.mount.m].price || 2000) * 0.06) * 10) -
+      costoGuasto(scooter.mount),
   );
 
-function vendi() {
-  const i = S.sc;
-  const g = S.garage[i];
+function vendiScooter() {
+  const indice = salvataggio.sc;
+  const scooter = salvataggio.garage[indice];
 
-  if (S.garage.length < 2) {
+  if (salvataggio.garage.length < 2) {
     return 0;
   }
 
-  const v = valore(g);
-  S.garage.splice(i, 1);
-  S.money += v;
-  prendi(Math.min(i, S.garage.length - 1));
-  save();
-  return v;
+  const incasso = valoreRivendita(scooter);
+  salvataggio.garage.splice(indice, 1);
+  salvataggio.money += incasso;
+  usaScooter(Math.min(indice, salvataggio.garage.length - 1));
+  salva();
+  return incasso;
 }
 
-function haTrofeo(k) {
-  return S.garage.some(g => g.tr === k);
+function haTrofeo(modello) {
+  return salvataggio.garage.some(scooter => scooter.tr === modello);
 }
 
-// S.re: strade su cui Ercole è stato battuto. Restano nel salvataggio anche quelle tolte dal gioco,
+// salvataggio.re: strade su cui Ercole è stato battuto. Restano nel salvataggio anche quelle tolte dal gioco,
 // ma per il Runner contano solo le attuali
-function vinte() {
-  return (S.re || []).filter(id => RETTI.some(r => r.id === id)).length;
+function stradeVinte() {
+  return (salvataggio.re || []).filter(id => RETTI.some(percorso => percorso.id === id)).length;
 }
 
-function premi() {
-  const o = [];
+function assegnaPremi() {
+  const vinti = [];
 
-  for (const k in TROFEI) {
+  for (const modello in TROFEI) {
     if (
-      (S.titles >= (k === 'sfera' ? 1 : 2) ||
-        (k === 'sfera' ? (S.re || []).length : vinte()) >= TROFEI[k].p) &&
-      !S.vinti.includes(k)
+      (salvataggio.titles >= (modello === 'sfera' ? 1 : 2) ||
+        (modello === 'sfera' ? (salvataggio.re || []).length : stradeVinte()) >=
+          TROFEI[modello].p) &&
+      !salvataggio.vinti.includes(modello)
     ) {
-      trofeo(k);
-      o.push(TROFEI[k].n);
+      assegnaTrofeo(modello);
+      vinti.push(TROFEI[modello].n);
     }
   }
 
-  return o;
+  return vinti;
 }
 
-// Migliori tempi: S.tempi['strada_distanza'], dal più veloce, con i primi 5 di ogni cilindrata
-function registra(st, d, o) {
-  const T = S.tempi;
-  const k = st + '_' + d;
-  const L = [...(T[k] || []), o].sort((a, b) => a.t - b.t);
-  const n = {};
-  T[k] = L.filter(x => (n[x.cc] = (n[x.cc] || 0) + 1) <= 5);
-  return T[k].includes(o) ? 1 + T[k].filter(x => x.cc === o.cc).indexOf(o) : 0;
+// Migliori tempi: salvataggio.tempi['strada_distanza'], dal più veloce, con i primi 5 di ogni cilindrata
+function registraTempo(strada, distanza, nuovoTempo) {
+  const tempi = salvataggio.tempi;
+  const chiave = strada + '_' + distanza;
+  const classifica = [...(tempi[chiave] || []), nuovoTempo].sort((a, b) => a.t - b.t);
+  const perCilindrata = {};
+  tempi[chiave] = classifica.filter(
+    tempoFatto => (perCilindrata[tempoFatto.cc] = (perCilindrata[tempoFatto.cc] || 0) + 1) <= 5,
+  );
+  return tempi[chiave].includes(nuovoTempo)
+    ? 1 + tempi[chiave].filter(tempoFatto => tempoFatto.cc === nuovoTempo.cc).indexOf(nuovoTempo)
+    : 0;
 }
 
 // I record fatti prima della classifica hanno solo cilindrata e tempo
-function tempiOk() {
-  if (S.tempi) {
+function sistemaTempi() {
+  if (salvataggio.tempi) {
     return;
   }
 
-  S.tempi = {};
+  salvataggio.tempi = {};
 
-  for (const [k, t] of Object.entries(S.drag || {})) {
-    const m = /^(?:([a-z]+)_)?(\d+)_(\d+)$/.exec(k);
+  for (const [chiave, secondi] of Object.entries(salvataggio.drag || {})) {
+    const parti = /^(?:([a-z]+)_)?(\d+)_(\d+)$/.exec(chiave);
 
-    if (m && t > 0 && RETTI.some(r => r.id === (m[1] || 'drag') && r.dist.includes(+m[2]))) {
-      registra(m[1] || 'drag', +m[2], { t: +t.toFixed(3), cc: +m[3] });
+    if (
+      parti &&
+      secondi > 0 &&
+      RETTI.some(
+        percorso => percorso.id === (parti[1] || 'drag') && percorso.dist.includes(+parti[2]),
+      )
+    ) {
+      registraTempo(parti[1] || 'drag', +parti[2], { t: +secondi.toFixed(3), cc: +parti[3] });
     }
   }
 }
 
-function garageOk() {
-  tempiOk();
+function sistemaGarage() {
+  sistemaTempi();
 
-  if (S.punta?.st === 'SS624 Palermo–Sciacca') {
-    S.punta.st = 'Ponte a Ponte';
+  if (salvataggio.punta?.st === 'SS624 Palermo–Sciacca') {
+    salvataggio.punta.st = 'Ponte a Ponte';
   }
 
-  for (const g of S.garage || []) {
-    if (g.mount) {
-      g.mount.pil = { ...PIL0 };
+  for (const scooter of salvataggio.garage || []) {
+    if (scooter.mount) {
+      scooter.mount.pil = { ...PIL0 };
     }
   } // i vecchi salvataggi avevano il pilota regolabile
 
-  if (!Array.isArray(S.garage) || !S.garage.length) {
-    S.garage = [{ n: '' }];
-    S.sc = 0;
-    posa();
+  if (!Array.isArray(salvataggio.garage) || !salvataggio.garage.length) {
+    salvataggio.garage = [{ n: '' }];
+    salvataggio.sc = 0;
+    riponiScooter();
   }
 
-  S.sc = clamp(S.sc | 0, 0, S.garage.length - 1);
-  const u = S.sc;
-  S.vinti = S.vinti || [];
+  salvataggio.sc = clamp(salvataggio.sc | 0, 0, salvataggio.garage.length - 1);
+  const inUso = salvataggio.sc;
+  salvataggio.vinti = salvataggio.vinti || [];
 
   // chi aveva vinto i premi quando erano di serie li ritrova preparati
-  if (!S.premiOk) {
-    for (const k in TROFEI) {
-      if (S.vinti.includes(k) && !haTrofeo(k)) {
-        const g = S.garage.find(g => g.mount.m === k);
+  if (!salvataggio.premiOk) {
+    for (const modello in TROFEI) {
+      if (salvataggio.vinti.includes(modello) && !haTrofeo(modello)) {
+        const scooter = salvataggio.garage.find(scooter => scooter.mount.m === modello);
 
-        if (g) {
-          prepara(g, k);
+        if (scooter) {
+          preparaTrofeo(scooter, modello);
         }
       }
     }
   }
 
-  S.premiOk = 1;
+  salvataggio.premiOk = 1;
 
-  for (let i = 0; i < S.garage.length; i++) {
-    prendi(i);
-    sistema();
-    montati();
-    posa();
+  for (let i = 0; i < salvataggio.garage.length; i++) {
+    usaScooter(i);
+    sistemaMontaggio();
+    registraMontati();
+    riponiScooter();
   }
 
-  prendi(u);
+  usaScooter(inUso);
 
-  if (S.sfide === ERC && (S.re || []).length) {
-    S.sfide++;
+  if (salvataggio.sfide === INDICE_ERCOLE && (salvataggio.re || []).length) {
+    salvataggio.sfide++;
   }
 
-  premi();
+  assegnaPremi();
 }
 
 // Quello che è già montato resta tuo, anche se allora era gratis
-function montati() {
-  for (const k in PARTS) {
-    if (!S.owned[k].includes(S.mount[k]) && part(k, S.mount[k]).id === S.mount[k]) {
-      S.owned[k].push(S.mount[k]);
+function registraMontati() {
+  for (const tipo in PARTS) {
+    if (
+      !salvataggio.owned[tipo].includes(salvataggio.mount[tipo]) &&
+      part(tipo, salvataggio.mount[tipo]).id === salvataggio.mount[tipo]
+    ) {
+      salvataggio.owned[tipo].push(salvataggio.mount[tipo]);
     }
   }
 }
 
-let race = null;
+let gara = null;
 let garage = null;
 let cloud = null;
-let cloudT = 0;
+let timerCloud = 0;
 
-function save() {
-  posa();
-  S.at = Date.now();
-  const j = JSON.stringify(S);
+function salva() {
+  riponiScooter();
+  salvataggio.at = Date.now();
+  const testo = JSON.stringify(salvataggio);
 
   try {
-    localStorage.setItem('zip27', sigillo(j) + j);
+    localStorage.setItem('zip27', sigillo(testo) + testo);
   } catch (e) {}
 
   if (cloud) {
-    clearTimeout(cloudT);
-    cloudT = setTimeout(() => cloud.set({ j }).catch(() => {}), 900);
+    clearTimeout(timerCloud);
+    timerCloud = setTimeout(() => cloud.set({ j: testo }).catch(() => {}), 900);
   }
 }
 
-async function initCloud() {
+async function avviaCloud() {
   try {
-    const [db, u] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
+    const [db, utente] = await Promise.all([
+      window.claude?.use?.('db'),
+      window.claude?.use?.('user'),
+    ]);
 
-    if (!db || !u) {
+    if (!db || !utente) {
       return;
     }
 
-    const id = await u.id();
+    const id = await utente.id();
 
     if (!id) {
       return;
     }
 
-    const d = db.doc('data/users/' + id + '/save');
-    const n = await d.get();
+    const documento = db.doc('data/users/' + id + '/save');
+    const istantanea = await documento.get();
 
-    if (n.exists) {
-      const o = JSON.parse(n.data().j);
+    if (istantanea.exists) {
+      const dati = JSON.parse(istantanea.data().j);
 
-      if (o.v === 1 && o.at > S.at && !race) {
-        S = { ...fresh(), ...o };
-        garageOk();
-        S.posta = null;
+      if (dati.v === 1 && dati.at > salvataggio.at && !gara) {
+        salvataggio = { ...nuovoSalvataggio(), ...dati };
+        sistemaGarage();
+        salvataggio.posta = null;
         garage.refresh();
-        UI.go(UI.cur);
+        UI.go(UI.pagina);
       }
-    } else if (n.metadata?.fromCache) {
+    } else if (istantanea.metadata?.fromCache) {
       return;
     }
 
-    cloud = d;
+    cloud = documento;
   } catch (e) {}
 }
 
-const senzaTarga = m => (m.aer && m.aer !== 'orig' ? 1 : 0); // da "Senza portatarga" in su
+const senzaTarga = montaggio => (montaggio.aer && montaggio.aer !== 'orig' ? 1 : 0); // da "Senza portatarga" in su
 
-const playerLook = () => ({
-  ...S.look,
-  m: S.mount.m,
-  tb: S.mount.tur && S.mount.tur !== 'no' ? 1 : 0,
-  np: senzaTarga(S.mount),
-  zv: part('zav', S.mount.zav).kg,
-  num: S.num,
-  name: S.name,
-  te: okTeam(S.team),
+const aspettoPilota = () => ({
+  ...salvataggio.look,
+  m: salvataggio.mount.m,
+  tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
+  np: senzaTarga(salvataggio.mount),
+  zv: part('zav', salvataggio.mount.zav).kg,
+  num: salvataggio.num,
+  name: salvataggio.name,
+  te: okTeam(salvataggio.team),
 });
 
-const trk = strada;
-const nextTrack = () => strada(UI.dr.st).id;
+const percorsoDi = strada;
+const prossimaStrada = () => strada(UI.scelteGara.strada).id;
 
-function getAdj(t) {
-  if (!S.adj[t]) {
-    S.adj[t] = autoSetup(S.mount, trk(t));
+function regolazioniDi(strada) {
+  if (!salvataggio.adj[strada]) {
+    salvataggio.adj[strada] = autoSetup(salvataggio.mount, percorsoDi(strada));
   }
 
-  S.adj[t].mix ??= part('oil', S.mount.oil).mix;
-  return S.adj[t];
+  salvataggio.adj[strada].mix ??= part('oil', salvataggio.mount.oil).mix;
+  return salvataggio.adj[strada];
 }
 
 // Con la centralina programmabile benzina e anticipo seguono la pressione; sui carburatori segue
 // solo l'anticipo
-function regola(k, v) {
-  v = Guardia.num(k, v, S.mount);
+function cambiaRegolazione(voce, nuovoValore) {
+  nuovoValore = Guardia.valoreAmmesso(voce, nuovoValore, salvataggio.mount);
 
-  if (v == null) {
+  if (nuovoValore == null) {
     return;
   }
 
-  const a = getAdj(UI.tr);
-  const D = trk(UI.tr);
-  const m = S.mount;
+  const regolazioni = regolazioniDi(UI.stradaRegolazioni);
+  const percorso = percorsoDi(UI.stradaRegolazioni);
+  const montaggio = salvataggio.mount;
 
-  if (k === 'bst' && (part('acc', m.acc).prog || part('tur', m.tur).ecu)) {
-    const o = ideals4(m, D, a);
-    const n = ideals4(m, D, { ...a, bst: v });
+  if (voce === 'bst' && (part('acc', montaggio.acc).prog || part('tur', montaggio.tur).ecu)) {
+    const idealiPrima = ideals4(montaggio, percorso, regolazioni);
+    const idealiDopo = ideals4(montaggio, percorso, { ...regolazioni, bst: nuovoValore });
 
-    const f = (j, x) => {
-      const d = adjD(j);
-      a[j] = +clamp(x, d.min, d.max).toFixed(2);
+    const sposta = (altraVoce, numero) => {
+      const limiti = adjD(altraVoce);
+      regolazioni[altraVoce] = +clamp(numero, limiti.min, limiti.max).toFixed(2);
     };
 
-    f('adv', a.adv + n.adv - o.adv);
+    sposta('adv', regolazioni.adv + idealiDopo.adv - idealiPrima.adv);
 
-    if (m.m !== 'tmax500') {
-      f('jet', (a.jet * n.jet) / o.jet);
+    if (montaggio.m !== 'tmax500') {
+      sposta('jet', (regolazioni.jet * idealiDopo.jet) / idealiPrima.jet);
     }
   }
 
-  a[k] = v;
+  regolazioni[voce] = nuovoValore;
 }
 
-function mountPart(k, id) {
-  const old = { ...S.mount };
-  S.mount[k] = id;
+function montaPezzo(tipo, id) {
+  const prima = { ...salvataggio.mount };
+  salvataggio.mount[tipo] = id;
 
-  if (k === 'cil') {
-    S.mount.lu = { ...LU0, ...S.luci[id] };
-    const c = part('cil', id).car;
+  if (tipo === 'cil') {
+    salvataggio.mount.lu = { ...LU0, ...salvataggio.luci[id] };
+    const carter = part('cil', id).car;
 
-    if (c && S.mount.car === 'orig' && mio('car', c)) {
-      S.mount.car = c;
+    if (carter && salvataggio.mount.car === 'orig' && posseduto('car', carter)) {
+      salvataggio.mount.car = carter;
     }
 
-    sistema();
+    sistemaMontaggio();
   }
 
-  riporta(old);
-  save();
+  adeguaRegolazioni(prima);
+  salva();
 
-  if (garage && (k === 'aer' || k === 'tur' || k === 'zav')) {
+  if (garage && (tipo === 'aer' || tipo === 'tur' || tipo === 'zav')) {
     garage.refresh();
   }
 }
 
-function setLuci(lu) {
-  const old = { ...S.mount };
-  S.mount.lu = S.luci[S.mount.cil] = lu;
-  riporta(old);
-  save();
+function impostaLuci(lavorazioni) {
+  const prima = { ...salvataggio.mount };
+  salvataggio.mount.lu = salvataggio.luci[salvataggio.mount.cil] = lavorazioni;
+  adeguaRegolazioni(prima);
+  salva();
 }
 
 // Le regolazioni seguono lo spostamento dei valori ideali
-function riporta(old) {
-  for (const t in S.adj) {
-    const D = trk(t);
-    const a = autoSetup(old, D);
-    const b = autoSetup(S.mount, D);
-    S.adj[t].mix ??= a.mix;
+function adeguaRegolazioni(montaggioPrima) {
+  for (const strada in salvataggio.adj) {
+    const percorso = percorsoDi(strada);
+    const idealiPrima = autoSetup(montaggioPrima, percorso);
+    const idealiDopo = autoSetup(salvataggio.mount, percorso);
+    salvataggio.adj[strada].mix ??= idealiPrima.mix;
 
-    for (const j of ['mix', 'jet', 'pil', 'vc', 'rol', 'cl', 'pf', 'pr', 'adv', 'bst']) {
-      if (b[j] == null) {
+    for (const voce of ['mix', 'jet', 'pil', 'vc', 'rol', 'cl', 'pf', 'pr', 'adv', 'bst']) {
+      if (idealiDopo[voce] == null) {
         continue;
       }
 
-      const d = adjD(j);
-      S.adj[t][j] ??= a[j] ?? b[j];
-      S.adj[t][j] = +clamp(
-        old.tur !== S.mount.tur && ['jet', 'adv', 'bst', 'vc'].includes(j)
-          ? b[j]
-          : S.adj[t][j] + b[j] - a[j],
-        d.min,
-        d.max,
+      const limiti = adjD(voce);
+      salvataggio.adj[strada][voce] ??= idealiPrima[voce] ?? idealiDopo[voce];
+      salvataggio.adj[strada][voce] = +clamp(
+        montaggioPrima.tur !== salvataggio.mount.tur && ['jet', 'adv', 'bst', 'vc'].includes(voce)
+          ? idealiDopo[voce]
+          : salvataggio.adj[strada][voce] + idealiDopo[voce] - idealiPrima[voce],
+        limiti.min,
+        limiti.max,
       ).toFixed(2);
     }
 
-    const x = S.adj[t];
-    const mo = S.mount.m;
-    const A = totale(a.zp, a.zs, mo);
-    const B = totale(b.zp, b.zs, mo);
+    const regolazioni = salvataggio.adj[strada];
+    const modello = salvataggio.mount.m;
+    const rapportoPrima = totale(idealiPrima.zp, idealiPrima.zs, modello);
+    const rapportoDopo = totale(idealiDopo.zp, idealiDopo.zs, modello);
 
-    if (A !== B) {
-      const k = vicina((totale(x.zp, x.zs, mo) * B) / A, mo);
-      x.zp = k.zp;
-      x.zs = k.zs;
+    if (rapportoPrima !== rapportoDopo) {
+      const rapporti = vicina(
+        (totale(regolazioni.zp, regolazioni.zs, modello) * rapportoDopo) / rapportoPrima,
+        modello,
+      );
+      regolazioni.zp = rapporti.zp;
+      regolazioni.zs = rapporti.zs;
     }
   }
 }
 
-const prezzo = n => (n ? eur(n) : 'Di serie');
+const prezzo = importo => (importo ? euro(importo) : 'Di serie');
 
 // Il cilindro da solo può non bastare: quanto costa il carter più economico che lo accetta
-const serveCarter = i => {
-  if (is4(S.mount.m) || carterPer(i)) {
+const serveCarter = cilindro => {
+  if (is4(salvataggio.mount.m) || carterPer(cilindro)) {
     return '';
   }
 
-  const p = PARTS.car.items
-    .filter(c => adatto('car', c, i) && (!c.x || S[c.x] !== false))
-    .map(c => c.price);
+  const prezzi = PARTS.car.items
+    .filter(
+      carter => adatto('car', carter, cilindro) && (!carter.x || salvataggio[carter.x] !== false),
+    )
+    .map(carter => carter.price);
 
-  return p.length
-    ? `<small class="manca">Serve anche un carter adatto: da ${eur(Math.min(...p))}</small>`
+  return prezzi.length
+    ? `<small class="manca">Serve anche un carter adatto: da ${euro(Math.min(...prezzi))}</small>`
     : '';
 };
 
-const eur = n => n.toLocaleString('it-IT') + ' €';
+const euro = importo => importo.toLocaleString('it-IT') + ' €';
 const app = document.getElementById('app');
 
-const PERSO =
+const AVVISO_SALVATAGGIO =
   'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
   'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.';
 
-const btn = (a, t, c = '', v = '') =>
-  `<button class="${c}" data-a="${a}"${v !== '' ? ` data-v="${esc(v)}"` : ''}>${t}</button>`;
+const pulsante = (azione, testo, classe = '', dato = '') =>
+  `<button class="${classe}" data-a="${azione}"${dato !== '' ? ` data-v="${esc(dato)}"` : ''}>${testo}</button>`;
 
-const opts = (a, L, cur) =>
+const scelte = (azione, voci, attuale) =>
   `<div class="seg" role="group">` +
-  L.map(
-    ([v, t]) =>
-      `<button data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">` +
-      `${t}</button>`,
-  ).join('') +
+  voci
+    .map(
+      ([dato, testo]) =>
+        `<button data-a="${azione}" data-v="${dato}" aria-pressed="${String(dato) === String(attuale)}">` +
+        `${testo}</button>`,
+    )
+    .join('') +
   `</div>`;
 
-const head = (t, s = '') =>
-  `<header>${btn('go', 'Indietro', 'back', 'home')}<h1>${t}</h1>${s}</header>`;
+const intestazione = (titolo, aggiunta = '') =>
+  `<header>${pulsante('go', 'Indietro', 'back', 'home')}<h1>${titolo}</h1>${aggiunta}</header>`;
 
 const UI = {
-  cur: 'home',
-  tr: null,
+  pagina: 'home',
+  stradaRegolazioni: null,
 
-  go(s) {
-    if (s !== 'garage') {
-      this.vs = 0;
+  go(pagina) {
+    if (pagina !== 'garage') {
+      this.confermaVendita = 0;
     }
 
-    if (this.cur === 'garage' && s !== 'garage' && garage) {
+    if (this.pagina === 'garage' && pagina !== 'garage' && garage) {
       garage.refresh();
     }
 
-    this.cur = s;
+    this.pagina = pagina;
 
     if (garage) {
-      garage.auto = s !== 'officina';
+      garage.auto = pagina !== 'officina';
     }
 
     app.hidden = false;
-    app.className = 's-' + s;
-    app.innerHTML = this[s]();
+    app.className = 's-' + pagina;
+    app.innerHTML = this[pagina]();
 
-    if (s === 'officina') {
+    if (pagina === 'officina') {
       this.dopo();
     }
 
-    const p = app.querySelector('.panel');
+    const pannello = app.querySelector('.panel');
 
-    if (p) {
-      p.scrollTop = 0;
+    if (pannello) {
+      pannello.scrollTop = 0;
     }
   },
 
-  re() {
-    const p = app.querySelector('.scroller');
-    const y = p ? p.scrollTop : 0;
-    const f = document.activeElement?.id;
-    app.innerHTML = this[this.cur]();
-    const n = app.querySelector('.scroller');
+  ridisegna() {
+    const vecchioPannello = app.querySelector('.scroller');
+    const scorrimento = vecchioPannello ? vecchioPannello.scrollTop : 0;
+    const attivo = document.activeElement?.id;
+    app.innerHTML = this[this.pagina]();
+    const nuovoPannello = app.querySelector('.scroller');
 
-    if (n) {
-      n.scrollTop = y;
+    if (nuovoPannello) {
+      nuovoPannello.scrollTop = scorrimento;
     }
 
-    if (this.cur === 'officina') {
+    if (this.pagina === 'officina') {
       this.dopo();
     }
 
-    if (f) {
-      document.getElementById(f)?.focus();
+    if (attivo) {
+      document.getElementById(attivo)?.focus();
     }
   },
 
@@ -715,61 +780,80 @@ const UI = {
       `<section class="panel home"><h1>Maleossa ZP</h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
       `<nav>` +
-      btn('go', `Drag race<small>${strada(this.dr.st).breve}</small>`, 'main', 'drag') +
-      btn('go', `Officina<small>${eur(S.money)} in cassa</small>`, '', 'officina') +
-      btn('go', `Garage<small>${esc(nomeSc(S.garage[S.sc]))}</small>`, '', 'garage') +
-      btn(
+      pulsante(
         'go',
-        `Team corsa<small>` + (TEAM[okTeam(S.team)]?.n || 'Scegli la squadra') + `</small>`,
+        `Drag race<small>${strada(this.scelteGara.strada).breve}</small>`,
+        'main',
+        'drag',
+      ) +
+      pulsante('go', `Officina<small>${euro(salvataggio.money)} in cassa</small>`, '', 'officina') +
+      pulsante(
+        'go',
+        `Garage<small>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</small>`,
+        '',
+        'garage',
+      ) +
+      pulsante(
+        'go',
+        `Team corsa<small>` +
+          (TEAM[okTeam(salvataggio.team)]?.n || 'Scegli la squadra') +
+          `</small>`,
         '',
         'team',
       ) +
-      `${btn('go', 'Migliori tempi', '', 'tempi')}${btn('go', 'Online', '', 'online')}` +
-      `${btn('go', 'Piloti', '', 'piloti')}${btn('go', 'Codici', '', 'codici')}` +
-      `${btn('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
+      `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
+      `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
+      `${pulsante('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
       `legami con le marche citate.</footer></section>`
     );
   },
 
   garage() {
-    const v = S.mount.m;
-    const q = (n, m, x) => `<li><span>${n}</span>${m}${x || ''}</li>`;
+    const modelloInUso = salvataggio.mount.m;
+    const q = (n, modello, x) => `<li><span>${n}</span>${modello}${x || ''}</li>`;
     return (
       `<section class="panel">` +
-      head('Garage', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Garage', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller"><h3>I tuoi scooter</h3><div class="sfide">` +
-      S.garage
-        .map((g, i) => {
-          const c = part('cil', g.mount.cil);
-          const a = calc(g.mount, baseSetup(g.mount, DRAGDEF), DRAGDEF);
-          const on = i === S.sc;
+      salvataggio.garage
+        .map((scooter, indice) => {
+          const cilindro = part('cil', scooter.mount.cil);
+          const prestazioni = calc(scooter.mount, baseSetup(scooter.mount, DRAGDEF), DRAGDEF);
+          const inUso = indice === salvataggio.sc;
           return (
-            `<button data-a="usa" data-v="${i}" aria-pressed="${on}"><b>${esc(nomeSc(g))}</b><em>` +
-            `${a.P.toFixed(1).replace('.', ',')} CV</em><small>` +
-            `${g.n ? MODELLI[g.mount.m].n + '. ' : ''}` +
-            `${c.name}, ${Math.round(a.mass - pesoPil(g.mount))} kg. ` +
-            (g.mount.rotto ? '<b>' + GUASTI[g.mount.rotto][0] + '.</b> ' : '') +
-            `${on ? 'In uso' : 'Tocca per usarlo'}</small></button>`
+            `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
+            `${prestazioni.P.toFixed(1).replace('.', ',')} CV</em><small>` +
+            `${scooter.n ? MODELLI[scooter.mount.m].n + '. ' : ''}` +
+            `${cilindro.name}, ${Math.round(prestazioni.mass - pesoPil(scooter.mount))} kg. ` +
+            (scooter.mount.rotto ? '<b>' + GUASTI[scooter.mount.rotto][0] + '.</b> ' : '') +
+            `${inUso ? 'In uso' : 'Tocca per usarlo'}</small></button>`
           );
         })
         .join('') +
       `</div>\n      ` +
       `<div class="cols"><label>Soprannome dello scooter in uso` +
-      `<input id="scn" data-i="scn" maxlength="18" placeholder="${MODELLI[v].n}" ` +
-      `value="${esc(S.garage[S.sc].n || '')}" autocomplete="off"></label></div>` +
+      `<input id="scn" data-i="scn" maxlength="18" placeholder="${MODELLI[modelloInUso].n}" ` +
+      `value="${esc(salvataggio.garage[salvataggio.sc].n || '')}" autocomplete="off"></label></div>` +
       `<div class="row">` +
-      btn('go', 'Vai in Officina', 'main', 'officina') +
-      (S.garage.length < 2
+      pulsante('go', 'Vai in Officina', 'main', 'officina') +
+      (salvataggio.garage.length < 2
         ? ''
-        : this.vs
-          ? btn('vendi', 'Conferma: vendi a ' + eur(valore(S.garage[S.sc])), 'buy', '1') +
-            btn('vendi', 'Annulla', '', '0')
-          : btn('vendi', 'Vendi a ' + eur(valore(S.garage[S.sc])))) +
+        : this.confermaVendita
+          ? pulsante(
+              'vendi',
+              'Conferma: vendi a ' + euro(valoreRivendita(salvataggio.garage[salvataggio.sc])),
+              'buy',
+              '1',
+            ) + pulsante('vendi', 'Annulla', '', '0')
+          : pulsante(
+              'vendi',
+              'Vendi a ' + euro(valoreRivendita(salvataggio.garage[salvataggio.sc])),
+            )) +
       `</div><p class="fine">` +
-      (S.garage.length < 2
+      (salvataggio.garage.length < 2
         ? 'Per venderlo devi averne almeno un altro. '
-        : this.vs
+        : this.confermaVendita
           ? 'I ricambi montati restano tuoi, le regolazioni si perdono. '
           : '') +
       `Ogni scooter ha il suo montaggio, le sue regolazioni e la sua livrea. I ricambi che ` +
@@ -777,12 +861,17 @@ const UI = {
       `ricambi di SH e TMAX, che hanno un catalogo loro.</p>\n      ` +
       `<h3>Concessionaria</h3><ul class="parts">` +
       Object.entries(MODELLI)
-        .filter(([, m]) => m.price)
+        .filter(([, modello]) => modello.price)
         .map(
-          ([k, m]) =>
-            `<li><span>${m.n}<small>${m.d} Di serie, ${m.cc || 50} cc.</small></span>` +
-            `${btn('vedi', 'Guarda', '', k)}` +
-            btn('prendi', eur(m.price), S.money < m.price ? 'no' : 'buy', k) +
+          ([id, modello]) =>
+            `<li><span>${modello.n}<small>${modello.d} Di serie, ${modello.cc || 50} cc.</small></span>` +
+            `${pulsante('vedi', 'Guarda', '', id)}` +
+            pulsante(
+              'prendi',
+              euro(modello.price),
+              salvataggio.money < modello.price ? 'no' : 'buy',
+              id,
+            ) +
             `</li>`,
         )
         .join('') +
@@ -790,20 +879,20 @@ const UI = {
       `<h3>Premi speciali</h3><ul class="parts">` +
       Object.entries(TROFEI)
         .map(
-          ([k, m]) =>
-            `<li><span>${m.n}<small>${m.d} <b>` +
-            (S.vinti.includes(k)
+          ([id, modello]) =>
+            `<li><span>${modello.n}<small>${modello.d} <b>` +
+            (salvataggio.vinti.includes(id)
               ? 'È tuo.'
-              : m.p === 1
-                ? 'Lo vinci battendo ' + SFIDANTI[ERC].name + ' in una sfida a soldi.'
+              : modello.p === 1
+                ? 'Lo vinci battendo ' + SFIDANTI[INDICE_ERCOLE].name + ' in una sfida a soldi.'
                 : 'Lo vinci battendo ' +
-                  SFIDANTI[ERC].name +
+                  SFIDANTI[INDICE_ERCOLE].name +
                   ' su tutte e ' +
-                  m.p +
+                  modello.p +
                   ' le strade: ' +
-                  vinte() +
+                  stradeVinte() +
                   ' fatte.') +
-            `</b></small></span>${btn('vedi', 'Guarda', '', 't:' + k)}</li>`,
+            `</b></small></span>${pulsante('vedi', 'Guarda', '', 't:' + id)}</li>`,
         )
         .join('') +
       `</ul></div></section>`
@@ -812,14 +901,14 @@ const UI = {
 
   piloti() {
     return (
-      `<section class="panel">${head('Piloti')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Piloti')}<div class="scroller">` +
       `<p>I campioni di oggi e delle stagioni passate. Li sfidi nel Tabellone a 8 e nel ` +
       `Duello.</p><ul class="riders">` +
       RIDERS.map(
-        r =>
-          `<li><i style="background:linear-gradient(100deg,${r.c[0]} 55%,${r.c[1]} 55% ` +
-          `80%,${r.c[2]} 80%);color:${inkOn(r.c[0])}">${r.num}</i><span><b>${r.name}</b>` +
-          `${r.note}</span></li>`,
+        pilota =>
+          `<li><i style="background:linear-gradient(100deg,${pilota.c[0]} 55%,${pilota.c[1]} 55% ` +
+          `80%,${pilota.c[2]} 80%);color:${inkOn(pilota.c[0])}">${pilota.num}</i><span><b>${pilota.name}</b>` +
+          `${pilota.note}</span></li>`,
       ).join('') +
       `</ul><p class="fine">Titoli e piazzamenti vengono da siti dei Trofei Malossi, ` +
       `Motosprint, SportParma e RollingSteel. Numeri di gara, colori e abilità sono ` +
@@ -829,19 +918,19 @@ const UI = {
   },
 
   opzioni() {
-    const o = S.opt;
-    const u = Snd.user;
+    const opzioni = salvataggio.opt;
+    const suonoUtente = Snd.user;
     return (
-      `<section class="panel">${head('Opzioni')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Opzioni')}<div class="scroller">` +
       `<h3>Aiuti alla guida</h3>` +
-      opts(
+      scelte(
         'assist',
         [
           [0, 'Pieni'],
           [1, 'Medi'],
           [2, 'Nessuno'],
         ],
-        o.assist,
+        opzioni.assist,
       ) +
       `<p class="fine">` +
       [
@@ -850,10 +939,10 @@ const UI = {
           'tempo.',
         'Tutto in mano tua: oltre il punto di equilibrio ti ribalti. Gas, freno e peso del ' +
           'corpo.',
-      ][o.assist] +
+      ][opzioni.assist] +
       `</p>\n      ` +
       `<h3>Grafica</h3>` +
-      opts(
+      scelte(
         'gfx',
         [
           ['auto', 'Automatica'],
@@ -861,11 +950,11 @@ const UI = {
           ['media', 'Media'],
           ['alta', 'Alta'],
         ],
-        o.gfx,
+        opzioni.gfx,
       ) +
       `<p class="fine">La risoluzione si abbassa da sola se i fotogrammi calano. Vale ` +
       `dalla prossima gara.</p>` +
-      opts(
+      scelte(
         'mosso',
         [
           [0, 'Movimento pieno'],
@@ -875,34 +964,34 @@ const UI = {
       ) +
       `<p class="fine">Riguarda la sfocatura ai bordi oltre gli 80 km/h e la vibrazione ` +
       `della camera.</p><h3>Riprese prima del via e all'arrivo</h3>` +
-      opts(
+      scelte(
         'cine',
         [
           [1, 'Sì'],
           [0, 'No'],
         ],
-        o.cine === 0 ? 0 : 1,
+        opzioni.cine === 0 ? 0 : 1,
       ) +
       `<p class="fine">Si saltano con un tocco. Per ora solo sulla SS624.</p>` +
-      opts(
+      scelte(
         'fps',
         [
           [0, 'Nascondi fps'],
           [1, 'Mostra fps'],
         ],
-        o.fps ? 1 : 0,
+        opzioni.fps ? 1 : 0,
       ) +
       `\n      ` +
       `<h3><label for="vol">Volume</label></h3>` +
       `<input type="range" id="vol" data-i="vol" min="0" max="1" step=".05" ` +
-      `value="${o.vol}">\n      <h3>Suono del motore</h3>` +
-      opts(
+      `value="${opzioni.vol}">\n      <h3>Suono del motore</h3>` +
+      scelte(
         'snd',
         [
           ['synth', 'Quello del gioco'],
           ['user', 'Registrazione vera'],
         ],
-        u ? Snd.mode : 'synth',
+        suonoUtente ? Snd.mode : 'synth',
       ) +
       `\n      ` +
       `<p class="fine">Per usare un suono vero, carica un audio o un video che hai ` +
@@ -911,30 +1000,30 @@ const UI = {
       `<label class="file">Carica audio o video` +
       `<input type="file" id="sfile" accept="audio/*,video/mp4,video/webm" ` +
       `data-i="sfile"></label><p id="smsg" role="status">` +
-      `${u ? 'In uso: ' + esc(u.name) : ''}</p>\n      ` +
-      (u
+      `${suonoUtente ? 'In uso: ' + esc(suonoUtente.name) : ''}</p>\n      ` +
+      (suonoUtente
         ? `<label for="srpm">Giri nel tratto registrato: <output id="srpmo">` +
-          `${Math.round(u.rpm)}</output></label>` +
+          `${Math.round(suonoUtente.rpm)}</output></label>` +
           `<input type="range" id="srpm" data-i="srpm" min="3000" max="15000" step="50" ` +
-          `value="${Math.round(u.rpm)}">` +
+          `value="${Math.round(suonoUtente.rpm)}">` +
           (Snd.src
             ? `<label for="sat">Punto del file: <output id="sato">` +
-              `${(u.at || 0).toFixed(1).replace('.', ',')} s</output></label>` +
+              `${(suonoUtente.at || 0).toFixed(1).replace('.', ',')} s</output></label>` +
               `<input type="range" id="sat" data-i="sat" min="0" ` +
-              `max="${Math.max(0.1, (u.len || 1) - 1).toFixed(1)}" step=".1" ` +
-              `value="${(u.at || 0).toFixed(1)}">`
+              `max="${Math.max(0.1, (suonoUtente.len || 1) - 1).toFixed(1)}" step=".1" ` +
+              `value="${(suonoUtente.at || 0).toFixed(1)}">`
             : '')
         : '') +
-      `<div class="row">${btn('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
-      (S.boss
+      `<div class="row">${pulsante('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
+      (salvataggio.boss
         ? `<h3>Modalità Boss</h3>` +
-          opts(
+          scelte(
             'boss',
             [
               [1, 'Accesa'],
               [0, 'Spenta'],
             ],
-            S.bossOn === false ? 0 : 1,
+            salvataggio.bossOn === false ? 0 : 1,
           ) +
           `<p class="fine">Nella drag vinci sempre. Online gli amici vedono la scritta Boss ` +
           `accanto al tuo nome.</p>`
@@ -946,78 +1035,80 @@ const UI = {
       `Grilletti per gas e freno, Y visuale, Start pausa</dd><dt>Telefono</dt>` +
       `<dd>Joystick a sinistra: di lato piega, su peso avanti, giù peso indietro. Pulsanti ` +
       `a destra. Meglio in orizzontale</dd></dl>\n      ` +
-      `<h3>Salvataggio</h3><p>${PERSO} Anche in navigazione privata non resta nulla dopo ` +
+      `<h3>Salvataggio</h3><p>${AVVISO_SALVATAGGIO} Anche in navigazione privata non resta nulla dopo ` +
       `la chiusura.</p><div class="row">` +
-      (this.sure
-        ? btn('reset', 'Conferma: cancella tutto', 'bad') + btn('unsure', 'Annulla')
-        : btn('sure', 'Ricomincia da zero')) +
+      (this.confermaReset
+        ? pulsante('reset', 'Conferma: cancella tutto', 'bad') + pulsante('unsure', 'Annulla')
+        : pulsante('sure', 'Ricomincia da zero')) +
       `</div></div></section>`
     );
   },
 
   taratura() {
-    const c = this.tcc || voce();
-    const T = S.timbro || {};
-    const ok = T[c];
+    const cilindrata = this.cilindrataTaratura || voce();
+    const timbri = salvataggio.timbro || {};
+    const tarata = timbri[cilindrata];
     return (
       `<h3>Tara il suono su un video</h3>` +
       `<p class="fine">Il gioco ascolta 10 secondi di uno scooter vero e copia il timbro ` +
       `sulla cilindrata scelta. Serve un’accelerata senza musica né voci. L’audio non ` +
       `viene salvato.</p>` +
-      opts(
+      scelte(
         'tcc',
-        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(n => [
-          n,
-          n + ' cc' + (T[n] ? ' ✓' : ''),
+        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(cc => [
+          cc,
+          cc + ' cc' + (timbri[cc] ? ' ✓' : ''),
         ]),
-        c,
+        cilindrata,
       ) +
       `\n      ` +
       `<div class="row">` +
-      (Tara.puo() ? btn('tscheda', 'Ascolta una scheda', 'main') : '') +
-      (Tara.mic() ? btn('tmic', 'Ascolta dal microfono') : '') +
-      `${btn('tprova', 'Prova il ' + c + ' cc')}` +
-      `${ok ? btn('tvia', 'Togli taratura') : ''}</div>\n      <p class="fine">` +
+      (Tara.puo() ? pulsante('tscheda', 'Ascolta una scheda', 'main') : '') +
+      (Tara.mic() ? pulsante('tmic', 'Ascolta dal microfono') : '') +
+      `${pulsante('tprova', 'Prova il ' + cilindrata + ' cc')}` +
+      `${tarata ? pulsante('tvia', 'Togli taratura') : ''}</div>\n      <p class="fine">` +
       (Tara.puo()
         ? 'Apri il video in un’altra scheda e fallo partire. Poi premi il pulsante, scegli ' +
           'quella scheda e attiva la condivisione dell’audio.'
         : 'Fai suonare il video su un altro dispositivo vicino al microfono. Dal computer, con ' +
           'Chrome o Edge, puoi ascoltare direttamente la scheda del video.') +
-      `</p><p id="tmsg" role="status">${ok ? 'Taratura del ' + c + ' cc attiva.' : ''}</p>` +
-      (Object.keys(T).length
-        ? `<div class="row">` + btn('tcopia', 'Copia il codice delle tarature') + `</div>`
+      `</p><p id="tmsg" role="status">${tarata ? 'Taratura del ' + cilindrata + ' cc attiva.' : ''}</p>` +
+      (Object.keys(timbri).length
+        ? `<div class="row">` + pulsante('tcopia', 'Copia il codice delle tarature') + `</div>`
         : '')
     );
   },
 
-  async tara(da) {
-    if (this.tz) {
+  async tara(sorgente) {
+    if (this.taraturaInCorso) {
       return;
     }
 
-    this.tz = 1;
-    const c = this.tcc || voce();
+    this.taraturaInCorso = 1;
+    const cilindrata = this.cilindrataTaratura || voce();
 
-    const m = t => {
-      const e = document.getElementById('tmsg');
+    const mostra = testo => {
+      const elemento = document.getElementById('tmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
-    m('Scegli cosa ascoltare…');
-    let t;
+    mostra('Scegli cosa ascoltare…');
+    let esito;
 
     try {
-      const r = await Tara.ascolta(da, c, n => m('Ascolto il motore… ' + Math.max(0, n)));
-      t = r.sicuro
-        ? `Fatto: ${c} cc tarato, motore sentito tra ${Math.round(r.da / 100) * 100} ` +
-          `e ${Math.round(r.a / 100) * 100} giri.`
-        : `${c} cc tarato, ma il motore si distingueva poco: se non ti convince, riprova con ` +
+      const risultato = await Tara.ascolta(sorgente, cilindrata, secondi =>
+        mostra('Ascolto il motore… ' + Math.max(0, secondi)),
+      );
+      esito = risultato.sicuro
+        ? `Fatto: ${cilindrata} cc tarato, motore sentito tra ${Math.round(risultato.da / 100) * 100} ` +
+          `e ${Math.round(risultato.a / 100) * 100} giri.`
+        : `${cilindrata} cc tarato, ma il motore si distingueva poco: se non ti convince, riprova con ` +
           `un tratto più pulito.`;
     } catch (e) {
-      t =
+      esito =
         e.message === 'muto'
           ? 'Manca l’audio: riprova e attiva la condivisione dell’audio della scheda.'
           : e.message === 'silenzio'
@@ -1028,37 +1119,37 @@ const UI = {
               : 'Ascolto non riuscito su questo browser. Prova con Chrome o Edge dal computer.';
     }
 
-    this.tz = 0;
+    this.taraturaInCorso = 0;
 
-    if (race) {
+    if (gara) {
       return;
     }
 
-    if (this.cur === 'opzioni') {
-      const s = app.querySelector('.scroller');
-      const y = s.scrollTop;
-      this.re();
-      app.querySelector('.scroller').scrollTop = y;
-      m(t);
+    if (this.pagina === 'opzioni') {
+      const pannello = app.querySelector('.scroller');
+      const scorrimento = pannello.scrollTop;
+      this.ridisegna();
+      app.querySelector('.scroller').scrollTop = scorrimento;
+      mostra(esito);
     }
   },
 
   luci() {
-    const lu = S.mount.lu || LU0;
+    const lavorazioni = salvataggio.mount.lu || LU0;
     return (
       `<p class="fine">Lavori su: <b>` +
-      `${part('cil', S.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
+      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
       `<div id="fasi">${this.fasi()}</div>` +
       Object.entries(LUCI)
         .map(
-          ([k, d]) =>
-            `<div class="adj"><label for="l-${k}">${d.label}<output id="lo-${k}">` +
-            `${this.mm(lu[k])}</output></label><div>` +
-            `<button data-a="lnud" data-v="${k},-1" aria-label="${d.label}: meno">−</button>` +
-            `<input type="range" id="l-${k}" data-i="luce" data-k="${k}" min="0" max="${d.max}" ` +
-            `step="${d.step}" value="${lu[k]}">` +
-            `<button data-a="lnud" data-v="${k},1" aria-label="${d.label}: più">+</button></div>` +
-            `<small>${d.tip}</small></div>`,
+          ([voce, luce]) =>
+            `<div class="adj"><label for="l-${voce}">${luce.label}<output id="lo-${voce}">` +
+            `${this.testoMillimetri(lavorazioni[voce])}</output></label><div>` +
+            `<button data-a="lnud" data-v="${voce},-1" aria-label="${luce.label}: meno">−</button>` +
+            `<input type="range" id="l-${voce}" data-i="luce" data-k="${voce}" min="0" max="${luce.max}" ` +
+            `step="${luce.step}" value="${lavorazioni[voce]}">` +
+            `<button data-a="lnud" data-v="${voce},1" aria-label="${luce.label}: più">+</button></div>` +
+            `<small>${luce.tip}</small></div>`,
         )
         .join('')
     );
@@ -1066,87 +1157,94 @@ const UI = {
 
   pilota() {
     return (
-      `<h3>Chi guida</h3><p>Pilota da ${pesoPil(S.mount)} kg, alto ${PIL0.cm} cm. Misure ` +
+      `<h3>Chi guida</h3><p>Pilota da ${pesoPil(salvataggio.mount)} kg, alto ${PIL0.cm} cm. Misure ` +
       `fisse.</p>`
     );
   },
 
   dati() {
-    const a = getAdj(this.tr);
-    const cil = part('cil', S.mount.cil);
-    const n = (v, d = 2) => v.toFixed(d).replace('.', ',');
+    const regolazioni = regolazioniDi(this.stradaRegolazioni);
+    const cilindro = part('cil', salvataggio.mount.cil);
+    const formatta = (numero, decimali = 2) => numero.toFixed(decimali).replace('.', ',');
 
-    if (this.tab === 'testa') {
-      const k = compressione(cil, a, S.mount.lu || LU0);
+    if (this.zonaAperta === 'testa') {
+      const rapporto = compressione(cilindro, regolazioni, salvataggio.mount.lu || LU0);
       return (
-        `<div><b>${n(k.rc, 1)}:1</b>compressione geometrica</div>` +
-        (cil.f
-          ? `<div><b>${n(ideals4(S.mount, trk(this.tr), a).rcMax, 1)}:1</b>limite prima che ` +
+        `<div><b>${formatta(rapporto.rc, 1)}:1</b>compressione geometrica</div>` +
+        (cilindro.f
+          ? `<div><b>${formatta(ideals4(salvataggio.mount, percorsoDi(this.stradaRegolazioni), regolazioni).rcMax, 1)}:1</b>limite prima che ` +
             `detoni</div>`
-          : `<div><b>${n(k.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
-        `<div><b>${n(k.vs, 1)}</b>cc di cilindrata</div><div><b>` +
-        `${n(k.vt)}</b>cc sopra il pistone</div>`
+          : `<div><b>${formatta(rapporto.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
+        `<div><b>${formatta(rapporto.vs, 1)}</b>cc di cilindrata</div><div><b>` +
+        `${formatta(rapporto.vt)}</b>cc sopra il pistone</div>`
       );
     }
 
-    if (this.tab === 'assetto') {
-      const c = calc(S.mount, a, trk(this.tr));
-      const F = spinta(c);
-      const X = 1.2 * (1 + (MODELLI[S.mount.m].wl - 1) * 0.6);
+    if (this.zonaAperta === 'assetto') {
+      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+      const forza = spinta(prestazioni);
+      const interasse = 1.2 * (1 + (MODELLI[salvataggio.mount.m].wl - 1) * 0.6);
       return (
-        `<div><b>${n(F / G)} g</b>spinta massima in partenza</div><div><b>` +
-        `${n(c.wl / G)} g</b>oltre, si impenna</div><div><b>` +
-        (F > c.wl * 1.35 ? 'Molto' : F > c.wl * 1.04 ? 'Sì' : F > c.wl * 0.8 ? 'Appena' : 'No') +
-        `</b>si impenna?</div><div><b>${Math.round((c.gx / X) * 100)}%</b>del peso ` +
+        `<div><b>${formatta(forza / G)} g</b>spinta massima in partenza</div><div><b>` +
+        `${formatta(prestazioni.wl / G)} g</b>oltre, si impenna</div><div><b>` +
+        (forza > prestazioni.wl * 1.35
+          ? 'Molto'
+          : forza > prestazioni.wl * 1.04
+            ? 'Sì'
+            : forza > prestazioni.wl * 0.8
+              ? 'Appena'
+              : 'No') +
+        `</b>si impenna?</div><div><b>${Math.round((prestazioni.gx / interasse) * 100)}%</b>del peso ` +
         `davanti</div>`
       );
     }
 
-    if (this.tab === 'turbo') {
-      const c = calc(S.mount, a, trk(this.tr));
-      const T = c.tur;
-      const ri = part('rin', S.mount.rin).bar + (cil.bar || 0) * 0.5;
-      return T
-        ? `<div><b>${n(c.b)}</b>bar</div><div>` +
-            `<b>+${Math.round(c.kb * 100)}%</b>di coppia in pressione</div><div><b>` +
-            `${T.on}–${T.pieno}</b>giri: da quando spinge a quando è piena</div><div><b>` +
-            `${n(ri)}</b>bar che reggono le bielle</div>`
+    if (this.zonaAperta === 'turbo') {
+      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+      const turbo = prestazioni.tur;
+      const tenutaBielle = part('rin', salvataggio.mount.rin).bar + (cilindro.bar || 0) * 0.5;
+      return turbo
+        ? `<div><b>${formatta(prestazioni.b)}</b>bar</div><div>` +
+            `<b>+${Math.round(prestazioni.kb * 100)}%</b>di coppia in pressione</div><div><b>` +
+            `${turbo.on}–${turbo.pieno}</b>giri: da quando spinge a quando è piena</div><div><b>` +
+            `${formatta(tenutaBielle)}</b>bar che reggono le bielle</div>`
         : '<p class="fine">Motore aspirato. Il kit turbo comprende turbina, collettore, ' +
             'intercooler e wastegate: prima di alzare la pressione guarda bielle, alimentazione, ' +
             'centralina e compressione.</p>';
     }
 
-    const c = calc(S.mount, a, trk(this.tr));
-    const z = ([x, y]) => n(y / x);
-    const F = famiglia(S.mount.m);
-    const v = r => Math.round(((c.shift * CIRC) / 60 / r) * 3.6);
+    const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    const riduzione = ([x, y]) => formatta(y / x);
+    const tipoMotore = famiglia(salvataggio.mount.m);
+    const velocitaA = riduzioneCambio =>
+      Math.round(((prestazioni.shift * CIRC) / 60 / riduzioneCambio) * 3.6);
     return (
-      `<div><b>${z(ZPF[F][a.zp])}</b>primari</div><div><b>` +
-      `${z(ZSF[F][a.zs])}</b>secondari</div><div><b>${n(c.fin)}:1</b>totale</div><div><b>` +
-      `${v(c.lo)}–${v(c.hi)}</b>km/h, variatore chiuso e tutto aperto</div>`
+      `<div><b>${riduzione(ZPF[tipoMotore][regolazioni.zp])}</b>primari</div><div><b>` +
+      `${riduzione(ZSF[tipoMotore][regolazioni.zs])}</b>secondari</div><div><b>${formatta(prestazioni.fin)}:1</b>totale</div><div><b>` +
+      `${velocitaA(prestazioni.lo)}–${velocitaA(prestazioni.hi)}</b>km/h, variatore chiuso e tutto aperto</div>`
     );
   },
 
-  mm(v) {
-    return '+' + v.toFixed(1).replace('.', ',') + ' mm';
+  testoMillimetri(millimetri) {
+    return '+' + millimetri.toFixed(1).replace('.', ',') + ' mm';
   },
 
   fasi() {
-    const lu = S.mount.lu || LU0;
-    const f = fasi(part('cil', S.mount.cil), lu);
-    const g = v => Math.round(v) + '°';
+    const lavorazioni = salvataggio.mount.lu || LU0;
+    const gradi = fasi(part('cil', salvataggio.mount.cil), lavorazioni);
+    const scrivi = numero => Math.round(numero) + '°';
 
-    const R = (x, y, w, b, r) =>
-      `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${b - y}" rx="${r}"/>`;
+    const rettangolo = (x, y, largo, fondo, raggio) =>
+      `<rect x="${x - largo / 2}" y="${y}" width="${largo}" height="${fondo - y}" rx="${raggio}"/>`;
 
-    const D = (l, c) =>
-      `<g ${c}>${R(160, 34 - l.sc * 9, 66 + l.la * 6, 112, 12)}` +
+    const disegna = (luci, attributi) =>
+      `<g ${attributi}>${rettangolo(160, 34 - luci.sc * 9, 66 + luci.la * 6, 112, 12)}` +
       [-1, 1]
         .map(
-          s =>
-            R(160 + s * 62, 46 - l.bo * 9, 22, 86, 7) +
-            R(160 + s * 102, 66 - l.tr * 9, 34, 118, 6) +
-            R(160 + s * 142, 66 - l.tr * 9, 30, 118, 6),
+          lato =>
+            rettangolo(160 + lato * 62, 46 - luci.bo * 9, 22, 86, 7) +
+            rettangolo(160 + lato * 102, 66 - luci.tr * 9, 34, 118, 6) +
+            rettangolo(160 + lato * 142, 66 - luci.tr * 9, 30, 118, 6),
         )
         .join('') +
       `</g>`;
@@ -1154,197 +1252,222 @@ const UI = {
     return (
       `<svg class="luci" viewBox="0 0 320 130" role="img" aria-label="Luci del cilindro ` +
       `viste in piano: scarico al centro, booster e travasi ai lati">` +
-      `${D(lu, 'fill="#ff9d1c"')}` +
-      D(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
-      `</svg><div class="nums"><div><b>${g(f.sc)}</b>fase di scarico</div><div><b>` +
-      `${g(f.tr)}</b>fase di travaso</div><div><b>${g(f.pre)}</b>prescarico</div></div>`
+      `${disegna(lavorazioni, 'fill="#ff9d1c"')}` +
+      disegna(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
+      `</svg><div class="nums"><div><b>${scrivi(gradi.sc)}</b>fase di scarico</div><div><b>` +
+      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div></div>`
     );
   },
 
-  luce(k, v) {
-    if (!Object.hasOwn(LUCI, k) || !Number.isFinite(v)) {
+  luce(voce, millimetri) {
+    if (!Object.hasOwn(LUCI, voce) || !Number.isFinite(millimetri)) {
       return;
     }
 
-    v = +clamp(v, 0, LUCI[k].max).toFixed(1);
+    millimetri = +clamp(millimetri, 0, LUCI[voce].max).toFixed(1);
 
-    if (!document.getElementById('l-' + k)) {
+    if (!document.getElementById('l-' + voce)) {
       return;
     }
 
-    setLuci({ ...LU0, ...S.mount.lu, [k]: v });
-    document.getElementById('l-' + k).value = v;
-    document.getElementById('lo-' + k).textContent = this.mm(v);
+    impostaLuci({ ...LU0, ...salvataggio.mount.lu, [voce]: millimetri });
+    document.getElementById('l-' + voce).value = millimetri;
+    document.getElementById('lo-' + voce).textContent = this.testoMillimetri(millimetri);
     document.getElementById('fasi').innerHTML = this.fasi();
     this.live();
   },
 
-  av(k, v) {
-    const d = adjD(k);
-    return d.names ? d.names[v] : String(v).replace('.', ',') + d.u;
+  testoRegolazione(voce, numero) {
+    const limiti = adjD(voce);
+    return limiti.names ? limiti.names[numero] : String(numero).replace('.', ',') + limiti.u;
   },
 
-  dyno(cur) {
-    const cv = document.getElementById('dyno');
+  dyno(giriAttuali) {
+    const tela = document.getElementById('dyno');
 
-    if (!cv) {
+    if (!tela) {
       return;
     }
 
-    const w = cv.clientWidth;
-    const h = cv.clientHeight;
-    const k = devicePixelRatio || 1;
-    cv.width = w * k;
-    cv.height = h * k;
-    const x = cv.getContext('2d');
-    x.scale(k, k);
-    const c = calc(S.mount, getAdj(this.tr), trk(this.tr));
-    const mx = Math.max(12, Math.ceil(c.P / 6) * 6);
-    const q4 = c.t4;
-    const r0 = q4 ? 1500 : 3000;
-    const r1 = q4 ? 11000 : 16000;
-    const X = r => 34 + ((r - r0) / (r1 - r0)) * (w - 46);
-    const Y = p => h - 24 - (p / mx) * (h - 40);
-    x.font = '13px Inter,sans-serif';
-    x.fillStyle = '#d9d6cf';
-    x.strokeStyle = 'rgba(255,255,255,.14)';
-    x.textAlign = 'right';
+    const largo = tela.clientWidth;
+    const alto = tela.clientHeight;
+    const densita = devicePixelRatio || 1;
+    tela.width = largo * densita;
+    tela.height = alto * densita;
+    const ctx = tela.getContext('2d');
+    ctx.scale(densita, densita);
+    const prestazioni = calc(
+      salvataggio.mount,
+      regolazioniDi(this.stradaRegolazioni),
+      percorsoDi(this.stradaRegolazioni),
+    );
+    const cavalliMax = Math.max(12, Math.ceil(prestazioni.P / 6) * 6);
+    const quattroTempi = prestazioni.t4;
+    const giriMin = quattroTempi ? 1500 : 3000;
+    const giriMax = quattroTempi ? 11000 : 16000;
+    const ascissa = giri => 34 + ((giri - giriMin) / (giriMax - giriMin)) * (largo - 46);
+    const ordinata = cavalli => alto - 24 - (cavalli / cavalliMax) * (alto - 40);
+    ctx.font = '13px Inter,sans-serif';
+    ctx.fillStyle = '#d9d6cf';
+    ctx.strokeStyle = 'rgba(255,255,255,.14)';
+    ctx.textAlign = 'right';
 
-    for (let p = 0; p <= mx; p += mx > 90 ? 30 : (mx > 24 && h < 140) || mx > 48 ? 12 : 6) {
-      x.beginPath();
-      x.moveTo(34, Y(p));
-      x.lineTo(w - 12, Y(p));
-      x.stroke();
-      x.fillText(p, 28, Y(p) + 4);
+    for (
+      let cavalli = 0;
+      cavalli <= cavalliMax;
+      cavalli += cavalliMax > 90 ? 30 : (cavalliMax > 24 && alto < 140) || cavalliMax > 48 ? 12 : 6
+    ) {
+      ctx.beginPath();
+      ctx.moveTo(34, ordinata(cavalli));
+      ctx.lineTo(largo - 12, ordinata(cavalli));
+      ctx.stroke();
+      ctx.fillText(cavalli, 28, ordinata(cavalli) + 4);
     }
 
-    x.textAlign = 'center';
+    ctx.textAlign = 'center';
 
-    for (let r = q4 ? 2 : 4; r <= r1 / 1000; r += w < 430 && !q4 ? 4 : 2) {
-      x.fillText(r, X(r * 1000), h - 6);
+    for (
+      let giri = quattroTempi ? 2 : 4;
+      giri <= giriMax / 1000;
+      giri += largo < 430 && !quattroTempi ? 4 : 2
+    ) {
+      ctx.fillText(giri, ascissa(giri * 1000), alto - 6);
     }
 
-    const ln = (f, col, wd) => {
-      x.beginPath();
+    const linea = (curva, colore, spessore) => {
+      ctx.beginPath();
 
-      for (let r = r0; r <= r1; r += 80) {
-        x.lineTo(X(r), Y(f(r)));
+      for (let giri = giriMin; giri <= giriMax; giri += 80) {
+        ctx.lineTo(ascissa(giri), ordinata(curva(giri)));
       }
 
-      x.strokeStyle = col;
-      x.lineWidth = wd;
-      x.lineJoin = 'round';
-      x.stroke();
+      ctx.strokeStyle = colore;
+      ctx.lineWidth = spessore;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
     };
 
-    ln(r => (c.curve(r) / r) * c.peak * 0.62, '#ff9d1c', 2);
-    ln(c.curve, '#b9e51e', 3.5);
-    x.setLineDash([5, 4]);
-    x.strokeStyle = '#fff';
-    x.lineWidth = 1.5;
-    x.beginPath();
-    x.moveTo(X(c.shift), 12);
-    x.lineTo(X(c.shift), h - 24);
-    x.stroke();
-    x.setLineDash([]);
-    x.fillStyle = '#fff';
-    const rt = X(c.shift) > w * 0.7;
-    x.textAlign = rt ? 'right' : 'left';
-    x.fillText('cambiata ' + Math.round(c.shift / 100) * 100, X(c.shift) + (rt ? -6 : 6), 18);
-    x.textAlign = 'left';
-    x.fillStyle = '#b9e51e';
-    x.fillText('Potenza', 40, 18);
-    x.fillStyle = '#ff9d1c';
-    x.fillText('Coppia', 96, 18);
+    linea(giri => (prestazioni.curve(giri) / giri) * prestazioni.peak * 0.62, '#ff9d1c', 2);
+    linea(prestazioni.curve, '#b9e51e', 3.5);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(ascissa(prestazioni.shift), 12);
+    ctx.lineTo(ascissa(prestazioni.shift), alto - 24);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    const aDestra = ascissa(prestazioni.shift) > largo * 0.7;
+    ctx.textAlign = aDestra ? 'right' : 'left';
+    ctx.fillText(
+      'cambiata ' + Math.round(prestazioni.shift / 100) * 100,
+      ascissa(prestazioni.shift) + (aDestra ? -6 : 6),
+      18,
+    );
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#b9e51e';
+    ctx.fillText('Potenza', 40, 18);
+    ctx.fillStyle = '#ff9d1c';
+    ctx.fillText('Coppia', 96, 18);
 
-    if (cur) {
-      x.fillStyle = '#ff3b12';
-      x.beginPath();
-      x.arc(X(cur), Y(c.curve(cur)), 6, 0, 7);
-      x.fill();
+    if (giriAttuali) {
+      ctx.fillStyle = '#ff3b12';
+      ctx.beginPath();
+      ctx.arc(ascissa(giriAttuali), ordinata(prestazioni.curve(giriAttuali)), 6, 0, 7);
+      ctx.fill();
     }
   },
 
   estetica() {
-    const l = S.look;
+    const aspetto = salvataggio.look;
 
-    const fr = [
+    const serie = [
       [1, 'Prima serie'],
       [2, 'Seconda serie'],
     ];
 
     return (
-      (S.mount.m !== 'zip'
+      (salvataggio.mount.m !== 'zip'
         ? ''
-        : `<h3>Anteriore</h3>${opts('lf', fr, l.f)}<h3>Posteriore</h3>${opts('lr', fr, l.r)}` +
+        : `<h3>Anteriore</h3>${scelte('lf', serie, aspetto.f)}<h3>Posteriore</h3>${scelte('lr', serie, aspetto.r)}` +
           `<p class="fine">` +
-          (l.f === l.r
-            ? l.f === 1
+          (aspetto.f === aspetto.r
+            ? aspetto.f === 1
               ? 'Zip SP prima serie, dal 1996.'
               : 'Zip SP seconda serie, dal 2000.'
             : 'Ibrido: ' +
-              (l.f === 1
+              (aspetto.f === 1
                 ? 'scudo prima serie con coda seconda serie.'
                 : 'scudo seconda serie con coda prima serie.')) +
           `</p>`) +
       (`\n      ` +
         `<h3>Livrea</h3><div class="livs">` +
-        LIVERIES.map((v, i) =>
-          v.l && (S.mount.m !== 'zip' || (v.l !== okTeam(S.team) && v.l !== l.l))
+        LIVERIES.map((livrea, indice) =>
+          livrea.l &&
+          (salvataggio.mount.m !== 'zip' ||
+            (livrea.l !== okTeam(salvataggio.team) && livrea.l !== aspetto.l))
             ? ''
-            : `<button data-a="liv" data-v="${i}" ` +
-              (`aria-pressed="` + (v.l ? l.l === v.l : !l.l && v.c.join() === l.c.join()) + `">`) +
-              `<i style="background:linear-gradient(100deg,${v.c[0]} 45%,${v.c[1]} 45% ` +
-              `75%,${v.c[2]} 75%)"></i>${v.name}</button>`,
+            : `<button data-a="liv" data-v="${indice}" ` +
+              (`aria-pressed="` +
+                (livrea.l
+                  ? aspetto.l === livrea.l
+                  : !aspetto.l && livrea.c.join() === aspetto.c.join()) +
+                `">`) +
+              `<i style="background:linear-gradient(100deg,${livrea.c[0]} 45%,${livrea.c[1]} 45% ` +
+              `75%,${livrea.c[2]} 75%)"></i>${livrea.name}</button>`,
         ).join('') +
         `</div>` +
-        (S.mount.m === 'zip' && !S.team
+        (salvataggio.mount.m === 'zip' && !salvataggio.team
           ? `<p class="fine">Le livree complete dei team si sbloccano entrando in una ` +
             `squadra.</p>`
           : '') +
         `<div class="row">` +
-        btn('go', S.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
+        pulsante('go', salvataggio.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
         `</div>\n      ` +
         `<h3>Colori</h3><div class="cols">` +
         ['Scudo', 'Fianchi', 'Pedana']
           .map(
-            (n, i) =>
-              `<label>${n}<input type="color" id="col${i}" data-i="col" data-k="${i}" ` +
-              `value="${l.c[i]}"></label>`,
+            (nome, indice) =>
+              `<label>${nome}<input type="color" id="col${indice}" data-i="col" data-k="${indice}" ` +
+              `value="${aspetto.c[indice]}"></label>`,
           )
           .join('') +
         `<label>Cerchi<input type="color" id="colr" data-i="rim" ` +
-        `value="${l.rim || '#17181a'}"></label></div>\n      <h3>Pilota</h3>` +
+        `value="${aspetto.rim || '#17181a'}"></label></div>\n      <h3>Pilota</h3>` +
         `<div class="cols"><label>Nome<input id="pname" data-i="name" maxlength="16" ` +
-        `value="${esc(S.name)}" autocomplete="off"></label><label>Numero` +
+        `value="${esc(salvataggio.name)}" autocomplete="off"></label><label>Numero` +
         `<input id="pnum" data-i="num" type="number" min="1" max="999" ` +
-        `value="${S.num}"></label></div>`)
+        `value="${salvataggio.num}"></label></div>`)
     );
   },
 
   online() {
-    const N = Net;
+    const rete = Net;
 
-    if (!N.r) {
+    if (!rete.collegamento) {
       return (
-        `<section class="panel">${head('Online')}<div class="scroller">` +
+        `<section class="panel">${intestazione('Online')}<div class="scroller">` +
         `<p>Crea una stanza e passa il codice agli amici, oppure entra nella loro. Si corre ` +
         `in due o in tre insieme, con tabellone fino a dodici piloti, ognuno con il proprio ` +
         `scooter.</p><div class="cols"><label>Il tuo nome` +
-        `<input id="onn" data-i="name" maxlength="16" value="${esc(S.name)}" ` +
+        `<input id="onn" data-i="name" maxlength="16" value="${esc(salvataggio.name)}" ` +
         `autocomplete="off"></label></div><p>` +
-        (S.team
-          ? stemmaImg(okTeam(S.team), 40) + ' Corri per <b>' + TEAM[okTeam(S.team)].n + '</b>.'
+        (salvataggio.team
+          ? stemmaImg(okTeam(salvataggio.team), 40) +
+            ' Corri per <b>' +
+            TEAM[okTeam(salvataggio.team)].n +
+            '</b>.'
           : 'Corri senza squadra.') +
         ` ` +
-        btn('go', S.team ? 'Cambia' : 'Scegli il team', '', 'team') +
-        `</p><div class="row">${btn('host', 'Crea una stanza', 'main')}</div>` +
+        pulsante('go', salvataggio.team ? 'Cambia' : 'Scegli il team', '', 'team') +
+        `</p><div class="row">${pulsante('host', 'Crea una stanza', 'main')}</div>` +
         `<h3>Entra con un codice</h3><div class="row">` +
         `<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" ` +
-        `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.inv || '')}">` +
-        `${btn('join', 'Entra')}</div><p id="nmsg" role="status">${this.nm || ''}</p>` +
+        `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.codiceInvito || '')}">` +
+        `${pulsante('join', 'Entra')}</div><p id="nmsg" role="status">${this.messaggioRete || ''}</p>` +
         (WEB
-          ? `<div class="row">${btn('prete', 'Prova la connessione')}</div>` +
+          ? `<div class="row">${pulsante('prete', 'Prova la connessione')}</div>` +
             ('<p class="fine">Non serve un account. Chi crea la stanza può uscire un attimo per ' +
               'mandare il codice, poi deve tornare qui.</p>')
           : '<p class="fine">Da questa copia non si gioca online con gli amici. Apri il <a ' +
@@ -1354,327 +1477,359 @@ const UI = {
       );
     }
 
-    const h = N.isHost;
-    const np = N.peers.length - N.vecchi().length;
+    const sonoDirettore = rete.isHost;
+    const pronti = rete.piloti.length - rete.versioniVecchie().length;
     return (
-      `<section class="panel"><header>${btn('leave', 'Esci', 'back')}` +
-      `<h1>Stanza ${esc(N.code.toUpperCase())}</h1></header><div class="scroller">` +
-      (WEB ? `<div class="row">${btn('invite', 'Invita con un link', 'main')}</div>` : '') +
+      `<section class="panel"><header>${pulsante('leave', 'Esci', 'back')}` +
+      `<h1>Stanza ${esc(rete.code.toUpperCase())}</h1></header><div class="scroller">` +
+      (WEB ? `<div class="row">${pulsante('invite', 'Invita con un link', 'main')}</div>` : '') +
       `<ul class="riders">` +
-      N.peers
+      rete.piloti
         .map(
-          p =>
-            `<li><i style="background:linear-gradient(100deg,${p.look.c[0]} 55%,${p.look.c[1]} ` +
-            `55% 80%,${p.look.c[2]} 80%);color:${inkOn(p.look.c[0])}">${p.look.num}</i>` +
-            `${stemmaImg(p.look.te, 48)}<span><b>${esc(p.look.name)}, ${p.look.cc} cc</b>` +
-            `${p.look.te ? TEAM[p.look.te].n + '. ' : ''}${p.me ? 'Tu' : ''}` +
-            (p === N.hostP ? (p.me ? ', direttore di gara' : 'Direttore di gara') : '') +
-            (N.bt() && N.accetta(p) ? (p.me || p === N.hostP ? ', ci sta' : 'Ci sta') : '') +
-            `${p.boss ? ', Boss' : ''}</span></li>`,
+          pilota =>
+            `<li><i style="background:linear-gradient(100deg,${pilota.look.c[0]} 55%,${pilota.look.c[1]} ` +
+            `55% 80%,${pilota.look.c[2]} 80%);color:${inkOn(pilota.look.c[0])}">${pilota.look.num}</i>` +
+            `${stemmaImg(pilota.look.te, 48)}<span><b>${esc(pilota.look.name)}, ${pilota.look.cc} cc</b>` +
+            `${pilota.look.te ? TEAM[pilota.look.te].n + '. ' : ''}${pilota.me ? 'Tu' : ''}` +
+            (pilota === rete.direttore
+              ? pilota.me
+                ? ', direttore di gara'
+                : 'Direttore di gara'
+              : '') +
+            (rete.postaRichiesta() && rete.accettaPosta(pilota)
+              ? pilota.me || pilota === rete.direttore
+                ? ', ci sta'
+                : 'Ci sta'
+              : '') +
+            `${pilota.boss ? ', Boss' : ''}</span></li>`,
         )
         .join('') +
       `</ul>\n      ` +
-      `${this.squadre()}${this.board()}${this.posta()}` +
-      (N.db && this.bctl() ? `<div class="row">${this.bctl()}</div>` : '') +
-      (h
+      `${this.squadre()}${this.tabellone()}${this.posta()}` +
+      (rete.tabellone && this.comandiDirettore()
+        ? `<div class="row">${this.comandiDirettore()}</div>`
+        : '') +
+      (sonoDirettore
         ? `${this.strade(1)}<h3>Scooter in pista</h3>` +
-          opts(
+          scelte(
             'onc',
             [
               [2, 'Due alla volta'],
               [3, 'Tre insieme'],
             ],
-            this.dr.nc || 3,
+            this.scelteGara.pilotiInPista || 3,
           ) +
-          (N.vecchi().length
+          (rete.versioniVecchie().length
             ? `<p><b>` +
               esc(
-                N.vecchi()
-                  .map(p => p.look.name)
+                rete
+                  .versioniVecchie()
+                  .map(pilota => pilota.look.name)
                   .join(', '),
               ) +
               `</b>: versione vecchia del gioco. Per correre bisogna ricaricare la pagina e ` +
               `rientrare.</p>`
             : '') +
           `<h3>Posta a testa</h3>` +
-          opts(
+          scelte(
             'opost',
-            [[0, 'Niente'], ...[50, 100, 250, 500, 1000].map(n => [n, eur(n)])],
-            N.bt(),
+            [[0, 'Niente'], ...[50, 100, 250, 500, 1000].map(importo => [importo, euro(importo)])],
+            rete.postaRichiesta(),
           ) +
           `<p>` +
-          (np < 2
+          (pronti < 2
             ? 'Serve almeno un altro pilota.'
-            : this.dr.nc === 2
+            : this.scelteGara.pilotiInPista === 2
               ? 'Sfide a due, a eliminazione: chi vince passa il turno. ' +
-                np +
+                pronti +
                 ' piloti' +
-                (np % 2 ? ', a ogni turno dispari uno passa senza correre.' : '.')
-              : np === 3
+                (pronti % 2 ? ', a ogni turno dispari uno passa senza correre.' : '.')
+              : pronti === 3
                 ? 'Tre piloti, una gara sola: vince il più veloce.'
-                : np === 2
+                : pronti === 2
                   ? 'Siete in due: duello.'
-                  : np +
+                  : pronti +
                     ' piloti: gare da ' +
-                    [...new Set(batterie(N.peers.slice(0, np), 3).map(g => g.length))].join(
-                      ' e da ',
-                    ) +
+                    [
+                      ...new Set(
+                        dividiInBatterie(rete.piloti.slice(0, pronti), 3).map(
+                          batteria => batteria.length,
+                        ),
+                      ),
+                    ].join(' e da ') +
                     ', chi vince passa il turno.') +
           `</p><div class="row">` +
-          btn('dnew', 'Estrai le sfide e parti', N.db && !N.champ() ? '' : 'main') +
+          pulsante(
+            'dnew',
+            'Estrai le sfide e parti',
+            rete.tabellone && !rete.campione() ? '' : 'main',
+          ) +
           `</div>`
-        : N.hostP
+        : rete.direttore
           ? '<p>Aspetta che il direttore di gara dia il via.</p>'
           : '<p>In questa stanza non c’è un direttore di gara. Controlla il codice.</p>') +
       `</div></section>`
     );
   },
 
-  netChange() {
-    if (this.cur === 'online' && !race) {
-      const h = this.online();
+  aggiornaStanza() {
+    if (this.pagina === 'online' && !gara) {
+      const html = this.online();
 
-      if (h !== this.lo) {
-        this.re();
-        this.lo = h;
+      if (html !== this.ultimaStanza) {
+        this.ridisegna();
+        this.ultimaStanza = html;
       }
-    } else if (race && race.net) {
-      if (race.ended) {
-        this.dnet();
+    } else if (gara && gara.net) {
+      if (gara.ended) {
+        this.risultatoOnline();
       }
     }
   },
 
-  netLost() {
-    if (Net.rimborsa()) {
+  stanzaPersa() {
+    if (Net.rimborsaPosta()) {
       this.toast('Stanza persa: posta restituita');
     }
 
-    this.nm = 'Collegamento perso. Riprova.';
-    Net.r = null;
+    this.messaggioRete = 'Collegamento perso. Riprova.';
+    Net.collegamento = null;
     Chat.via();
 
-    if (!race) {
+    if (!gara) {
       this.go('online');
-    } else if (race.net) {
-      race.riv.forEach(b => (b.gone = true));
+    } else if (gara.net) {
+      gara.riv.forEach(rivale => (rivale.gone = true));
 
-      if (race.ended) {
-        this.dnet();
+      if (gara.ended) {
+        this.risultatoOnline();
       }
     }
   },
 
-  async net(code, host) {
-    const k = (this.nk = (this.nk || 0) + 1);
-    this.nm = 'Collegamento in corso…';
-    this.re();
-    P2P.dice = t => {
-      if (Net.r && Net.peers.length) {
-        return this.toast(t);
+  async entraInStanza(code, host) {
+    const tentativo = (this.tentativoRete = (this.tentativoRete || 0) + 1);
+    this.messaggioRete = 'Collegamento in corso…';
+    this.ridisegna();
+    P2P.dice = testo => {
+      if (Net.collegamento && Net.piloti.length) {
+        return this.toast(testo);
       }
 
-      this.nm = t;
-      const e = document.getElementById('nmsg');
+      this.messaggioRete = testo;
+      const elemento = document.getElementById('nmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
     try {
-      await Net.join(code, host);
-      this.nm = '';
+      await Net.entra(code, host);
+      this.messaggioRete = '';
       this.go('online');
-    } catch (e) {
-      if (k !== this.nk) {
+    } catch (errore) {
+      if (tentativo !== this.tentativoRete) {
         return;
       }
 
-      this.nm =
-        e.msg ||
+      this.messaggioRete =
+        errore.msg ||
         (WEB
           ? 'Il collegamento non riesce. Riprova.'
           : 'Da questa copia non si gioca online. Usa il gioco pubblico.');
-      Net.r = null;
-      this.re();
+      Net.collegamento = null;
+      this.ridisegna();
     }
   },
 
   // Motore rotto: si ripara prima di ripartire. Se i soldi non bastano il meccanico si accontenta
   avaria() {
-    const t = S.mount.rotto;
+    const guasto = salvataggio.mount.rotto;
 
-    if (!t) {
+    if (!guasto) {
       return '';
     }
 
-    const c = costoGuasto(S.mount);
+    const costo = costoGuasto(salvataggio.mount);
     return (
-      `<div class="rotto"><b>${GUASTI[t][0]}</b><p>${GUASTI[t][1]} Riparazione: ${eur(c)}` +
-      (S.money < c
-        ? `. Hai solo ${eur(S.money)}: ${conMecc('', 'il meccanico').trim()} si accontenta`
+      `<div class="rotto"><b>${GUASTI[guasto][0]}</b><p>${GUASTI[guasto][1]} Riparazione: ${euro(costo)}` +
+      (salvataggio.money < costo
+        ? `. Hai solo ${euro(salvataggio.money)}: ${conMecc('', 'il meccanico').trim()} si accontenta`
         : '') +
       `.</p></div>`
     );
   },
 
   ripara() {
-    const t = S.mount.rotto;
+    const guasto = salvataggio.mount.rotto;
 
-    if (!t) {
+    if (!guasto) {
       return 0;
     }
 
-    const c = Math.min(S.money, costoGuasto(S.mount));
-    S.money -= c;
-    delete S.mount.rotto;
-    save();
-    return c;
+    const costo = Math.min(salvataggio.money, costoGuasto(salvataggio.mount));
+    salvataggio.money -= costo;
+    delete salvataggio.mount.rotto;
+    salva();
+    return costo;
   },
 
-  guasto(f, b) {
-    if (race) {
-      this.quit(true);
+  guasto(ripresa, paginaIndietro) {
+    if (gara) {
+      this.chiudiGara(true);
     }
 
-    this.pend = f;
-    this.result(
+    this.ripresaDopoGuasto = ripresa;
+    this.mostraRisultato(
       'Motore da riparare',
       this.avaria() +
         `<h3>${mecc()} dice</h3><ul>${
           rischi(
-            calc(S.mount, getAdj(this.tr || nextTrack()), trk(this.tr || nextTrack())),
-            trk(this.tr || nextTrack()),
+            calc(
+              salvataggio.mount,
+              regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
+              percorsoDi(this.stradaRegolazioni || prossimaStrada()),
+            ),
+            percorsoDi(this.stradaRegolazioni || prossimaStrada()),
           )
-            .map(x => `<li>${x}</li>`)
+            .map(rischio => `<li>${rischio}</li>`)
             .join('') || '<li>Prima di ripartire controlla olio, miscela, carburazione e giri.</li>'
         }</ul>`,
-      btn('ripara', 'Ripara e parti', 'main') +
-        btn('endrace', 'Officina', '', 'officina') +
-        btn('endrace', 'Indietro', '', b || 'home'),
+      pulsante('ripara', 'Ripara e parti', 'main') +
+        pulsante('endrace', 'Officina', '', 'officina') +
+        pulsante('endrace', 'Indietro', '', paginaIndietro || 'home'),
     );
   },
 
-  run(o) {
-    if (S.mount.rotto) {
-      if (o.net) {
-        this.toast('Motore riparato: ' + eur(this.ripara()));
+  caricaGara(opzioni) {
+    if (salvataggio.mount.rotto) {
+      if (opzioni.net) {
+        this.toast('Motore riparato: ' + euro(this.ripara()));
       } else {
-        this.guasto(() => this.run(o), o.back || 'drag');
+        this.guasto(() => this.caricaGara(opzioni), opzioni.back || 'drag');
         return;
       }
     }
 
-    Stats.gara(o);
+    Stats.gara(opzioni);
     app.hidden = true;
     document.getElementById('load').hidden = false;
     Snd.init();
     setTimeout(() => {
       try {
-        race = new Drag(o);
+        gara = new Drag(opzioni);
       } finally {
         document.getElementById('load').hidden = true;
       }
     }, 40);
   },
 
-  result(t, h, b) {
+  mostraRisultato(titolo, contenuto, pulsanti) {
     app.hidden = false;
-    this.cur = 'res';
+    this.pagina = 'res';
     app.className = 's-res';
     app.innerHTML =
-      `<section class="panel"><header><h1>${t}</h1></header><div class="scroller">` +
-      `${/class="rotto"/.test(h) ? '' : this.avaria()}${h}<div class="row">` +
-      (b || btn('endrace', 'Continua', 'main', 'drag')) +
+      `<section class="panel"><header><h1>${titolo}</h1></header><div class="scroller">` +
+      `${/class="rotto"/.test(contenuto) ? '' : this.avaria()}${contenuto}<div class="row">` +
+      (pulsanti || pulsante('endrace', 'Continua', 'main', 'drag')) +
       `</div></div></section>`;
   },
 
-  quit(k) {
-    if (race) {
-      race.dispose();
-      race = null;
+  chiudiGara(nascondiMenu) {
+    if (gara) {
+      gara.dispose();
+      gara = null;
     }
 
     document.getElementById('pause').hidden = true;
 
-    if (!k) {
+    if (!nascondiMenu) {
       app.hidden = false;
     }
   },
 
   pause() {
-    if (!race || race.ended) {
+    if (!gara || gara.ended) {
       return;
     }
 
-    const p = document.getElementById('pause');
-    const on = p.hidden;
-    p.hidden = !on;
+    const riquadro = document.getElementById('pause');
+    const inPausa = riquadro.hidden;
+    riquadro.hidden = !inPausa;
 
-    if (!race.net) {
-      race.paused = on;
+    if (!gara.net) {
+      gara.paused = inPausa;
     }
 
-    if (on) {
-      p.querySelector('button').focus();
+    if (inPausa) {
+      riquadro.querySelector('button').focus();
     }
   },
 
-  tutti() {
-    let n = 0;
+  sbloccaScooter() {
+    let aggiunti = 0;
 
-    for (const m in MODELLI) {
-      if (MODELLI[m].price && !S.garage.some(g => g.mount.m === m && !g.tr)) {
-        nuovoScooter(m);
-        n++;
+    for (const modello in MODELLI) {
+      if (
+        MODELLI[modello].price &&
+        !salvataggio.garage.some(scooter => scooter.mount.m === modello && !scooter.tr)
+      ) {
+        nuovoScooter(modello);
+        aggiunti++;
       }
     }
 
-    for (const k in TROFEI) {
-      if (!haTrofeo(k)) {
-        trofeo(k);
-        n++;
+    for (const premio in TROFEI) {
+      if (!haTrofeo(premio)) {
+        assegnaTrofeo(premio);
+        aggiunti++;
       }
     }
 
-    save();
+    salva();
     Snd.init();
-    [440, 554, 659, 880].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.18), i * 110));
-    this.toast(n ? 'Garage al completo: tutti gli scooter sono tuoi' : 'Hai già tutti gli scooter');
+    [440, 554, 659, 880].forEach((frequenza, indice) =>
+      setTimeout(() => Snd.beep(frequenza, 0.18), indice * 110),
+    );
+    this.toast(
+      aggiunti ? 'Garage al completo: tutti gli scooter sono tuoi' : 'Hai già tutti gli scooter',
+    );
 
-    if (!race) {
+    if (!gara) {
       this.go('garage');
     }
   },
 
-  cheat() {
-    S.cheat = true;
-    S.money = 99999;
+  sbloccaRicambi() {
+    salvataggio.cheat = true;
+    salvataggio.money = 99999;
 
-    for (const k in PARTS) {
-      S.owned[k] = PARTS[k].items.map(i => i.id);
+    for (const tipo in PARTS) {
+      salvataggio.owned[tipo] = PARTS[tipo].items.map(pezzo => pezzo.id);
     }
 
-    save();
+    salva();
     Snd.init();
-    [660, 880, 1320].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.2), i * 110));
+    [660, 880, 1320].forEach((frequenza, pezzo) =>
+      setTimeout(() => Snd.beep(frequenza, 0.2), pezzo * 110),
+    );
     this.toast('Trucco attivo: tutti i ricambi sbloccati');
 
-    if (!race) {
-      this.re();
+    if (!gara) {
+      this.ridisegna();
     }
   },
 
-  toast(t) {
-    const e = document.getElementById('toast');
-    e.textContent = t;
-    e.hidden = false;
-    clearTimeout(this.tt);
-    this.tt = setTimeout(() => (e.hidden = true), 2800);
+  toast(testo) {
+    const riquadro = document.getElementById('toast');
+    riquadro.textContent = testo;
+    riquadro.hidden = false;
+    clearTimeout(this.timerToast);
+    this.timerToast = setTimeout(() => (riquadro.hidden = true), 2800);
   },
 
-  rev(cb) {
+  suonaMotore(mostraGrafico) {
     Snd.init();
 
     if (!Snd.ctx) {
@@ -1683,171 +1838,175 @@ const UI = {
 
     Snd.tipo(voce());
     UI.bo = 0;
-    const c = calc(S.mount, getAdj(this.tr || nextTrack()), trk(this.tr || nextTrack()));
-    const t0 = performance.now();
-    const tk = (this.rk = Math.random());
+    const prestazioni = calc(
+      salvataggio.mount,
+      regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
+      percorsoDi(this.stradaRegolazioni || prossimaStrada()),
+    );
+    const inizio = performance.now();
+    const prova = (this.provaMotore = Math.random());
 
-    const f = () => {
-      const t = (performance.now() - t0) / 1000;
+    const passo = () => {
+      const secondi = (performance.now() - inizio) / 1000;
 
-      if (tk !== this.rk || race) {
+      if (prova !== this.provaMotore || gara) {
         return;
       }
 
-      if (t > 4.6) {
+      if (secondi > 4.6) {
         Snd.silence();
         this.dyno();
         return;
       }
 
-      const top = Math.min(c.lim, c.peak * 1.12);
+      const top = Math.min(prestazioni.lim, prestazioni.peak * 1.12);
 
-      const r =
-        t < 0.6
-          ? c.t4
+      const giri =
+        secondi < 0.6
+          ? prestazioni.t4
             ? 1500
             : 2200
-          : t < 3.4
-            ? lerp(c.t4 ? 2000 : 3000, top, Math.pow((t - 0.6) / 2.8, 0.8))
-            : lerp(top, 2000, Math.min(1, (t - 3.4) / 1));
+          : secondi < 3.4
+            ? lerp(prestazioni.t4 ? 2000 : 3000, top, Math.pow((secondi - 0.6) / 2.8, 0.8))
+            : lerp(top, 2000, Math.min(1, (secondi - 3.4) / 1));
 
       {
-        const g = t > 0.6 && t < 3.4 ? 1 : 0;
-        Snd.drive(Snd.voices[0], r, g, 0.55);
-        Snd.turbo?.(c.tur ? c.b * sali(r, c.tur) * g : 0, g);
+        const gas = secondi > 0.6 && secondi < 3.4 ? 1 : 0;
+        Snd.drive(Snd.voices[0], giri, gas, 0.55);
+        Snd.turbo?.(prestazioni.tur ? prestazioni.b * sali(giri, prestazioni.tur) * gas : 0, gas);
       }
 
-      if (cb && r > (c.t4 ? 1600 : 3000)) {
-        this.dyno(r);
+      if (mostraGrafico && giri > (prestazioni.t4 ? 1600 : 3000)) {
+        this.dyno(giri);
       }
 
-      requestAnimationFrame(f);
+      requestAnimationFrame(passo);
     };
 
-    f();
+    passo();
   },
 };
 
-const ACT = {
-  vendi(v) {
-    if (!v) {
-      UI.vs = 1;
-      UI.re();
+const AZIONI = {
+  vendi(conferma) {
+    if (!conferma) {
+      UI.confermaVendita = 1;
+      UI.ridisegna();
       return;
     }
 
-    UI.vs = 0;
+    UI.confermaVendita = 0;
 
-    if (v === '1') {
-      const n = nomeSc(S.garage[S.sc]);
-      const e = vendi();
+    if (conferma === '1') {
+      const nome = nomeScooter(salvataggio.garage[salvataggio.sc]);
+      const incasso = vendiScooter();
       garage.refresh();
 
-      if (e) {
-        UI.toast(n + ' venduto a ' + eur(e));
+      if (incasso) {
+        UI.toast(nome + ' venduto a ' + euro(incasso));
       }
     }
 
-    UI.re();
+    UI.ridisegna();
   },
 
-  usa(v) {
-    if (!S.garage[+v]) {
+  usa(indice) {
+    if (!salvataggio.garage[+indice]) {
       return;
     }
 
-    UI.vs = 0;
-    posa();
-    prendi(+v);
-    save();
+    UI.confermaVendita = 0;
+    riponiScooter();
+    usaScooter(+indice);
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  vedi(v) {
-    const t = v.startsWith('t:');
-    const k = t ? v.slice(2) : v;
+  vedi(scelta) {
+    const premio = scelta.startsWith('t:');
+    const modello = premio ? scelta.slice(2) : scelta;
     garage.sc.build({
-      ...playerLook(),
-      m: k,
+      ...aspettoPilota(),
+      m: modello,
       f: 1,
       r: 1,
       tb: 0,
       np: 0,
-      c: (t ? TROFEI : MODELLI)[k].c,
-      rim: cerchi(k),
+      c: (premio ? TROFEI : MODELLI)[modello].c,
+      rim: coloreCerchi(modello),
     });
   },
 
-  prendi(k) {
-    UI.vs = 0;
-    const m = Object.hasOwn(MODELLI, k) && MODELLI[k];
+  prendi(id) {
+    UI.confermaVendita = 0;
+    const modello = Object.hasOwn(MODELLI, id) && MODELLI[id];
 
-    if (!m?.price) {
+    if (!modello?.price) {
       return;
     }
 
-    if (S.money < m.price) {
-      UI.toast('Ti mancano ' + eur(m.price - S.money));
+    if (salvataggio.money < modello.price) {
+      UI.toast('Ti mancano ' + euro(modello.price - salvataggio.money));
       return;
     }
 
-    if (S.garage.length >= 12) {
+    if (salvataggio.garage.length >= 12) {
       UI.toast('Il garage è pieno');
       return;
     }
 
-    S.money -= m.price;
-    nuovoScooter(k, 1);
-    save();
+    salvataggio.money -= modello.price;
+    nuovoScooter(id, 1);
+    salva();
     garage.refresh();
-    UI.re();
-    UI.toast(m.n + ' in garage, pronto da configurare');
+    UI.ridisegna();
+    UI.toast(modello.n + ' in garage, pronto da configurare');
   },
 
-  boss(v) {
-    S.bossOn = v === '1';
-    save();
-    UI.re();
+  boss(acceso) {
+    salvataggio.bossOn = acceso === '1';
+    salva();
+    UI.ridisegna();
   },
 
-  go(v) {
-    if (race) {
-      UI.quit();
+  go(pagina) {
+    if (gara) {
+      UI.chiudiGara();
     }
 
-    UI.cm = '';
+    UI.messaggioCodice = '';
 
-    if (v === 'officina') {
-      UI.tab = '';
-      UI.pz = UI.vuoi = null;
+    if (pagina === 'officina') {
+      UI.zonaAperta = '';
+      UI.pezzoAperto = UI.cilindroInAttesa = null;
     }
 
-    UI.pend = null;
-    UI.sure = 0;
-    UI.go(v);
+    UI.ripresaDopoGuasto = null;
+    UI.confermaReset = 0;
+    UI.go(pagina);
   },
 
-  setupfor(v) {
-    UI.tr = v;
-    UI.tab = '';
-    UI.pz = UI.vuoi = null;
+  setupfor(strada) {
+    UI.stradaRegolazioni = strada;
+    UI.zonaAperta = '';
+    UI.pezzoAperto = UI.cilindroInAttesa = null;
     UI.go('officina');
   },
 
   ripara() {
-    const f = UI.pend;
-    const c = UI.ripara();
-    UI.pend = null;
-    UI.toast('Motore riparato: ' + eur(c));
+    const ripresa = UI.ripresaDopoGuasto;
+    const costo = UI.ripara();
+    UI.ripresaDopoGuasto = null;
+    UI.toast('Motore riparato: ' + euro(costo));
 
-    if (f && UI.cur === 'res') {
-      f();
-    } else if (UI.cur === 'res') {
-      UI.quit();
+    if (ripresa && UI.pagina === 'res') {
+      ripresa();
+    } else if (UI.pagina === 'res') {
+      UI.chiudiGara();
       UI.go('officina');
     } else {
-      UI.re();
+      UI.ridisegna();
     }
   },
 
@@ -1856,21 +2015,21 @@ const ACT = {
   },
 
   testrun() {
-    const q = UI.dr;
+    const scelteGara = UI.scelteGara;
 
-    if (UI.tr !== q.st) {
-      q.st = UI.tr;
-      q.met = null;
+    if (UI.stradaRegolazioni !== scelteGara.strada) {
+      scelteGara.strada = UI.stradaRegolazioni;
+      scelteGara.meteo = null;
     }
 
-    q.mode = 'solo';
-    q.via = UI.biglietto([null]);
-    UI.drun();
+    scelteGara.modo = 'solo';
+    scelteGara.biglietto = UI.biglietto([null]);
+    UI.avviaGara();
   },
 
-  endrace(v) {
-    UI.quit();
-    UI.go(v);
+  endrace(pagina) {
+    UI.chiudiGara();
+    UI.go(pagina);
   },
 
   resume() {
@@ -1878,74 +2037,80 @@ const ACT = {
   },
 
   exit() {
-    const b = race?.back || 'drag';
-    UI.quit();
-    UI.go(b);
+    const paginaIndietro = gara?.back || 'drag';
+    UI.chiudiGara();
+    UI.go(paginaIndietro);
   },
 
   lobby() {
-    UI.quit();
+    UI.chiudiGara();
     UI.go('online');
   },
 
-  lnud(v) {
-    const [k, s] = v.split(',');
-    const d = LUCI[k];
-    UI.luce(k, +clamp((S.mount.lu || LU0)[k] + d.step * s, 0, d.max).toFixed(1));
+  lnud(comando) {
+    const [voce, verso] = comando.split(',');
+    const luce = LUCI[voce];
+    UI.luce(
+      voce,
+      +clamp((salvataggio.mount.lu || LU0)[voce] + luce.step * verso, 0, luce.max).toFixed(1),
+    );
   },
 
   lucigara() {
-    setLuci(Object.fromEntries(Object.entries(LUCI).map(([k, d]) => [k, d.best])));
-    UI.re();
+    impostaLuci(Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])));
+    UI.ridisegna();
     UI.toast('Luci lavorate per la gara');
   },
 
   luciserie() {
-    setLuci({ ...LU0 });
-    UI.re();
+    impostaLuci({ ...LU0 });
+    UI.ridisegna();
     UI.toast('Luci riportate di serie');
   },
 
-  nud(v) {
-    const [k, s] = v.split(',');
-    const d = adjD(k);
-    const a = getAdj(UI.tr);
-    regola(k, +clamp(a[k] + d.step * s, d.min, d.max).toFixed(2));
-    save();
-    document.getElementById('a-' + k).value = a[k];
-    document.getElementById('o-' + k).textContent = UI.av(k, a[k]);
+  nud(comando) {
+    const [voce, verso] = comando.split(',');
+    const limiti = adjD(voce);
+    const regolazioni = regolazioniDi(UI.stradaRegolazioni);
+    cambiaRegolazione(
+      voce,
+      +clamp(regolazioni[voce] + limiti.step * verso, limiti.min, limiti.max).toFixed(2),
+    );
+    salva();
+    document.getElementById('a-' + voce).value = regolazioni[voce];
+    document.getElementById('o-' + voce).textContent = UI.testoRegolazione(voce, regolazioni[voce]);
     UI.live();
   },
 
   rev() {
-    UI.rev();
+    UI.suonaMotore();
   },
 
-  lf(v) {
-    S.look.f = +v;
-    save();
+  lf(serie) {
+    salvataggio.look.f = +serie;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  lr(v) {
-    S.look.r = +v;
-    save();
+  lr(serie) {
+    salvataggio.look.r = +serie;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  liv(v) {
-    S.look.c = [...LIVERIES[v].c];
-    S.look.l = LIVERIES[v].l || 0;
-    save();
+  liv(indice) {
+    salvataggio.look.c = [...LIVERIES[indice].c];
+    salvataggio.look.l = LIVERIES[indice].l || 0;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  tcc(v) {
-    UI.tcc = +v;
-    UI.re();
+  tcc(cilindrata) {
+    UI.cilindrataTaratura = +cilindrata;
+    UI.ridisegna();
   },
 
   tscheda() {
@@ -1957,164 +2122,164 @@ const ACT = {
   },
 
   tprova() {
-    Tara.prova(UI.tcc || voce());
+    Tara.prova(UI.cilindrataTaratura || voce());
   },
 
   tvia() {
-    const t = { ...S.timbro };
-    delete t[UI.tcc || voce()];
-    S.timbro = t;
-    save();
-    UI.re();
+    const timbri = { ...salvataggio.timbro };
+    delete timbri[UI.cilindrataTaratura || voce()];
+    salvataggio.timbro = timbri;
+    salva();
+    UI.ridisegna();
   },
 
   async tcopia() {
-    const t = 'TIMBRO ' + JSON.stringify(S.timbro);
+    const testo = 'TIMBRO ' + JSON.stringify(salvataggio.timbro);
 
     try {
-      await navigator.clipboard.writeText(t);
+      await navigator.clipboard.writeText(testo);
       UI.toast('Codice copiato');
-    } catch (e) {
-      document.getElementById('tmsg').textContent = t;
+    } catch (errore) {
+      document.getElementById('tmsg').textContent = testo;
     }
   },
 
-  assist(v) {
-    S.opt.assist = +v;
-    save();
-    UI.re();
+  assist(livello) {
+    salvataggio.opt.assist = +livello;
+    salva();
+    UI.ridisegna();
   },
 
-  gfx(v) {
-    S.opt.gfx = v;
-    save();
-    GFX.quality(v);
-    UI.re();
+  gfx(qualita) {
+    salvataggio.opt.gfx = qualita;
+    salva();
+    GFX.quality(qualita);
+    UI.ridisegna();
   },
 
-  mosso(v) {
-    S.opt.mosso = +v;
-    save();
-    UI.re();
+  mosso(scelta) {
+    salvataggio.opt.mosso = +scelta;
+    salva();
+    UI.ridisegna();
   },
 
-  cine(v) {
-    S.opt.cine = +v;
-    save();
-    UI.re();
+  cine(scelta) {
+    salvataggio.opt.cine = +scelta;
+    salva();
+    UI.ridisegna();
   },
 
-  fps(v) {
-    S.opt.fps = +v;
-    save();
-    document.getElementById('fps').hidden = !+v;
-    UI.re();
+  fps(scelta) {
+    salvataggio.opt.fps = +scelta;
+    salva();
+    document.getElementById('fps').hidden = !+scelta;
+    UI.ridisegna();
   },
 
-  snd(v) {
-    if (v === 'user' && !Snd.user) {
+  snd(sorgente) {
+    if (sorgente === 'user' && !Snd.user) {
       UI.toast('Prima carica un file audio o video');
       return;
     }
 
-    Snd.mode = S.opt.snd = v;
-    save();
-    UI.re();
+    Snd.mode = salvataggio.opt.snd = sorgente;
+    salva();
+    UI.ridisegna();
   },
 
   sure() {
-    UI.sure = 1;
-    UI.re();
+    UI.confermaReset = 1;
+    UI.ridisegna();
   },
 
   unsure() {
-    UI.sure = 0;
-    UI.re();
+    UI.confermaReset = 0;
+    UI.ridisegna();
   },
 
   reset() {
-    UI.sure = 0;
-    const b = S.boss;
-    const c = S.codici;
-    S = fresh();
-    S.boss = b;
-    S.codici = c || {};
-    garageOk();
+    UI.confermaReset = 0;
+    const boss = salvataggio.boss;
+    const codici = salvataggio.codici;
+    salvataggio = nuovoSalvataggio();
+    salvataggio.boss = boss;
+    salvataggio.codici = codici || {};
+    sistemaGarage();
     regalo();
-    save();
+    salva();
     garage.refresh();
     UI.go('home');
   },
 
   host() {
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let c = '';
+    const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let codice = '';
 
     for (let i = 0; i < 4; i++) {
-      c += A[(Math.random() * A.length) | 0];
+      codice += ALFABETO[(Math.random() * ALFABETO.length) | 0];
     }
 
-    UI.net(c.toLowerCase(), true);
+    UI.entraInStanza(codice.toLowerCase(), true);
   },
 
   join() {
-    const c = document.getElementById('code').value.trim().toLowerCase();
+    const codice = document.getElementById('code').value.trim().toLowerCase();
 
-    if (!/^[a-z0-9]{4}$/.test(c)) {
+    if (!/^[a-z0-9]{4}$/.test(codice)) {
       document.getElementById('nmsg').textContent = 'Il codice ha quattro lettere.';
       return;
     }
 
-    UI.net(c, false);
+    UI.entraInStanza(codice, false);
   },
 
   leave() {
-    Net.leave();
+    Net.esci();
     UI.go('online');
   },
 
   async prete() {
-    const di = t => {
-      UI.nm = t;
-      const e = document.getElementById('nmsg');
+    const mostra = testo => {
+      UI.messaggioRete = testo;
+      const elemento = document.getElementById('nmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
-    di('Provo la connessione, ci vogliono pochi secondi…');
-    const r = await P2P.prova();
-    const v = x => (x ? 'sì' : 'NO');
-    di(
-      `Server delle stanze: ${v(r.server)}. Collegamento diretto: ${v(r.diretto)}. ` +
-        `Ripetitore: ${v(r.ponte)}` +
-        (!r.ponte && r.err ? ' (errore ' + r.err + ')' : '') +
+    mostra('Provo la connessione, ci vogliono pochi secondi…');
+    const risultato = await P2P.prova();
+    const siNo = riuscito => (riuscito ? 'sì' : 'NO');
+    mostra(
+      `Server delle stanze: ${siNo(risultato.server)}. Collegamento diretto: ${siNo(risultato.diretto)}. ` +
+        `Ripetitore: ${siNo(risultato.ponte)}` +
+        (!risultato.ponte && risultato.err ? ' (errore ' + risultato.err + ')' : '') +
         `. ` +
-        (!r.server
+        (!risultato.server
           ? 'Questa rete blocca il server: prova con un’altra.'
-          : r.ponte
+          : risultato.ponte
             ? 'Da qui si può giocare con chiunque.'
-            : r.diretto
+            : risultato.diretto
               ? 'Si gioca solo se anche l’altra rete lo permette.'
               : 'Questa rete blocca il gioco online: prova con un’altra.'),
     );
   },
 
   async invite() {
-    const u = location.href.split('#')[0] + '#' + Net.code.toUpperCase();
+    const link = location.href.split('#')[0] + '#' + Net.code.toUpperCase();
 
     try {
       if (isTouch && navigator.share) {
-        await navigator.share({ title: document.title, url: u });
+        await navigator.share({ title: document.title, url: link });
         return;
       }
 
-      await navigator.clipboard.writeText(u);
+      await navigator.clipboard.writeText(link);
       UI.toast('Link copiato: mandalo agli amici');
-    } catch (e) {
-      if (e.name !== 'AbortError') {
-        UI.toast(u);
+    } catch (errore) {
+      if (errore.name !== 'AbortError') {
+        UI.toast(link);
       }
     }
   },
@@ -2135,43 +2300,43 @@ const Chat = {
   FRASI: ['Pronto!', 'Aspetta', 'Bella gara!', 'Rivincita?'],
 
   init() {
-    const d = (this.d = document.createElement('aside'));
-    d.id = 'chat';
-    d.hidden = true;
-    d.innerHTML =
+    const riquadro = (this.d = document.createElement('aside'));
+    riquadro.id = 'chat';
+    riquadro.hidden = true;
+    riquadro.innerHTML =
       `<button id="chtab" aria-expanded="false" aria-controls="chbox">Chat` +
       `<b hidden></b></button><p id="chult" hidden></p>` +
       `<section id="chbox" aria-label="Chat della stanza"><header><h2>Chat</h2>` +
       `<button id="chx">Chiudi</button></header>` +
       `<ol id="chlog" role="log" aria-live="polite"></ol><div id="chfr">` +
-      this.FRASI.map(f => `<button type="button">${f}</button>`).join('') +
+      this.FRASI.map(frase => `<button type="button">${frase}</button>`).join('') +
       `</div><form><input id="chin" maxlength="${this.MAX}" autocomplete="off" ` +
       `enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi alla stanza">` +
       `<button class="main">Invia</button></form></section>`;
-    document.body.append(d);
-    const q = s => d.querySelector(s);
-    this.tab = q('#chtab');
-    this.n = q('#chtab b');
-    this.ult = q('#chult');
-    this.log = q('#chlog');
-    this.inp = q('#chin');
+    document.body.append(riquadro);
+    const cerca = selettore => riquadro.querySelector(selettore);
+    this.tab = cerca('#chtab');
+    this.n = cerca('#chtab b');
+    this.ult = cerca('#chult');
+    this.log = cerca('#chlog');
+    this.inp = cerca('#chin');
     this.tab.onclick = () => this.mostra(!this.on);
-    q('#chx').onclick = () => this.mostra(false);
-    q('form').onsubmit = e => {
+    cerca('#chx').onclick = () => this.mostra(false);
+    cerca('form').onsubmit = e => {
       e.preventDefault();
 
       if (this.invia(this.inp.value)) {
         this.inp.value = '';
 
-        if (race && !race.ended) {
+        if (gara && !gara.ended) {
           this.mostra(false);
         }
       }
     };
-    q('#chfr').onclick = e => {
-      const b = e.target.closest('button');
+    cerca('#chfr').onclick = e => {
+      const bottone = e.target.closest('button');
 
-      if (b && this.invia(b.textContent) && race && !race.ended) {
+      if (bottone && this.invia(bottone.textContent) && gara && !gara.ended) {
         this.mostra(false);
       }
     };
@@ -2179,7 +2344,7 @@ const Chat = {
     addEventListener(
       'keydown',
       e => {
-        if (d.hidden) {
+        if (riquadro.hidden) {
           return;
         }
 
@@ -2188,7 +2353,7 @@ const Chat = {
           this.mostra(false);
         } else if (
           e.code === 'KeyT' &&
-          race &&
+          gara &&
           !this.on &&
           !e.repeat &&
           !e.ctrlKey &&
@@ -2237,17 +2402,17 @@ const Chat = {
     this.d.hidden = true;
   },
 
-  mostra(v) {
-    this.on = v;
-    this.d.classList.toggle('on', v);
-    this.tab.setAttribute('aria-expanded', v);
+  mostra(aperta) {
+    this.on = aperta;
+    this.d.classList.toggle('on', aperta);
+    this.tab.setAttribute('aria-expanded', aperta);
 
-    if (v) {
+    if (aperta) {
       this.nuovi(0);
       this.ult.hidden = true;
       this.log.scrollTop = 1e6;
 
-      if (!isTouch || !race) {
+      if (!isTouch || !gara) {
         this.inp.focus({ preventScroll: true });
       }
     } else if (this.d.contains(document.activeElement)) {
@@ -2255,68 +2420,68 @@ const Chat = {
     }
   },
 
-  nuovi(n) {
-    this.nu = n;
-    this.n.textContent = n > 9 ? '9+' : n;
-    this.n.hidden = !n;
-    this.tab.setAttribute('aria-label', n ? `Chat, ${n} da leggere` : 'Chat');
+  nuovi(quanti) {
+    this.nu = quanti;
+    this.n.textContent = quanti > 9 ? '9+' : quanti;
+    this.n.hidden = !quanti;
+    this.tab.setAttribute('aria-label', quanti ? `Chat, ${quanti} da leggere` : 'Chat');
   },
 
-  riga(p, t) {
-    const l = document.createElement('li');
+  riga(pilota, testo) {
+    const voce = document.createElement('li');
 
-    if (p) {
+    if (pilota) {
       if (this.vuota) {
         this.log.textContent = '';
         this.vuota = false;
       }
 
-      const b = document.createElement('b');
-      const i = document.createElement('i');
-      i.style.background = p.look.c[0];
-      b.append(i, p.me ? 'Tu' : p.look.name);
-      l.append(b);
+      const nome = document.createElement('b');
+      const colore = document.createElement('i');
+      colore.style.background = pilota.look.c[0];
+      nome.append(colore, pilota.me ? 'Tu' : pilota.look.name);
+      voce.append(nome);
 
-      if (p.me) {
-        l.className = 'me';
+      if (pilota.me) {
+        voce.className = 'me';
       }
     } else {
-      l.className = 'nota';
+      voce.className = 'nota';
     }
 
-    l.append(t);
-    const giu = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
-    this.log.append(l);
+    voce.append(testo);
+    const inFondo = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
+    this.log.append(voce);
 
     while (this.log.children.length > 80) {
       this.log.firstChild.remove();
     }
 
-    if (giu || p?.me) {
+    if (inFondo || pilota?.me) {
       this.log.scrollTop = 1e6;
     }
   },
 
-  invia(t) {
-    t = [...String(t).replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
-    const now = performance.now();
+  invia(testo) {
+    testo = [...String(testo).replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
+    const adesso = performance.now();
 
-    if (!t || !Net.r) {
+    if (!testo || !Net.collegamento) {
       return false;
     }
 
-    if (now - (this.lt || -1e4) < 600) {
+    if (adesso - (this.lt || -1e4) < 600) {
       return false;
     }
 
-    this.lt = now;
-    this.miei = [...this.miei, [(Math.random() * 1e9) | 0, t]].slice(-3);
-    Net.r.presence({ ch: this.miei }).catch(() => UI.toast('Messaggio non inviato'));
-    this.riga({ me: 1, look: playerLook() }, t);
+    this.lt = adesso;
+    this.miei = [...this.miei, [(Math.random() * 1e9) | 0, testo]].slice(-3);
+    Net.collegamento.presence({ ch: this.miei }).catch(() => UI.toast('Messaggio non inviato'));
+    this.riga({ me: 1, look: aspettoPilota() }, testo);
     clearTimeout(this.tm);
     this.tm = setTimeout(() => {
       this.miei = [];
-      Net.r?.presence({ ch: [] }).catch(() => {});
+      Net.collegamento?.presence({ ch: [] }).catch(() => {});
     }, 12000);
     return true;
   },
@@ -2326,49 +2491,55 @@ const Chat = {
       return;
     }
 
-    for (const p of peers) {
-      const c = p.raw.ch;
+    for (const pilota of peers) {
+      const messaggi = pilota.raw.ch;
 
-      if (p.me || !Array.isArray(c) || !c.length) {
+      if (pilota.me || !Array.isArray(messaggi) || !messaggi.length) {
         continue;
       }
 
-      for (const m of c.slice(-3)) {
-        if (!Array.isArray(m) || typeof m[0] !== 'number' || typeof m[1] !== 'string') {
+      for (const messaggio of messaggi.slice(-3)) {
+        if (
+          !Array.isArray(messaggio) ||
+          typeof messaggio[0] !== 'number' ||
+          typeof messaggio[1] !== 'string'
+        ) {
           continue;
         }
 
-        const k = p.id + '|' + m[0];
+        const chiave = pilota.id + '|' + messaggio[0];
 
-        if (this.visti.has(k)) {
+        if (this.visti.has(chiave)) {
           continue;
         }
 
-        this.visti.add(k);
-        const now = performance.now();
-        const r = (this.ritmo[p.id] = (this.ritmo[p.id] || []).filter(t => now - t < 10000));
+        this.visti.add(chiave);
+        const adesso = performance.now();
+        const recenti = (this.ritmo[pilota.id] = (this.ritmo[pilota.id] || []).filter(
+          istante => adesso - istante < 10000,
+        ));
 
-        if (r.length >= 8) {
+        if (recenti.length >= 8) {
           continue;
         }
 
-        r.push(now);
-        const t = [...m[1].replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
+        recenti.push(adesso);
+        const testo = [...messaggio[1].replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
 
-        if (!t) {
+        if (!testo) {
           continue;
         }
 
-        this.riga(p, t);
+        this.riga(pilota, testo);
 
         if (!this.on) {
           this.nuovi(this.nu + 1);
-          this.ult.textContent = p.look.name + ': ' + t;
+          this.ult.textContent = pilota.look.name + ': ' + testo;
           this.ult.hidden = false;
           clearTimeout(this.tu);
           this.tu = setTimeout(() => (this.ult.hidden = true), 5000);
 
-          if (!race && Snd.ctx) {
+          if (!gara && Snd.ctx) {
             Snd.beep(740, 0.07);
           }
         }
@@ -2381,134 +2552,135 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
 
   if (b) {
-    ACT[b.dataset.a]?.(b.dataset.v);
+    AZIONI[b.dataset.a]?.(b.dataset.v);
   }
 });
 
-let colT;
+let timerColori;
 
-const INP = {
-  scn(e) {
-    S.garage[S.sc].n = e.value.trim();
-    save();
+const CAMPI = {
+  scn(campo) {
+    salvataggio.garage[salvataggio.sc].n = campo.value.trim();
+    salva();
   },
 
-  luce(e) {
-    UI.luce(e.dataset.k, +e.value);
+  luce(campo) {
+    UI.luce(campo.dataset.k, +campo.value);
   },
 
-  vol(e) {
-    S.opt.vol = +e.value;
-    Snd.setVol(S.opt.vol);
-    save();
+  vol(campo) {
+    salvataggio.opt.vol = +campo.value;
+    Snd.setVol(salvataggio.opt.vol);
+    salva();
   },
 
-  adj(e) {
-    const k = e.dataset.k;
+  adj(campo) {
+    const voce = campo.dataset.k;
 
-    if (!Object.hasOwn(ADJ, k)) {
+    if (!Object.hasOwn(ADJ, voce)) {
       return;
     }
 
-    regola(k, +e.value);
-    const v = getAdj(UI.tr)[k];
+    cambiaRegolazione(voce, +campo.value);
+    const ammesso = regolazioniDi(UI.stradaRegolazioni)[voce];
 
-    if (v !== +e.value) {
-      e.value = v;
+    if (ammesso !== +campo.value) {
+      campo.value = ammesso;
     }
 
-    document.getElementById('o-' + k).textContent = UI.av(k, v);
-    save();
+    document.getElementById('o-' + voce).textContent = UI.testoRegolazione(voce, ammesso);
+    salva();
     UI.live();
   },
 
-  trs(e) {
-    UI.tr = UI.dr.st = e.value;
-    UI.dr.met = null;
-    UI.re();
+  trs(campo) {
+    UI.stradaRegolazioni = UI.scelteGara.strada = campo.value;
+    UI.scelteGara.meteo = null;
+    UI.ridisegna();
   },
 
-  col(e) {
-    S.look.c[e.dataset.k] = e.value;
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  col(campo) {
+    salvataggio.look.c[campo.dataset.k] = campo.value;
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 120);
   },
 
-  rim(e) {
-    S.look.rim = e.value;
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  rim(campo) {
+    salvataggio.look.rim = campo.value;
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 120);
   },
 
-  name(e) {
-    const cod = e.value.replace(/\s/g, '').toLowerCase() === 'cinquantino';
+  name(campo) {
+    const codiceSegreto = campo.value.replace(/\s/g, '').toLowerCase() === 'cinquantino';
 
-    if (cod) {
-      e.value = S.name = 'Pilota';
+    if (codiceSegreto) {
+      campo.value = salvataggio.name = 'Pilota';
       garage.refresh();
-      UI.tutti();
+      UI.sbloccaScooter();
       return;
     }
 
-    this.capo(e.value);
-    S.name = e.value.trim().slice(0, 16) || 'Pilota';
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+    this.capo(campo.value);
+    salvataggio.name = campo.value.trim().slice(0, 16) || 'Pilota';
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 300);
   },
 
-  async capo(t) {
-    t = t.trim().toLowerCase();
+  async capo(testo) {
+    testo = testo.trim().toLowerCase();
 
-    if (t.length !== 11 || !window.crypto?.subtle) {
+    if (testo.length !== 11 || !window.crypto?.subtle) {
       return;
     }
 
     try {
-      await Boss.apri(t);
+      await Boss.apri(testo);
     } catch (e) {
       return;
     }
 
-    S.boss = S.bossOn = true;
-    S.name = 'Boss';
-    save();
-    UI.re();
+    salvataggio.boss = salvataggio.bossOn = true;
+    salvataggio.name = 'Boss';
+    salva();
+    UI.ridisegna();
     UI.toast('Modalità Boss attiva');
     return true;
   },
 
-  num(e) {
-    S.num = clamp(parseInt(e.value) || 1, 1, 999);
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  num(campo) {
+    salvataggio.num = clamp(parseInt(campo.value) || 1, 1, 999);
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 300);
   },
 
-  srpm(e) {
-    Snd.user.rpm = +e.value;
-    document.getElementById('srpmo').textContent = e.value;
+  srpm(campo) {
+    Snd.user.rpm = +campo.value;
+    document.getElementById('srpmo').textContent = campo.value;
 
     if (Snd.src) {
-      Snd.cut(Snd.user.at, +e.value);
+      Snd.cut(Snd.user.at, +campo.value);
     } else {
       Snd.save();
     }
   },
 
-  sat(e) {
-    Snd.cut(+e.value, Snd.user.rpm);
-    document.getElementById('sato').textContent = (+e.value).toFixed(1).replace('.', ',') + ' s';
+  sat(campo) {
+    Snd.cut(+campo.value, Snd.user.rpm);
+    document.getElementById('sato').textContent =
+      (+campo.value).toFixed(1).replace('.', ',') + ' s';
   },
 };
 
@@ -2516,7 +2688,7 @@ document.addEventListener('input', e => {
   const k = e.target.dataset?.i;
 
   if (k && k !== 'sfile') {
-    INP[k]?.(e.target);
+    CAMPI[k]?.(e.target);
   }
 });
 
@@ -2525,15 +2697,15 @@ document.addEventListener('change', async e => {
     return;
   }
 
-  const m = document.getElementById('smsg');
-  m.textContent = 'Analizzo il file…';
+  const montaggio = document.getElementById('smsg');
+  montaggio.textContent = 'Analizzo il file…';
 
   try {
     await Snd.load(e.target.files[0]);
-    S.opt.snd = 'user';
-    save();
-    UI.re();
+    salvataggio.opt.snd = 'user';
+    salva();
+    UI.ridisegna();
   } catch (x) {
-    m.textContent = 'Non riesco a leggere l’audio di questo file. Prova con mp3 o wav.';
+    montaggio.textContent = 'Non riesco a leggere l’audio di questo file. Prova con mp3 o wav.';
   }
 });

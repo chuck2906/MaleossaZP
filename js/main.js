@@ -3,7 +3,7 @@
   const cv = document.getElementById('view');
 
   const boot = () => {
-    Snd.vol = S.opt.vol;
+    Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
     Input.init();
@@ -13,7 +13,7 @@
       const h = WEB && /^#([a-z]{4})$/i.exec(location.hash);
 
       if (h) {
-        UI.inv = h[1].toUpperCase();
+        UI.codiceInvito = h[1].toUpperCase();
       }
 
       UI.go(h ? 'online' : 'home');
@@ -23,13 +23,13 @@
 
     {
       const a = document.getElementById('avviso');
-      document.getElementById('avvisot').textContent = PERSO;
+      document.getElementById('avvisot').textContent = AVVISO_SALVATAGGIO;
 
       {
         if (dono) {
           const p = document.createElement('p');
           p.className = 'dono';
-          p.textContent = 'Regalo per tutti i piloti: +' + eur(dono) + ' in cassa!';
+          p.textContent = 'Regalo per tutti i piloti: +' + euro(dono) + ' in cassa!';
           document.getElementById('avvisot').before(p);
         }
       }
@@ -38,7 +38,7 @@
       a.querySelector('button').focus();
     }
 
-    initCloud();
+    avviaCloud();
     Boss.riprendi(eraBoss).then(() => {
       if (ripreso) {
         UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');
@@ -52,11 +52,11 @@
       GFX.passo(dt);
       const j = performance.now();
 
-      if (race) {
-        race.frame(dt);
+      if (gara) {
+        gara.frame(dt);
 
-        if (race && race.net) {
-          Net.send(race, now);
+        if (gara && gara.net) {
+          Net.invia(gara, now);
         }
       } else {
         garage.frame(dt);
@@ -69,7 +69,7 @@
     requestAnimationFrame(loop);
     let px = null;
     cv.addEventListener('pointerdown', e => {
-      if (!race) {
+      if (!gara) {
         px = [e.clientX, e.clientY];
       }
     });
@@ -87,14 +87,14 @@
     cv.addEventListener(
       'wheel',
       e => {
-        if (!race) {
+        if (!gara) {
           garage.dist = clamp(garage.dist + e.deltaY * 0.002, 2.2, 5);
         }
       },
       { passive: true },
     );
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && race && !race.paused && !race.net) {
+      if (document.hidden && gara && !gara.paused && !gara.net) {
         UI.pause();
       }
     });

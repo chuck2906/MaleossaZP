@@ -16,7 +16,7 @@ const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
 // regolazioni sempre in vista, le altre sono "fini"
 const BASE = new Set(['jet', 'mix', 'vc', 'sq', 'rol', 'zp', 'zs', 'bst', 'pf', 'pr']);
-const nomePz = k => (is4(S.mount.m) && ET4[k]) || PARTS[k].label;
+const nomePz = k => (is4(salvataggio.mount.m) && ETICHETTE_4T[k]) || PARTS[k].label;
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
 
 // Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte
@@ -24,12 +24,12 @@ const Stima = {
   mem: new Map(),
 
   dist(D) {
-    return D.curve ? D.dist[0] : distPer(D, UI.dr.dist);
+    return D.curve ? D.dist[0] : distPer(D, UI.scelteGara.distanza);
   }, // dove ci sono curve conta lo scatto
 
-  chiave: (m, D) => D.id + '|' + distPer(D, UI.dr.dist) + '|' + JSON.stringify(m),
+  chiave: (m, D) => D.id + '|' + distPer(D, UI.scelteGara.distanza) + '|' + JSON.stringify(m),
 
-  di(m, D = trk(UI.tr)) {
+  di(m, D = percorsoDi(UI.stradaRegolazioni)) {
     const k = this.chiave(m, D);
     let r = this.mem.get(k);
 
@@ -79,19 +79,19 @@ const Stima = {
 
   // Il montaggio che si otterrebbe con quel pezzo, senza toccare quello vero
   con(k, i) {
-    const m = { ...S.mount, [k]: i.id };
+    const m = { ...salvataggio.mount, [k]: i.id };
     delete m.rotto;
     let cil = part('cil', m.cil);
 
-    if (k === 'car' && UI.vuoi) {
-      cil = part('cil', UI.vuoi);
+    if (k === 'car' && UI.cilindroInAttesa) {
+      cil = part('cil', UI.cilindroInAttesa);
       m.cil = cil.id;
-      m.lu = { ...LU0, ...S.luci[cil.id] };
+      m.lu = { ...LU0, ...salvataggio.luci[cil.id] };
     }
 
     if (k === 'cil') {
       cil = i;
-      m.lu = { ...LU0, ...S.luci[i.id] };
+      m.lu = { ...LU0, ...salvataggio.luci[i.id] };
 
       if (!is4(m.m) && !adatto('car', part('car', m.car), i)) {
         m.car =
@@ -107,7 +107,7 @@ const Stima = {
   },
 
   ora() {
-    const m = { ...S.mount };
+    const m = { ...salvataggio.mount };
     delete m.rotto;
     return m;
   },
@@ -118,7 +118,7 @@ const Stima = {
     let j = 0;
 
     const f = () => {
-      if (n !== this.n || race || UI.cur !== 'officina') {
+      if (n !== this.n || gara || UI.pagina !== 'officina') {
         return;
       }
 
@@ -141,48 +141,52 @@ const Stima = {
 };
 
 Object.assign(UI, {
-  tab: '',
-  pz: null,
-  vuoi: null,
+  zonaAperta: '',
+  pezzoAperto: null,
+  cilindroInAttesa: null,
 
   zone() {
-    return Object.keys(ZONE).filter(k => k !== 'turbo' || is4(S.mount.m));
+    return Object.keys(ZONE).filter(k => k !== 'turbo' || is4(salvataggio.mount.m));
   },
 
   pezzi(z) {
-    return Object.keys(PARTS).filter(k => zonaDi(k) === z && nelCat(PARTS[k], S.mount.m));
+    return Object.keys(PARTS).filter(k => zonaDi(k) === z && nelCat(PARTS[k], salvataggio.mount.m));
   },
 
   vaCon(k, i) {
     return (
-      adatto(k, i, part('cil', (k === 'car' && this.vuoi) || S.mount.cil)) &&
-      !(k === 'alb' && part('cil', S.mount.cil).alb)
+      adatto(k, i, part('cil', (k === 'car' && this.cilindroInAttesa) || salvataggio.mount.cil)) &&
+      !(k === 'alb' && part('cil', salvataggio.mount.cil).alb)
     );
   },
 
   officina() {
-    if (!this.zone().includes(this.tab)) {
-      this.tab = '';
-      this.pz = null;
+    if (!this.zone().includes(this.zonaAperta)) {
+      this.zonaAperta = '';
+      this.pezzoAperto = null;
     }
 
-    if (this.pz && this.pz !== 'luci' && !this.pezzi(this.tab).includes(this.pz)) {
-      this.pz = null;
+    if (
+      this.pezzoAperto &&
+      this.pezzoAperto !== 'luci' &&
+      !this.pezzi(this.zonaAperta).includes(this.pezzoAperto)
+    ) {
+      this.pezzoAperto = null;
     }
 
-    const t = this.tr || (this.tr = nextTrack());
-    const D = trk(t);
-    const a = getAdj(t);
-    const A = advice(S.mount, a, D);
+    const t = this.stradaRegolazioni || (this.stradaRegolazioni = prossimaStrada());
+    const D = percorsoDi(t);
+    const a = regolazioniDi(t);
+    const A = advice(salvataggio.mount, a, D);
     const c = A.c;
-    const z = this.tab;
-    const k = this.pz;
+    const z = this.zonaAperta;
+    const k = this.pezzoAperto;
     const est = z === 'estetica';
     const tit = k ? (k === 'luci' ? 'Luci del cilindro' : nomePz(k)) : z ? ZONE[z] : 'Officina';
     return (
       `<section class="panel wide off"><header>` +
-      btn(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
-      `<h1>${tit}</h1><span class="cash">${eur(S.money)}</span></header>` +
+      pulsante(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
+      `<h1>${tit}</h1><span class="cash">${euro(salvataggio.money)}</span></header>` +
       `<nav class="tabs" aria-label="Zone dello scooter">` +
       [['', 'Riepilogo'], ...this.zone().map(x => [x, ZONE[x]])]
         .map(
@@ -200,8 +204,8 @@ Object.assign(UI, {
           `${Math.round(c.heat)}</b>°C a regime</div></div></div>`) +
       `\n      ` +
       `<div class="scroller">` +
-      (S.mount.rotto
-        ? this.avaria() + `<div class="row">${btn('ripara', 'Ripara il motore', 'main')}</div>`
+      (salvataggio.mount.rotto
+        ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
         : '') +
       (k === 'luci'
         ? this.luci()
@@ -217,9 +221,9 @@ Object.assign(UI, {
         ? ''
         : `<div class="row foot">` +
           (k === 'luci'
-            ? btn('lucigara', 'Lavora per la gara') + btn('luciserie', 'Luci di serie')
-            : btn('autoset', 'Regola tu, ' + mecc(1)) + btn('bench', 'Prova al banco')) +
-          `${btn('testrun', 'Prova su strada', 'main')}</div>`) +
+            ? pulsante('lucigara', 'Lavora per la gara') + pulsante('luciserie', 'Luci di serie')
+            : pulsante('autoset', 'Regola tu, ' + mecc(1)) + pulsante('bench', 'Prova al banco')) +
+          `${pulsante('testrun', 'Prova su strada', 'main')}</div>`) +
       `</section>`
     );
   },
@@ -229,7 +233,7 @@ Object.assign(UI, {
       `<div class="tr"><label for="trs">Regolato per</label><select id="trs" data-i="trs">` +
       RETTI.map(
         x =>
-          `<option value="${x.id}"${x.id === this.tr ? ' selected' : ''}>` +
+          `<option value="${x.id}"${x.id === this.stradaRegolazioni ? ' selected' : ''}>` +
           `${x.name}, ${x.temp} °C</option>`,
       ).join('') +
       `</select></div>`
@@ -237,8 +241,8 @@ Object.assign(UI, {
   },
 
   riepilogo(A, D) {
-    const m = S.mount;
-    const a = getAdj(this.tr);
+    const m = salvataggio.mount;
+    const a = regolazioniDi(this.stradaRegolazioni);
     const c = A.c;
     const F = famiglia(m.m);
     const lav = Object.values(m.lu || {}).some(v => v > 0);
@@ -257,7 +261,7 @@ Object.assign(UI, {
     };
 
     return (
-      `<p class="fine">Stai lavorando su: <b>${esc(nomeSc(S.garage[S.sc]))}</b></p>` +
+      `<p class="fine">Stai lavorando su: <b>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</b></p>` +
       `${this.scegliStrada()}<h3>Per andare più forte</h3>` +
       `<div id="cons" aria-live="polite">` +
       (this.htmlCons && this.kCons === this.chCons()
@@ -273,14 +277,14 @@ Object.assign(UI, {
       `\n      ` +
       `<h3>Zone dello scooter</h3><div class="aree">` +
       this.zone()
-        .map(z => btn('tab', `${ZONE[z]}<small>${som[z]}</small>`, '', z))
+        .map(z => pulsante('tab', `${ZONE[z]}<small>${som[z]}</small>`, '', z))
         .join('') +
       `</div>`
     );
   },
 
   zona(z, A) {
-    const a = getAdj(this.tr);
+    const a = regolazioniDi(this.stradaRegolazioni);
 
     const adj = Object.keys(ADJ)
       .map(k => [k, adjD(k)])
@@ -289,14 +293,14 @@ Object.assign(UI, {
     const R = L => L.map(([k, d]) => this.regolo(k, d, a[k])).join('');
     const b = adj.filter(([k]) => BASE.has(k));
     const f = adj.filter(([k]) => !BASE.has(k));
-    const m = S.mount;
+    const m = salvataggio.mount;
     return (
       `<ul class="comp">` +
       this.pezzi(z)
         .map(
           k =>
             `<li>` +
-            btn(
+            pulsante(
               'pz',
               `<span>${nomePz(k)}<small>` +
                 (k === 'alb' && part('cil', m.cil).alb
@@ -311,7 +315,7 @@ Object.assign(UI, {
         .join('') +
       (z === 'testa' && !is4(m.m)
         ? `<li>` +
-          btn(
+          pulsante(
             'pz',
             `<span>Luci del cilindro<small>` +
               (Object.values(m.lu || {}).some(v => v > 0) ? 'Lavorate' : 'Di serie') +
@@ -360,7 +364,7 @@ Object.assign(UI, {
   regolo(k, d, v) {
     return (
       `<div class="adj"><label for="a-${k}">${d.label}<output id="o-${k}">` +
-      `${this.av(k, v)}</output></label><div>` +
+      `${this.testoRegolazione(k, v)}</output></label><div>` +
       `<button data-a="nud" data-v="${k},-1" aria-label="${d.label}, meno">−</button>` +
       `<input type="range" id="a-${k}" data-i="adj" data-k="${k}" min="${d.min}" ` +
       `max="${d.max}" step="${d.step}" value="${v}">` +
@@ -375,9 +379,9 @@ Object.assign(UI, {
       return;
     }
 
-    const a = getAdj(this.tr);
+    const a = regolazioniDi(this.stradaRegolazioni);
     const b = Stima.di(Stima.ora()).a;
-    const m = S.mount.m;
+    const m = salvataggio.mount.m;
     const r = Math.abs(totale(a.zp, a.zs, m) / totale(b.zp, b.zs, m) - 1) < 0.04;
 
     for (const e of app.querySelectorAll('.giusto')) {
@@ -386,13 +390,15 @@ Object.assign(UI, {
       const z = k === 'zp' || k === 'zs';
       const ok = z ? r : Math.abs(a[k] - b[k]) <= d.step * 1.01;
       e.classList.toggle('no', !ok);
-      e.textContent = ok ? 'Va bene così. ' : 'Consigliato: ' + this.av(k, b[k]) + '. ';
+      e.textContent = ok
+        ? 'Va bene così. '
+        : 'Consigliato: ' + this.testoRegolazione(k, b[k]) + '. ';
     }
   },
 
   scheda(k) {
     const d = PARTS[k];
-    const m = S.mount;
+    const m = salvataggio.mount;
     const cil = part('cil', m.cil);
     const lungo = k === 'alb' && cil.alb;
 
@@ -405,7 +411,7 @@ Object.assign(UI, {
     const due = L.some(i => i.price && i.st) && L.some(i => i.price && !i.st);
 
     const riga = i => {
-      const own = mio(k, i.id);
+      const own = posseduto(k, i.id);
       const on = m[k] === i.id && !lungo;
       const va = this.vaCon(k, i);
 
@@ -419,8 +425,8 @@ Object.assign(UI, {
         (n ? `<small>${n}</small>` : '') +
         `${k === 'cil' && !on ? serveCarter(i) : ''}` +
         (va && !on ? `<small class="eff" data-e="${i.id}">Calcolo l’effetto…</small>` : '') +
-        (!own && S.money < i.price
-          ? `<small class="manca">Ti mancano ${eur(i.price - S.money)}</small>`
+        (!own && salvataggio.money < i.price
+          ? `<small class="manca">Ti mancano ${euro(i.price - salvataggio.money)}</small>`
           : '') +
         `</span><b class="pz">${own && i.price ? 'È tuo' : prezzo(i.price)}</b>` +
         (on
@@ -432,18 +438,23 @@ Object.assign(UI, {
                 : 'Non per il ' + classe() + ' cc') +
               `</small>`
             : own
-              ? btn('mount', 'Monta', '', k + ',' + i.id)
-              : btn('buy', 'Compra', S.money < i.price ? 'no' : 'buy', k + ',' + i.id)) +
+              ? pulsante('mount', 'Monta', '', k + ',' + i.id)
+              : pulsante(
+                  'buy',
+                  'Compra',
+                  salvataggio.money < i.price ? 'no' : 'buy',
+                  k + ',' + i.id,
+                )) +
         `</li>`
       );
     };
 
     const su = L.filter(i => m[k] === i.id && !lungo);
     const si = L.filter(i => !su.includes(i) && this.vaCon(k, i));
-    const tuoi = si.filter(i => mio(k, i.id));
+    const tuoi = si.filter(i => posseduto(k, i.id));
 
     const neg = si.filter(
-      i => !mio(k, i.id) && (!due || fl === 'tutto' || !!i.st === (fl === 'strada')),
+      i => !posseduto(k, i.id) && (!due || fl === 'tutto' || !!i.st === (fl === 'strada')),
     );
 
     const no = L.filter(i => !su.includes(i) && !si.includes(i));
@@ -451,7 +462,7 @@ Object.assign(UI, {
     const alb =
       k === 'alb'
         ? PARTS.cil.items.filter(
-            c => c.alb && c !== cil && perMod('cil', c, m.m) && (!c.x || S[c.x]),
+            c => c.alb && c !== cil && perMod('cil', c, m.m) && (!c.x || salvataggio[c.x]),
           )
         : [];
 
@@ -462,9 +473,9 @@ Object.assign(UI, {
       `` +
       (k === 'car'
         ? `<p class="fine">` +
-          (this.vuoi
+          (this.cilindroInAttesa
             ? 'Scegli il carter per il <b>' +
-              part('cil', this.vuoi).name +
+              part('cil', this.cilindroInAttesa).name +
               '</b>: appena è tuo monto tutti e due.'
             : 'Va bene con qualsiasi cilindro della cilindrata giusta, anche di un’altra marca.') +
           `</p>`
@@ -475,7 +486,7 @@ Object.assign(UI, {
       `${ul('Montato ora', su)}${ul('Già in garage', tuoi)}` +
       (due && !lungo
         ? `<h3>In negozio</h3>` +
-          opts(
+          scelte(
             'uso',
             [
               ['tutto', 'Tutti'],
@@ -502,8 +513,8 @@ Object.assign(UI, {
             .join('') +
           `</ul></details>`
         : '') +
-      `<p class="fine">I tempi sono quelli previsti sui ${Stima.dist(trk(this.tr))} m ` +
-      `di ${trk(this.tr).breve}, con le regolazioni ` +
+      `<p class="fine">I tempi sono quelli previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
+      `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni ` +
       `rifatte ${conMecc('da', 'dal meccanico')}.</p>`
     );
   },
@@ -544,8 +555,8 @@ Object.assign(UI, {
   dopo() {
     this.dyno();
     this.segna();
-    const z = this.tab;
-    const k = this.pz;
+    const z = this.zonaAperta;
+    const k = this.pezzoAperto;
 
     if (k && k !== 'luci') {
       const o = Stima.di(Stima.ora());
@@ -563,9 +574,9 @@ Object.assign(UI, {
 
   // I tre ricambi che rendono di più con i soldi in cassa, uno per tipo, e il prossimo obiettivo
   consiglia() {
-    const D = trk(this.tr);
+    const D = percorsoDi(this.stradaRegolazioni);
     const o = Stima.di(Stima.ora());
-    const m = S.mount;
+    const m = salvataggio.mount;
     const L = [];
 
     if (m.rotto) {
@@ -604,14 +615,14 @@ Object.assign(UI, {
         const g = s0 - Stima.svelta(m, D, o);
 
         if (g > 0) {
-          V.push({ k, i, m, g, c: mio(k, i.id) ? 0 : i.price });
+          V.push({ k, i, m, g, c: posseduto(k, i.id) ? 0 : i.price });
         }
       },
       () => {
         // conto completo solo per i migliori di ogni tipo, fra quelli alla portata e fra i sogni
         const F = [];
 
-        for (const f of [x => x.c <= S.money, x => x.c > S.money]) {
+        for (const f of [x => x.c <= salvataggio.money, x => x.c > salvataggio.money]) {
           const B = {};
 
           for (const x of V.filter(f).sort((a, b) => b.g - a.g)) {
@@ -650,21 +661,27 @@ Object.assign(UI, {
                 .sort((a, b) => b.g - a.g);
             };
 
-            const T = best(R.filter(x => x.c <= S.money)).slice(0, 3);
+            const T = best(R.filter(x => x.c <= salvataggio.money)).slice(0, 3);
             const top = T[0]?.g || 0;
-            const P = best(R.filter(x => x.c > S.money && x.g > top + 0.04))[0];
+            const P = best(R.filter(x => x.c > salvataggio.money && x.g > top + 0.04))[0];
             const d = Stima.dist(D);
-            const ta = tempo(calc(Stima.ora(), getAdj(this.tr), D), d, 0, pendenza(D, d)).t - o.t;
+            const ta =
+              tempo(
+                calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D),
+                d,
+                0,
+                pendenza(D, d),
+              ).t - o.t;
 
             const riga = x =>
               `<li><button class="apri" data-a="pz" data-v="${x.k}"><small>${nomePz(x.k)}</small>` +
               `${x.i.name}<small class="eff meg">${this.effetto(x.n, o)[0]}</small></button>` +
-              `<b class="pz">${x.c ? eur(x.c) : 'È tuo'}</b>` +
-              (x.c > S.money
+              `<b class="pz">${x.c ? euro(x.c) : 'È tuo'}</b>` +
+              (x.c > salvataggio.money
                 ? ''
                 : x.c
-                  ? btn('buy', 'Compra', 'buy', x.k + ',' + x.i.id)
-                  : btn('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
+                  ? pulsante('buy', 'Compra', 'buy', x.k + ',' + x.i.id)
+                  : pulsante('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
               `</li>`;
 
             this.cons(
@@ -673,7 +690,7 @@ Object.assign(UI, {
                   ? `<li><span>Fai rifare le regolazioni ${conMecc('a', 'al meccanico')}` +
                     `<small class="eff meg">` +
                     (ta > 60 ? 'Così com’è fatica a partire' : virg(ta) + ' s più veloce') +
-                    `</small></span><b class="pz">Gratis</b>${btn('autoset', 'Regola', 'main')}</li>`
+                    `</small></span><b class="pz">Gratis</b>${pulsante('autoset', 'Regola', 'main')}</li>`
                   : '') +
                 `${T.map(riga).join('')}</ul>` +
                 (!T.length && !P
@@ -683,7 +700,7 @@ Object.assign(UI, {
                     ? '<p>Con i soldi in cassa non trovo altro che ti faccia guadagnare tempo.</p>'
                     : '') +
                 (P
-                  ? `<p class="fine">Prossimo obiettivo, ti mancano ${eur(P.c - S.money)}:</p>` +
+                  ? `<p class="fine">Prossimo obiettivo, ti mancano ${euro(P.c - salvataggio.money)}:</p>` +
                     `<ul class="parts">${riga(P)}</ul>`
                   : ''),
             );
@@ -694,7 +711,11 @@ Object.assign(UI, {
   },
 
   chCons() {
-    return Stima.chiave(S.mount, trk(this.tr)) + S.money + JSON.stringify(getAdj(this.tr));
+    return (
+      Stima.chiave(salvataggio.mount, percorsoDi(this.stradaRegolazioni)) +
+      salvataggio.money +
+      JSON.stringify(regolazioniDi(this.stradaRegolazioni))
+    );
   },
 
   cons(h) {
@@ -708,15 +729,15 @@ Object.assign(UI, {
   },
 
   scatto(c) {
-    const D = trk(this.tr);
+    const D = percorsoDi(this.stradaRegolazioni);
     const d = Stima.dist(D);
     const t = tempo(c, d, 0, pendenza(D, d)).t;
     return t < 100 ? virg(t) : '–';
   },
 
   live() {
-    const t = this.tr;
-    const A = advice(S.mount, getAdj(t), trk(t));
+    const t = this.stradaRegolazioni;
+    const A = advice(salvataggio.mount, regolazioniDi(t), percorsoDi(t));
 
     const set = (i, v) => {
       const e = document.getElementById(i);
@@ -750,29 +771,29 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   tab(v) {
-    UI.tab = v;
-    UI.pz = UI.vuoi = null;
+    UI.zonaAperta = v;
+    UI.pezzoAperto = UI.cilindroInAttesa = null;
     UI.go('officina');
   },
 
   pz(v) {
-    UI.tab = v === 'luci' ? 'testa' : zonaDi(v);
+    UI.zonaAperta = v === 'luci' ? 'testa' : zonaDi(v);
 
     if (v !== 'car') {
-      UI.vuoi = null;
+      UI.cilindroInAttesa = null;
     }
 
-    UI.pz = v;
+    UI.pezzoAperto = v;
     UI.go('officina');
   },
 
   su() {
-    if (UI.pz) {
-      UI.pz = UI.vuoi = null;
+    if (UI.pezzoAperto) {
+      UI.pezzoAperto = UI.cilindroInAttesa = null;
     } else {
-      UI.tab = '';
+      UI.zonaAperta = '';
     }
 
     UI.go('officina');
@@ -780,85 +801,86 @@ Object.assign(ACT, {
 
   uso(v) {
     UI.uso = v;
-    UI.re();
+    UI.ridisegna();
   },
 
   carter(id) {
-    if (!mio('cil', id)) {
+    if (!posseduto('cil', id)) {
       return;
     }
 
-    UI.vuoi = id;
-    UI.tab = 'motore';
-    UI.pz = 'car';
+    UI.cilindroInAttesa = id;
+    UI.zonaAperta = 'motore';
+    UI.pezzoAperto = 'car';
     UI.go('officina');
     UI.toast('Ora scegli un carter adatto');
   },
 
   esiste(k, id) {
     return (
-      Object.hasOwn(PARTS, k) && PARTS[k].items.some(i => i.id === id && perMod(k, i, S.mount.m))
+      Object.hasOwn(PARTS, k) &&
+      PARTS[k].items.some(i => i.id === id && perMod(k, i, salvataggio.mount.m))
     );
   },
 
   mount(v) {
     const [k, id] = v.split(',');
 
-    if (!ACT.esiste(k, id) || !mio(k, id) || (k !== 'cil' && !UI.vaCon(k, part(k, id)))) {
+    if (!AZIONI.esiste(k, id) || !posseduto(k, id) || (k !== 'cil' && !UI.vaCon(k, part(k, id)))) {
       return;
     }
 
-    if (k === 'cil' && !is4(S.mount.m) && !carterPer(part(k, id))) {
-      ACT.carter(id);
+    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(part(k, id))) {
+      AZIONI.carter(id);
       return;
     }
 
-    if (k === 'car' && UI.vuoi) {
-      const c = UI.vuoi;
-      UI.vuoi = null;
-      mountPart('cil', c);
+    if (k === 'car' && UI.cilindroInAttesa) {
+      const c = UI.cilindroInAttesa;
+      UI.cilindroInAttesa = null;
+      montaPezzo('cil', c);
     }
 
-    mountPart(k, id);
-    UI.re();
+    montaPezzo(k, id);
+    UI.ridisegna();
     UI.toast(part(k, id).name + ' montato');
   },
 
   buy(v) {
     const [k, id] = v.split(',');
 
-    if (!ACT.esiste(k, id)) {
+    if (!AZIONI.esiste(k, id)) {
       return;
     }
 
     const i = part(k, id);
 
-    if (mio(k, id)) {
-      ACT.mount(v);
+    if (posseduto(k, id)) {
+      AZIONI.mount(v);
       return;
     }
 
-    if (S.money < i.price) {
-      UI.toast('Ti mancano ' + eur(i.price - S.money));
+    if (salvataggio.money < i.price) {
+      UI.toast('Ti mancano ' + euro(i.price - salvataggio.money));
       return;
     }
 
-    S.money -= i.price;
-    S.owned[k].push(id);
+    salvataggio.money -= i.price;
+    salvataggio.owned[k].push(id);
 
-    if (k === 'cil' && !is4(S.mount.m) && !carterPer(i)) {
-      save();
-      ACT.carter(id);
+    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(i)) {
+      salva();
+      AZIONI.carter(id);
       return;
     }
 
     if (k === 'cil' || UI.vaCon(k, i)) {
-      ACT.mount(v);
+      AZIONI.mount(v);
       return;
     }
 
-    save();
-    UI.re();
+    salva();
+    UI.ridisegna();
     UI.toast(i.name + ' in garage, pronto per il cilindro giusto');
   },
 
@@ -866,14 +888,17 @@ Object.assign(ACT, {
     UI.graf = 1;
     app.querySelector('.bench')?.classList.add('graf');
     UI.dyno();
-    UI.rev(true);
+    UI.suonaMotore(true);
   },
 
   autoset() {
-    S.adj[UI.tr] = autoSetup(S.mount, trk(UI.tr));
-    save();
-    UI.re();
-    UI.toast('Regolazioni per ' + trk(UI.tr).breve);
+    salvataggio.adj[UI.stradaRegolazioni] = autoSetup(
+      salvataggio.mount,
+      percorsoDi(UI.stradaRegolazioni),
+    );
+    salva();
+    UI.ridisegna();
+    UI.toast('Regolazioni per ' + percorsoDi(UI.stradaRegolazioni).breve);
   },
 });
 

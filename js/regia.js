@@ -321,7 +321,7 @@ class Regia {
     addEventListener('pointerdown', this.giu, true);
     addEventListener('keydown', this.giu, true);
 
-    if (S.opt.cine !== 0) {
+    if (salvataggio.opt.cine !== 0) {
       const n = CINE.viste++;
 
       const L = r.net
@@ -578,7 +578,7 @@ class Regia {
     if (P.done && !P.lost && !this.fine) {
       this.fine = 1;
 
-      if (S.opt.cine !== 0 && !r.test) {
+      if (salvataggio.opt.cine !== 0 && !r.test) {
         this.t0 = r.t;
         const v = Math.max(9, P.v);
         this.tre = {

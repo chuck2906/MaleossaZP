@@ -5,436 +5,497 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERS = 56;
+const VERSIONE_REGOLE = 56;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
-  campo(k, m) {
-    if (!Object.hasOwn(ADJ, k)) {
+  limitiRegolazione(voce, montaggio) {
+    if (!Object.hasOwn(ADJ, voce)) {
       return null;
     }
 
-    const d = adjD(k, m.m);
+    const limiti = adjD(voce, montaggio.m);
 
-    if (k === 'bst') {
-      d.max = part('tur', m.tur).bar || 2.1;
+    if (voce === 'bst') {
+      limiti.max = part('tur', montaggio.tur).bar || 2.1;
     }
 
-    return d;
+    return limiti;
   },
 
   // numero ammesso più vicino; null se non è un numero
-  num(k, v, m) {
-    const d = this.campo(k, m);
+  valoreAmmesso(voce, numero, montaggio) {
+    const limiti = this.limitiRegolazione(voce, montaggio);
 
-    if (!d || typeof v !== 'number' || !Number.isFinite(v)) {
+    if (!limiti || typeof numero !== 'number' || !Number.isFinite(numero)) {
       return null;
     }
 
     return +clamp(
-      (d.step >= 1 && d.names) || ['spi', 'mol'].includes(k) ? Math.round(v) : v,
-      d.min,
-      d.max,
+      (limiti.step >= 1 && limiti.names) || ['spi', 'mol'].includes(voce)
+        ? Math.round(numero)
+        : numero,
+      limiti.min,
+      limiti.max,
     ).toFixed(2);
   },
 
-  luci(l) {
-    const o = { ...LU0 };
+  luciAmmesse(lavorazioni) {
+    const ammesse = { ...LU0 };
 
-    for (const k in LUCI) {
-      const v = l?.[k];
+    for (const voce in LUCI) {
+      const millimetri = lavorazioni?.[voce];
 
-      if (typeof v === 'number' && Number.isFinite(v)) {
-        o[k] = +clamp(v, 0, LUCI[k].max).toFixed(1);
+      if (typeof millimetri === 'number' && Number.isFinite(millimetri)) {
+        ammesse[voce] = +clamp(millimetri, 0, LUCI[voce].max).toFixed(1);
       }
     }
 
-    return o;
+    return ammesse;
   },
 
   // rimette a posto montaggio e regolazioni di uno scooter: niente pezzi inventati, niente valori
   // fuori scala
-  scooter(g) {
-    const m = g.mount;
+  correggiScooter(scooter) {
+    const montaggio = scooter.mount;
 
-    if (!Object.hasOwn(MODELLI, m.m)) {
-      m.m = 'zip';
+    if (!Object.hasOwn(MODELLI, montaggio.m)) {
+      montaggio.m = 'zip';
     }
 
-    for (const k of Object.keys(m)) {
-      if (!['m', 'pil', 'lu', 'rotto'].includes(k) && !Object.hasOwn(PARTS, k)) {
-        delete m[k];
+    for (const chiave of Object.keys(montaggio)) {
+      if (!['m', 'pil', 'lu', 'rotto'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
+        delete montaggio[chiave];
       }
     }
 
-    for (const k in PARTS) {
-      const i = PARTS[k].items.find(i => i.id === m[k]);
+    for (const tipo in PARTS) {
+      const pezzo = PARTS[tipo].items.find(voce => voce.id === montaggio[tipo]);
 
-      if (!i || !perMod(k, i, m.m)) {
-        m[k] = diSerie(k, m.m);
+      if (!pezzo || !perMod(tipo, pezzo, montaggio.m)) {
+        montaggio[tipo] = diSerie(tipo, montaggio.m);
       }
     }
 
-    m.pil = { ...PIL0 };
+    montaggio.pil = { ...PIL0 };
 
-    if (m.lu) {
-      m.lu = this.luci(m.lu);
+    if (montaggio.lu) {
+      montaggio.lu = this.luciAmmesse(montaggio.lu);
     }
 
-    if (m.rotto && !Object.hasOwn(GUASTI, m.rotto)) {
-      delete m.rotto;
+    if (montaggio.rotto && !Object.hasOwn(GUASTI, montaggio.rotto)) {
+      delete montaggio.rotto;
     }
 
-    const L = {};
+    const luciAmmesse = {};
 
-    for (const k in g.luci || {}) {
-      if (PARTS.cil.items.some(i => i.id === k)) {
-        L[k] = this.luci(g.luci[k]);
+    for (const cilindro in scooter.luci || {}) {
+      if (PARTS.cil.items.some(i => i.id === cilindro)) {
+        luciAmmesse[cilindro] = this.luciAmmesse(scooter.luci[cilindro]);
       }
     }
 
-    g.luci = L;
-    const A = {};
+    scooter.luci = luciAmmesse;
+    const regolazioniAmmesse = {};
 
-    for (const t in g.adj || {}) {
-      const D = RETTI.find(r => r.id === t);
-      const a = g.adj[t];
+    for (const strada in scooter.adj || {}) {
+      const percorso = RETTI.find(voce => voce.id === strada);
+      const regolazioni = scooter.adj[strada];
 
-      if (!D || !a || typeof a !== 'object') {
+      if (!percorso || !regolazioni || typeof regolazioni !== 'object') {
         continue;
       }
 
-      let base;
-      const o = (A[t] = {});
+      let ideali;
+      const ammesse = (regolazioniAmmesse[strada] = {});
 
-      for (const k in ADJ) {
-        if (a[k] == null) {
+      for (const voce in ADJ) {
+        if (regolazioni[voce] == null) {
           continue;
         }
 
-        o[k] = this.num(k, a[k], m) ?? (base ||= baseSetup(m, D))[k];
+        ammesse[voce] =
+          this.valoreAmmesso(voce, regolazioni[voce], montaggio) ??
+          (ideali ||= baseSetup(montaggio, percorso))[voce];
       }
 
-      for (const k in (base ||= baseSetup(m, D))) {
-        o[k] ??= base[k];
+      for (const voce in (ideali ||= baseSetup(montaggio, percorso))) {
+        ammesse[voce] ??= ideali[voce];
       }
     }
 
-    g.adj = A;
-    return g;
+    scooter.adj = regolazioniAmmesse;
+    return scooter;
   },
 
   // tutto il salvataggio
-  salvataggio() {
-    const n = (v, a, z, d) =>
-      typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), a, z) : d;
+  correggiSalvataggio() {
+    const intero = (dato, minimo, massimo, predefinito) =>
+      typeof dato === 'number' && Number.isFinite(dato)
+        ? clamp(Math.round(dato), minimo, massimo)
+        : predefinito;
 
-    const c = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
-    S.money = n(S.money, 0, 1e8, 800);
-    S.name = String(S.name || 'Pilota').slice(0, 16);
-    S.num = n(S.num, 1, 999, 26);
-    S.sfide = n(S.sfide, 0, SFIDANTI.length - 1, 0);
-    S.titles = n(S.titles, 0, 99, 0);
-    S.team = okTeam(S.team);
+    const colore = (dato, predefinito) => (/^#[0-9a-f]{6}$/i.test(dato) ? dato : predefinito);
+    salvataggio.money = intero(salvataggio.money, 0, 1e8, 800);
+    salvataggio.name = String(salvataggio.name || 'Pilota').slice(0, 16);
+    salvataggio.num = intero(salvataggio.num, 1, 999, 26);
+    salvataggio.sfide = intero(salvataggio.sfide, 0, SFIDANTI.length - 1, 0);
+    salvataggio.titles = intero(salvataggio.titles, 0, 99, 0);
+    salvataggio.team = okTeam(salvataggio.team);
 
-    if (!Object.hasOwn(DIFF, S.diff)) {
-      S.diff = 'amatore';
+    if (!Object.hasOwn(DIFF, salvataggio.diff)) {
+      salvataggio.diff = 'amatore';
     }
 
-    const O = {};
+    const posseduti = {};
 
-    for (const k in PARTS) {
-      O[k] = [
+    for (const tipo in PARTS) {
+      posseduti[tipo] = [
         ...new Set(
-          (Array.isArray(S.owned?.[k]) ? S.owned[k] : []).filter(id =>
-            PARTS[k].items.some(i => i.id === id),
+          (Array.isArray(salvataggio.owned?.[tipo]) ? salvataggio.owned[tipo] : []).filter(id =>
+            PARTS[tipo].items.some(pezzo => pezzo.id === id),
           ),
         ),
       ];
     }
 
-    if (!S.owned?.car) {
-      delete O.car;
+    if (!salvataggio.owned?.car) {
+      delete posseduti.car;
     }
 
-    S.owned = O;
+    salvataggio.owned = posseduti;
 
-    for (const k of ['vinti', 're']) {
-      if (S[k] && !Array.isArray(S[k])) {
-        S[k] = [];
+    for (const campo of ['vinti', 're']) {
+      if (salvataggio[campo] && !Array.isArray(salvataggio[campo])) {
+        salvataggio[campo] = [];
       }
     }
 
-    S.vinti = (S.vinti || []).filter(k => Object.hasOwn(TROFEI, k));
+    salvataggio.vinti = (salvataggio.vinti || []).filter(premio => Object.hasOwn(TROFEI, premio));
 
-    if (Array.isArray(S.garage)) {
-      S.garage = S.garage
-        .filter(g => g && typeof g === 'object' && (g.mount || S.mount))
+    if (Array.isArray(salvataggio.garage)) {
+      salvataggio.garage = salvataggio.garage
+        .filter(
+          scooter => scooter && typeof scooter === 'object' && (scooter.mount || salvataggio.mount),
+        )
         .slice(0, 14);
     }
 
-    for (const g of [S, ...(S.garage || [])]) {
-      if (!g.mount) {
+    for (const scooter of [salvataggio, ...(salvataggio.garage || [])]) {
+      if (!scooter.mount) {
         continue;
       }
 
-      this.scooter(g);
+      this.correggiScooter(scooter);
 
-      if (g !== S) {
-        g.n = String(g.n || '').slice(0, 18);
+      if (scooter !== salvataggio) {
+        scooter.n = String(scooter.n || '').slice(0, 18);
 
-        if (g.tr && !Object.hasOwn(TROFEI, g.tr)) {
-          delete g.tr;
+        if (scooter.tr && !Object.hasOwn(TROFEI, scooter.tr)) {
+          delete scooter.tr;
         }
       }
 
-      const l = g.look;
+      const aspetto = scooter.look;
 
-      if (l) {
-        l.c = [0, 1, 2].map(i => c(l.c?.[i], ['#ff3b12', '#ff9d1c', '#b9e51e'][i]));
-        l.rim = c(l.rim, '#17181a');
+      if (aspetto) {
+        aspetto.c = [0, 1, 2].map(indice =>
+          colore(aspetto.c?.[indice], ['#ff3b12', '#ff9d1c', '#b9e51e'][indice]),
+        );
+        aspetto.rim = colore(aspetto.rim, '#17181a');
       }
     }
 
-    this.record();
+    this.correggiRecord();
   },
 
   // Tempi e punte che nessun motore del catalogo può fare: tutta la potenza in accelerazione, senza
   // aria né attrito
-  cv(m) {
-    const f = famiglia(m || 'zip');
-    return f === 'z' || f === 'r' ? 75 : f === 'sh' ? 135 : 200;
+  potenzaMassima(modello) {
+    const tipoMotore = famiglia(modello || 'zip');
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
   },
 
-  minimo(d, cv, m) {
-    return Math.cbrt((9 * (is4(m) ? 200 : 118) * d * d) / (8 * cv * 735.5)) * 0.97;
+  tempoMinimo(distanza, potenza, modello) {
+    return (
+      Math.cbrt((9 * (is4(modello) ? 200 : 118) * distanza * distanza) / (8 * potenza * 735.5)) *
+      0.97
+    );
   },
 
-  record() {
-    for (const [k, L] of Object.entries(S.tempi || {})) {
-      const d = +k.split('_').at(-1);
-      S.tempi[k] = (Array.isArray(L) ? L : [])
-        .filter(x => {
-          if (!x || !(x.t > 0) || !(d > 0)) {
+  correggiRecord() {
+    for (const [chiave, classifica] of Object.entries(salvataggio.tempi || {})) {
+      const distanza = +chiave.split('_').at(-1);
+      salvataggio.tempi[chiave] = (Array.isArray(classifica) ? classifica : [])
+        .filter(tempoFatto => {
+          if (!tempoFatto || !(tempoFatto.t > 0) || !(distanza > 0)) {
             return false;
           }
 
-          const m = Object.hasOwn(MODELLI, x.m || '') ? x.m : x.cc >= 300 ? 'tmax560' : 'zip';
-          const cv = this.cv(m);
+          const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
+            ? tempoFatto.m
+            : tempoFatto.cc >= 300
+              ? 'tmax560'
+              : 'zip';
+          const potenza = this.potenzaMassima(modello);
           return (
-            !(x.cv > cv) &&
-            x.t >= this.minimo(d, Math.min(cv, x.cv * 1.06 || cv), m) &&
-            !(x.v > this.punta(m))
+            !(tempoFatto.cv > potenza) &&
+            tempoFatto.t >=
+              this.tempoMinimo(
+                distanza,
+                Math.min(potenza, tempoFatto.cv * 1.06 || potenza),
+                modello,
+              ) &&
+            !(tempoFatto.v > this.velocitaMassima(modello))
           );
         })
-        .map(x => ({ ...x, cc: +x.cc || 70 }));
+        .map(tempoFatto => ({ ...tempoFatto, cc: +tempoFatto.cc || 70 }));
 
-      if (!S.tempi[k].length) {
-        delete S.tempi[k];
+      if (!salvataggio.tempi[chiave].length) {
+        delete salvataggio.tempi[chiave];
       }
     }
 
-    for (const [k, t] of Object.entries(S.drag || {})) {
-      const q = k.split('_');
-      const cc = +q.at(-1);
-      const d = +q.at(-2);
-      const m = cc >= 300 ? (cc > 300 ? 'tmax560' : 'sh300') : 'zip';
+    for (const [chiave, secondi] of Object.entries(salvataggio.drag || {})) {
+      const parti = chiave.split('_');
+      const cilindrata = +parti.at(-1);
+      const distanza = +parti.at(-2);
+      const modello = cilindrata >= 300 ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
 
-      if (!(t >= this.minimo(d, this.cv(m), m))) {
-        delete S.drag[k];
+      if (!(secondi >= this.tempoMinimo(distanza, this.potenzaMassima(modello), modello))) {
+        delete salvataggio.drag[chiave];
       }
     }
 
-    if (S.punta && !(S.punta.v > 0 && S.punta.v <= this.punta('tmax560'))) {
-      S.punta = null;
+    if (
+      salvataggio.punta &&
+      !(salvataggio.punta.v > 0 && salvataggio.punta.v <= this.velocitaMassima('tmax560'))
+    ) {
+      salvataggio.punta = null;
     }
   },
 
-  punta(m) {
-    const f = famiglia(m);
-    return f === 'z' || f === 'r' ? 230 : f === 'sh' ? 270 : 340;
+  velocitaMassima(modello) {
+    const tipoMotore = famiglia(modello);
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
 
   // --- online: scooter dichiarato, in numeri. Le posizioni valgono solo a parità di versione
-  codifica(m, a, r) {
+  codifica(montaggio, regolazioni, idGara) {
     return {
-      r,
-      m: m.m,
-      p: Object.keys(PARTS).map(k => PARTS[k].items.findIndex(i => i.id === m[k])),
-      a: Object.keys(ADJ).map(k => a[k] ?? null),
-      l: Object.keys(LUCI).map(k => m.lu?.[k] || 0),
+      r: idGara,
+      m: montaggio.m,
+      p: Object.keys(PARTS).map(tipo =>
+        PARTS[tipo].items.findIndex(pezzo => pezzo.id === montaggio[tipo]),
+      ),
+      a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
+      l: Object.keys(LUCI).map(luce => montaggio.lu?.[luce] || 0),
     };
   },
 
-  decodifica(x) {
-    if (!x || typeof x !== 'object' || typeof x.m !== 'string' || !Object.hasOwn(MODELLI, x.m)) {
-      return null;
-    }
-
-    const K = Object.keys(PARTS);
-    const A = Object.keys(ADJ);
-    const L = Object.keys(LUCI);
-
+  decodifica(dati) {
     if (
-      ![
-        [x.p, K],
-        [x.a, A],
-        [x.l, L],
-      ].every(([v, k]) => Array.isArray(v) && v.length === k.length)
+      !dati ||
+      typeof dati !== 'object' ||
+      typeof dati.m !== 'string' ||
+      !Object.hasOwn(MODELLI, dati.m)
     ) {
       return null;
     }
 
-    const m = { m: x.m, pil: { ...PIL0, kg: PESO }, lu: {} };
-    const a = {};
+    const tipi = Object.keys(PARTS);
+    const vociRegolazione = Object.keys(ADJ);
+    const vociLuci = Object.keys(LUCI);
 
-    for (let i = 0; i < K.length; i++) {
-      const p = Number.isInteger(x.p[i]) && PARTS[K[i]].items[x.p[i]];
+    if (
+      ![
+        [dati.p, tipi],
+        [dati.a, vociRegolazione],
+        [dati.l, vociLuci],
+      ].every(([valori, chiavi]) => Array.isArray(valori) && valori.length === chiavi.length)
+    ) {
+      return null;
+    }
 
-      if (!p || (!perMod(K[i], p, x.m) && p.id !== diSerie(K[i], x.m))) {
+    const montaggio = { m: dati.m, pil: { ...PIL0, kg: PESO }, lu: {} };
+    const regolazioni = {};
+
+    for (let i = 0; i < tipi.length; i++) {
+      const pezzo = Number.isInteger(dati.p[i]) && PARTS[tipi[i]].items[dati.p[i]];
+
+      if (!pezzo || (!perMod(tipi[i], pezzo, dati.m) && pezzo.id !== diSerie(tipi[i], dati.m))) {
         return null;
       }
 
-      m[K[i]] = p.id;
+      montaggio[tipi[i]] = pezzo.id;
     }
 
-    if (!is4(x.m)) {
-      const c = part('cil', m.cil);
+    if (!is4(dati.m)) {
+      const cilindro = part('cil', montaggio.cil);
 
-      if (!adatto('car', part('car', m.car), c) || !adatto('lam', part('lam', m.lam), c)) {
+      if (
+        !adatto('car', part('car', montaggio.car), cilindro) ||
+        !adatto('lam', part('lam', montaggio.lam), cilindro)
+      ) {
         return null;
       }
     }
 
-    for (let i = 0; i < L.length; i++) {
-      const v = x.l[i];
+    for (let i = 0; i < vociLuci.length; i++) {
+      const millimetri = dati.l[i];
 
-      if (!(typeof v === 'number' && v >= 0 && v <= LUCI[L[i]].max)) {
+      if (!(
+        typeof millimetri === 'number' &&
+        millimetri >= 0 &&
+        millimetri <= LUCI[vociLuci[i]].max
+      )) {
         return null;
       }
 
-      m.lu[L[i]] = v;
+      montaggio.lu[vociLuci[i]] = millimetri;
     }
 
-    for (let i = 0; i < A.length; i++) {
-      const v = x.a[i];
+    for (let i = 0; i < vociRegolazione.length; i++) {
+      const numero = dati.a[i];
 
-      if (v == null) {
+      if (numero == null) {
         continue;
       }
 
-      if (this.num(A[i], v, m) !== v) {
+      if (this.valoreAmmesso(vociRegolazione[i], numero, montaggio) !== numero) {
         return null;
       }
 
-      a[A[i]] = v;
+      regolazioni[vociRegolazione[i]] = numero;
     }
 
-    for (const k in baseSetup(m, DRAGDEF)) {
-      if (a[k] == null && k !== 'mix' && k !== 'bst') {
+    for (const voce in baseSetup(montaggio, DRAGDEF)) {
+      if (regolazioni[voce] == null && voce !== 'mix' && voce !== 'bst') {
         return null;
       }
     }
 
-    return { m, a };
+    return { m: montaggio, a: regolazioni };
   },
 
   // Il meglio che quello scooter può fare quel giorno su quella strada: via perfetta, raffiche
   // tutte a favore, motore in giornata sì, curve ignorate.
   // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa
-  limite(m, a, D, dist, M) {
-    const c = calc(m, a, D);
-    const T = via3d(D);
-    const w = M.w - (0.5 + Math.abs(M.w) * 0.3) * 1.65;
-    let t = 1e9;
-    let v = 0;
+  limiteScooter(montaggio, regolazioni, percorso, distanza, condizioni) {
+    const prestazioni = calc(montaggio, regolazioni, percorso);
+    const tracciato = via3d(percorso);
+    const ventoMigliore = condizioni.w - (0.5 + Math.abs(condizioni.w) * 0.3) * 1.65;
+    let tempoMigliore = 1e9;
+    let velocitaMigliore = 0;
 
     for (const peso of [0, 1]) {
-      const X = inizio(c);
-      const u = { thr: 1, aiuto: 0, peso, pow: 1.024 * M.dens };
-      let s = 0;
-      let q = 0;
-      let t0 = null;
+      const stato = inizio(prestazioni);
+      const comandi = { thr: 1, aiuto: 0, peso, pow: 1.024 * condizioni.dens };
+      let spazio = 0;
+      let orologio = 0;
+      let istantePartenza = null;
 
-      while (s < dist && q < 240) {
-        const h = 1 / 120;
-        X.tuck = 1;
-        suStrada(c, X, u, M, T.grade(s), w, h, 1.052);
-        s += X.v * h;
-        q += h;
+      while (spazio < distanza && orologio < 240) {
+        const passo = 1 / 120;
+        stato.tuck = 1;
+        suStrada(
+          prestazioni,
+          stato,
+          comandi,
+          condizioni,
+          tracciato.grade(spazio),
+          ventoMigliore,
+          passo,
+          1.052,
+        );
+        spazio += stato.v * passo;
+        orologio += passo;
 
-        if (t0 == null && s > 0.3) {
-          t0 = q;
+        if (istantePartenza == null && spazio > 0.3) {
+          istantePartenza = orologio;
         }
 
-        v = Math.max(v, X.v);
+        velocitaMigliore = Math.max(velocitaMigliore, stato.v);
       }
 
-      if (s >= dist) {
-        t = Math.min(t, q - t0);
+      if (spazio >= distanza) {
+        tempoMigliore = Math.min(tempoMigliore, orologio - istantePartenza);
       }
     }
 
-    return { t: t > 1e8 ? 0 : t * 0.96 - 0.15, v: v * 1.1 + 2.5 };
+    return {
+      t: tempoMigliore > 1e8 ? 0 : tempoMigliore * 0.96 - 0.15,
+      v: velocitaMigliore * 1.1 + 2.5,
+    };
   },
 
-  memo: new Map(),
+  cacheLimiti: new Map(),
 
   // limite di un avversario, dai dati che trasmette. null: scooter non dichiarato o impossibile
-  suo(r, rid, D, dist) {
-    const x = r?.cf;
+  limiteAvversario(dati, idGara, percorso, distanza) {
+    const dichiarato = dati?.cf;
 
-    if (!x || x.r !== rid) {
+    if (!dichiarato || dichiarato.r !== idGara) {
       return null;
     }
 
-    const k = rid + JSON.stringify(x);
+    const chiave = idGara + JSON.stringify(dichiarato);
 
-    if (!this.memo.has(k)) {
-      if (this.memo.size > 40) {
-        this.memo.clear();
+    if (!this.cacheLimiti.has(chiave)) {
+      if (this.cacheLimiti.size > 40) {
+        this.cacheLimiti.clear();
       }
 
-      let o = null;
+      let limite = null;
 
       try {
-        const g = this.decodifica(x);
+        const scooter = this.decodifica(dichiarato);
 
-        if (g && x.m === r.lk?.m && (part('cil', g.m.cil).cc || 70) === (+r.lk?.cc || 70)) {
-          o = this.limite(g.m, g.a, D, dist, giornata(mulberry(rid), D));
+        if (
+          scooter &&
+          dichiarato.m === dati.lk?.m &&
+          (part('cil', scooter.m.cil).cc || 70) === (+dati.lk?.cc || 70)
+        ) {
+          limite = this.limiteScooter(
+            scooter.m,
+            scooter.a,
+            percorso,
+            distanza,
+            giornata(mulberry(idGara), percorso),
+          );
         }
       } catch (e) {}
 
-      this.memo.set(k, o);
+      this.cacheLimiti.set(chiave, limite);
     }
 
-    return this.memo.get(k);
+    return this.cacheLimiti.get(chiave);
   },
 
   // il risultato sta in piedi?
-  valido(r, db) {
-    const o = this.suo(r, db.rid, strada(db.st), db.ds);
-    const n = v => typeof v === 'number' && Number.isFinite(v);
+  risultatoValido(dati, tabellone) {
+    const limite = this.limiteAvversario(dati, tabellone.rid, strada(tabellone.st), tabellone.ds);
+    const numero = dato => typeof dato === 'number' && Number.isFinite(dato);
 
-    if (!o || ![r.f, r.rt, r.et, r.vf].every(n)) {
+    if (!limite || ![dati.f, dati.rt, dati.et, dati.vf].every(numero)) {
       return false;
     }
 
     return (
-      r.rt >= 0 &&
-      r.rt <= 20 &&
-      Math.abs(r.f - r.rt - r.et) < 0.006 &&
-      r.et >= o.t &&
-      r.vf <= o.v * 3.6
+      dati.rt >= 0 &&
+      dati.rt <= 20 &&
+      Math.abs(dati.f - dati.rt - dati.et) < 0.006 &&
+      dati.et >= limite.t &&
+      dati.vf <= limite.v * 3.6
     );
   },
 
   // fine del caricamento: catalogo e regole non si toccano più
-  chiudi() {
-    const g = o => {
-      if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-        Object.freeze(o);
-        Object.values(o).forEach(g);
+  bloccaCatalogo() {
+    const congela = oggetto => {
+      if (oggetto && typeof oggetto === 'object' && !Object.isFrozen(oggetto)) {
+        Object.freeze(oggetto);
+        Object.values(oggetto).forEach(congela);
       }
     };
 
@@ -456,11 +517,11 @@ const Guardia = {
       TEAM,
       PIL0,
       LU0,
-      START,
+      MONTAGGIO_INIZIALE,
       BUONI,
       TRUCCHI,
       GUASTI,
-    ].forEach(g);
+    ].forEach(congela);
     Object.freeze(Guardia);
   },
 };
@@ -468,130 +529,162 @@ const Guardia = {
 // Modalità Boss: una firma al posto di un sì. La chiave che firma è cifrata con il codice, gli
 // altri la verificano con quella pubblica: senza codice non si può fingere.
 const Boss = {
-  P: {
+  CHIAVE_PUBBLICA: {
     kty: 'EC',
     crv: 'P-256',
     x: 'wywxbsYQ-aun7nwIgoek1dV3RS3UeCToMaMmGcflAx4',
     y: 'zUHkuk-y6F7vr5DdUw3G7zRtUs2ci0BhD8EG9Hus2A4',
   },
-  C: [
+  CHIAVE_CIFRATA: [
     'Fvn0Z976Vut06MHGULTypA==',
     'nF97KzFOISuDYZSx',
     'ul9s9CkxaivKo0VhgB9VR9cl0zShUEB2jaPkQtqlAbz4/sJmb0NyO6iXDdtCfGzjdGfUNQ1HDrWKHy4=',
   ],
-  k: null,
-  ok: new Map(),
-  b: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
-  t: s => new TextEncoder().encode(s),
-  A: { name: 'ECDSA', hash: 'SHA-256' },
+  chiavePrivata: null,
+  firmeVerificate: new Map(),
+  daBase64: testo => Uint8Array.from(atob(testo), carattere => carattere.charCodeAt(0)),
+  inByte: testo => new TextEncoder().encode(testo),
+  ALGORITMO_FIRMA: { name: 'ECDSA', hash: 'SHA-256' },
 
-  async chiave(d) {
-    const C = { name: 'ECDSA', namedCurve: 'P-256' };
-    const k = await crypto.subtle.importKey('jwk', { ...this.P, d }, C, false, ['sign']);
-    this.pub ||= await crypto.subtle.importKey('jwk', this.P, C, false, ['verify']);
-    const m = this.t('prova');
+  async usaChiave(segreto) {
+    const curva = { name: 'ECDSA', namedCurve: 'P-256' };
+    const chiave = await crypto.subtle.importKey(
+      'jwk',
+      { ...this.CHIAVE_PUBBLICA, d: segreto },
+      curva,
+      false,
+      ['sign'],
+    );
+    this.chiaveVerifica ||= await crypto.subtle.importKey(
+      'jwk',
+      this.CHIAVE_PUBBLICA,
+      curva,
+      false,
+      ['verify'],
+    );
+    const messaggio = this.inByte('prova');
 
     if (
-      !(await crypto.subtle.verify(this.A, this.pub, await crypto.subtle.sign(this.A, k, m), m))
+      !(await crypto.subtle.verify(
+        this.ALGORITMO_FIRMA,
+        this.chiaveVerifica,
+        await crypto.subtle.sign(this.ALGORITMO_FIRMA, chiave, messaggio),
+        messaggio,
+      ))
     ) {
       throw 0;
     }
 
-    this.k = k;
+    this.chiavePrivata = chiave;
     return true;
   },
 
-  async apri(cod) {
-    const [s, iv, c] = this.C.map(this.b);
+  async apri(codice) {
+    const [sale, iv, cifrato] = this.CHIAVE_CIFRATA.map(this.daBase64);
 
-    const K = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: s, iterations: 400000, hash: 'SHA-256' },
-      await crypto.subtle.importKey('raw', this.t(cod), 'PBKDF2', false, ['deriveKey']),
+    const chiave = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: sale, iterations: 400000, hash: 'SHA-256' },
+      await crypto.subtle.importKey('raw', this.inByte(codice), 'PBKDF2', false, ['deriveKey']),
       { name: 'AES-GCM', length: 256 },
       false,
       ['decrypt'],
     );
 
-    const d = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, K, c));
-    await this.chiave(d);
+    const segreto = new TextDecoder().decode(
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, chiave, cifrato),
+    );
+    await this.usaChiave(segreto);
 
     try {
-      localStorage.setItem('zip27k', d);
+      localStorage.setItem('zip27k', segreto);
     } catch (e) {}
   },
 
   // all'avvio: vale solo se c'è la chiave, non basta scriverlo nel salvataggio
-  async riprendi(era) {
-    let d = null;
+  async riprendi(eraAttiva) {
+    let segreto = null;
 
     try {
-      d = localStorage.getItem('zip27k');
+      segreto = localStorage.getItem('zip27k');
     } catch (e) {}
 
-    if (d && window.crypto?.subtle) {
+    if (segreto && window.crypto?.subtle) {
       try {
-        await this.chiave(d);
-        S.boss = true;
+        await this.usaChiave(segreto);
+        salvataggio.boss = true;
 
-        if (!race) {
-          UI.re();
+        if (!gara) {
+          UI.ridisegna();
         }
 
         return;
       } catch (e) {}
     }
 
-    if (era) {
+    if (eraAttiva) {
       UI.toast('Modalità Boss: riscrivi il codice una volta');
     }
   },
 
   async firma(id) {
-    const t = (Date.now() / 6e4) | 0;
+    const minuto = (Date.now() / 6e4) | 0;
     return {
-      t,
+      t: minuto,
       s: btoa(
         String.fromCharCode(
-          ...new Uint8Array(await crypto.subtle.sign(this.A, this.k, this.t(id + '|' + t))),
+          ...new Uint8Array(
+            await crypto.subtle.sign(
+              this.ALGORITMO_FIRMA,
+              this.chiavePrivata,
+              this.inByte(id + '|' + minuto),
+            ),
+          ),
         ),
       ),
     };
   },
 
   // vero solo a firma verificata; se è nuova la controlla e richiama fatto()
-  vero(id, f, fatto) {
+  firmaValida(id, firma, fatto) {
     if (
-      !f ||
-      typeof f.s !== 'string' ||
-      f.s.length > 120 ||
-      !Number.isInteger(f.t) ||
-      Math.abs(Date.now() / 6e4 - f.t) > 1440
+      !firma ||
+      typeof firma.s !== 'string' ||
+      firma.s.length > 120 ||
+      !Number.isInteger(firma.t) ||
+      Math.abs(Date.now() / 6e4 - firma.t) > 1440
     ) {
       return false;
     }
 
-    const k = id + f.t + f.s;
+    const chiave = id + firma.t + firma.s;
 
-    if (this.ok.has(k)) {
-      return this.ok.get(k);
+    if (this.firmeVerificate.has(chiave)) {
+      return this.firmeVerificate.get(chiave);
     }
 
-    if (this.ok.size > 200) {
-      this.ok.clear();
+    if (this.firmeVerificate.size > 200) {
+      this.firmeVerificate.clear();
     }
 
-    this.ok.set(k, false);
+    this.firmeVerificate.set(chiave, false);
     (async () => {
-      this.pub ||= await crypto.subtle.importKey(
+      this.chiaveVerifica ||= await crypto.subtle.importKey(
         'jwk',
-        this.P,
+        this.CHIAVE_PUBBLICA,
         { name: 'ECDSA', namedCurve: 'P-256' },
         false,
         ['verify'],
       );
 
-      if (await crypto.subtle.verify(this.A, this.pub, this.b(f.s), this.t(id + '|' + f.t))) {
-        this.ok.set(k, true);
+      if (
+        await crypto.subtle.verify(
+          this.ALGORITMO_FIRMA,
+          this.chiaveVerifica,
+          this.daBase64(firma.s),
+          this.inByte(id + '|' + firma.t),
+        )
+      ) {
+        this.firmeVerificate.set(chiave, true);
         fatto();
       }
     })().catch(() => {});
@@ -599,6 +692,6 @@ const Boss = {
   },
 };
 
-Guardia.salvataggio();
-garageOk();
-Guardia.chiudi();
+Guardia.correggiSalvataggio();
+sistemaGarage();
+Guardia.bloccaCatalogo();

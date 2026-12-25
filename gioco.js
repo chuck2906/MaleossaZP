@@ -3079,7 +3079,7 @@ const ADJF = {
   },
 };
 
-const adjD = (k, m = S.mount.m) => {
+const adjD = (k, m = salvataggio.mount.m) => {
   const f = famiglia(m);
   const d = { ...ADJ[k], ...(ADJF[f]?.[k] || {}) };
 
@@ -3092,7 +3092,7 @@ const adjD = (k, m = S.mount.m) => {
   }
 
   if (k === 'bst') {
-    const b = part('tur', S.mount.tur).bar;
+    const b = part('tur', salvataggio.mount.tur).bar;
     d.no = !b;
     d.max = b || 2.1;
   }
@@ -3769,7 +3769,7 @@ const adatto = (k, i, cil) => {
 const PIL0 = { cm: 175 };
 const PESO = 75;
 // peso del pilota fisso, altezza fissa di 175 cm per tutti
-const pesoPil = m => m.pil?.kg || (S.boss ? 60 : PESO);
+const pesoPil = m => m.pil?.kg || (salvataggio.boss ? 60 : PESO);
 const LU0 = { sc: 0, la: 0, tr: 0, bo: 0 };
 
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
@@ -3866,8 +3866,8 @@ const resa = lu =>
   0.05 * Math.pow(rientro(lu), 2);
 
 // Classe di cilindrata: i rivali corrono con la stessa del giocatore
-const classe = () => part('cil', S.mount.cil).cc || 70;
-const rivali = d => ({ ...d, p: d.p * (part('cil', S.mount.cil).k || 1) });
+const classe = () => part('cil', salvataggio.mount.cil).cc || 70;
+const rivali = d => ({ ...d, p: d.p * (part('cil', salvataggio.mount.cil).k || 1) });
 
 function ideals(mount, trk) {
   if (is4(mount.m)) {
@@ -4436,7 +4436,7 @@ const spinta = c => {
 
 // Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
 const pista = trk => {
-  const d = distPer(trk, UI.dr?.dist || 402);
+  const d = distPer(trk, UI.scelteGara?.distanza || 402);
   return [d, 0, pendenza(trk, d)];
 };
 
@@ -4519,7 +4519,7 @@ function baseSetup(mount, trk) {
 // lunghi arriva a regime
 const tiro = (c, trk) => {
   const T = 51 + (c.heat - 48) * 1.05;
-  const d = distPer(trk, UI.dr?.dist || 402);
+  const d = distPer(trk, UI.scelteGara?.distanza || 402);
   return 62 + (T - 62) * Math.max(0.66, 1 - Math.exp(-(8 + d / 38) / 16));
 };
 
@@ -4642,8 +4642,8 @@ function sforzo(P, c, dt, race) {
   if (t) {
     P.rotto = t;
     P.duro = 0;
-    S.mount.rotto = t;
-    save();
+    salvataggio.mount.rotto = t;
+    salva();
     race.msg(GUASTI[t][0] + '!', 'bad');
     race.fx.crash = 1;
   }
@@ -15380,7 +15380,9 @@ function contatto(b, hdr) {
 // Nel canale alfa c'è quanto un pixel può brillare: il cielo vale zero, tranne il sole.
 
 const ridotto = () =>
-  S.opt.mosso != null ? !!+S.opt.mosso : matchMedia('(prefers-reduced-motion: reduce)').matches;
+  salvataggio.opt.mosso != null
+    ? !!+salvataggio.opt.mosso
+    : matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class Finale {
   static puo(r) {
@@ -15828,7 +15830,7 @@ const VOCE = {
 };
 
 const BANDE = [180, 360, 720, 1440, 2880, 5760]; // centri di ottava per la taratura sul suono vero
-const voce = () => (part('cil', S.mount.cil).id === 'orig' ? 50 : classe());
+const voce = () => (part('cil', salvataggio.mount.cil).id === 'orig' ? 50 : classe());
 
 const Snd = {
   cc: 0,
@@ -16081,7 +16083,7 @@ const Snd = {
     const vera = this.mode === 'user' && this.user;
     V.lo.gain.setTargetAtTime(vera ? 0 : K.b, t, 0.05);
     V.me.gain.setTargetAtTime(vera ? 0 : K.m, t, 0.05);
-    const E = !vera && S.timbro?.[cc];
+    const E = !vera && salvataggio.timbro?.[cc];
     V.eq.forEach((b, i) => b.gain.setTargetAtTime(E ? +E[i] || 0 : 0, t, 0.05));
     vol *= vera ? 1 : K.g;
     V.g.gain.setTargetAtTime(vol, t, 0.04);
@@ -16433,7 +16435,7 @@ const Snd = {
         b.copyToChannel(v.d, 0);
         this.user = { buf: b, rpm: v.rpm, name: v.name };
 
-        if (S.opt.snd === 'user') {
+        if (salvataggio.opt.snd === 'user') {
           this.mode = 'user';
         }
       };
@@ -16629,8 +16631,8 @@ const Tara = {
       const md = d.reduce((a, v, i) => a + v * w[i], 0) / W;
       d = d.map(v => +clamp((v - md) * 0.8, -9, 9).toFixed(1));
       giri.sort((a, b) => a - b);
-      S.timbro = { ...S.timbro, [cc]: d };
-      save();
+      salvataggio.timbro = { ...salvataggio.timbro, [cc]: d };
+      salva();
       return {
         d,
         sicuro: giri.length > n * 0.4,
@@ -16655,7 +16657,7 @@ const Tara = {
     const top = cc >= 300 ? 8800 : cc === 50 ? 9000 : 13200;
 
     const f = () => {
-      if (k !== this.k || race) {
+      if (k !== this.k || gara) {
         return;
       }
 
@@ -16701,7 +16703,7 @@ const GFX = {
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(55, 1, 0.12, 1900);
-    this.quality(S.opt.gfx);
+    this.quality(salvataggio.opt.gfx);
     addEventListener('resize', () => this.size());
   },
 
@@ -16832,11 +16834,11 @@ const GFX = {
       this.r.render(s, c);
     }
 
-    if (S.opt.fps && performance.now() > (this.tf || 0)) {
+    if (salvataggio.opt.fps && performance.now() > (this.tf || 0)) {
       this.tf = performance.now() + 500;
       const e = document.getElementById('fps');
       const i = this.r.info.render;
-      e.hidden = !race;
+      e.hidden = !gara;
       e.textContent =
         `${this.fps ? Math.round(this.fps) : '–'} fps · max ${Math.round(this.peg || 0)} ms ` +
         `· js ${(this.js || 0).toFixed(1).replace('.', ',')} ` +
@@ -16949,7 +16951,7 @@ class Garage {
     const m = new THREE.Mesh(st.build(), mats().solid);
     m.castShadow = true;
     s.add(m);
-    this.sc = new Scooter(playerLook(), { tex: 2048 });
+    this.sc = new Scooter(aspettoPilota(), { tex: 2048 });
     this.sc.body.position.set(-this.sc.wb / 2, 0.06, 0);
     s.add(this.sc.root);
     const env = new THREE.Scene();
@@ -16976,7 +16978,7 @@ class Garage {
   }
 
   refresh() {
-    this.sc.build(playerLook());
+    this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
   }
 
@@ -17052,7 +17054,7 @@ const Input = {
         return;
       }
 
-      if (!race) {
+      if (!gara) {
         return;
       }
 
@@ -17128,9 +17130,9 @@ const Input = {
   },
 
   cam() {
-    race.cm = (race.cm + 1) % 3;
-    S.opt.cam = race.cm;
-    save();
+    gara.cm = (gara.cm + 1) % 3;
+    salvataggio.opt.cam = gara.cm;
+    salva();
   },
 
   read() {
@@ -17919,29 +17921,37 @@ const P2P = {
 // Stanze online: ogni pagina simula il proprio scooter e ne trasmette lo stato assoluto.
 // Sfide di un turno: in due l'ultimo rimasto passa da solo, in tre si divide in gruppi da tre e da
 // due, così corrono tutti
-const batterie = (L, k) => {
-  const n = L.length;
-  const h = Math.ceil(n / k);
-  const o = [];
-  let i = 0;
+const dividiInBatterie = (piloti, perGara) => {
+  const quanti = piloti.length;
+  const gare = Math.ceil(quanti / perGara);
+  const gruppi = [];
+  let primo = 0;
 
-  for (let j = 0; j < h; j++) {
-    const m = k === 2 ? 2 : Math.floor(n / h) + (j < n % h ? 1 : 0);
-    o.push(L.slice(i, i + m));
-    i += m;
+  for (let numero = 0; numero < gare; numero++) {
+    const posti = perGara === 2 ? 2 : Math.floor(quanti / gare) + (numero < quanti % gare ? 1 : 0);
+    gruppi.push(piloti.slice(primo, primo + posti));
+    primo += posti;
   }
 
-  return o;
+  return gruppi;
 };
 
+// Campi trasmessi nella stanza. Restano brevi perché li leggono anche gli altri browser: cambiarli
+// rompe l'online con chi ha un'altra versione.
+//   k nome, lk aspetto (te team, zv zavorra), ho quando è nata la stanza, vg versione delle regole
+//   rid gara in corso, tk tipo, st strada, ds distanza, rd turno, nc piloti per gara, gr iscritti
+//   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
+//   bo Boss, bf firma del Boss, tp punti dei team, ch chat, cf scooter dichiarato
+//   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
+// tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
   room: null,
-  r: null,
-  rid: 0,
+  collegamento: null,
+  idGara: 0,
   host: false,
-  peers: [],
+  piloti: [],
 
-  async avail() {
+  async disponibile() {
     if (this.room) {
       return true;
     }
@@ -17954,55 +17964,55 @@ const Net = {
     try {
       this.room = await Promise.race([
         window.claude?.use?.('room') ?? null,
-        new Promise(r => setTimeout(() => r(null), 9000)),
+        new Promise(risolvi => setTimeout(() => risolvi(null), 9000)),
       ]);
     } catch (e) {}
 
     return !!this.room;
   },
 
-  look() {
-    return { ...playerLook(), name: S.name, cc: classe() };
+  aspetto() {
+    return { ...aspettoPilota(), name: salvataggio.name, cc: classe() };
   },
 
-  async join(code, host) {
-    if (!(await this.avail())) {
+  async entra(code, host) {
+    if (!(await this.disponibile())) {
       throw Error('no');
     }
 
-    await this.leave();
-    this.r = await this.room.join('zip-' + code, host);
+    await this.esci();
+    this.collegamento = await this.room.join('zip-' + code, host);
     this.code = code;
     this.host = host;
-    this.rid = 0;
-    this.db = null;
+    this.idGara = 0;
+    this.tabellone = null;
     this.segnato = 0;
-    const L = this.look();
-    await this.r.presence({
-      k: S.name.slice(0, 16),
+    const aspetto = this.aspetto();
+    await this.collegamento.presence({
+      k: salvataggio.name.slice(0, 16),
       lk: {
-        cc: L.cc,
-        m: L.m,
-        f: L.f,
-        r: L.r,
-        c: L.c,
-        num: L.num,
-        rim: L.rim || null,
-        tb: L.tb ? 1 : 0,
-        np: L.np ? 1 : 0,
-        l: okTeam(L.l),
-        te: okTeam(L.te),
-        zv: L.zv || 0,
+        cc: aspetto.cc,
+        m: aspetto.m,
+        f: aspetto.f,
+        r: aspetto.r,
+        c: aspetto.c,
+        num: aspetto.num,
+        rim: aspetto.rim || null,
+        tb: aspetto.tb ? 1 : 0,
+        np: aspetto.np ? 1 : 0,
+        l: okTeam(aspetto.l),
+        te: okTeam(aspetto.te),
+        zv: aspetto.zv || 0,
       },
       ho: host ? Date.now() : 0,
-      vg: VERS,
+      vg: VERSIONE_REGOLE,
       rid: 0,
       f: 0,
     });
-    this.off = this.r.onPeers(
-      c => this.change(c),
+    this.smettiAscolto = this.collegamento.onPeers(
+      stato => this.aggiorna(stato),
       () => {
-        UI.netLost();
+        UI.stanzaPersa();
       },
     );
     Chat.apri();
@@ -18010,357 +18020,421 @@ const Net = {
 
   // direttore è solo chi ha aperto la stanza: lo dice il collegamento, non il messaggio. Boss solo
   // con la firma
-  clean(p) {
-    const q = p.presence && typeof p.presence === 'object' ? p.presence : {};
-    const l = q.lk || {};
-    const col = (x, d) => (/^#[0-9a-f]{6}$/i.test(x) ? x : d);
-    const c = Array.isArray(l.c) ? l.c : [];
+  leggiPilota(voce) {
+    const dati = voce.presence && typeof voce.presence === 'object' ? voce.presence : {};
+    const aspetto = dati.lk || {};
+    const colore = (scelto, predefinito) => (/^#[0-9a-f]{6}$/i.test(scelto) ? scelto : predefinito);
+    const colori = Array.isArray(aspetto.c) ? aspetto.c : [];
     return {
-      id: p.peer,
-      me: p.sameTab,
-      ho: WEB && p.peer !== 'trofeozip26-zip-' + this.code ? 0 : +q.ho || 0,
+      id: voce.peer,
+      me: voce.sameTab,
+      ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
       boss:
-        q.bo === 1 &&
-        Boss.vero(p.peer, q.bf, () => {
-          if (this.ult) {
-            this.change(this.ult);
+        dati.bo === 1 &&
+        Boss.firmaValida(voce.peer, dati.bf, () => {
+          if (this.ultimoStato) {
+            this.aggiorna(this.ultimoStato);
           }
         }),
       look: {
-        cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(l.cc) ? l.cc : 70,
-        m: Object.keys(MODELLI).includes(l.m) ? l.m : 'zip',
-        f: l.f === 2 ? 2 : 1,
-        r: l.r === 2 ? 2 : 1,
-        c: [col(c[0], '#e1121b'), col(c[1], '#ffffff'), col(c[2], '#111111')],
-        rim: col(l.rim, undefined),
-        tb: l.tb === 1 ? 1 : 0,
-        np: l.np === 1 ? 1 : 0,
-        l: okTeam(l.l),
-        te: okTeam(l.te),
-        zv: clamp(Math.round(+l.zv) || 0, 0, 20),
-        num: clamp(Math.round(+l.num) || 0, 0, 999),
-        name: String(q.k || 'Pilota').slice(0, 16),
+        cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(aspetto.cc) ? aspetto.cc : 70,
+        m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',
+        f: aspetto.f === 2 ? 2 : 1,
+        r: aspetto.r === 2 ? 2 : 1,
+        c: [
+          colore(colori[0], '#e1121b'),
+          colore(colori[1], '#ffffff'),
+          colore(colori[2], '#111111'),
+        ],
+        rim: colore(aspetto.rim, undefined),
+        tb: aspetto.tb === 1 ? 1 : 0,
+        np: aspetto.np === 1 ? 1 : 0,
+        l: okTeam(aspetto.l),
+        te: okTeam(aspetto.te),
+        zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
+        num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
+        name: String(dati.k || 'Pilota').slice(0, 16),
       },
-      raw: q,
+      raw: dati,
     };
   },
 
-  change(c) {
-    this.ult = c;
-    this.peers = c.peers.filter(p => p.kind === 'viewer').map(p => this.clean(p));
-    const h = this.peers.filter(p => p.ho).sort((a, b) => a.ho - b.ho)[0];
-    this.isHost = h ? h.me : false;
-    this.hostP = h;
-    Chat.leggi(this.peers);
+  aggiorna(stato) {
+    this.ultimoStato = stato;
+    this.piloti = stato.peers
+      .filter(voce => voce.kind === 'viewer')
+      .map(voce => this.leggiPilota(voce));
+    const direttore = this.piloti
+      .filter(pilota => pilota.ho)
+      .sort((primo, secondo) => primo.ho - secondo.ho)[0];
+    this.isHost = direttore ? direttore.me : false;
+    this.direttore = direttore;
+    Chat.leggi(this.piloti);
 
     {
-      const io = this.peers.find(p => p.me);
+      const io = this.piloti.find(pilota => pilota.me);
 
-      if (io && S.boss && S.bossOn !== false && Boss.k && this.fir !== io.id) {
-        this.fir = io.id;
+      if (
+        io &&
+        salvataggio.boss &&
+        salvataggio.bossOn !== false &&
+        Boss.chiavePrivata &&
+        this.firmatoPer !== io.id
+      ) {
+        this.firmatoPer = io.id;
         Boss.firma(io.id)
-          .then(bf => this.r?.presence({ bo: 1, bf }))
+          .then(firma => this.collegamento?.presence({ bo: 1, bf: firma }))
           .catch(() => {});
       }
     }
 
-    if (!h && this.rimborsa()) {
+    if (!direttore && this.rimborsaPosta()) {
       UI.toast('Direttore di gara uscito: posta restituita');
     }
 
-    if (h && h.raw.rid && h.raw.rid !== this.rid) {
-      const prima = this.rid;
-      this.rid = h.raw.rid;
+    if (direttore && direttore.raw.rid && direttore.raw.rid !== this.idGara) {
+      const garaPrima = this.idGara;
+      this.idGara = direttore.raw.rid;
 
-      if (h.raw.vg !== VERS) {
+      if (direttore.raw.vg !== VERSIONE_REGOLE) {
         UI.toast('Il direttore di gara ha un’altra versione del gioco: ricaricate tutti la pagina');
       }
 
-      const g = Array.isArray(h.raw.gr) ? h.raw.gr.slice(0, 12) : [];
+      const iscritti = Array.isArray(direttore.raw.gr) ? direttore.raw.gr.slice(0, 12) : [];
 
-      if (h.raw.vg === VERS && h.raw.tk === 'drag' && g.length) {
-        const D = strada(h.raw.st);
-        this.db = {
-          rid: this.rid,
-          st: D.id,
-          ds: D.dist.includes(+h.raw.ds) ? +h.raw.ds : D.dist.at(-1),
-          rd: clamp(Math.round(+h.raw.rd) || 1, 1, 9),
-          nc: h.raw.nc === 3 ? 3 : 2,
+      if (direttore.raw.vg === VERSIONE_REGOLE && direttore.raw.tk === 'drag' && iscritti.length) {
+        const percorso = strada(direttore.raw.st);
+        this.tabellone = {
+          rid: this.idGara,
+          st: percorso.id,
+          ds: percorso.dist.includes(+direttore.raw.ds) ? +direttore.raw.ds : percorso.dist.at(-1),
+          rd: clamp(Math.round(+direttore.raw.rd) || 1, 1, 9),
+          nc: direttore.raw.nc === 3 ? 3 : 2,
         };
 
-        const v = id => {
-          const p = this.peers.find(p => p.id === id);
-          return p
-            ? { id, me: p.me, boss: p.boss, name: p.look.name, cc: p.look.cc, look: p.look }
+        const pilotaDi = id => {
+          const pilota = this.piloti.find(pilota => pilota.id === id);
+          return pilota
+            ? {
+                id,
+                me: pilota.me,
+                boss: pilota.boss,
+                name: pilota.look.name,
+                cc: pilota.look.cc,
+                look: pilota.look,
+              }
             : null;
         };
 
-        this.db.hs = batterie(g, this.db.nc)
-          .map(x => x.map(v).filter(Boolean))
-          .filter(x => x.length);
-        this.db.gr = this.db.hs.flat();
-        this.versa(prima, +h.raw.bg || 0);
-        UI.startDrag();
+        this.tabellone.hs = dividiInBatterie(iscritti, this.tabellone.nc)
+          .map(gruppo => gruppo.map(pilotaDi).filter(Boolean))
+          .filter(gruppo => gruppo.length);
+        this.tabellone.gr = this.tabellone.hs.flat();
+        this.versaPosta(garaPrima, +direttore.raw.bg || 0);
+        UI.avviaGaraOnline();
       }
     }
 
-    if (this.db && h && h.raw.fo === this.db.rid) {
-      this.db.force = 1;
+    if (this.tabellone && direttore && direttore.raw.fo === this.tabellone.rid) {
+      this.tabellone.force = 1;
     }
 
-    if (race && race.net) {
-      for (const b of race.riv) {
-        const p = this.peers.find(p => p.id === b.peer);
+    if (gara && gara.net) {
+      for (const rivale of gara.riv) {
+        const pilota = this.piloti.find(pilota => pilota.id === rivale.peer);
 
-        if (p) {
-          race.feed(p.raw, b);
+        if (pilota) {
+          gara.feed(pilota.raw, rivale);
         } else {
-          b.gone = true;
+          rivale.gone = true;
         }
       }
     }
 
     this.punti();
-    this.salda();
-    UI.netChange();
+    this.saldaPosta();
+    UI.aggiornaStanza();
   },
 
   // posta: la decide il direttore di gara, corre solo chi l'accetta, e ognuno muove soltanto i
   // propri soldi. pk è la cifra accettata, pr il tabellone precedente
-  bt() {
-    const v = +this.hostP?.raw.bt || 0;
-    return [50, 100, 250, 500, 1000].includes(v) ? v : 0;
+  postaRichiesta() {
+    const importo = +this.direttore?.raw.bt || 0;
+    return [50, 100, 250, 500, 1000].includes(importo) ? importo : 0;
   },
 
-  accetta(p) {
-    return p.raw.pk === this.bt() && p.raw.pr === this.rid;
+  accettaPosta(pilota) {
+    return pilota.raw.pk === this.postaRichiesta() && pilota.raw.pr === this.idGara;
   },
 
-  punta(v) {
-    if (!this.r) {
+  offriPosta(importo) {
+    if (!this.collegamento) {
       return;
     }
 
-    this.ac = v ? { v, r: this.rid } : null;
-    this.r.presence({ pk: v || 0, pr: this.rid }).catch(() => {});
+    this.postaAccettata = importo ? { v: importo, r: this.idGara } : null;
+    this.collegamento.presence({ pk: importo || 0, pr: this.idGara }).catch(() => {});
   },
 
-  versa(prima, v) {
-    if (this.db.rd > 1) {
+  versaPosta(garaPrima, importo) {
+    if (this.tabellone.rd > 1) {
       return;
     }
 
-    this.rimborsa();
-    const a = this.ac;
-    this.ac = null;
+    this.rimborsaPosta();
+    const accettata = this.postaAccettata;
+    this.postaAccettata = null;
 
-    if (!v || !a || a.v !== v || a.r !== prima || S.money < v || !this.db.gr.some(p => p.me)) {
+    if (
+      !importo ||
+      !accettata ||
+      accettata.v !== importo ||
+      accettata.r !== garaPrima ||
+      salvataggio.money < importo ||
+      !this.tabellone.gr.some(pilota => pilota.me)
+    ) {
       return;
     }
 
-    S.money -= v;
-    S.posta = { v, tot: v * this.db.gr.length };
-    save();
+    salvataggio.money -= importo;
+    salvataggio.posta = { v: importo, tot: importo * this.tabellone.gr.length };
+    salva();
   },
 
-  rimborsa() {
-    if (!S.posta) {
+  rimborsaPosta() {
+    if (!salvataggio.posta) {
       return 0;
     }
 
-    S.money += S.posta.v;
-    S.posta = null;
-    save();
+    salvataggio.money += salvataggio.posta.v;
+    salvataggio.posta = null;
+    salva();
     return 1;
   },
 
-  salda() {
-    const P = S.posta;
+  saldaPosta() {
+    const posta = salvataggio.posta;
 
-    if (!P || !this.db) {
+    if (!posta || !this.tabellone) {
       return;
     }
 
-    const d = this.duels().find(d => d.L.some(p => p.me));
+    const sfida = this.sfide().find(sfida => sfida.piloti.some(pilota => pilota.me));
 
-    if (!d || !d.ok) {
+    if (!sfida || !sfida.conclusa) {
       return;
     }
 
-    if (!d.w) {
-      this.rimborsa();
+    if (!sfida.vincitore) {
+      this.rimborsaPosta();
       UI.toast('Nessun vincitore: posta restituita');
       return;
     }
 
-    if (!d.w.me) {
-      S.posta = null;
-      save();
-      UI.toast('Hai perso la posta di ' + eur(P.v));
-    } else if (this.champ()?.me) {
-      S.money += P.tot;
-      S.posta = null;
-      save();
-      UI.toast('Incassi il piatto: ' + eur(P.tot));
+    if (!sfida.vincitore.me) {
+      salvataggio.posta = null;
+      salva();
+      UI.toast('Hai perso la posta di ' + euro(posta.v));
+    } else if (this.campione()?.me) {
+      salvataggio.money += posta.tot;
+      salvataggio.posta = null;
+      salva();
+      UI.toast('Incassi il piatto: ' + euro(posta.tot));
     }
   },
 
   // drag: esito di ogni sfida, calcolato allo stesso modo da tutti sui dati della stanza
   // chi dichiara tempi impossibili o uno scooter che non esiste vale come uscito
-  falso(p) {
-    const r = this.raw(p.id);
-    return !!r && !p.boss && r.rr === this.db.rid && r.f > 0 && !Guardia.valido(r, this.db);
+  nonValido(pilota) {
+    const dati = this.datiDi(pilota.id);
+    return (
+      !!dati &&
+      !pilota.boss &&
+      dati.rr === this.tabellone.rid &&
+      dati.f > 0 &&
+      !Guardia.risultatoValido(dati, this.tabellone)
+    );
   },
 
-  raw(id) {
-    return this.peers.find(p => p.id === id)?.raw;
+  datiDi(id) {
+    return this.piloti.find(pilota => pilota.id === id)?.raw;
   },
 
-  score(p, force) {
-    const r = this.raw(p.id);
+  punteggio(pilota, force) {
+    const dati = this.datiDi(pilota.id);
 
-    if (!r) {
+    if (!dati) {
       return -1;
     }
 
-    if (r.rr !== this.db.rid) {
+    if (dati.rr !== this.tabellone.rid) {
       return force ? 0 : null;
     }
 
-    if (this.falso(p)) {
+    if (this.nonValido(pilota)) {
       return -1;
     }
 
-    const s = clamp(+r.s || 0, 0, 4500) / 1e4;
-    return r.f > 0 ? (p.boss ? 2000 : 1000) - r.f : r.f < 0 || force ? s : null;
+    const strada = clamp(+dati.s || 0, 0, 4500) / 1e4;
+    return dati.f > 0 ? (pilota.boss ? 2000 : 1000) - dati.f : dati.f < 0 || force ? strada : null;
   },
 
-  duels(force) {
-    const D = this.db;
-    const o = [];
-    force = force || D.force;
+  sfide(forza) {
+    const tabellone = this.tabellone;
+    const esiti = [];
+    forza = forza || tabellone.force;
 
-    for (const L of D.hs) {
-      const V = L.map(p => [this.score(p, force), p]).filter(v => v[0] !== -1);
-      let ok = true;
-      let w = null;
+    for (const piloti of tabellone.hs) {
+      const punteggi = piloti
+        .map(pilota => [this.punteggio(pilota, forza), pilota])
+        .filter(voce => voce[0] !== -1);
+      let conclusa = true;
+      let vincitore = null;
 
-      if (V.length === 1) {
-        w = V[0][1];
-      } else if (V.some(v => v[0] == null)) {
-        ok = false;
-      } else if (V.length) {
-        w = V.reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+      if (punteggi.length === 1) {
+        vincitore = punteggi[0][1];
+      } else if (punteggi.some(voce => voce[0] == null)) {
+        conclusa = false;
+      } else if (punteggi.length) {
+        vincitore = punteggi.reduce((migliore, altro) =>
+          altro[0] > migliore[0] ? altro : migliore,
+        )[1];
       }
 
-      o.push({ L, ok, w });
+      esiti.push({ piloti, conclusa, vincitore });
     }
 
-    return o;
+    return esiti;
   },
 
-  champ() {
-    const D = this.db;
+  campione() {
+    const tabellone = this.tabellone;
 
-    if (!D) {
+    if (!tabellone) {
       return null;
     }
 
-    const L = this.duels();
-    return (L.length === 1 && L[0].ok && L[0].w) || null;
+    const sfide = this.sfide();
+    return (sfide.length === 1 && sfide[0].conclusa && sfide[0].vincitore) || null;
   },
 
-  dragGo(ids, st, ds, rd, bg = 0, nc = 2) {
-    let r = (Date.now() % 1e9) | 0 || 1;
+  avviaTurno(ids, strada, distanza, turno, posta = 0, perGara = 2) {
+    let idGara = (Date.now() % 1e9) | 0 || 1;
 
-    if (r === this.rid) {
-      r++;
+    if (idGara === this.idGara) {
+      idGara++;
     }
 
-    this.r.presence({ rid: r, tk: 'drag', st, ds, rd, bg, nc, gr: ids }).catch(() => {});
+    this.collegamento
+      .presence({
+        rid: idGara,
+        tk: 'drag',
+        st: strada,
+        ds: distanza,
+        rd: turno,
+        bg: posta,
+        nc: perGara,
+        gr: ids,
+      })
+      .catch(() => {});
   },
 
   // chi ha un'altra versione non si può controllare: non corre
-  vecchi() {
-    return this.peers.filter(p => p.raw.vg !== VERS);
+  versioniVecchie() {
+    return this.piloti.filter(pilota => pilota.raw.vg !== VERSIONE_REGOLE);
   },
 
-  dragNew(st, ds) {
-    const v = this.bt();
+  nuovoTabellone(strada, distanza) {
+    const posta = this.postaRichiesta();
 
-    const a = this.peers
-      .filter(p => p.raw.vg === VERS && (!v || this.accetta(p)))
+    const iscritti = this.piloti
+      .filter(pilota => pilota.raw.vg === VERSIONE_REGOLE && (!posta || this.accettaPosta(pilota)))
       .slice(0, 12)
-      .map(p => p.id);
+      .map(pilota => pilota.id);
 
-    if (a.length < 2) {
+    if (iscritti.length < 2) {
       UI.toast(
-        v && this.peers.length > 1
+        posta && this.piloti.length > 1
           ? 'Servono almeno due piloti che accettano la posta'
           : 'Serve almeno un altro pilota nella stanza',
       );
       return;
     }
 
-    for (let i = a.length - 1; i > 0; i--) {
+    for (let i = iscritti.length - 1; i > 0; i--) {
       const j = (Math.random() * (i + 1)) | 0;
-      [a[i], a[j]] = [a[j], a[i]];
+      [iscritti[i], iscritti[j]] = [iscritti[j], iscritti[i]];
     }
 
-    this.dragGo(a, st, ds, 1, v, UI.dr.nc === 2 ? 2 : 3);
+    this.avviaTurno(
+      iscritti,
+      strada,
+      distanza,
+      1,
+      posta,
+      UI.scelteGara.pilotiInPista === 2 ? 2 : 3,
+    );
   },
 
-  dragNext() {
+  prossimoTurno() {
     this.punti(true);
-    const L = this.duels(true);
+    const sfide = this.sfide(true);
 
-    const w = L.filter(d => d.w && d.L.length < 2)
-      .concat(L.filter(d => d.w && d.L.length > 1))
-      .map(d => d.w.id);
+    const vincitori = sfide
+      .filter(sfida => sfida.vincitore && sfida.piloti.length < 2)
+      .concat(sfide.filter(sfida => sfida.vincitore && sfida.piloti.length > 1))
+      .map(sfida => sfida.vincitore.id);
 
-    if (w.length > 1) {
-      this.dragGo(w, this.db.st, this.db.ds, this.db.rd + 1, 0, this.db.nc);
+    if (vincitori.length > 1) {
+      this.avviaTurno(
+        vincitori,
+        this.tabellone.st,
+        this.tabellone.ds,
+        this.tabellone.rd + 1,
+        0,
+        this.tabellone.nc,
+      );
     } else {
-      this.db.force = 1;
-      this.r.presence({ fo: this.rid }).catch(() => {});
-      UI.netChange();
+      this.tabellone.force = 1;
+      this.collegamento.presence({ fo: this.idGara }).catch(() => {});
+      UI.aggiornaStanza();
     }
   },
 
-  send(P, now) {
-    if (!this.r || now - (this.ls || 0) < 70) {
+  invia(corsa, adesso) {
+    if (!this.collegamento || adesso - (this.ultimoInvio || 0) < 70) {
       return;
     }
 
-    this.ls = now > 1e11 ? 0 : now;
-    this.r.presence(P.packet()).catch(() => {});
+    this.ultimoInvio = adesso > 1e11 ? 0 : adesso;
+    this.collegamento.presence(corsa.packet()).catch(() => {});
   },
 
-  async leave() {
-    this.fir = this.ult = null;
+  async esci() {
+    this.firmatoPer = this.ultimoStato = null;
     Chat.via();
 
-    if (S.posta) {
-      S.posta = null;
-      save();
+    if (salvataggio.posta) {
+      salvataggio.posta = null;
+      salva();
     }
 
-    this.ac = null;
-    this.hostP = null;
+    this.postaAccettata = null;
+    this.direttore = null;
 
-    if (this.off) {
-      this.off();
+    if (this.smettiAscolto) {
+      this.smettiAscolto();
     }
 
-    this.off = null;
-    const r = this.r;
-    this.r = null;
-    this.peers = [];
-    this.db = null;
+    this.smettiAscolto = null;
+    const collegamento = this.collegamento;
+    this.collegamento = null;
+    this.piloti = [];
+    this.tabellone = null;
 
-    if (r) {
+    if (collegamento) {
       try {
-        await r.leave();
+        await collegamento.leave();
       } catch (e) {}
     }
   },
@@ -19613,9 +19687,9 @@ class DragRoad {
 // Stato, salvataggio, menu, garage, officina.
 // Si parte da uno Zip SP 50 di serie: il primo kit si compra con i soldi in cassa o vincendo le
 // scommesse
-const ERC = 8; // posizione di Ercole fra gli sfidanti: da lui dipendono i premi
+const INDICE_ERCOLE = 8; // posizione di Ercole fra gli sfidanti: da lui dipendono i premi
 
-const ET4 = {
+const ETICHETTE_4T = {
   ela: 'Lavorazione della testa',
   rin: 'Bielle e viti',
   carb: 'Alimentazione',
@@ -19626,18 +19700,27 @@ const ET4 = {
   amm: 'Ammortizzatori posteriori',
 };
 
-const START = Object.fromEntries(Object.entries(PARTS).map(([k, d]) => [k, d.items[0].id]));
+const MONTAGGIO_INIZIALE = Object.fromEntries(
+  Object.entries(PARTS).map(([tipo, ricambio]) => [tipo, ricambio.items[0].id]),
+);
 
-const fresh = () => ({
+// Nomi dei campi salvati: non si cambiano, o chi gioca già perde i progressi.
+//   mount pezzi montati, adj regolazioni per strada, owned ricambi posseduti, look aspetto
+//   garage tutti gli scooter, sc quello in uso, sfide sfidanti battuti, re strade vinte con Ercole
+//   vinti premi vinti, drag record, tempi classifica, posta soldi in gioco online, at ultimo salvataggio
+const nuovoSalvataggio = () => ({
   v: 1,
   at: 0,
   name: 'Pilota',
   num: 26,
   money: 800,
   owned: Object.fromEntries(
-    Object.keys(START).map(k => [k, [...new Set([PARTS[k].items[0].id, START[k]])]]),
+    Object.keys(MONTAGGIO_INIZIALE).map(tipo => [
+      tipo,
+      [...new Set([PARTS[tipo].items[0].id, MONTAGGIO_INIZIALE[tipo]])],
+    ]),
   ),
-  mount: { ...START },
+  mount: { ...MONTAGGIO_INIZIALE },
   adj: {},
   look: { f: 1, r: 1, c: ['#ff3b12', '#ff9d1c', '#b9e51e'], rim: '#17181a' },
   titles: 0,
@@ -19660,15 +19743,15 @@ const fresh = () => ({
 
 // Salvataggio con sigillo: se il testo è stato cambiato a mano il sigillo non torna e si riprende
 // l'ultima copia buona. zip26, il formato di prima, non si legge più: non aveva sigillo
-const sigillo = j => {
-  const f = s => {
-    let a = 0x9e3779b9 ^ s;
-    let b = 0x5bd1e995 ^ s;
+const sigillo = testo => {
+  const impasto = seme => {
+    let a = 0x9e3779b9 ^ seme;
+    let b = 0x5bd1e995 ^ seme;
 
-    for (let i = 0; i < j.length; i++) {
-      const c = j.charCodeAt(i);
-      a = Math.imul(a ^ c, 2654435761);
-      b = Math.imul(b ^ c, 1597334677);
+    for (let i = 0; i < testo.length; i++) {
+      const codice = testo.charCodeAt(i);
+      a = Math.imul(a ^ codice, 2654435761);
+      b = Math.imul(b ^ codice, 1597334677);
     }
 
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
@@ -19676,649 +19759,705 @@ const sigillo = j => {
     return (b >>> 0).toString(36).padStart(7, '0') + (a >>> 0).toString(36).padStart(7, '0');
   };
 
-  return f(j.length * 31 + 7919) + f(0x6d5a56a9);
+  return impasto(testo.length * 31 + 7919) + impasto(0x6d5a56a9);
 };
 
-const leggi27 = k => {
+const leggiSalvataggio = chiave => {
   try {
-    const x = localStorage.getItem(k);
+    const contenuto = localStorage.getItem(chiave);
 
-    if (!x || x.slice(0, 28) !== sigillo(x.slice(28))) {
+    if (!contenuto || contenuto.slice(0, 28) !== sigillo(contenuto.slice(28))) {
       return null;
     }
 
-    const j = JSON.parse(x.slice(28));
-    return j && j.v === 1 ? j : null;
+    const dati = JSON.parse(contenuto.slice(28));
+    return dati && dati.v === 1 ? dati : null;
   } catch (e) {
     return null;
   }
 };
 
-let S = fresh();
+let salvataggio = nuovoSalvataggio();
 let eraBoss = false;
 let ripreso = false;
 
 {
-  let j = leggi27('zip27');
-  let c = false;
+  let dati = leggiSalvataggio('zip27');
+  let esisteva = false;
 
   try {
-    c = !!localStorage.getItem('zip27');
+    esisteva = !!localStorage.getItem('zip27');
   } catch (e) {}
 
-  if (j) {
+  if (dati) {
     try {
       localStorage.setItem('zip27b', localStorage.getItem('zip27'));
     } catch (e) {}
   } else {
-    j = leggi27('zip27b');
-    ripreso = c && !!j;
+    dati = leggiSalvataggio('zip27b');
+    ripreso = esisteva && !!dati;
   }
 
-  if (j && j.v === 1) {
-    S = { ...S, ...j, opt: { ...S.opt, ...j.opt } };
+  if (dati && dati.v === 1) {
+    salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
-  eraBoss = !!S.boss;
-  S.boss = false;
+  eraBoss = !!salvataggio.boss;
+  salvataggio.boss = false;
 }
 
-if (!S.owned.oil) {
-  S.owned.oil = ['min', 'm71'];
+if (!salvataggio.owned.oil) {
+  salvataggio.owned.oil = ['min', 'm71'];
 
-  for (const m of [S.mount, ...(S.garage || []).map(g => g.mount)]) {
-    if (m) {
-      m.oil = 'm71';
+  for (const montaggio of [
+    salvataggio.mount,
+    ...(salvataggio.garage || []).map(scooter => scooter.mount),
+  ]) {
+    if (montaggio) {
+      montaggio.oil = 'm71';
     }
   }
 } // chi giocava già riceve un olio adatto
 
-const mio = (k, id) => S.cheat || (S.owned[k] || []).includes(id);
+const posseduto = (tipo, id) => salvataggio.cheat || (salvataggio.owned[tipo] || []).includes(id);
 
 // Carter in garage da usare con un cilindro: prima il suo, poi il migliore che va bene. null se
 // manca
-const carterPer = cil =>
-  cil.car && mio('car', cil.car)
-    ? cil.car
-    : PARTS.car.items.filter(i => mio('car', i.id) && adatto('car', i, cil)).at(-1)?.id || null;
+const carterPer = cilindro =>
+  cilindro.car && posseduto('car', cilindro.car)
+    ? cilindro.car
+    : PARTS.car.items
+        .filter(carter => posseduto('car', carter.id) && adatto('car', carter, cilindro))
+        .at(-1)?.id || null;
 
 // Salvataggi precedenti ai carter separati, e pezzi che non vanno con il cilindro montato
-function sistema() {
-  const m = S.mount;
-  m.m = m.m || 'zip';
+function sistemaMontaggio() {
+  const montaggio = salvataggio.mount;
+  montaggio.m = montaggio.m || 'zip';
 
-  for (const k in PARTS) {
-    if (m[k] && !perMod(k, part(k, m[k]), m.m)) {
-      m[k] = diSerie(k, m.m);
+  for (const tipo in PARTS) {
+    if (montaggio[tipo] && !perMod(tipo, part(tipo, montaggio[tipo]), montaggio.m)) {
+      montaggio[tipo] = diSerie(tipo, montaggio.m);
     }
   }
 
-  const cil = part('cil', m.cil);
+  const cilindro = part('cil', montaggio.cil);
 
-  if (!S.owned.car) {
-    S.owned.car = ['orig'];
+  if (!salvataggio.owned.car) {
+    salvataggio.owned.car = ['orig'];
 
-    for (const id of S.owned.cil) {
-      const q = part('cil', id);
-      const c = q.car;
+    for (const id of salvataggio.owned.cil) {
+      const altroCilindro = part('cil', id);
+      const carter = altroCilindro.car;
 
-      if (c && !q.x && !S.owned.car.includes(c)) {
-        S.owned.car.push(c);
+      if (carter && !altroCilindro.x && !salvataggio.owned.car.includes(carter)) {
+        salvataggio.owned.car.push(carter);
       }
     }
   }
 
-  if (!is4(m.m) && (!m.car || !adatto('car', part('car', m.car), cil))) {
-    m.car = carterPer(cil) || cil.car || 'orig';
+  if (
+    !is4(montaggio.m) &&
+    (!montaggio.car || !adatto('car', part('car', montaggio.car), cilindro))
+  ) {
+    montaggio.car = carterPer(cilindro) || cilindro.car || 'orig';
   }
 
-  if (!is4(m.m) && !adatto('lam', part('lam', m.lam), cil)) {
-    m.lam = isRun(m.m) ? 'rorig' : m.lam === 'k4' ? 'k12' : m.lam === 'k12' ? 'k4' : 'orig';
+  if (!is4(montaggio.m) && !adatto('lam', part('lam', montaggio.lam), cilindro)) {
+    montaggio.lam = isRun(montaggio.m)
+      ? 'rorig'
+      : montaggio.lam === 'k4'
+        ? 'k12'
+        : montaggio.lam === 'k12'
+          ? 'k4'
+          : 'orig';
   }
 
-  for (const k in PARTS) {
-    S.owned[k] = S.owned[k] || [PARTS[k].items[0].id];
-    m[k] = m[k] || PARTS[k].items[0].id;
+  for (const tipo in PARTS) {
+    salvataggio.owned[tipo] = salvataggio.owned[tipo] || [PARTS[tipo].items[0].id];
+    montaggio[tipo] = montaggio[tipo] || PARTS[tipo].items[0].id;
   }
 
-  m.pil = { ...PIL0 }; // pezzi aggiunti al catalogo dopo il salvataggio
+  montaggio.pil = { ...PIL0 }; // pezzi aggiunti al catalogo dopo il salvataggio
 
   // regolazioni salvate prima degli ingranaggi a denti e della testa
-  for (const t in S.adj) {
-    if (!RETTI.some(r => r.id === t)) {
-      delete S.adj[t];
+  for (const strada in salvataggio.adj) {
+    if (!RETTI.some(percorso => percorso.id === strada)) {
+      delete salvataggio.adj[strada];
       continue;
     }
 
-    const a = S.adj[t];
+    const regolazioni = salvataggio.adj[strada];
 
-    if (a.zp != null && a.vc != null) {
+    if (regolazioni.zp != null && regolazioni.vc != null) {
       continue;
     }
 
-    if (t === 'drag') {
-      delete S.adj[t];
+    if (strada === 'drag') {
+      delete salvataggio.adj[strada];
       continue;
     }
 
-    const k = vicina(a.fin || 9, m.m);
-    a.zp = k.zp;
-    a.zs = k.zs;
-    a.sq = 0.6;
-    a.vc = +clamp(camera(cil, a.rc || cil.rc, 0.6), ADJ.vc.min, ADJ.vc.max).toFixed(2);
-    delete a.fin;
-    delete a.rc;
+    const rapporti = vicina(regolazioni.fin || 9, montaggio.m);
+    regolazioni.zp = rapporti.zp;
+    regolazioni.zs = rapporti.zs;
+    regolazioni.sq = 0.6;
+    regolazioni.vc = +clamp(
+      camera(cilindro, regolazioni.rc || cilindro.rc, 0.6),
+      ADJ.vc.min,
+      ADJ.vc.max,
+    ).toFixed(2);
+    delete regolazioni.fin;
+    delete regolazioni.rc;
   }
 }
 
 // chi chiude la pagina a tabellone aperto perde la posta. Il garage si sistema in js/guardia.js,
 // dopo i controlli
-S.posta = null;
+salvataggio.posta = null;
 
-// Garage: S.mount, S.adj, S.luci e S.look sono sempre quelli dello scooter in uso, gli altri stanno
-// in S.garage. I ricambi sono in comune
-function diSerie(k, m) {
+// Garage: salvataggio.mount, salvataggio.adj, salvataggio.luci e salvataggio.look sono sempre quelli dello scooter in uso, gli altri stanno
+// in salvataggio.garage. I ricambi sono in comune
+function diSerie(tipo, modello) {
   return (
-    (m && m !== 'zip' && PARTS[k].items.find(i => (i.f || i.r) && !i.price && perMod(k, i, m))) ||
-    PARTS[k].items[0]
+    (modello &&
+      modello !== 'zip' &&
+      PARTS[tipo].items.find(
+        pezzo => (pezzo.f || pezzo.r) && !pezzo.price && perMod(tipo, pezzo, modello),
+      )) ||
+    PARTS[tipo].items[0]
   ).id;
 }
 
-function posa() {
-  if (!S.garage) {
-    S.garage = [{ n: '' }];
-    S.sc = 0;
+function riponiScooter() {
+  if (!salvataggio.garage) {
+    salvataggio.garage = [{ n: '' }];
+    salvataggio.sc = 0;
   }
 
-  S.garage[S.sc] = { ...S.garage[S.sc], mount: S.mount, adj: S.adj, luci: S.luci, look: S.look };
+  salvataggio.garage[salvataggio.sc] = {
+    ...salvataggio.garage[salvataggio.sc],
+    mount: salvataggio.mount,
+    adj: salvataggio.adj,
+    luci: salvataggio.luci,
+    look: salvataggio.look,
+  };
 }
 
-function prendi(i) {
-  S.sc = i;
-  const g = S.garage[i];
-  S.mount = g.mount;
-  S.adj = g.adj;
-  S.luci = g.luci;
-  S.look = g.look;
+function usaScooter(indice) {
+  salvataggio.sc = indice;
+  const scooter = salvataggio.garage[indice];
+  salvataggio.mount = scooter.mount;
+  salvataggio.adj = scooter.adj;
+  salvataggio.luci = scooter.luci;
+  salvataggio.look = scooter.look;
 
-  if (S.mount) {
-    for (const k in PARTS) {
-      S.mount[k] = S.mount[k] || diSerie(k, S.mount.m);
+  if (salvataggio.mount) {
+    for (const tipo in PARTS) {
+      salvataggio.mount[tipo] = salvataggio.mount[tipo] || diSerie(tipo, salvataggio.mount.m);
     }
   }
 }
 
-function cerchi(m) {
-  return m === 'zip' || isRun(m) || is4(m) ? '#17181a' : '#c9ccd0';
+function coloreCerchi(modello) {
+  return modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0';
 }
 
-function nuovoScooter(m, usa) {
-  const mount = { m, pil: { ...PIL0, ...S.mount.pil } };
+function nuovoScooter(modello, daUsare) {
+  const montaggio = { m: modello, pil: { ...PIL0, ...salvataggio.mount.pil } };
 
-  for (const k in PARTS) {
-    mount[k] = diSerie(k, m);
+  for (const tipo in PARTS) {
+    montaggio[tipo] = diSerie(tipo, modello);
 
-    if (!S.owned[k].includes(mount[k])) {
-      S.owned[k].push(mount[k]);
+    if (!salvataggio.owned[tipo].includes(montaggio[tipo])) {
+      salvataggio.owned[tipo].push(montaggio[tipo]);
     }
   }
 
-  S.garage.push({
+  salvataggio.garage.push({
     n: '',
-    mount,
+    mount: montaggio,
     adj: {},
     luci: {},
-    look: { f: 1, r: 1, c: [...MODELLI[m].c], rim: cerchi(m) },
+    look: { f: 1, r: 1, c: [...MODELLI[modello].c], rim: coloreCerchi(modello) },
   });
 
-  if (usa) {
-    posa();
-    prendi(S.garage.length - 1);
+  if (daUsare) {
+    riponiScooter();
+    usaScooter(salvataggio.garage.length - 1);
   }
 }
 
-const nomeSc = g => g.n || MODELLI[g.mount.m]?.n || 'Zip SP';
+const nomeScooter = scooter => scooter.n || MODELLI[scooter.mount.m]?.n || 'Zip SP';
 
 // Premi speciali: Sfera a chi batte Ercole, Runner a chi lo batte su tutte le strade. Chi aveva
 // vinto dei titoli nel vecchio campionato li tiene
-function prepara(g, k) {
-  const t = TROFEI[k];
-  const lu = Object.fromEntries(Object.entries(LUCI).map(([q, d]) => [q, d.best]));
-  g.tr = k;
-  g.n = g.n || t.n;
-  g.mount = { m: k, pil: g.mount.pil, ...t.mount, lu };
-  g.adj = {};
-  g.luci = { ...g.luci, [t.mount.cil]: { ...lu } };
+function preparaTrofeo(scooter, modello) {
+  const premio = TROFEI[modello];
+  const lavorazioni = Object.fromEntries(
+    Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best]),
+  );
+  scooter.tr = modello;
+  scooter.n = scooter.n || premio.n;
+  scooter.mount = { m: modello, pil: scooter.mount.pil, ...premio.mount, lu: lavorazioni };
+  scooter.adj = {};
+  scooter.luci = { ...scooter.luci, [premio.mount.cil]: { ...lavorazioni } };
 
-  for (const q in t.mount) {
-    if (!S.owned[q].includes(t.mount[q])) {
-      S.owned[q].push(t.mount[q]);
+  for (const voce in premio.mount) {
+    if (!salvataggio.owned[voce].includes(premio.mount[voce])) {
+      salvataggio.owned[voce].push(premio.mount[voce]);
     }
   }
 }
 
-function trofeo(k) {
-  nuovoScooter(k);
-  const g = S.garage.at(-1);
-  prepara(g, k);
-  g.look.c = [...TROFEI[k].c];
+function assegnaTrofeo(modello) {
+  nuovoScooter(modello);
+  const scooter = salvataggio.garage.at(-1);
+  preparaTrofeo(scooter, modello);
+  scooter.look.c = [...TROFEI[modello].c];
 
-  if (!S.vinti.includes(k)) {
-    S.vinti.push(k);
+  if (!salvataggio.vinti.includes(modello)) {
+    salvataggio.vinti.push(modello);
   }
 }
 
 // Rivendita: 60% del prezzo in concessionaria, i premi hanno un valore fisso. I ricambi restano in
 // magazzino
-const valore = g =>
+const valoreRivendita = scooter =>
   Math.max(
     50,
-    (g.tr ? TROFEI[g.tr].vale : Math.round((MODELLI[g.mount.m].price || 2000) * 0.06) * 10) -
-      costoGuasto(g.mount),
+    (scooter.tr
+      ? TROFEI[scooter.tr].vale
+      : Math.round((MODELLI[scooter.mount.m].price || 2000) * 0.06) * 10) -
+      costoGuasto(scooter.mount),
   );
 
-function vendi() {
-  const i = S.sc;
-  const g = S.garage[i];
+function vendiScooter() {
+  const indice = salvataggio.sc;
+  const scooter = salvataggio.garage[indice];
 
-  if (S.garage.length < 2) {
+  if (salvataggio.garage.length < 2) {
     return 0;
   }
 
-  const v = valore(g);
-  S.garage.splice(i, 1);
-  S.money += v;
-  prendi(Math.min(i, S.garage.length - 1));
-  save();
-  return v;
+  const incasso = valoreRivendita(scooter);
+  salvataggio.garage.splice(indice, 1);
+  salvataggio.money += incasso;
+  usaScooter(Math.min(indice, salvataggio.garage.length - 1));
+  salva();
+  return incasso;
 }
 
-function haTrofeo(k) {
-  return S.garage.some(g => g.tr === k);
+function haTrofeo(modello) {
+  return salvataggio.garage.some(scooter => scooter.tr === modello);
 }
 
-// S.re: strade su cui Ercole è stato battuto. Restano nel salvataggio anche quelle tolte dal gioco,
+// salvataggio.re: strade su cui Ercole è stato battuto. Restano nel salvataggio anche quelle tolte dal gioco,
 // ma per il Runner contano solo le attuali
-function vinte() {
-  return (S.re || []).filter(id => RETTI.some(r => r.id === id)).length;
+function stradeVinte() {
+  return (salvataggio.re || []).filter(id => RETTI.some(percorso => percorso.id === id)).length;
 }
 
-function premi() {
-  const o = [];
+function assegnaPremi() {
+  const vinti = [];
 
-  for (const k in TROFEI) {
+  for (const modello in TROFEI) {
     if (
-      (S.titles >= (k === 'sfera' ? 1 : 2) ||
-        (k === 'sfera' ? (S.re || []).length : vinte()) >= TROFEI[k].p) &&
-      !S.vinti.includes(k)
+      (salvataggio.titles >= (modello === 'sfera' ? 1 : 2) ||
+        (modello === 'sfera' ? (salvataggio.re || []).length : stradeVinte()) >=
+          TROFEI[modello].p) &&
+      !salvataggio.vinti.includes(modello)
     ) {
-      trofeo(k);
-      o.push(TROFEI[k].n);
+      assegnaTrofeo(modello);
+      vinti.push(TROFEI[modello].n);
     }
   }
 
-  return o;
+  return vinti;
 }
 
-// Migliori tempi: S.tempi['strada_distanza'], dal più veloce, con i primi 5 di ogni cilindrata
-function registra(st, d, o) {
-  const T = S.tempi;
-  const k = st + '_' + d;
-  const L = [...(T[k] || []), o].sort((a, b) => a.t - b.t);
-  const n = {};
-  T[k] = L.filter(x => (n[x.cc] = (n[x.cc] || 0) + 1) <= 5);
-  return T[k].includes(o) ? 1 + T[k].filter(x => x.cc === o.cc).indexOf(o) : 0;
+// Migliori tempi: salvataggio.tempi['strada_distanza'], dal più veloce, con i primi 5 di ogni cilindrata
+function registraTempo(strada, distanza, nuovoTempo) {
+  const tempi = salvataggio.tempi;
+  const chiave = strada + '_' + distanza;
+  const classifica = [...(tempi[chiave] || []), nuovoTempo].sort((a, b) => a.t - b.t);
+  const perCilindrata = {};
+  tempi[chiave] = classifica.filter(
+    tempoFatto => (perCilindrata[tempoFatto.cc] = (perCilindrata[tempoFatto.cc] || 0) + 1) <= 5,
+  );
+  return tempi[chiave].includes(nuovoTempo)
+    ? 1 + tempi[chiave].filter(tempoFatto => tempoFatto.cc === nuovoTempo.cc).indexOf(nuovoTempo)
+    : 0;
 }
 
 // I record fatti prima della classifica hanno solo cilindrata e tempo
-function tempiOk() {
-  if (S.tempi) {
+function sistemaTempi() {
+  if (salvataggio.tempi) {
     return;
   }
 
-  S.tempi = {};
+  salvataggio.tempi = {};
 
-  for (const [k, t] of Object.entries(S.drag || {})) {
-    const m = /^(?:([a-z]+)_)?(\d+)_(\d+)$/.exec(k);
+  for (const [chiave, secondi] of Object.entries(salvataggio.drag || {})) {
+    const parti = /^(?:([a-z]+)_)?(\d+)_(\d+)$/.exec(chiave);
 
-    if (m && t > 0 && RETTI.some(r => r.id === (m[1] || 'drag') && r.dist.includes(+m[2]))) {
-      registra(m[1] || 'drag', +m[2], { t: +t.toFixed(3), cc: +m[3] });
+    if (
+      parti &&
+      secondi > 0 &&
+      RETTI.some(
+        percorso => percorso.id === (parti[1] || 'drag') && percorso.dist.includes(+parti[2]),
+      )
+    ) {
+      registraTempo(parti[1] || 'drag', +parti[2], { t: +secondi.toFixed(3), cc: +parti[3] });
     }
   }
 }
 
-function garageOk() {
-  tempiOk();
+function sistemaGarage() {
+  sistemaTempi();
 
-  if (S.punta?.st === 'SS624 Palermo–Sciacca') {
-    S.punta.st = 'Ponte a Ponte';
+  if (salvataggio.punta?.st === 'SS624 Palermo–Sciacca') {
+    salvataggio.punta.st = 'Ponte a Ponte';
   }
 
-  for (const g of S.garage || []) {
-    if (g.mount) {
-      g.mount.pil = { ...PIL0 };
+  for (const scooter of salvataggio.garage || []) {
+    if (scooter.mount) {
+      scooter.mount.pil = { ...PIL0 };
     }
   } // i vecchi salvataggi avevano il pilota regolabile
 
-  if (!Array.isArray(S.garage) || !S.garage.length) {
-    S.garage = [{ n: '' }];
-    S.sc = 0;
-    posa();
+  if (!Array.isArray(salvataggio.garage) || !salvataggio.garage.length) {
+    salvataggio.garage = [{ n: '' }];
+    salvataggio.sc = 0;
+    riponiScooter();
   }
 
-  S.sc = clamp(S.sc | 0, 0, S.garage.length - 1);
-  const u = S.sc;
-  S.vinti = S.vinti || [];
+  salvataggio.sc = clamp(salvataggio.sc | 0, 0, salvataggio.garage.length - 1);
+  const inUso = salvataggio.sc;
+  salvataggio.vinti = salvataggio.vinti || [];
 
   // chi aveva vinto i premi quando erano di serie li ritrova preparati
-  if (!S.premiOk) {
-    for (const k in TROFEI) {
-      if (S.vinti.includes(k) && !haTrofeo(k)) {
-        const g = S.garage.find(g => g.mount.m === k);
+  if (!salvataggio.premiOk) {
+    for (const modello in TROFEI) {
+      if (salvataggio.vinti.includes(modello) && !haTrofeo(modello)) {
+        const scooter = salvataggio.garage.find(scooter => scooter.mount.m === modello);
 
-        if (g) {
-          prepara(g, k);
+        if (scooter) {
+          preparaTrofeo(scooter, modello);
         }
       }
     }
   }
 
-  S.premiOk = 1;
+  salvataggio.premiOk = 1;
 
-  for (let i = 0; i < S.garage.length; i++) {
-    prendi(i);
-    sistema();
-    montati();
-    posa();
+  for (let i = 0; i < salvataggio.garage.length; i++) {
+    usaScooter(i);
+    sistemaMontaggio();
+    registraMontati();
+    riponiScooter();
   }
 
-  prendi(u);
+  usaScooter(inUso);
 
-  if (S.sfide === ERC && (S.re || []).length) {
-    S.sfide++;
+  if (salvataggio.sfide === INDICE_ERCOLE && (salvataggio.re || []).length) {
+    salvataggio.sfide++;
   }
 
-  premi();
+  assegnaPremi();
 }
 
 // Quello che è già montato resta tuo, anche se allora era gratis
-function montati() {
-  for (const k in PARTS) {
-    if (!S.owned[k].includes(S.mount[k]) && part(k, S.mount[k]).id === S.mount[k]) {
-      S.owned[k].push(S.mount[k]);
+function registraMontati() {
+  for (const tipo in PARTS) {
+    if (
+      !salvataggio.owned[tipo].includes(salvataggio.mount[tipo]) &&
+      part(tipo, salvataggio.mount[tipo]).id === salvataggio.mount[tipo]
+    ) {
+      salvataggio.owned[tipo].push(salvataggio.mount[tipo]);
     }
   }
 }
 
-let race = null;
+let gara = null;
 let garage = null;
 let cloud = null;
-let cloudT = 0;
+let timerCloud = 0;
 
-function save() {
-  posa();
-  S.at = Date.now();
-  const j = JSON.stringify(S);
+function salva() {
+  riponiScooter();
+  salvataggio.at = Date.now();
+  const testo = JSON.stringify(salvataggio);
 
   try {
-    localStorage.setItem('zip27', sigillo(j) + j);
+    localStorage.setItem('zip27', sigillo(testo) + testo);
   } catch (e) {}
 
   if (cloud) {
-    clearTimeout(cloudT);
-    cloudT = setTimeout(() => cloud.set({ j }).catch(() => {}), 900);
+    clearTimeout(timerCloud);
+    timerCloud = setTimeout(() => cloud.set({ j: testo }).catch(() => {}), 900);
   }
 }
 
-async function initCloud() {
+async function avviaCloud() {
   try {
-    const [db, u] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
+    const [db, utente] = await Promise.all([
+      window.claude?.use?.('db'),
+      window.claude?.use?.('user'),
+    ]);
 
-    if (!db || !u) {
+    if (!db || !utente) {
       return;
     }
 
-    const id = await u.id();
+    const id = await utente.id();
 
     if (!id) {
       return;
     }
 
-    const d = db.doc('data/users/' + id + '/save');
-    const n = await d.get();
+    const documento = db.doc('data/users/' + id + '/save');
+    const istantanea = await documento.get();
 
-    if (n.exists) {
-      const o = JSON.parse(n.data().j);
+    if (istantanea.exists) {
+      const dati = JSON.parse(istantanea.data().j);
 
-      if (o.v === 1 && o.at > S.at && !race) {
-        S = { ...fresh(), ...o };
-        garageOk();
-        S.posta = null;
+      if (dati.v === 1 && dati.at > salvataggio.at && !gara) {
+        salvataggio = { ...nuovoSalvataggio(), ...dati };
+        sistemaGarage();
+        salvataggio.posta = null;
         garage.refresh();
-        UI.go(UI.cur);
+        UI.go(UI.pagina);
       }
-    } else if (n.metadata?.fromCache) {
+    } else if (istantanea.metadata?.fromCache) {
       return;
     }
 
-    cloud = d;
+    cloud = documento;
   } catch (e) {}
 }
 
-const senzaTarga = m => (m.aer && m.aer !== 'orig' ? 1 : 0); // da "Senza portatarga" in su
+const senzaTarga = montaggio => (montaggio.aer && montaggio.aer !== 'orig' ? 1 : 0); // da "Senza portatarga" in su
 
-const playerLook = () => ({
-  ...S.look,
-  m: S.mount.m,
-  tb: S.mount.tur && S.mount.tur !== 'no' ? 1 : 0,
-  np: senzaTarga(S.mount),
-  zv: part('zav', S.mount.zav).kg,
-  num: S.num,
-  name: S.name,
-  te: okTeam(S.team),
+const aspettoPilota = () => ({
+  ...salvataggio.look,
+  m: salvataggio.mount.m,
+  tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
+  np: senzaTarga(salvataggio.mount),
+  zv: part('zav', salvataggio.mount.zav).kg,
+  num: salvataggio.num,
+  name: salvataggio.name,
+  te: okTeam(salvataggio.team),
 });
 
-const trk = strada;
-const nextTrack = () => strada(UI.dr.st).id;
+const percorsoDi = strada;
+const prossimaStrada = () => strada(UI.scelteGara.strada).id;
 
-function getAdj(t) {
-  if (!S.adj[t]) {
-    S.adj[t] = autoSetup(S.mount, trk(t));
+function regolazioniDi(strada) {
+  if (!salvataggio.adj[strada]) {
+    salvataggio.adj[strada] = autoSetup(salvataggio.mount, percorsoDi(strada));
   }
 
-  S.adj[t].mix ??= part('oil', S.mount.oil).mix;
-  return S.adj[t];
+  salvataggio.adj[strada].mix ??= part('oil', salvataggio.mount.oil).mix;
+  return salvataggio.adj[strada];
 }
 
 // Con la centralina programmabile benzina e anticipo seguono la pressione; sui carburatori segue
 // solo l'anticipo
-function regola(k, v) {
-  v = Guardia.num(k, v, S.mount);
+function cambiaRegolazione(voce, nuovoValore) {
+  nuovoValore = Guardia.valoreAmmesso(voce, nuovoValore, salvataggio.mount);
 
-  if (v == null) {
+  if (nuovoValore == null) {
     return;
   }
 
-  const a = getAdj(UI.tr);
-  const D = trk(UI.tr);
-  const m = S.mount;
+  const regolazioni = regolazioniDi(UI.stradaRegolazioni);
+  const percorso = percorsoDi(UI.stradaRegolazioni);
+  const montaggio = salvataggio.mount;
 
-  if (k === 'bst' && (part('acc', m.acc).prog || part('tur', m.tur).ecu)) {
-    const o = ideals4(m, D, a);
-    const n = ideals4(m, D, { ...a, bst: v });
+  if (voce === 'bst' && (part('acc', montaggio.acc).prog || part('tur', montaggio.tur).ecu)) {
+    const idealiPrima = ideals4(montaggio, percorso, regolazioni);
+    const idealiDopo = ideals4(montaggio, percorso, { ...regolazioni, bst: nuovoValore });
 
-    const f = (j, x) => {
-      const d = adjD(j);
-      a[j] = +clamp(x, d.min, d.max).toFixed(2);
+    const sposta = (altraVoce, numero) => {
+      const limiti = adjD(altraVoce);
+      regolazioni[altraVoce] = +clamp(numero, limiti.min, limiti.max).toFixed(2);
     };
 
-    f('adv', a.adv + n.adv - o.adv);
+    sposta('adv', regolazioni.adv + idealiDopo.adv - idealiPrima.adv);
 
-    if (m.m !== 'tmax500') {
-      f('jet', (a.jet * n.jet) / o.jet);
+    if (montaggio.m !== 'tmax500') {
+      sposta('jet', (regolazioni.jet * idealiDopo.jet) / idealiPrima.jet);
     }
   }
 
-  a[k] = v;
+  regolazioni[voce] = nuovoValore;
 }
 
-function mountPart(k, id) {
-  const old = { ...S.mount };
-  S.mount[k] = id;
+function montaPezzo(tipo, id) {
+  const prima = { ...salvataggio.mount };
+  salvataggio.mount[tipo] = id;
 
-  if (k === 'cil') {
-    S.mount.lu = { ...LU0, ...S.luci[id] };
-    const c = part('cil', id).car;
+  if (tipo === 'cil') {
+    salvataggio.mount.lu = { ...LU0, ...salvataggio.luci[id] };
+    const carter = part('cil', id).car;
 
-    if (c && S.mount.car === 'orig' && mio('car', c)) {
-      S.mount.car = c;
+    if (carter && salvataggio.mount.car === 'orig' && posseduto('car', carter)) {
+      salvataggio.mount.car = carter;
     }
 
-    sistema();
+    sistemaMontaggio();
   }
 
-  riporta(old);
-  save();
+  adeguaRegolazioni(prima);
+  salva();
 
-  if (garage && (k === 'aer' || k === 'tur' || k === 'zav')) {
+  if (garage && (tipo === 'aer' || tipo === 'tur' || tipo === 'zav')) {
     garage.refresh();
   }
 }
 
-function setLuci(lu) {
-  const old = { ...S.mount };
-  S.mount.lu = S.luci[S.mount.cil] = lu;
-  riporta(old);
-  save();
+function impostaLuci(lavorazioni) {
+  const prima = { ...salvataggio.mount };
+  salvataggio.mount.lu = salvataggio.luci[salvataggio.mount.cil] = lavorazioni;
+  adeguaRegolazioni(prima);
+  salva();
 }
 
 // Le regolazioni seguono lo spostamento dei valori ideali
-function riporta(old) {
-  for (const t in S.adj) {
-    const D = trk(t);
-    const a = autoSetup(old, D);
-    const b = autoSetup(S.mount, D);
-    S.adj[t].mix ??= a.mix;
+function adeguaRegolazioni(montaggioPrima) {
+  for (const strada in salvataggio.adj) {
+    const percorso = percorsoDi(strada);
+    const idealiPrima = autoSetup(montaggioPrima, percorso);
+    const idealiDopo = autoSetup(salvataggio.mount, percorso);
+    salvataggio.adj[strada].mix ??= idealiPrima.mix;
 
-    for (const j of ['mix', 'jet', 'pil', 'vc', 'rol', 'cl', 'pf', 'pr', 'adv', 'bst']) {
-      if (b[j] == null) {
+    for (const voce of ['mix', 'jet', 'pil', 'vc', 'rol', 'cl', 'pf', 'pr', 'adv', 'bst']) {
+      if (idealiDopo[voce] == null) {
         continue;
       }
 
-      const d = adjD(j);
-      S.adj[t][j] ??= a[j] ?? b[j];
-      S.adj[t][j] = +clamp(
-        old.tur !== S.mount.tur && ['jet', 'adv', 'bst', 'vc'].includes(j)
-          ? b[j]
-          : S.adj[t][j] + b[j] - a[j],
-        d.min,
-        d.max,
+      const limiti = adjD(voce);
+      salvataggio.adj[strada][voce] ??= idealiPrima[voce] ?? idealiDopo[voce];
+      salvataggio.adj[strada][voce] = +clamp(
+        montaggioPrima.tur !== salvataggio.mount.tur && ['jet', 'adv', 'bst', 'vc'].includes(voce)
+          ? idealiDopo[voce]
+          : salvataggio.adj[strada][voce] + idealiDopo[voce] - idealiPrima[voce],
+        limiti.min,
+        limiti.max,
       ).toFixed(2);
     }
 
-    const x = S.adj[t];
-    const mo = S.mount.m;
-    const A = totale(a.zp, a.zs, mo);
-    const B = totale(b.zp, b.zs, mo);
+    const regolazioni = salvataggio.adj[strada];
+    const modello = salvataggio.mount.m;
+    const rapportoPrima = totale(idealiPrima.zp, idealiPrima.zs, modello);
+    const rapportoDopo = totale(idealiDopo.zp, idealiDopo.zs, modello);
 
-    if (A !== B) {
-      const k = vicina((totale(x.zp, x.zs, mo) * B) / A, mo);
-      x.zp = k.zp;
-      x.zs = k.zs;
+    if (rapportoPrima !== rapportoDopo) {
+      const rapporti = vicina(
+        (totale(regolazioni.zp, regolazioni.zs, modello) * rapportoDopo) / rapportoPrima,
+        modello,
+      );
+      regolazioni.zp = rapporti.zp;
+      regolazioni.zs = rapporti.zs;
     }
   }
 }
 
-const prezzo = n => (n ? eur(n) : 'Di serie');
+const prezzo = importo => (importo ? euro(importo) : 'Di serie');
 
 // Il cilindro da solo può non bastare: quanto costa il carter più economico che lo accetta
-const serveCarter = i => {
-  if (is4(S.mount.m) || carterPer(i)) {
+const serveCarter = cilindro => {
+  if (is4(salvataggio.mount.m) || carterPer(cilindro)) {
     return '';
   }
 
-  const p = PARTS.car.items
-    .filter(c => adatto('car', c, i) && (!c.x || S[c.x] !== false))
-    .map(c => c.price);
+  const prezzi = PARTS.car.items
+    .filter(
+      carter => adatto('car', carter, cilindro) && (!carter.x || salvataggio[carter.x] !== false),
+    )
+    .map(carter => carter.price);
 
-  return p.length
-    ? `<small class="manca">Serve anche un carter adatto: da ${eur(Math.min(...p))}</small>`
+  return prezzi.length
+    ? `<small class="manca">Serve anche un carter adatto: da ${euro(Math.min(...prezzi))}</small>`
     : '';
 };
 
-const eur = n => n.toLocaleString('it-IT') + ' €';
+const euro = importo => importo.toLocaleString('it-IT') + ' €';
 const app = document.getElementById('app');
 
-const PERSO =
+const AVVISO_SALVATAGGIO =
   'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
   'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.';
 
-const btn = (a, t, c = '', v = '') =>
-  `<button class="${c}" data-a="${a}"${v !== '' ? ` data-v="${esc(v)}"` : ''}>${t}</button>`;
+const pulsante = (azione, testo, classe = '', dato = '') =>
+  `<button class="${classe}" data-a="${azione}"${dato !== '' ? ` data-v="${esc(dato)}"` : ''}>${testo}</button>`;
 
-const opts = (a, L, cur) =>
+const scelte = (azione, voci, attuale) =>
   `<div class="seg" role="group">` +
-  L.map(
-    ([v, t]) =>
-      `<button data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">` +
-      `${t}</button>`,
-  ).join('') +
+  voci
+    .map(
+      ([dato, testo]) =>
+        `<button data-a="${azione}" data-v="${dato}" aria-pressed="${String(dato) === String(attuale)}">` +
+        `${testo}</button>`,
+    )
+    .join('') +
   `</div>`;
 
-const head = (t, s = '') =>
-  `<header>${btn('go', 'Indietro', 'back', 'home')}<h1>${t}</h1>${s}</header>`;
+const intestazione = (titolo, aggiunta = '') =>
+  `<header>${pulsante('go', 'Indietro', 'back', 'home')}<h1>${titolo}</h1>${aggiunta}</header>`;
 
 const UI = {
-  cur: 'home',
-  tr: null,
+  pagina: 'home',
+  stradaRegolazioni: null,
 
-  go(s) {
-    if (s !== 'garage') {
-      this.vs = 0;
+  go(pagina) {
+    if (pagina !== 'garage') {
+      this.confermaVendita = 0;
     }
 
-    if (this.cur === 'garage' && s !== 'garage' && garage) {
+    if (this.pagina === 'garage' && pagina !== 'garage' && garage) {
       garage.refresh();
     }
 
-    this.cur = s;
+    this.pagina = pagina;
 
     if (garage) {
-      garage.auto = s !== 'officina';
+      garage.auto = pagina !== 'officina';
     }
 
     app.hidden = false;
-    app.className = 's-' + s;
-    app.innerHTML = this[s]();
+    app.className = 's-' + pagina;
+    app.innerHTML = this[pagina]();
 
-    if (s === 'officina') {
+    if (pagina === 'officina') {
       this.dopo();
     }
 
-    const p = app.querySelector('.panel');
+    const pannello = app.querySelector('.panel');
 
-    if (p) {
-      p.scrollTop = 0;
+    if (pannello) {
+      pannello.scrollTop = 0;
     }
   },
 
-  re() {
-    const p = app.querySelector('.scroller');
-    const y = p ? p.scrollTop : 0;
-    const f = document.activeElement?.id;
-    app.innerHTML = this[this.cur]();
-    const n = app.querySelector('.scroller');
+  ridisegna() {
+    const vecchioPannello = app.querySelector('.scroller');
+    const scorrimento = vecchioPannello ? vecchioPannello.scrollTop : 0;
+    const attivo = document.activeElement?.id;
+    app.innerHTML = this[this.pagina]();
+    const nuovoPannello = app.querySelector('.scroller');
 
-    if (n) {
-      n.scrollTop = y;
+    if (nuovoPannello) {
+      nuovoPannello.scrollTop = scorrimento;
     }
 
-    if (this.cur === 'officina') {
+    if (this.pagina === 'officina') {
       this.dopo();
     }
 
-    if (f) {
-      document.getElementById(f)?.focus();
+    if (attivo) {
+      document.getElementById(attivo)?.focus();
     }
   },
 
@@ -20327,61 +20466,80 @@ const UI = {
       `<section class="panel home"><h1>Maleossa ZP</h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
       `<nav>` +
-      btn('go', `Drag race<small>${strada(this.dr.st).breve}</small>`, 'main', 'drag') +
-      btn('go', `Officina<small>${eur(S.money)} in cassa</small>`, '', 'officina') +
-      btn('go', `Garage<small>${esc(nomeSc(S.garage[S.sc]))}</small>`, '', 'garage') +
-      btn(
+      pulsante(
         'go',
-        `Team corsa<small>` + (TEAM[okTeam(S.team)]?.n || 'Scegli la squadra') + `</small>`,
+        `Drag race<small>${strada(this.scelteGara.strada).breve}</small>`,
+        'main',
+        'drag',
+      ) +
+      pulsante('go', `Officina<small>${euro(salvataggio.money)} in cassa</small>`, '', 'officina') +
+      pulsante(
+        'go',
+        `Garage<small>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</small>`,
+        '',
+        'garage',
+      ) +
+      pulsante(
+        'go',
+        `Team corsa<small>` +
+          (TEAM[okTeam(salvataggio.team)]?.n || 'Scegli la squadra') +
+          `</small>`,
         '',
         'team',
       ) +
-      `${btn('go', 'Migliori tempi', '', 'tempi')}${btn('go', 'Online', '', 'online')}` +
-      `${btn('go', 'Piloti', '', 'piloti')}${btn('go', 'Codici', '', 'codici')}` +
-      `${btn('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
+      `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
+      `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
+      `${pulsante('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
       `legami con le marche citate.</footer></section>`
     );
   },
 
   garage() {
-    const v = S.mount.m;
-    const q = (n, m, x) => `<li><span>${n}</span>${m}${x || ''}</li>`;
+    const modelloInUso = salvataggio.mount.m;
+    const q = (n, modello, x) => `<li><span>${n}</span>${modello}${x || ''}</li>`;
     return (
       `<section class="panel">` +
-      head('Garage', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Garage', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller"><h3>I tuoi scooter</h3><div class="sfide">` +
-      S.garage
-        .map((g, i) => {
-          const c = part('cil', g.mount.cil);
-          const a = calc(g.mount, baseSetup(g.mount, DRAGDEF), DRAGDEF);
-          const on = i === S.sc;
+      salvataggio.garage
+        .map((scooter, indice) => {
+          const cilindro = part('cil', scooter.mount.cil);
+          const prestazioni = calc(scooter.mount, baseSetup(scooter.mount, DRAGDEF), DRAGDEF);
+          const inUso = indice === salvataggio.sc;
           return (
-            `<button data-a="usa" data-v="${i}" aria-pressed="${on}"><b>${esc(nomeSc(g))}</b><em>` +
-            `${a.P.toFixed(1).replace('.', ',')} CV</em><small>` +
-            `${g.n ? MODELLI[g.mount.m].n + '. ' : ''}` +
-            `${c.name}, ${Math.round(a.mass - pesoPil(g.mount))} kg. ` +
-            (g.mount.rotto ? '<b>' + GUASTI[g.mount.rotto][0] + '.</b> ' : '') +
-            `${on ? 'In uso' : 'Tocca per usarlo'}</small></button>`
+            `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
+            `${prestazioni.P.toFixed(1).replace('.', ',')} CV</em><small>` +
+            `${scooter.n ? MODELLI[scooter.mount.m].n + '. ' : ''}` +
+            `${cilindro.name}, ${Math.round(prestazioni.mass - pesoPil(scooter.mount))} kg. ` +
+            (scooter.mount.rotto ? '<b>' + GUASTI[scooter.mount.rotto][0] + '.</b> ' : '') +
+            `${inUso ? 'In uso' : 'Tocca per usarlo'}</small></button>`
           );
         })
         .join('') +
       `</div>\n      ` +
       `<div class="cols"><label>Soprannome dello scooter in uso` +
-      `<input id="scn" data-i="scn" maxlength="18" placeholder="${MODELLI[v].n}" ` +
-      `value="${esc(S.garage[S.sc].n || '')}" autocomplete="off"></label></div>` +
+      `<input id="scn" data-i="scn" maxlength="18" placeholder="${MODELLI[modelloInUso].n}" ` +
+      `value="${esc(salvataggio.garage[salvataggio.sc].n || '')}" autocomplete="off"></label></div>` +
       `<div class="row">` +
-      btn('go', 'Vai in Officina', 'main', 'officina') +
-      (S.garage.length < 2
+      pulsante('go', 'Vai in Officina', 'main', 'officina') +
+      (salvataggio.garage.length < 2
         ? ''
-        : this.vs
-          ? btn('vendi', 'Conferma: vendi a ' + eur(valore(S.garage[S.sc])), 'buy', '1') +
-            btn('vendi', 'Annulla', '', '0')
-          : btn('vendi', 'Vendi a ' + eur(valore(S.garage[S.sc])))) +
+        : this.confermaVendita
+          ? pulsante(
+              'vendi',
+              'Conferma: vendi a ' + euro(valoreRivendita(salvataggio.garage[salvataggio.sc])),
+              'buy',
+              '1',
+            ) + pulsante('vendi', 'Annulla', '', '0')
+          : pulsante(
+              'vendi',
+              'Vendi a ' + euro(valoreRivendita(salvataggio.garage[salvataggio.sc])),
+            )) +
       `</div><p class="fine">` +
-      (S.garage.length < 2
+      (salvataggio.garage.length < 2
         ? 'Per venderlo devi averne almeno un altro. '
-        : this.vs
+        : this.confermaVendita
           ? 'I ricambi montati restano tuoi, le regolazioni si perdono. '
           : '') +
       `Ogni scooter ha il suo montaggio, le sue regolazioni e la sua livrea. I ricambi che ` +
@@ -20389,12 +20547,17 @@ const UI = {
       `ricambi di SH e TMAX, che hanno un catalogo loro.</p>\n      ` +
       `<h3>Concessionaria</h3><ul class="parts">` +
       Object.entries(MODELLI)
-        .filter(([, m]) => m.price)
+        .filter(([, modello]) => modello.price)
         .map(
-          ([k, m]) =>
-            `<li><span>${m.n}<small>${m.d} Di serie, ${m.cc || 50} cc.</small></span>` +
-            `${btn('vedi', 'Guarda', '', k)}` +
-            btn('prendi', eur(m.price), S.money < m.price ? 'no' : 'buy', k) +
+          ([id, modello]) =>
+            `<li><span>${modello.n}<small>${modello.d} Di serie, ${modello.cc || 50} cc.</small></span>` +
+            `${pulsante('vedi', 'Guarda', '', id)}` +
+            pulsante(
+              'prendi',
+              euro(modello.price),
+              salvataggio.money < modello.price ? 'no' : 'buy',
+              id,
+            ) +
             `</li>`,
         )
         .join('') +
@@ -20402,20 +20565,20 @@ const UI = {
       `<h3>Premi speciali</h3><ul class="parts">` +
       Object.entries(TROFEI)
         .map(
-          ([k, m]) =>
-            `<li><span>${m.n}<small>${m.d} <b>` +
-            (S.vinti.includes(k)
+          ([id, modello]) =>
+            `<li><span>${modello.n}<small>${modello.d} <b>` +
+            (salvataggio.vinti.includes(id)
               ? 'È tuo.'
-              : m.p === 1
-                ? 'Lo vinci battendo ' + SFIDANTI[ERC].name + ' in una sfida a soldi.'
+              : modello.p === 1
+                ? 'Lo vinci battendo ' + SFIDANTI[INDICE_ERCOLE].name + ' in una sfida a soldi.'
                 : 'Lo vinci battendo ' +
-                  SFIDANTI[ERC].name +
+                  SFIDANTI[INDICE_ERCOLE].name +
                   ' su tutte e ' +
-                  m.p +
+                  modello.p +
                   ' le strade: ' +
-                  vinte() +
+                  stradeVinte() +
                   ' fatte.') +
-            `</b></small></span>${btn('vedi', 'Guarda', '', 't:' + k)}</li>`,
+            `</b></small></span>${pulsante('vedi', 'Guarda', '', 't:' + id)}</li>`,
         )
         .join('') +
       `</ul></div></section>`
@@ -20424,14 +20587,14 @@ const UI = {
 
   piloti() {
     return (
-      `<section class="panel">${head('Piloti')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Piloti')}<div class="scroller">` +
       `<p>I campioni di oggi e delle stagioni passate. Li sfidi nel Tabellone a 8 e nel ` +
       `Duello.</p><ul class="riders">` +
       RIDERS.map(
-        r =>
-          `<li><i style="background:linear-gradient(100deg,${r.c[0]} 55%,${r.c[1]} 55% ` +
-          `80%,${r.c[2]} 80%);color:${inkOn(r.c[0])}">${r.num}</i><span><b>${r.name}</b>` +
-          `${r.note}</span></li>`,
+        pilota =>
+          `<li><i style="background:linear-gradient(100deg,${pilota.c[0]} 55%,${pilota.c[1]} 55% ` +
+          `80%,${pilota.c[2]} 80%);color:${inkOn(pilota.c[0])}">${pilota.num}</i><span><b>${pilota.name}</b>` +
+          `${pilota.note}</span></li>`,
       ).join('') +
       `</ul><p class="fine">Titoli e piazzamenti vengono da siti dei Trofei Malossi, ` +
       `Motosprint, SportParma e RollingSteel. Numeri di gara, colori e abilità sono ` +
@@ -20441,19 +20604,19 @@ const UI = {
   },
 
   opzioni() {
-    const o = S.opt;
-    const u = Snd.user;
+    const opzioni = salvataggio.opt;
+    const suonoUtente = Snd.user;
     return (
-      `<section class="panel">${head('Opzioni')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Opzioni')}<div class="scroller">` +
       `<h3>Aiuti alla guida</h3>` +
-      opts(
+      scelte(
         'assist',
         [
           [0, 'Pieni'],
           [1, 'Medi'],
           [2, 'Nessuno'],
         ],
-        o.assist,
+        opzioni.assist,
       ) +
       `<p class="fine">` +
       [
@@ -20462,10 +20625,10 @@ const UI = {
           'tempo.',
         'Tutto in mano tua: oltre il punto di equilibrio ti ribalti. Gas, freno e peso del ' +
           'corpo.',
-      ][o.assist] +
+      ][opzioni.assist] +
       `</p>\n      ` +
       `<h3>Grafica</h3>` +
-      opts(
+      scelte(
         'gfx',
         [
           ['auto', 'Automatica'],
@@ -20473,11 +20636,11 @@ const UI = {
           ['media', 'Media'],
           ['alta', 'Alta'],
         ],
-        o.gfx,
+        opzioni.gfx,
       ) +
       `<p class="fine">La risoluzione si abbassa da sola se i fotogrammi calano. Vale ` +
       `dalla prossima gara.</p>` +
-      opts(
+      scelte(
         'mosso',
         [
           [0, 'Movimento pieno'],
@@ -20487,34 +20650,34 @@ const UI = {
       ) +
       `<p class="fine">Riguarda la sfocatura ai bordi oltre gli 80 km/h e la vibrazione ` +
       `della camera.</p><h3>Riprese prima del via e all'arrivo</h3>` +
-      opts(
+      scelte(
         'cine',
         [
           [1, 'Sì'],
           [0, 'No'],
         ],
-        o.cine === 0 ? 0 : 1,
+        opzioni.cine === 0 ? 0 : 1,
       ) +
       `<p class="fine">Si saltano con un tocco. Per ora solo sulla SS624.</p>` +
-      opts(
+      scelte(
         'fps',
         [
           [0, 'Nascondi fps'],
           [1, 'Mostra fps'],
         ],
-        o.fps ? 1 : 0,
+        opzioni.fps ? 1 : 0,
       ) +
       `\n      ` +
       `<h3><label for="vol">Volume</label></h3>` +
       `<input type="range" id="vol" data-i="vol" min="0" max="1" step=".05" ` +
-      `value="${o.vol}">\n      <h3>Suono del motore</h3>` +
-      opts(
+      `value="${opzioni.vol}">\n      <h3>Suono del motore</h3>` +
+      scelte(
         'snd',
         [
           ['synth', 'Quello del gioco'],
           ['user', 'Registrazione vera'],
         ],
-        u ? Snd.mode : 'synth',
+        suonoUtente ? Snd.mode : 'synth',
       ) +
       `\n      ` +
       `<p class="fine">Per usare un suono vero, carica un audio o un video che hai ` +
@@ -20523,30 +20686,30 @@ const UI = {
       `<label class="file">Carica audio o video` +
       `<input type="file" id="sfile" accept="audio/*,video/mp4,video/webm" ` +
       `data-i="sfile"></label><p id="smsg" role="status">` +
-      `${u ? 'In uso: ' + esc(u.name) : ''}</p>\n      ` +
-      (u
+      `${suonoUtente ? 'In uso: ' + esc(suonoUtente.name) : ''}</p>\n      ` +
+      (suonoUtente
         ? `<label for="srpm">Giri nel tratto registrato: <output id="srpmo">` +
-          `${Math.round(u.rpm)}</output></label>` +
+          `${Math.round(suonoUtente.rpm)}</output></label>` +
           `<input type="range" id="srpm" data-i="srpm" min="3000" max="15000" step="50" ` +
-          `value="${Math.round(u.rpm)}">` +
+          `value="${Math.round(suonoUtente.rpm)}">` +
           (Snd.src
             ? `<label for="sat">Punto del file: <output id="sato">` +
-              `${(u.at || 0).toFixed(1).replace('.', ',')} s</output></label>` +
+              `${(suonoUtente.at || 0).toFixed(1).replace('.', ',')} s</output></label>` +
               `<input type="range" id="sat" data-i="sat" min="0" ` +
-              `max="${Math.max(0.1, (u.len || 1) - 1).toFixed(1)}" step=".1" ` +
-              `value="${(u.at || 0).toFixed(1)}">`
+              `max="${Math.max(0.1, (suonoUtente.len || 1) - 1).toFixed(1)}" step=".1" ` +
+              `value="${(suonoUtente.at || 0).toFixed(1)}">`
             : '')
         : '') +
-      `<div class="row">${btn('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
-      (S.boss
+      `<div class="row">${pulsante('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
+      (salvataggio.boss
         ? `<h3>Modalità Boss</h3>` +
-          opts(
+          scelte(
             'boss',
             [
               [1, 'Accesa'],
               [0, 'Spenta'],
             ],
-            S.bossOn === false ? 0 : 1,
+            salvataggio.bossOn === false ? 0 : 1,
           ) +
           `<p class="fine">Nella drag vinci sempre. Online gli amici vedono la scritta Boss ` +
           `accanto al tuo nome.</p>`
@@ -20558,78 +20721,80 @@ const UI = {
       `Grilletti per gas e freno, Y visuale, Start pausa</dd><dt>Telefono</dt>` +
       `<dd>Joystick a sinistra: di lato piega, su peso avanti, giù peso indietro. Pulsanti ` +
       `a destra. Meglio in orizzontale</dd></dl>\n      ` +
-      `<h3>Salvataggio</h3><p>${PERSO} Anche in navigazione privata non resta nulla dopo ` +
+      `<h3>Salvataggio</h3><p>${AVVISO_SALVATAGGIO} Anche in navigazione privata non resta nulla dopo ` +
       `la chiusura.</p><div class="row">` +
-      (this.sure
-        ? btn('reset', 'Conferma: cancella tutto', 'bad') + btn('unsure', 'Annulla')
-        : btn('sure', 'Ricomincia da zero')) +
+      (this.confermaReset
+        ? pulsante('reset', 'Conferma: cancella tutto', 'bad') + pulsante('unsure', 'Annulla')
+        : pulsante('sure', 'Ricomincia da zero')) +
       `</div></div></section>`
     );
   },
 
   taratura() {
-    const c = this.tcc || voce();
-    const T = S.timbro || {};
-    const ok = T[c];
+    const cilindrata = this.cilindrataTaratura || voce();
+    const timbri = salvataggio.timbro || {};
+    const tarata = timbri[cilindrata];
     return (
       `<h3>Tara il suono su un video</h3>` +
       `<p class="fine">Il gioco ascolta 10 secondi di uno scooter vero e copia il timbro ` +
       `sulla cilindrata scelta. Serve un’accelerata senza musica né voci. L’audio non ` +
       `viene salvato.</p>` +
-      opts(
+      scelte(
         'tcc',
-        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(n => [
-          n,
-          n + ' cc' + (T[n] ? ' ✓' : ''),
+        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(cc => [
+          cc,
+          cc + ' cc' + (timbri[cc] ? ' ✓' : ''),
         ]),
-        c,
+        cilindrata,
       ) +
       `\n      ` +
       `<div class="row">` +
-      (Tara.puo() ? btn('tscheda', 'Ascolta una scheda', 'main') : '') +
-      (Tara.mic() ? btn('tmic', 'Ascolta dal microfono') : '') +
-      `${btn('tprova', 'Prova il ' + c + ' cc')}` +
-      `${ok ? btn('tvia', 'Togli taratura') : ''}</div>\n      <p class="fine">` +
+      (Tara.puo() ? pulsante('tscheda', 'Ascolta una scheda', 'main') : '') +
+      (Tara.mic() ? pulsante('tmic', 'Ascolta dal microfono') : '') +
+      `${pulsante('tprova', 'Prova il ' + cilindrata + ' cc')}` +
+      `${tarata ? pulsante('tvia', 'Togli taratura') : ''}</div>\n      <p class="fine">` +
       (Tara.puo()
         ? 'Apri il video in un’altra scheda e fallo partire. Poi premi il pulsante, scegli ' +
           'quella scheda e attiva la condivisione dell’audio.'
         : 'Fai suonare il video su un altro dispositivo vicino al microfono. Dal computer, con ' +
           'Chrome o Edge, puoi ascoltare direttamente la scheda del video.') +
-      `</p><p id="tmsg" role="status">${ok ? 'Taratura del ' + c + ' cc attiva.' : ''}</p>` +
-      (Object.keys(T).length
-        ? `<div class="row">` + btn('tcopia', 'Copia il codice delle tarature') + `</div>`
+      `</p><p id="tmsg" role="status">${tarata ? 'Taratura del ' + cilindrata + ' cc attiva.' : ''}</p>` +
+      (Object.keys(timbri).length
+        ? `<div class="row">` + pulsante('tcopia', 'Copia il codice delle tarature') + `</div>`
         : '')
     );
   },
 
-  async tara(da) {
-    if (this.tz) {
+  async tara(sorgente) {
+    if (this.taraturaInCorso) {
       return;
     }
 
-    this.tz = 1;
-    const c = this.tcc || voce();
+    this.taraturaInCorso = 1;
+    const cilindrata = this.cilindrataTaratura || voce();
 
-    const m = t => {
-      const e = document.getElementById('tmsg');
+    const mostra = testo => {
+      const elemento = document.getElementById('tmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
-    m('Scegli cosa ascoltare…');
-    let t;
+    mostra('Scegli cosa ascoltare…');
+    let esito;
 
     try {
-      const r = await Tara.ascolta(da, c, n => m('Ascolto il motore… ' + Math.max(0, n)));
-      t = r.sicuro
-        ? `Fatto: ${c} cc tarato, motore sentito tra ${Math.round(r.da / 100) * 100} ` +
-          `e ${Math.round(r.a / 100) * 100} giri.`
-        : `${c} cc tarato, ma il motore si distingueva poco: se non ti convince, riprova con ` +
+      const risultato = await Tara.ascolta(sorgente, cilindrata, secondi =>
+        mostra('Ascolto il motore… ' + Math.max(0, secondi)),
+      );
+      esito = risultato.sicuro
+        ? `Fatto: ${cilindrata} cc tarato, motore sentito tra ${Math.round(risultato.da / 100) * 100} ` +
+          `e ${Math.round(risultato.a / 100) * 100} giri.`
+        : `${cilindrata} cc tarato, ma il motore si distingueva poco: se non ti convince, riprova con ` +
           `un tratto più pulito.`;
     } catch (e) {
-      t =
+      esito =
         e.message === 'muto'
           ? 'Manca l’audio: riprova e attiva la condivisione dell’audio della scheda.'
           : e.message === 'silenzio'
@@ -20640,37 +20805,37 @@ const UI = {
               : 'Ascolto non riuscito su questo browser. Prova con Chrome o Edge dal computer.';
     }
 
-    this.tz = 0;
+    this.taraturaInCorso = 0;
 
-    if (race) {
+    if (gara) {
       return;
     }
 
-    if (this.cur === 'opzioni') {
-      const s = app.querySelector('.scroller');
-      const y = s.scrollTop;
-      this.re();
-      app.querySelector('.scroller').scrollTop = y;
-      m(t);
+    if (this.pagina === 'opzioni') {
+      const pannello = app.querySelector('.scroller');
+      const scorrimento = pannello.scrollTop;
+      this.ridisegna();
+      app.querySelector('.scroller').scrollTop = scorrimento;
+      mostra(esito);
     }
   },
 
   luci() {
-    const lu = S.mount.lu || LU0;
+    const lavorazioni = salvataggio.mount.lu || LU0;
     return (
       `<p class="fine">Lavori su: <b>` +
-      `${part('cil', S.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
+      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
       `<div id="fasi">${this.fasi()}</div>` +
       Object.entries(LUCI)
         .map(
-          ([k, d]) =>
-            `<div class="adj"><label for="l-${k}">${d.label}<output id="lo-${k}">` +
-            `${this.mm(lu[k])}</output></label><div>` +
-            `<button data-a="lnud" data-v="${k},-1" aria-label="${d.label}: meno">−</button>` +
-            `<input type="range" id="l-${k}" data-i="luce" data-k="${k}" min="0" max="${d.max}" ` +
-            `step="${d.step}" value="${lu[k]}">` +
-            `<button data-a="lnud" data-v="${k},1" aria-label="${d.label}: più">+</button></div>` +
-            `<small>${d.tip}</small></div>`,
+          ([voce, luce]) =>
+            `<div class="adj"><label for="l-${voce}">${luce.label}<output id="lo-${voce}">` +
+            `${this.testoMillimetri(lavorazioni[voce])}</output></label><div>` +
+            `<button data-a="lnud" data-v="${voce},-1" aria-label="${luce.label}: meno">−</button>` +
+            `<input type="range" id="l-${voce}" data-i="luce" data-k="${voce}" min="0" max="${luce.max}" ` +
+            `step="${luce.step}" value="${lavorazioni[voce]}">` +
+            `<button data-a="lnud" data-v="${voce},1" aria-label="${luce.label}: più">+</button></div>` +
+            `<small>${luce.tip}</small></div>`,
         )
         .join('')
     );
@@ -20678,87 +20843,94 @@ const UI = {
 
   pilota() {
     return (
-      `<h3>Chi guida</h3><p>Pilota da ${pesoPil(S.mount)} kg, alto ${PIL0.cm} cm. Misure ` +
+      `<h3>Chi guida</h3><p>Pilota da ${pesoPil(salvataggio.mount)} kg, alto ${PIL0.cm} cm. Misure ` +
       `fisse.</p>`
     );
   },
 
   dati() {
-    const a = getAdj(this.tr);
-    const cil = part('cil', S.mount.cil);
-    const n = (v, d = 2) => v.toFixed(d).replace('.', ',');
+    const regolazioni = regolazioniDi(this.stradaRegolazioni);
+    const cilindro = part('cil', salvataggio.mount.cil);
+    const formatta = (numero, decimali = 2) => numero.toFixed(decimali).replace('.', ',');
 
-    if (this.tab === 'testa') {
-      const k = compressione(cil, a, S.mount.lu || LU0);
+    if (this.zonaAperta === 'testa') {
+      const rapporto = compressione(cilindro, regolazioni, salvataggio.mount.lu || LU0);
       return (
-        `<div><b>${n(k.rc, 1)}:1</b>compressione geometrica</div>` +
-        (cil.f
-          ? `<div><b>${n(ideals4(S.mount, trk(this.tr), a).rcMax, 1)}:1</b>limite prima che ` +
+        `<div><b>${formatta(rapporto.rc, 1)}:1</b>compressione geometrica</div>` +
+        (cilindro.f
+          ? `<div><b>${formatta(ideals4(salvataggio.mount, percorsoDi(this.stradaRegolazioni), regolazioni).rcMax, 1)}:1</b>limite prima che ` +
             `detoni</div>`
-          : `<div><b>${n(k.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
-        `<div><b>${n(k.vs, 1)}</b>cc di cilindrata</div><div><b>` +
-        `${n(k.vt)}</b>cc sopra il pistone</div>`
+          : `<div><b>${formatta(rapporto.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
+        `<div><b>${formatta(rapporto.vs, 1)}</b>cc di cilindrata</div><div><b>` +
+        `${formatta(rapporto.vt)}</b>cc sopra il pistone</div>`
       );
     }
 
-    if (this.tab === 'assetto') {
-      const c = calc(S.mount, a, trk(this.tr));
-      const F = spinta(c);
-      const X = 1.2 * (1 + (MODELLI[S.mount.m].wl - 1) * 0.6);
+    if (this.zonaAperta === 'assetto') {
+      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+      const forza = spinta(prestazioni);
+      const interasse = 1.2 * (1 + (MODELLI[salvataggio.mount.m].wl - 1) * 0.6);
       return (
-        `<div><b>${n(F / G)} g</b>spinta massima in partenza</div><div><b>` +
-        `${n(c.wl / G)} g</b>oltre, si impenna</div><div><b>` +
-        (F > c.wl * 1.35 ? 'Molto' : F > c.wl * 1.04 ? 'Sì' : F > c.wl * 0.8 ? 'Appena' : 'No') +
-        `</b>si impenna?</div><div><b>${Math.round((c.gx / X) * 100)}%</b>del peso ` +
+        `<div><b>${formatta(forza / G)} g</b>spinta massima in partenza</div><div><b>` +
+        `${formatta(prestazioni.wl / G)} g</b>oltre, si impenna</div><div><b>` +
+        (forza > prestazioni.wl * 1.35
+          ? 'Molto'
+          : forza > prestazioni.wl * 1.04
+            ? 'Sì'
+            : forza > prestazioni.wl * 0.8
+              ? 'Appena'
+              : 'No') +
+        `</b>si impenna?</div><div><b>${Math.round((prestazioni.gx / interasse) * 100)}%</b>del peso ` +
         `davanti</div>`
       );
     }
 
-    if (this.tab === 'turbo') {
-      const c = calc(S.mount, a, trk(this.tr));
-      const T = c.tur;
-      const ri = part('rin', S.mount.rin).bar + (cil.bar || 0) * 0.5;
-      return T
-        ? `<div><b>${n(c.b)}</b>bar</div><div>` +
-            `<b>+${Math.round(c.kb * 100)}%</b>di coppia in pressione</div><div><b>` +
-            `${T.on}–${T.pieno}</b>giri: da quando spinge a quando è piena</div><div><b>` +
-            `${n(ri)}</b>bar che reggono le bielle</div>`
+    if (this.zonaAperta === 'turbo') {
+      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+      const turbo = prestazioni.tur;
+      const tenutaBielle = part('rin', salvataggio.mount.rin).bar + (cilindro.bar || 0) * 0.5;
+      return turbo
+        ? `<div><b>${formatta(prestazioni.b)}</b>bar</div><div>` +
+            `<b>+${Math.round(prestazioni.kb * 100)}%</b>di coppia in pressione</div><div><b>` +
+            `${turbo.on}–${turbo.pieno}</b>giri: da quando spinge a quando è piena</div><div><b>` +
+            `${formatta(tenutaBielle)}</b>bar che reggono le bielle</div>`
         : '<p class="fine">Motore aspirato. Il kit turbo comprende turbina, collettore, ' +
             'intercooler e wastegate: prima di alzare la pressione guarda bielle, alimentazione, ' +
             'centralina e compressione.</p>';
     }
 
-    const c = calc(S.mount, a, trk(this.tr));
-    const z = ([x, y]) => n(y / x);
-    const F = famiglia(S.mount.m);
-    const v = r => Math.round(((c.shift * CIRC) / 60 / r) * 3.6);
+    const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    const riduzione = ([x, y]) => formatta(y / x);
+    const tipoMotore = famiglia(salvataggio.mount.m);
+    const velocitaA = riduzioneCambio =>
+      Math.round(((prestazioni.shift * CIRC) / 60 / riduzioneCambio) * 3.6);
     return (
-      `<div><b>${z(ZPF[F][a.zp])}</b>primari</div><div><b>` +
-      `${z(ZSF[F][a.zs])}</b>secondari</div><div><b>${n(c.fin)}:1</b>totale</div><div><b>` +
-      `${v(c.lo)}–${v(c.hi)}</b>km/h, variatore chiuso e tutto aperto</div>`
+      `<div><b>${riduzione(ZPF[tipoMotore][regolazioni.zp])}</b>primari</div><div><b>` +
+      `${riduzione(ZSF[tipoMotore][regolazioni.zs])}</b>secondari</div><div><b>${formatta(prestazioni.fin)}:1</b>totale</div><div><b>` +
+      `${velocitaA(prestazioni.lo)}–${velocitaA(prestazioni.hi)}</b>km/h, variatore chiuso e tutto aperto</div>`
     );
   },
 
-  mm(v) {
-    return '+' + v.toFixed(1).replace('.', ',') + ' mm';
+  testoMillimetri(millimetri) {
+    return '+' + millimetri.toFixed(1).replace('.', ',') + ' mm';
   },
 
   fasi() {
-    const lu = S.mount.lu || LU0;
-    const f = fasi(part('cil', S.mount.cil), lu);
-    const g = v => Math.round(v) + '°';
+    const lavorazioni = salvataggio.mount.lu || LU0;
+    const gradi = fasi(part('cil', salvataggio.mount.cil), lavorazioni);
+    const scrivi = numero => Math.round(numero) + '°';
 
-    const R = (x, y, w, b, r) =>
-      `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${b - y}" rx="${r}"/>`;
+    const rettangolo = (x, y, largo, fondo, raggio) =>
+      `<rect x="${x - largo / 2}" y="${y}" width="${largo}" height="${fondo - y}" rx="${raggio}"/>`;
 
-    const D = (l, c) =>
-      `<g ${c}>${R(160, 34 - l.sc * 9, 66 + l.la * 6, 112, 12)}` +
+    const disegna = (luci, attributi) =>
+      `<g ${attributi}>${rettangolo(160, 34 - luci.sc * 9, 66 + luci.la * 6, 112, 12)}` +
       [-1, 1]
         .map(
-          s =>
-            R(160 + s * 62, 46 - l.bo * 9, 22, 86, 7) +
-            R(160 + s * 102, 66 - l.tr * 9, 34, 118, 6) +
-            R(160 + s * 142, 66 - l.tr * 9, 30, 118, 6),
+          lato =>
+            rettangolo(160 + lato * 62, 46 - luci.bo * 9, 22, 86, 7) +
+            rettangolo(160 + lato * 102, 66 - luci.tr * 9, 34, 118, 6) +
+            rettangolo(160 + lato * 142, 66 - luci.tr * 9, 30, 118, 6),
         )
         .join('') +
       `</g>`;
@@ -20766,197 +20938,222 @@ const UI = {
     return (
       `<svg class="luci" viewBox="0 0 320 130" role="img" aria-label="Luci del cilindro ` +
       `viste in piano: scarico al centro, booster e travasi ai lati">` +
-      `${D(lu, 'fill="#ff9d1c"')}` +
-      D(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
-      `</svg><div class="nums"><div><b>${g(f.sc)}</b>fase di scarico</div><div><b>` +
-      `${g(f.tr)}</b>fase di travaso</div><div><b>${g(f.pre)}</b>prescarico</div></div>`
+      `${disegna(lavorazioni, 'fill="#ff9d1c"')}` +
+      disegna(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
+      `</svg><div class="nums"><div><b>${scrivi(gradi.sc)}</b>fase di scarico</div><div><b>` +
+      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div></div>`
     );
   },
 
-  luce(k, v) {
-    if (!Object.hasOwn(LUCI, k) || !Number.isFinite(v)) {
+  luce(voce, millimetri) {
+    if (!Object.hasOwn(LUCI, voce) || !Number.isFinite(millimetri)) {
       return;
     }
 
-    v = +clamp(v, 0, LUCI[k].max).toFixed(1);
+    millimetri = +clamp(millimetri, 0, LUCI[voce].max).toFixed(1);
 
-    if (!document.getElementById('l-' + k)) {
+    if (!document.getElementById('l-' + voce)) {
       return;
     }
 
-    setLuci({ ...LU0, ...S.mount.lu, [k]: v });
-    document.getElementById('l-' + k).value = v;
-    document.getElementById('lo-' + k).textContent = this.mm(v);
+    impostaLuci({ ...LU0, ...salvataggio.mount.lu, [voce]: millimetri });
+    document.getElementById('l-' + voce).value = millimetri;
+    document.getElementById('lo-' + voce).textContent = this.testoMillimetri(millimetri);
     document.getElementById('fasi').innerHTML = this.fasi();
     this.live();
   },
 
-  av(k, v) {
-    const d = adjD(k);
-    return d.names ? d.names[v] : String(v).replace('.', ',') + d.u;
+  testoRegolazione(voce, numero) {
+    const limiti = adjD(voce);
+    return limiti.names ? limiti.names[numero] : String(numero).replace('.', ',') + limiti.u;
   },
 
-  dyno(cur) {
-    const cv = document.getElementById('dyno');
+  dyno(giriAttuali) {
+    const tela = document.getElementById('dyno');
 
-    if (!cv) {
+    if (!tela) {
       return;
     }
 
-    const w = cv.clientWidth;
-    const h = cv.clientHeight;
-    const k = devicePixelRatio || 1;
-    cv.width = w * k;
-    cv.height = h * k;
-    const x = cv.getContext('2d');
-    x.scale(k, k);
-    const c = calc(S.mount, getAdj(this.tr), trk(this.tr));
-    const mx = Math.max(12, Math.ceil(c.P / 6) * 6);
-    const q4 = c.t4;
-    const r0 = q4 ? 1500 : 3000;
-    const r1 = q4 ? 11000 : 16000;
-    const X = r => 34 + ((r - r0) / (r1 - r0)) * (w - 46);
-    const Y = p => h - 24 - (p / mx) * (h - 40);
-    x.font = '13px Inter,sans-serif';
-    x.fillStyle = '#d9d6cf';
-    x.strokeStyle = 'rgba(255,255,255,.14)';
-    x.textAlign = 'right';
+    const largo = tela.clientWidth;
+    const alto = tela.clientHeight;
+    const densita = devicePixelRatio || 1;
+    tela.width = largo * densita;
+    tela.height = alto * densita;
+    const ctx = tela.getContext('2d');
+    ctx.scale(densita, densita);
+    const prestazioni = calc(
+      salvataggio.mount,
+      regolazioniDi(this.stradaRegolazioni),
+      percorsoDi(this.stradaRegolazioni),
+    );
+    const cavalliMax = Math.max(12, Math.ceil(prestazioni.P / 6) * 6);
+    const quattroTempi = prestazioni.t4;
+    const giriMin = quattroTempi ? 1500 : 3000;
+    const giriMax = quattroTempi ? 11000 : 16000;
+    const ascissa = giri => 34 + ((giri - giriMin) / (giriMax - giriMin)) * (largo - 46);
+    const ordinata = cavalli => alto - 24 - (cavalli / cavalliMax) * (alto - 40);
+    ctx.font = '13px Inter,sans-serif';
+    ctx.fillStyle = '#d9d6cf';
+    ctx.strokeStyle = 'rgba(255,255,255,.14)';
+    ctx.textAlign = 'right';
 
-    for (let p = 0; p <= mx; p += mx > 90 ? 30 : (mx > 24 && h < 140) || mx > 48 ? 12 : 6) {
-      x.beginPath();
-      x.moveTo(34, Y(p));
-      x.lineTo(w - 12, Y(p));
-      x.stroke();
-      x.fillText(p, 28, Y(p) + 4);
+    for (
+      let cavalli = 0;
+      cavalli <= cavalliMax;
+      cavalli += cavalliMax > 90 ? 30 : (cavalliMax > 24 && alto < 140) || cavalliMax > 48 ? 12 : 6
+    ) {
+      ctx.beginPath();
+      ctx.moveTo(34, ordinata(cavalli));
+      ctx.lineTo(largo - 12, ordinata(cavalli));
+      ctx.stroke();
+      ctx.fillText(cavalli, 28, ordinata(cavalli) + 4);
     }
 
-    x.textAlign = 'center';
+    ctx.textAlign = 'center';
 
-    for (let r = q4 ? 2 : 4; r <= r1 / 1000; r += w < 430 && !q4 ? 4 : 2) {
-      x.fillText(r, X(r * 1000), h - 6);
+    for (
+      let giri = quattroTempi ? 2 : 4;
+      giri <= giriMax / 1000;
+      giri += largo < 430 && !quattroTempi ? 4 : 2
+    ) {
+      ctx.fillText(giri, ascissa(giri * 1000), alto - 6);
     }
 
-    const ln = (f, col, wd) => {
-      x.beginPath();
+    const linea = (curva, colore, spessore) => {
+      ctx.beginPath();
 
-      for (let r = r0; r <= r1; r += 80) {
-        x.lineTo(X(r), Y(f(r)));
+      for (let giri = giriMin; giri <= giriMax; giri += 80) {
+        ctx.lineTo(ascissa(giri), ordinata(curva(giri)));
       }
 
-      x.strokeStyle = col;
-      x.lineWidth = wd;
-      x.lineJoin = 'round';
-      x.stroke();
+      ctx.strokeStyle = colore;
+      ctx.lineWidth = spessore;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
     };
 
-    ln(r => (c.curve(r) / r) * c.peak * 0.62, '#ff9d1c', 2);
-    ln(c.curve, '#b9e51e', 3.5);
-    x.setLineDash([5, 4]);
-    x.strokeStyle = '#fff';
-    x.lineWidth = 1.5;
-    x.beginPath();
-    x.moveTo(X(c.shift), 12);
-    x.lineTo(X(c.shift), h - 24);
-    x.stroke();
-    x.setLineDash([]);
-    x.fillStyle = '#fff';
-    const rt = X(c.shift) > w * 0.7;
-    x.textAlign = rt ? 'right' : 'left';
-    x.fillText('cambiata ' + Math.round(c.shift / 100) * 100, X(c.shift) + (rt ? -6 : 6), 18);
-    x.textAlign = 'left';
-    x.fillStyle = '#b9e51e';
-    x.fillText('Potenza', 40, 18);
-    x.fillStyle = '#ff9d1c';
-    x.fillText('Coppia', 96, 18);
+    linea(giri => (prestazioni.curve(giri) / giri) * prestazioni.peak * 0.62, '#ff9d1c', 2);
+    linea(prestazioni.curve, '#b9e51e', 3.5);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(ascissa(prestazioni.shift), 12);
+    ctx.lineTo(ascissa(prestazioni.shift), alto - 24);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    const aDestra = ascissa(prestazioni.shift) > largo * 0.7;
+    ctx.textAlign = aDestra ? 'right' : 'left';
+    ctx.fillText(
+      'cambiata ' + Math.round(prestazioni.shift / 100) * 100,
+      ascissa(prestazioni.shift) + (aDestra ? -6 : 6),
+      18,
+    );
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#b9e51e';
+    ctx.fillText('Potenza', 40, 18);
+    ctx.fillStyle = '#ff9d1c';
+    ctx.fillText('Coppia', 96, 18);
 
-    if (cur) {
-      x.fillStyle = '#ff3b12';
-      x.beginPath();
-      x.arc(X(cur), Y(c.curve(cur)), 6, 0, 7);
-      x.fill();
+    if (giriAttuali) {
+      ctx.fillStyle = '#ff3b12';
+      ctx.beginPath();
+      ctx.arc(ascissa(giriAttuali), ordinata(prestazioni.curve(giriAttuali)), 6, 0, 7);
+      ctx.fill();
     }
   },
 
   estetica() {
-    const l = S.look;
+    const aspetto = salvataggio.look;
 
-    const fr = [
+    const serie = [
       [1, 'Prima serie'],
       [2, 'Seconda serie'],
     ];
 
     return (
-      (S.mount.m !== 'zip'
+      (salvataggio.mount.m !== 'zip'
         ? ''
-        : `<h3>Anteriore</h3>${opts('lf', fr, l.f)}<h3>Posteriore</h3>${opts('lr', fr, l.r)}` +
+        : `<h3>Anteriore</h3>${scelte('lf', serie, aspetto.f)}<h3>Posteriore</h3>${scelte('lr', serie, aspetto.r)}` +
           `<p class="fine">` +
-          (l.f === l.r
-            ? l.f === 1
+          (aspetto.f === aspetto.r
+            ? aspetto.f === 1
               ? 'Zip SP prima serie, dal 1996.'
               : 'Zip SP seconda serie, dal 2000.'
             : 'Ibrido: ' +
-              (l.f === 1
+              (aspetto.f === 1
                 ? 'scudo prima serie con coda seconda serie.'
                 : 'scudo seconda serie con coda prima serie.')) +
           `</p>`) +
       (`\n      ` +
         `<h3>Livrea</h3><div class="livs">` +
-        LIVERIES.map((v, i) =>
-          v.l && (S.mount.m !== 'zip' || (v.l !== okTeam(S.team) && v.l !== l.l))
+        LIVERIES.map((livrea, indice) =>
+          livrea.l &&
+          (salvataggio.mount.m !== 'zip' ||
+            (livrea.l !== okTeam(salvataggio.team) && livrea.l !== aspetto.l))
             ? ''
-            : `<button data-a="liv" data-v="${i}" ` +
-              (`aria-pressed="` + (v.l ? l.l === v.l : !l.l && v.c.join() === l.c.join()) + `">`) +
-              `<i style="background:linear-gradient(100deg,${v.c[0]} 45%,${v.c[1]} 45% ` +
-              `75%,${v.c[2]} 75%)"></i>${v.name}</button>`,
+            : `<button data-a="liv" data-v="${indice}" ` +
+              (`aria-pressed="` +
+                (livrea.l
+                  ? aspetto.l === livrea.l
+                  : !aspetto.l && livrea.c.join() === aspetto.c.join()) +
+                `">`) +
+              `<i style="background:linear-gradient(100deg,${livrea.c[0]} 45%,${livrea.c[1]} 45% ` +
+              `75%,${livrea.c[2]} 75%)"></i>${livrea.name}</button>`,
         ).join('') +
         `</div>` +
-        (S.mount.m === 'zip' && !S.team
+        (salvataggio.mount.m === 'zip' && !salvataggio.team
           ? `<p class="fine">Le livree complete dei team si sbloccano entrando in una ` +
             `squadra.</p>`
           : '') +
         `<div class="row">` +
-        btn('go', S.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
+        pulsante('go', salvataggio.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
         `</div>\n      ` +
         `<h3>Colori</h3><div class="cols">` +
         ['Scudo', 'Fianchi', 'Pedana']
           .map(
-            (n, i) =>
-              `<label>${n}<input type="color" id="col${i}" data-i="col" data-k="${i}" ` +
-              `value="${l.c[i]}"></label>`,
+            (nome, indice) =>
+              `<label>${nome}<input type="color" id="col${indice}" data-i="col" data-k="${indice}" ` +
+              `value="${aspetto.c[indice]}"></label>`,
           )
           .join('') +
         `<label>Cerchi<input type="color" id="colr" data-i="rim" ` +
-        `value="${l.rim || '#17181a'}"></label></div>\n      <h3>Pilota</h3>` +
+        `value="${aspetto.rim || '#17181a'}"></label></div>\n      <h3>Pilota</h3>` +
         `<div class="cols"><label>Nome<input id="pname" data-i="name" maxlength="16" ` +
-        `value="${esc(S.name)}" autocomplete="off"></label><label>Numero` +
+        `value="${esc(salvataggio.name)}" autocomplete="off"></label><label>Numero` +
         `<input id="pnum" data-i="num" type="number" min="1" max="999" ` +
-        `value="${S.num}"></label></div>`)
+        `value="${salvataggio.num}"></label></div>`)
     );
   },
 
   online() {
-    const N = Net;
+    const rete = Net;
 
-    if (!N.r) {
+    if (!rete.collegamento) {
       return (
-        `<section class="panel">${head('Online')}<div class="scroller">` +
+        `<section class="panel">${intestazione('Online')}<div class="scroller">` +
         `<p>Crea una stanza e passa il codice agli amici, oppure entra nella loro. Si corre ` +
         `in due o in tre insieme, con tabellone fino a dodici piloti, ognuno con il proprio ` +
         `scooter.</p><div class="cols"><label>Il tuo nome` +
-        `<input id="onn" data-i="name" maxlength="16" value="${esc(S.name)}" ` +
+        `<input id="onn" data-i="name" maxlength="16" value="${esc(salvataggio.name)}" ` +
         `autocomplete="off"></label></div><p>` +
-        (S.team
-          ? stemmaImg(okTeam(S.team), 40) + ' Corri per <b>' + TEAM[okTeam(S.team)].n + '</b>.'
+        (salvataggio.team
+          ? stemmaImg(okTeam(salvataggio.team), 40) +
+            ' Corri per <b>' +
+            TEAM[okTeam(salvataggio.team)].n +
+            '</b>.'
           : 'Corri senza squadra.') +
         ` ` +
-        btn('go', S.team ? 'Cambia' : 'Scegli il team', '', 'team') +
-        `</p><div class="row">${btn('host', 'Crea una stanza', 'main')}</div>` +
+        pulsante('go', salvataggio.team ? 'Cambia' : 'Scegli il team', '', 'team') +
+        `</p><div class="row">${pulsante('host', 'Crea una stanza', 'main')}</div>` +
         `<h3>Entra con un codice</h3><div class="row">` +
         `<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" ` +
-        `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.inv || '')}">` +
-        `${btn('join', 'Entra')}</div><p id="nmsg" role="status">${this.nm || ''}</p>` +
+        `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.codiceInvito || '')}">` +
+        `${pulsante('join', 'Entra')}</div><p id="nmsg" role="status">${this.messaggioRete || ''}</p>` +
         (WEB
-          ? `<div class="row">${btn('prete', 'Prova la connessione')}</div>` +
+          ? `<div class="row">${pulsante('prete', 'Prova la connessione')}</div>` +
             ('<p class="fine">Non serve un account. Chi crea la stanza può uscire un attimo per ' +
               'mandare il codice, poi deve tornare qui.</p>')
           : '<p class="fine">Da questa copia non si gioca online con gli amici. Apri il <a ' +
@@ -20966,327 +21163,359 @@ const UI = {
       );
     }
 
-    const h = N.isHost;
-    const np = N.peers.length - N.vecchi().length;
+    const sonoDirettore = rete.isHost;
+    const pronti = rete.piloti.length - rete.versioniVecchie().length;
     return (
-      `<section class="panel"><header>${btn('leave', 'Esci', 'back')}` +
-      `<h1>Stanza ${esc(N.code.toUpperCase())}</h1></header><div class="scroller">` +
-      (WEB ? `<div class="row">${btn('invite', 'Invita con un link', 'main')}</div>` : '') +
+      `<section class="panel"><header>${pulsante('leave', 'Esci', 'back')}` +
+      `<h1>Stanza ${esc(rete.code.toUpperCase())}</h1></header><div class="scroller">` +
+      (WEB ? `<div class="row">${pulsante('invite', 'Invita con un link', 'main')}</div>` : '') +
       `<ul class="riders">` +
-      N.peers
+      rete.piloti
         .map(
-          p =>
-            `<li><i style="background:linear-gradient(100deg,${p.look.c[0]} 55%,${p.look.c[1]} ` +
-            `55% 80%,${p.look.c[2]} 80%);color:${inkOn(p.look.c[0])}">${p.look.num}</i>` +
-            `${stemmaImg(p.look.te, 48)}<span><b>${esc(p.look.name)}, ${p.look.cc} cc</b>` +
-            `${p.look.te ? TEAM[p.look.te].n + '. ' : ''}${p.me ? 'Tu' : ''}` +
-            (p === N.hostP ? (p.me ? ', direttore di gara' : 'Direttore di gara') : '') +
-            (N.bt() && N.accetta(p) ? (p.me || p === N.hostP ? ', ci sta' : 'Ci sta') : '') +
-            `${p.boss ? ', Boss' : ''}</span></li>`,
+          pilota =>
+            `<li><i style="background:linear-gradient(100deg,${pilota.look.c[0]} 55%,${pilota.look.c[1]} ` +
+            `55% 80%,${pilota.look.c[2]} 80%);color:${inkOn(pilota.look.c[0])}">${pilota.look.num}</i>` +
+            `${stemmaImg(pilota.look.te, 48)}<span><b>${esc(pilota.look.name)}, ${pilota.look.cc} cc</b>` +
+            `${pilota.look.te ? TEAM[pilota.look.te].n + '. ' : ''}${pilota.me ? 'Tu' : ''}` +
+            (pilota === rete.direttore
+              ? pilota.me
+                ? ', direttore di gara'
+                : 'Direttore di gara'
+              : '') +
+            (rete.postaRichiesta() && rete.accettaPosta(pilota)
+              ? pilota.me || pilota === rete.direttore
+                ? ', ci sta'
+                : 'Ci sta'
+              : '') +
+            `${pilota.boss ? ', Boss' : ''}</span></li>`,
         )
         .join('') +
       `</ul>\n      ` +
-      `${this.squadre()}${this.board()}${this.posta()}` +
-      (N.db && this.bctl() ? `<div class="row">${this.bctl()}</div>` : '') +
-      (h
+      `${this.squadre()}${this.tabellone()}${this.posta()}` +
+      (rete.tabellone && this.comandiDirettore()
+        ? `<div class="row">${this.comandiDirettore()}</div>`
+        : '') +
+      (sonoDirettore
         ? `${this.strade(1)}<h3>Scooter in pista</h3>` +
-          opts(
+          scelte(
             'onc',
             [
               [2, 'Due alla volta'],
               [3, 'Tre insieme'],
             ],
-            this.dr.nc || 3,
+            this.scelteGara.pilotiInPista || 3,
           ) +
-          (N.vecchi().length
+          (rete.versioniVecchie().length
             ? `<p><b>` +
               esc(
-                N.vecchi()
-                  .map(p => p.look.name)
+                rete
+                  .versioniVecchie()
+                  .map(pilota => pilota.look.name)
                   .join(', '),
               ) +
               `</b>: versione vecchia del gioco. Per correre bisogna ricaricare la pagina e ` +
               `rientrare.</p>`
             : '') +
           `<h3>Posta a testa</h3>` +
-          opts(
+          scelte(
             'opost',
-            [[0, 'Niente'], ...[50, 100, 250, 500, 1000].map(n => [n, eur(n)])],
-            N.bt(),
+            [[0, 'Niente'], ...[50, 100, 250, 500, 1000].map(importo => [importo, euro(importo)])],
+            rete.postaRichiesta(),
           ) +
           `<p>` +
-          (np < 2
+          (pronti < 2
             ? 'Serve almeno un altro pilota.'
-            : this.dr.nc === 2
+            : this.scelteGara.pilotiInPista === 2
               ? 'Sfide a due, a eliminazione: chi vince passa il turno. ' +
-                np +
+                pronti +
                 ' piloti' +
-                (np % 2 ? ', a ogni turno dispari uno passa senza correre.' : '.')
-              : np === 3
+                (pronti % 2 ? ', a ogni turno dispari uno passa senza correre.' : '.')
+              : pronti === 3
                 ? 'Tre piloti, una gara sola: vince il più veloce.'
-                : np === 2
+                : pronti === 2
                   ? 'Siete in due: duello.'
-                  : np +
+                  : pronti +
                     ' piloti: gare da ' +
-                    [...new Set(batterie(N.peers.slice(0, np), 3).map(g => g.length))].join(
-                      ' e da ',
-                    ) +
+                    [
+                      ...new Set(
+                        dividiInBatterie(rete.piloti.slice(0, pronti), 3).map(
+                          batteria => batteria.length,
+                        ),
+                      ),
+                    ].join(' e da ') +
                     ', chi vince passa il turno.') +
           `</p><div class="row">` +
-          btn('dnew', 'Estrai le sfide e parti', N.db && !N.champ() ? '' : 'main') +
+          pulsante(
+            'dnew',
+            'Estrai le sfide e parti',
+            rete.tabellone && !rete.campione() ? '' : 'main',
+          ) +
           `</div>`
-        : N.hostP
+        : rete.direttore
           ? '<p>Aspetta che il direttore di gara dia il via.</p>'
           : '<p>In questa stanza non c’è un direttore di gara. Controlla il codice.</p>') +
       `</div></section>`
     );
   },
 
-  netChange() {
-    if (this.cur === 'online' && !race) {
-      const h = this.online();
+  aggiornaStanza() {
+    if (this.pagina === 'online' && !gara) {
+      const html = this.online();
 
-      if (h !== this.lo) {
-        this.re();
-        this.lo = h;
+      if (html !== this.ultimaStanza) {
+        this.ridisegna();
+        this.ultimaStanza = html;
       }
-    } else if (race && race.net) {
-      if (race.ended) {
-        this.dnet();
+    } else if (gara && gara.net) {
+      if (gara.ended) {
+        this.risultatoOnline();
       }
     }
   },
 
-  netLost() {
-    if (Net.rimborsa()) {
+  stanzaPersa() {
+    if (Net.rimborsaPosta()) {
       this.toast('Stanza persa: posta restituita');
     }
 
-    this.nm = 'Collegamento perso. Riprova.';
-    Net.r = null;
+    this.messaggioRete = 'Collegamento perso. Riprova.';
+    Net.collegamento = null;
     Chat.via();
 
-    if (!race) {
+    if (!gara) {
       this.go('online');
-    } else if (race.net) {
-      race.riv.forEach(b => (b.gone = true));
+    } else if (gara.net) {
+      gara.riv.forEach(rivale => (rivale.gone = true));
 
-      if (race.ended) {
-        this.dnet();
+      if (gara.ended) {
+        this.risultatoOnline();
       }
     }
   },
 
-  async net(code, host) {
-    const k = (this.nk = (this.nk || 0) + 1);
-    this.nm = 'Collegamento in corso…';
-    this.re();
-    P2P.dice = t => {
-      if (Net.r && Net.peers.length) {
-        return this.toast(t);
+  async entraInStanza(code, host) {
+    const tentativo = (this.tentativoRete = (this.tentativoRete || 0) + 1);
+    this.messaggioRete = 'Collegamento in corso…';
+    this.ridisegna();
+    P2P.dice = testo => {
+      if (Net.collegamento && Net.piloti.length) {
+        return this.toast(testo);
       }
 
-      this.nm = t;
-      const e = document.getElementById('nmsg');
+      this.messaggioRete = testo;
+      const elemento = document.getElementById('nmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
     try {
-      await Net.join(code, host);
-      this.nm = '';
+      await Net.entra(code, host);
+      this.messaggioRete = '';
       this.go('online');
-    } catch (e) {
-      if (k !== this.nk) {
+    } catch (errore) {
+      if (tentativo !== this.tentativoRete) {
         return;
       }
 
-      this.nm =
-        e.msg ||
+      this.messaggioRete =
+        errore.msg ||
         (WEB
           ? 'Il collegamento non riesce. Riprova.'
           : 'Da questa copia non si gioca online. Usa il gioco pubblico.');
-      Net.r = null;
-      this.re();
+      Net.collegamento = null;
+      this.ridisegna();
     }
   },
 
   // Motore rotto: si ripara prima di ripartire. Se i soldi non bastano il meccanico si accontenta
   avaria() {
-    const t = S.mount.rotto;
+    const guasto = salvataggio.mount.rotto;
 
-    if (!t) {
+    if (!guasto) {
       return '';
     }
 
-    const c = costoGuasto(S.mount);
+    const costo = costoGuasto(salvataggio.mount);
     return (
-      `<div class="rotto"><b>${GUASTI[t][0]}</b><p>${GUASTI[t][1]} Riparazione: ${eur(c)}` +
-      (S.money < c
-        ? `. Hai solo ${eur(S.money)}: ${conMecc('', 'il meccanico').trim()} si accontenta`
+      `<div class="rotto"><b>${GUASTI[guasto][0]}</b><p>${GUASTI[guasto][1]} Riparazione: ${euro(costo)}` +
+      (salvataggio.money < costo
+        ? `. Hai solo ${euro(salvataggio.money)}: ${conMecc('', 'il meccanico').trim()} si accontenta`
         : '') +
       `.</p></div>`
     );
   },
 
   ripara() {
-    const t = S.mount.rotto;
+    const guasto = salvataggio.mount.rotto;
 
-    if (!t) {
+    if (!guasto) {
       return 0;
     }
 
-    const c = Math.min(S.money, costoGuasto(S.mount));
-    S.money -= c;
-    delete S.mount.rotto;
-    save();
-    return c;
+    const costo = Math.min(salvataggio.money, costoGuasto(salvataggio.mount));
+    salvataggio.money -= costo;
+    delete salvataggio.mount.rotto;
+    salva();
+    return costo;
   },
 
-  guasto(f, b) {
-    if (race) {
-      this.quit(true);
+  guasto(ripresa, paginaIndietro) {
+    if (gara) {
+      this.chiudiGara(true);
     }
 
-    this.pend = f;
-    this.result(
+    this.ripresaDopoGuasto = ripresa;
+    this.mostraRisultato(
       'Motore da riparare',
       this.avaria() +
         `<h3>${mecc()} dice</h3><ul>${
           rischi(
-            calc(S.mount, getAdj(this.tr || nextTrack()), trk(this.tr || nextTrack())),
-            trk(this.tr || nextTrack()),
+            calc(
+              salvataggio.mount,
+              regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
+              percorsoDi(this.stradaRegolazioni || prossimaStrada()),
+            ),
+            percorsoDi(this.stradaRegolazioni || prossimaStrada()),
           )
-            .map(x => `<li>${x}</li>`)
+            .map(rischio => `<li>${rischio}</li>`)
             .join('') || '<li>Prima di ripartire controlla olio, miscela, carburazione e giri.</li>'
         }</ul>`,
-      btn('ripara', 'Ripara e parti', 'main') +
-        btn('endrace', 'Officina', '', 'officina') +
-        btn('endrace', 'Indietro', '', b || 'home'),
+      pulsante('ripara', 'Ripara e parti', 'main') +
+        pulsante('endrace', 'Officina', '', 'officina') +
+        pulsante('endrace', 'Indietro', '', paginaIndietro || 'home'),
     );
   },
 
-  run(o) {
-    if (S.mount.rotto) {
-      if (o.net) {
-        this.toast('Motore riparato: ' + eur(this.ripara()));
+  caricaGara(opzioni) {
+    if (salvataggio.mount.rotto) {
+      if (opzioni.net) {
+        this.toast('Motore riparato: ' + euro(this.ripara()));
       } else {
-        this.guasto(() => this.run(o), o.back || 'drag');
+        this.guasto(() => this.caricaGara(opzioni), opzioni.back || 'drag');
         return;
       }
     }
 
-    Stats.gara(o);
+    Stats.gara(opzioni);
     app.hidden = true;
     document.getElementById('load').hidden = false;
     Snd.init();
     setTimeout(() => {
       try {
-        race = new Drag(o);
+        gara = new Drag(opzioni);
       } finally {
         document.getElementById('load').hidden = true;
       }
     }, 40);
   },
 
-  result(t, h, b) {
+  mostraRisultato(titolo, contenuto, pulsanti) {
     app.hidden = false;
-    this.cur = 'res';
+    this.pagina = 'res';
     app.className = 's-res';
     app.innerHTML =
-      `<section class="panel"><header><h1>${t}</h1></header><div class="scroller">` +
-      `${/class="rotto"/.test(h) ? '' : this.avaria()}${h}<div class="row">` +
-      (b || btn('endrace', 'Continua', 'main', 'drag')) +
+      `<section class="panel"><header><h1>${titolo}</h1></header><div class="scroller">` +
+      `${/class="rotto"/.test(contenuto) ? '' : this.avaria()}${contenuto}<div class="row">` +
+      (pulsanti || pulsante('endrace', 'Continua', 'main', 'drag')) +
       `</div></div></section>`;
   },
 
-  quit(k) {
-    if (race) {
-      race.dispose();
-      race = null;
+  chiudiGara(nascondiMenu) {
+    if (gara) {
+      gara.dispose();
+      gara = null;
     }
 
     document.getElementById('pause').hidden = true;
 
-    if (!k) {
+    if (!nascondiMenu) {
       app.hidden = false;
     }
   },
 
   pause() {
-    if (!race || race.ended) {
+    if (!gara || gara.ended) {
       return;
     }
 
-    const p = document.getElementById('pause');
-    const on = p.hidden;
-    p.hidden = !on;
+    const riquadro = document.getElementById('pause');
+    const inPausa = riquadro.hidden;
+    riquadro.hidden = !inPausa;
 
-    if (!race.net) {
-      race.paused = on;
+    if (!gara.net) {
+      gara.paused = inPausa;
     }
 
-    if (on) {
-      p.querySelector('button').focus();
+    if (inPausa) {
+      riquadro.querySelector('button').focus();
     }
   },
 
-  tutti() {
-    let n = 0;
+  sbloccaScooter() {
+    let aggiunti = 0;
 
-    for (const m in MODELLI) {
-      if (MODELLI[m].price && !S.garage.some(g => g.mount.m === m && !g.tr)) {
-        nuovoScooter(m);
-        n++;
+    for (const modello in MODELLI) {
+      if (
+        MODELLI[modello].price &&
+        !salvataggio.garage.some(scooter => scooter.mount.m === modello && !scooter.tr)
+      ) {
+        nuovoScooter(modello);
+        aggiunti++;
       }
     }
 
-    for (const k in TROFEI) {
-      if (!haTrofeo(k)) {
-        trofeo(k);
-        n++;
+    for (const premio in TROFEI) {
+      if (!haTrofeo(premio)) {
+        assegnaTrofeo(premio);
+        aggiunti++;
       }
     }
 
-    save();
+    salva();
     Snd.init();
-    [440, 554, 659, 880].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.18), i * 110));
-    this.toast(n ? 'Garage al completo: tutti gli scooter sono tuoi' : 'Hai già tutti gli scooter');
+    [440, 554, 659, 880].forEach((frequenza, indice) =>
+      setTimeout(() => Snd.beep(frequenza, 0.18), indice * 110),
+    );
+    this.toast(
+      aggiunti ? 'Garage al completo: tutti gli scooter sono tuoi' : 'Hai già tutti gli scooter',
+    );
 
-    if (!race) {
+    if (!gara) {
       this.go('garage');
     }
   },
 
-  cheat() {
-    S.cheat = true;
-    S.money = 99999;
+  sbloccaRicambi() {
+    salvataggio.cheat = true;
+    salvataggio.money = 99999;
 
-    for (const k in PARTS) {
-      S.owned[k] = PARTS[k].items.map(i => i.id);
+    for (const tipo in PARTS) {
+      salvataggio.owned[tipo] = PARTS[tipo].items.map(pezzo => pezzo.id);
     }
 
-    save();
+    salva();
     Snd.init();
-    [660, 880, 1320].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.2), i * 110));
+    [660, 880, 1320].forEach((frequenza, pezzo) =>
+      setTimeout(() => Snd.beep(frequenza, 0.2), pezzo * 110),
+    );
     this.toast('Trucco attivo: tutti i ricambi sbloccati');
 
-    if (!race) {
-      this.re();
+    if (!gara) {
+      this.ridisegna();
     }
   },
 
-  toast(t) {
-    const e = document.getElementById('toast');
-    e.textContent = t;
-    e.hidden = false;
-    clearTimeout(this.tt);
-    this.tt = setTimeout(() => (e.hidden = true), 2800);
+  toast(testo) {
+    const riquadro = document.getElementById('toast');
+    riquadro.textContent = testo;
+    riquadro.hidden = false;
+    clearTimeout(this.timerToast);
+    this.timerToast = setTimeout(() => (riquadro.hidden = true), 2800);
   },
 
-  rev(cb) {
+  suonaMotore(mostraGrafico) {
     Snd.init();
 
     if (!Snd.ctx) {
@@ -21295,171 +21524,175 @@ const UI = {
 
     Snd.tipo(voce());
     UI.bo = 0;
-    const c = calc(S.mount, getAdj(this.tr || nextTrack()), trk(this.tr || nextTrack()));
-    const t0 = performance.now();
-    const tk = (this.rk = Math.random());
+    const prestazioni = calc(
+      salvataggio.mount,
+      regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
+      percorsoDi(this.stradaRegolazioni || prossimaStrada()),
+    );
+    const inizio = performance.now();
+    const prova = (this.provaMotore = Math.random());
 
-    const f = () => {
-      const t = (performance.now() - t0) / 1000;
+    const passo = () => {
+      const secondi = (performance.now() - inizio) / 1000;
 
-      if (tk !== this.rk || race) {
+      if (prova !== this.provaMotore || gara) {
         return;
       }
 
-      if (t > 4.6) {
+      if (secondi > 4.6) {
         Snd.silence();
         this.dyno();
         return;
       }
 
-      const top = Math.min(c.lim, c.peak * 1.12);
+      const top = Math.min(prestazioni.lim, prestazioni.peak * 1.12);
 
-      const r =
-        t < 0.6
-          ? c.t4
+      const giri =
+        secondi < 0.6
+          ? prestazioni.t4
             ? 1500
             : 2200
-          : t < 3.4
-            ? lerp(c.t4 ? 2000 : 3000, top, Math.pow((t - 0.6) / 2.8, 0.8))
-            : lerp(top, 2000, Math.min(1, (t - 3.4) / 1));
+          : secondi < 3.4
+            ? lerp(prestazioni.t4 ? 2000 : 3000, top, Math.pow((secondi - 0.6) / 2.8, 0.8))
+            : lerp(top, 2000, Math.min(1, (secondi - 3.4) / 1));
 
       {
-        const g = t > 0.6 && t < 3.4 ? 1 : 0;
-        Snd.drive(Snd.voices[0], r, g, 0.55);
-        Snd.turbo?.(c.tur ? c.b * sali(r, c.tur) * g : 0, g);
+        const gas = secondi > 0.6 && secondi < 3.4 ? 1 : 0;
+        Snd.drive(Snd.voices[0], giri, gas, 0.55);
+        Snd.turbo?.(prestazioni.tur ? prestazioni.b * sali(giri, prestazioni.tur) * gas : 0, gas);
       }
 
-      if (cb && r > (c.t4 ? 1600 : 3000)) {
-        this.dyno(r);
+      if (mostraGrafico && giri > (prestazioni.t4 ? 1600 : 3000)) {
+        this.dyno(giri);
       }
 
-      requestAnimationFrame(f);
+      requestAnimationFrame(passo);
     };
 
-    f();
+    passo();
   },
 };
 
-const ACT = {
-  vendi(v) {
-    if (!v) {
-      UI.vs = 1;
-      UI.re();
+const AZIONI = {
+  vendi(conferma) {
+    if (!conferma) {
+      UI.confermaVendita = 1;
+      UI.ridisegna();
       return;
     }
 
-    UI.vs = 0;
+    UI.confermaVendita = 0;
 
-    if (v === '1') {
-      const n = nomeSc(S.garage[S.sc]);
-      const e = vendi();
+    if (conferma === '1') {
+      const nome = nomeScooter(salvataggio.garage[salvataggio.sc]);
+      const incasso = vendiScooter();
       garage.refresh();
 
-      if (e) {
-        UI.toast(n + ' venduto a ' + eur(e));
+      if (incasso) {
+        UI.toast(nome + ' venduto a ' + euro(incasso));
       }
     }
 
-    UI.re();
+    UI.ridisegna();
   },
 
-  usa(v) {
-    if (!S.garage[+v]) {
+  usa(indice) {
+    if (!salvataggio.garage[+indice]) {
       return;
     }
 
-    UI.vs = 0;
-    posa();
-    prendi(+v);
-    save();
+    UI.confermaVendita = 0;
+    riponiScooter();
+    usaScooter(+indice);
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  vedi(v) {
-    const t = v.startsWith('t:');
-    const k = t ? v.slice(2) : v;
+  vedi(scelta) {
+    const premio = scelta.startsWith('t:');
+    const modello = premio ? scelta.slice(2) : scelta;
     garage.sc.build({
-      ...playerLook(),
-      m: k,
+      ...aspettoPilota(),
+      m: modello,
       f: 1,
       r: 1,
       tb: 0,
       np: 0,
-      c: (t ? TROFEI : MODELLI)[k].c,
-      rim: cerchi(k),
+      c: (premio ? TROFEI : MODELLI)[modello].c,
+      rim: coloreCerchi(modello),
     });
   },
 
-  prendi(k) {
-    UI.vs = 0;
-    const m = Object.hasOwn(MODELLI, k) && MODELLI[k];
+  prendi(id) {
+    UI.confermaVendita = 0;
+    const modello = Object.hasOwn(MODELLI, id) && MODELLI[id];
 
-    if (!m?.price) {
+    if (!modello?.price) {
       return;
     }
 
-    if (S.money < m.price) {
-      UI.toast('Ti mancano ' + eur(m.price - S.money));
+    if (salvataggio.money < modello.price) {
+      UI.toast('Ti mancano ' + euro(modello.price - salvataggio.money));
       return;
     }
 
-    if (S.garage.length >= 12) {
+    if (salvataggio.garage.length >= 12) {
       UI.toast('Il garage è pieno');
       return;
     }
 
-    S.money -= m.price;
-    nuovoScooter(k, 1);
-    save();
+    salvataggio.money -= modello.price;
+    nuovoScooter(id, 1);
+    salva();
     garage.refresh();
-    UI.re();
-    UI.toast(m.n + ' in garage, pronto da configurare');
+    UI.ridisegna();
+    UI.toast(modello.n + ' in garage, pronto da configurare');
   },
 
-  boss(v) {
-    S.bossOn = v === '1';
-    save();
-    UI.re();
+  boss(acceso) {
+    salvataggio.bossOn = acceso === '1';
+    salva();
+    UI.ridisegna();
   },
 
-  go(v) {
-    if (race) {
-      UI.quit();
+  go(pagina) {
+    if (gara) {
+      UI.chiudiGara();
     }
 
-    UI.cm = '';
+    UI.messaggioCodice = '';
 
-    if (v === 'officina') {
-      UI.tab = '';
-      UI.pz = UI.vuoi = null;
+    if (pagina === 'officina') {
+      UI.zonaAperta = '';
+      UI.pezzoAperto = UI.cilindroInAttesa = null;
     }
 
-    UI.pend = null;
-    UI.sure = 0;
-    UI.go(v);
+    UI.ripresaDopoGuasto = null;
+    UI.confermaReset = 0;
+    UI.go(pagina);
   },
 
-  setupfor(v) {
-    UI.tr = v;
-    UI.tab = '';
-    UI.pz = UI.vuoi = null;
+  setupfor(strada) {
+    UI.stradaRegolazioni = strada;
+    UI.zonaAperta = '';
+    UI.pezzoAperto = UI.cilindroInAttesa = null;
     UI.go('officina');
   },
 
   ripara() {
-    const f = UI.pend;
-    const c = UI.ripara();
-    UI.pend = null;
-    UI.toast('Motore riparato: ' + eur(c));
+    const ripresa = UI.ripresaDopoGuasto;
+    const costo = UI.ripara();
+    UI.ripresaDopoGuasto = null;
+    UI.toast('Motore riparato: ' + euro(costo));
 
-    if (f && UI.cur === 'res') {
-      f();
-    } else if (UI.cur === 'res') {
-      UI.quit();
+    if (ripresa && UI.pagina === 'res') {
+      ripresa();
+    } else if (UI.pagina === 'res') {
+      UI.chiudiGara();
       UI.go('officina');
     } else {
-      UI.re();
+      UI.ridisegna();
     }
   },
 
@@ -21468,21 +21701,21 @@ const ACT = {
   },
 
   testrun() {
-    const q = UI.dr;
+    const scelteGara = UI.scelteGara;
 
-    if (UI.tr !== q.st) {
-      q.st = UI.tr;
-      q.met = null;
+    if (UI.stradaRegolazioni !== scelteGara.strada) {
+      scelteGara.strada = UI.stradaRegolazioni;
+      scelteGara.meteo = null;
     }
 
-    q.mode = 'solo';
-    q.via = UI.biglietto([null]);
-    UI.drun();
+    scelteGara.modo = 'solo';
+    scelteGara.biglietto = UI.biglietto([null]);
+    UI.avviaGara();
   },
 
-  endrace(v) {
-    UI.quit();
-    UI.go(v);
+  endrace(pagina) {
+    UI.chiudiGara();
+    UI.go(pagina);
   },
 
   resume() {
@@ -21490,74 +21723,80 @@ const ACT = {
   },
 
   exit() {
-    const b = race?.back || 'drag';
-    UI.quit();
-    UI.go(b);
+    const paginaIndietro = gara?.back || 'drag';
+    UI.chiudiGara();
+    UI.go(paginaIndietro);
   },
 
   lobby() {
-    UI.quit();
+    UI.chiudiGara();
     UI.go('online');
   },
 
-  lnud(v) {
-    const [k, s] = v.split(',');
-    const d = LUCI[k];
-    UI.luce(k, +clamp((S.mount.lu || LU0)[k] + d.step * s, 0, d.max).toFixed(1));
+  lnud(comando) {
+    const [voce, verso] = comando.split(',');
+    const luce = LUCI[voce];
+    UI.luce(
+      voce,
+      +clamp((salvataggio.mount.lu || LU0)[voce] + luce.step * verso, 0, luce.max).toFixed(1),
+    );
   },
 
   lucigara() {
-    setLuci(Object.fromEntries(Object.entries(LUCI).map(([k, d]) => [k, d.best])));
-    UI.re();
+    impostaLuci(Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])));
+    UI.ridisegna();
     UI.toast('Luci lavorate per la gara');
   },
 
   luciserie() {
-    setLuci({ ...LU0 });
-    UI.re();
+    impostaLuci({ ...LU0 });
+    UI.ridisegna();
     UI.toast('Luci riportate di serie');
   },
 
-  nud(v) {
-    const [k, s] = v.split(',');
-    const d = adjD(k);
-    const a = getAdj(UI.tr);
-    regola(k, +clamp(a[k] + d.step * s, d.min, d.max).toFixed(2));
-    save();
-    document.getElementById('a-' + k).value = a[k];
-    document.getElementById('o-' + k).textContent = UI.av(k, a[k]);
+  nud(comando) {
+    const [voce, verso] = comando.split(',');
+    const limiti = adjD(voce);
+    const regolazioni = regolazioniDi(UI.stradaRegolazioni);
+    cambiaRegolazione(
+      voce,
+      +clamp(regolazioni[voce] + limiti.step * verso, limiti.min, limiti.max).toFixed(2),
+    );
+    salva();
+    document.getElementById('a-' + voce).value = regolazioni[voce];
+    document.getElementById('o-' + voce).textContent = UI.testoRegolazione(voce, regolazioni[voce]);
     UI.live();
   },
 
   rev() {
-    UI.rev();
+    UI.suonaMotore();
   },
 
-  lf(v) {
-    S.look.f = +v;
-    save();
+  lf(serie) {
+    salvataggio.look.f = +serie;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  lr(v) {
-    S.look.r = +v;
-    save();
+  lr(serie) {
+    salvataggio.look.r = +serie;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  liv(v) {
-    S.look.c = [...LIVERIES[v].c];
-    S.look.l = LIVERIES[v].l || 0;
-    save();
+  liv(indice) {
+    salvataggio.look.c = [...LIVERIES[indice].c];
+    salvataggio.look.l = LIVERIES[indice].l || 0;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 
-  tcc(v) {
-    UI.tcc = +v;
-    UI.re();
+  tcc(cilindrata) {
+    UI.cilindrataTaratura = +cilindrata;
+    UI.ridisegna();
   },
 
   tscheda() {
@@ -21569,164 +21808,164 @@ const ACT = {
   },
 
   tprova() {
-    Tara.prova(UI.tcc || voce());
+    Tara.prova(UI.cilindrataTaratura || voce());
   },
 
   tvia() {
-    const t = { ...S.timbro };
-    delete t[UI.tcc || voce()];
-    S.timbro = t;
-    save();
-    UI.re();
+    const timbri = { ...salvataggio.timbro };
+    delete timbri[UI.cilindrataTaratura || voce()];
+    salvataggio.timbro = timbri;
+    salva();
+    UI.ridisegna();
   },
 
   async tcopia() {
-    const t = 'TIMBRO ' + JSON.stringify(S.timbro);
+    const testo = 'TIMBRO ' + JSON.stringify(salvataggio.timbro);
 
     try {
-      await navigator.clipboard.writeText(t);
+      await navigator.clipboard.writeText(testo);
       UI.toast('Codice copiato');
-    } catch (e) {
-      document.getElementById('tmsg').textContent = t;
+    } catch (errore) {
+      document.getElementById('tmsg').textContent = testo;
     }
   },
 
-  assist(v) {
-    S.opt.assist = +v;
-    save();
-    UI.re();
+  assist(livello) {
+    salvataggio.opt.assist = +livello;
+    salva();
+    UI.ridisegna();
   },
 
-  gfx(v) {
-    S.opt.gfx = v;
-    save();
-    GFX.quality(v);
-    UI.re();
+  gfx(qualita) {
+    salvataggio.opt.gfx = qualita;
+    salva();
+    GFX.quality(qualita);
+    UI.ridisegna();
   },
 
-  mosso(v) {
-    S.opt.mosso = +v;
-    save();
-    UI.re();
+  mosso(scelta) {
+    salvataggio.opt.mosso = +scelta;
+    salva();
+    UI.ridisegna();
   },
 
-  cine(v) {
-    S.opt.cine = +v;
-    save();
-    UI.re();
+  cine(scelta) {
+    salvataggio.opt.cine = +scelta;
+    salva();
+    UI.ridisegna();
   },
 
-  fps(v) {
-    S.opt.fps = +v;
-    save();
-    document.getElementById('fps').hidden = !+v;
-    UI.re();
+  fps(scelta) {
+    salvataggio.opt.fps = +scelta;
+    salva();
+    document.getElementById('fps').hidden = !+scelta;
+    UI.ridisegna();
   },
 
-  snd(v) {
-    if (v === 'user' && !Snd.user) {
+  snd(sorgente) {
+    if (sorgente === 'user' && !Snd.user) {
       UI.toast('Prima carica un file audio o video');
       return;
     }
 
-    Snd.mode = S.opt.snd = v;
-    save();
-    UI.re();
+    Snd.mode = salvataggio.opt.snd = sorgente;
+    salva();
+    UI.ridisegna();
   },
 
   sure() {
-    UI.sure = 1;
-    UI.re();
+    UI.confermaReset = 1;
+    UI.ridisegna();
   },
 
   unsure() {
-    UI.sure = 0;
-    UI.re();
+    UI.confermaReset = 0;
+    UI.ridisegna();
   },
 
   reset() {
-    UI.sure = 0;
-    const b = S.boss;
-    const c = S.codici;
-    S = fresh();
-    S.boss = b;
-    S.codici = c || {};
-    garageOk();
+    UI.confermaReset = 0;
+    const boss = salvataggio.boss;
+    const codici = salvataggio.codici;
+    salvataggio = nuovoSalvataggio();
+    salvataggio.boss = boss;
+    salvataggio.codici = codici || {};
+    sistemaGarage();
     regalo();
-    save();
+    salva();
     garage.refresh();
     UI.go('home');
   },
 
   host() {
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let c = '';
+    const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let codice = '';
 
     for (let i = 0; i < 4; i++) {
-      c += A[(Math.random() * A.length) | 0];
+      codice += ALFABETO[(Math.random() * ALFABETO.length) | 0];
     }
 
-    UI.net(c.toLowerCase(), true);
+    UI.entraInStanza(codice.toLowerCase(), true);
   },
 
   join() {
-    const c = document.getElementById('code').value.trim().toLowerCase();
+    const codice = document.getElementById('code').value.trim().toLowerCase();
 
-    if (!/^[a-z0-9]{4}$/.test(c)) {
+    if (!/^[a-z0-9]{4}$/.test(codice)) {
       document.getElementById('nmsg').textContent = 'Il codice ha quattro lettere.';
       return;
     }
 
-    UI.net(c, false);
+    UI.entraInStanza(codice, false);
   },
 
   leave() {
-    Net.leave();
+    Net.esci();
     UI.go('online');
   },
 
   async prete() {
-    const di = t => {
-      UI.nm = t;
-      const e = document.getElementById('nmsg');
+    const mostra = testo => {
+      UI.messaggioRete = testo;
+      const elemento = document.getElementById('nmsg');
 
-      if (e) {
-        e.textContent = t;
+      if (elemento) {
+        elemento.textContent = testo;
       }
     };
 
-    di('Provo la connessione, ci vogliono pochi secondi…');
-    const r = await P2P.prova();
-    const v = x => (x ? 'sì' : 'NO');
-    di(
-      `Server delle stanze: ${v(r.server)}. Collegamento diretto: ${v(r.diretto)}. ` +
-        `Ripetitore: ${v(r.ponte)}` +
-        (!r.ponte && r.err ? ' (errore ' + r.err + ')' : '') +
+    mostra('Provo la connessione, ci vogliono pochi secondi…');
+    const risultato = await P2P.prova();
+    const siNo = riuscito => (riuscito ? 'sì' : 'NO');
+    mostra(
+      `Server delle stanze: ${siNo(risultato.server)}. Collegamento diretto: ${siNo(risultato.diretto)}. ` +
+        `Ripetitore: ${siNo(risultato.ponte)}` +
+        (!risultato.ponte && risultato.err ? ' (errore ' + risultato.err + ')' : '') +
         `. ` +
-        (!r.server
+        (!risultato.server
           ? 'Questa rete blocca il server: prova con un’altra.'
-          : r.ponte
+          : risultato.ponte
             ? 'Da qui si può giocare con chiunque.'
-            : r.diretto
+            : risultato.diretto
               ? 'Si gioca solo se anche l’altra rete lo permette.'
               : 'Questa rete blocca il gioco online: prova con un’altra.'),
     );
   },
 
   async invite() {
-    const u = location.href.split('#')[0] + '#' + Net.code.toUpperCase();
+    const link = location.href.split('#')[0] + '#' + Net.code.toUpperCase();
 
     try {
       if (isTouch && navigator.share) {
-        await navigator.share({ title: document.title, url: u });
+        await navigator.share({ title: document.title, url: link });
         return;
       }
 
-      await navigator.clipboard.writeText(u);
+      await navigator.clipboard.writeText(link);
       UI.toast('Link copiato: mandalo agli amici');
-    } catch (e) {
-      if (e.name !== 'AbortError') {
-        UI.toast(u);
+    } catch (errore) {
+      if (errore.name !== 'AbortError') {
+        UI.toast(link);
       }
     }
   },
@@ -21747,43 +21986,43 @@ const Chat = {
   FRASI: ['Pronto!', 'Aspetta', 'Bella gara!', 'Rivincita?'],
 
   init() {
-    const d = (this.d = document.createElement('aside'));
-    d.id = 'chat';
-    d.hidden = true;
-    d.innerHTML =
+    const riquadro = (this.d = document.createElement('aside'));
+    riquadro.id = 'chat';
+    riquadro.hidden = true;
+    riquadro.innerHTML =
       `<button id="chtab" aria-expanded="false" aria-controls="chbox">Chat` +
       `<b hidden></b></button><p id="chult" hidden></p>` +
       `<section id="chbox" aria-label="Chat della stanza"><header><h2>Chat</h2>` +
       `<button id="chx">Chiudi</button></header>` +
       `<ol id="chlog" role="log" aria-live="polite"></ol><div id="chfr">` +
-      this.FRASI.map(f => `<button type="button">${f}</button>`).join('') +
+      this.FRASI.map(frase => `<button type="button">${frase}</button>`).join('') +
       `</div><form><input id="chin" maxlength="${this.MAX}" autocomplete="off" ` +
       `enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi alla stanza">` +
       `<button class="main">Invia</button></form></section>`;
-    document.body.append(d);
-    const q = s => d.querySelector(s);
-    this.tab = q('#chtab');
-    this.n = q('#chtab b');
-    this.ult = q('#chult');
-    this.log = q('#chlog');
-    this.inp = q('#chin');
+    document.body.append(riquadro);
+    const cerca = selettore => riquadro.querySelector(selettore);
+    this.tab = cerca('#chtab');
+    this.n = cerca('#chtab b');
+    this.ult = cerca('#chult');
+    this.log = cerca('#chlog');
+    this.inp = cerca('#chin');
     this.tab.onclick = () => this.mostra(!this.on);
-    q('#chx').onclick = () => this.mostra(false);
-    q('form').onsubmit = e => {
+    cerca('#chx').onclick = () => this.mostra(false);
+    cerca('form').onsubmit = e => {
       e.preventDefault();
 
       if (this.invia(this.inp.value)) {
         this.inp.value = '';
 
-        if (race && !race.ended) {
+        if (gara && !gara.ended) {
           this.mostra(false);
         }
       }
     };
-    q('#chfr').onclick = e => {
-      const b = e.target.closest('button');
+    cerca('#chfr').onclick = e => {
+      const bottone = e.target.closest('button');
 
-      if (b && this.invia(b.textContent) && race && !race.ended) {
+      if (bottone && this.invia(bottone.textContent) && gara && !gara.ended) {
         this.mostra(false);
       }
     };
@@ -21791,7 +22030,7 @@ const Chat = {
     addEventListener(
       'keydown',
       e => {
-        if (d.hidden) {
+        if (riquadro.hidden) {
           return;
         }
 
@@ -21800,7 +22039,7 @@ const Chat = {
           this.mostra(false);
         } else if (
           e.code === 'KeyT' &&
-          race &&
+          gara &&
           !this.on &&
           !e.repeat &&
           !e.ctrlKey &&
@@ -21849,17 +22088,17 @@ const Chat = {
     this.d.hidden = true;
   },
 
-  mostra(v) {
-    this.on = v;
-    this.d.classList.toggle('on', v);
-    this.tab.setAttribute('aria-expanded', v);
+  mostra(aperta) {
+    this.on = aperta;
+    this.d.classList.toggle('on', aperta);
+    this.tab.setAttribute('aria-expanded', aperta);
 
-    if (v) {
+    if (aperta) {
       this.nuovi(0);
       this.ult.hidden = true;
       this.log.scrollTop = 1e6;
 
-      if (!isTouch || !race) {
+      if (!isTouch || !gara) {
         this.inp.focus({ preventScroll: true });
       }
     } else if (this.d.contains(document.activeElement)) {
@@ -21867,68 +22106,68 @@ const Chat = {
     }
   },
 
-  nuovi(n) {
-    this.nu = n;
-    this.n.textContent = n > 9 ? '9+' : n;
-    this.n.hidden = !n;
-    this.tab.setAttribute('aria-label', n ? `Chat, ${n} da leggere` : 'Chat');
+  nuovi(quanti) {
+    this.nu = quanti;
+    this.n.textContent = quanti > 9 ? '9+' : quanti;
+    this.n.hidden = !quanti;
+    this.tab.setAttribute('aria-label', quanti ? `Chat, ${quanti} da leggere` : 'Chat');
   },
 
-  riga(p, t) {
-    const l = document.createElement('li');
+  riga(pilota, testo) {
+    const voce = document.createElement('li');
 
-    if (p) {
+    if (pilota) {
       if (this.vuota) {
         this.log.textContent = '';
         this.vuota = false;
       }
 
-      const b = document.createElement('b');
-      const i = document.createElement('i');
-      i.style.background = p.look.c[0];
-      b.append(i, p.me ? 'Tu' : p.look.name);
-      l.append(b);
+      const nome = document.createElement('b');
+      const colore = document.createElement('i');
+      colore.style.background = pilota.look.c[0];
+      nome.append(colore, pilota.me ? 'Tu' : pilota.look.name);
+      voce.append(nome);
 
-      if (p.me) {
-        l.className = 'me';
+      if (pilota.me) {
+        voce.className = 'me';
       }
     } else {
-      l.className = 'nota';
+      voce.className = 'nota';
     }
 
-    l.append(t);
-    const giu = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
-    this.log.append(l);
+    voce.append(testo);
+    const inFondo = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 60;
+    this.log.append(voce);
 
     while (this.log.children.length > 80) {
       this.log.firstChild.remove();
     }
 
-    if (giu || p?.me) {
+    if (inFondo || pilota?.me) {
       this.log.scrollTop = 1e6;
     }
   },
 
-  invia(t) {
-    t = [...String(t).replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
-    const now = performance.now();
+  invia(testo) {
+    testo = [...String(testo).replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
+    const adesso = performance.now();
 
-    if (!t || !Net.r) {
+    if (!testo || !Net.collegamento) {
       return false;
     }
 
-    if (now - (this.lt || -1e4) < 600) {
+    if (adesso - (this.lt || -1e4) < 600) {
       return false;
     }
 
-    this.lt = now;
-    this.miei = [...this.miei, [(Math.random() * 1e9) | 0, t]].slice(-3);
-    Net.r.presence({ ch: this.miei }).catch(() => UI.toast('Messaggio non inviato'));
-    this.riga({ me: 1, look: playerLook() }, t);
+    this.lt = adesso;
+    this.miei = [...this.miei, [(Math.random() * 1e9) | 0, testo]].slice(-3);
+    Net.collegamento.presence({ ch: this.miei }).catch(() => UI.toast('Messaggio non inviato'));
+    this.riga({ me: 1, look: aspettoPilota() }, testo);
     clearTimeout(this.tm);
     this.tm = setTimeout(() => {
       this.miei = [];
-      Net.r?.presence({ ch: [] }).catch(() => {});
+      Net.collegamento?.presence({ ch: [] }).catch(() => {});
     }, 12000);
     return true;
   },
@@ -21938,49 +22177,55 @@ const Chat = {
       return;
     }
 
-    for (const p of peers) {
-      const c = p.raw.ch;
+    for (const pilota of peers) {
+      const messaggi = pilota.raw.ch;
 
-      if (p.me || !Array.isArray(c) || !c.length) {
+      if (pilota.me || !Array.isArray(messaggi) || !messaggi.length) {
         continue;
       }
 
-      for (const m of c.slice(-3)) {
-        if (!Array.isArray(m) || typeof m[0] !== 'number' || typeof m[1] !== 'string') {
+      for (const messaggio of messaggi.slice(-3)) {
+        if (
+          !Array.isArray(messaggio) ||
+          typeof messaggio[0] !== 'number' ||
+          typeof messaggio[1] !== 'string'
+        ) {
           continue;
         }
 
-        const k = p.id + '|' + m[0];
+        const chiave = pilota.id + '|' + messaggio[0];
 
-        if (this.visti.has(k)) {
+        if (this.visti.has(chiave)) {
           continue;
         }
 
-        this.visti.add(k);
-        const now = performance.now();
-        const r = (this.ritmo[p.id] = (this.ritmo[p.id] || []).filter(t => now - t < 10000));
+        this.visti.add(chiave);
+        const adesso = performance.now();
+        const recenti = (this.ritmo[pilota.id] = (this.ritmo[pilota.id] || []).filter(
+          istante => adesso - istante < 10000,
+        ));
 
-        if (r.length >= 8) {
+        if (recenti.length >= 8) {
           continue;
         }
 
-        r.push(now);
-        const t = [...m[1].replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
+        recenti.push(adesso);
+        const testo = [...messaggio[1].replace(/\s+/g, ' ').trim()].slice(0, this.MAX).join('');
 
-        if (!t) {
+        if (!testo) {
           continue;
         }
 
-        this.riga(p, t);
+        this.riga(pilota, testo);
 
         if (!this.on) {
           this.nuovi(this.nu + 1);
-          this.ult.textContent = p.look.name + ': ' + t;
+          this.ult.textContent = pilota.look.name + ': ' + testo;
           this.ult.hidden = false;
           clearTimeout(this.tu);
           this.tu = setTimeout(() => (this.ult.hidden = true), 5000);
 
-          if (!race && Snd.ctx) {
+          if (!gara && Snd.ctx) {
             Snd.beep(740, 0.07);
           }
         }
@@ -21993,134 +22238,135 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
 
   if (b) {
-    ACT[b.dataset.a]?.(b.dataset.v);
+    AZIONI[b.dataset.a]?.(b.dataset.v);
   }
 });
 
-let colT;
+let timerColori;
 
-const INP = {
-  scn(e) {
-    S.garage[S.sc].n = e.value.trim();
-    save();
+const CAMPI = {
+  scn(campo) {
+    salvataggio.garage[salvataggio.sc].n = campo.value.trim();
+    salva();
   },
 
-  luce(e) {
-    UI.luce(e.dataset.k, +e.value);
+  luce(campo) {
+    UI.luce(campo.dataset.k, +campo.value);
   },
 
-  vol(e) {
-    S.opt.vol = +e.value;
-    Snd.setVol(S.opt.vol);
-    save();
+  vol(campo) {
+    salvataggio.opt.vol = +campo.value;
+    Snd.setVol(salvataggio.opt.vol);
+    salva();
   },
 
-  adj(e) {
-    const k = e.dataset.k;
+  adj(campo) {
+    const voce = campo.dataset.k;
 
-    if (!Object.hasOwn(ADJ, k)) {
+    if (!Object.hasOwn(ADJ, voce)) {
       return;
     }
 
-    regola(k, +e.value);
-    const v = getAdj(UI.tr)[k];
+    cambiaRegolazione(voce, +campo.value);
+    const ammesso = regolazioniDi(UI.stradaRegolazioni)[voce];
 
-    if (v !== +e.value) {
-      e.value = v;
+    if (ammesso !== +campo.value) {
+      campo.value = ammesso;
     }
 
-    document.getElementById('o-' + k).textContent = UI.av(k, v);
-    save();
+    document.getElementById('o-' + voce).textContent = UI.testoRegolazione(voce, ammesso);
+    salva();
     UI.live();
   },
 
-  trs(e) {
-    UI.tr = UI.dr.st = e.value;
-    UI.dr.met = null;
-    UI.re();
+  trs(campo) {
+    UI.stradaRegolazioni = UI.scelteGara.strada = campo.value;
+    UI.scelteGara.meteo = null;
+    UI.ridisegna();
   },
 
-  col(e) {
-    S.look.c[e.dataset.k] = e.value;
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  col(campo) {
+    salvataggio.look.c[campo.dataset.k] = campo.value;
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 120);
   },
 
-  rim(e) {
-    S.look.rim = e.value;
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  rim(campo) {
+    salvataggio.look.rim = campo.value;
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 120);
   },
 
-  name(e) {
-    const cod = e.value.replace(/\s/g, '').toLowerCase() === 'cinquantino';
+  name(campo) {
+    const codiceSegreto = campo.value.replace(/\s/g, '').toLowerCase() === 'cinquantino';
 
-    if (cod) {
-      e.value = S.name = 'Pilota';
+    if (codiceSegreto) {
+      campo.value = salvataggio.name = 'Pilota';
       garage.refresh();
-      UI.tutti();
+      UI.sbloccaScooter();
       return;
     }
 
-    this.capo(e.value);
-    S.name = e.value.trim().slice(0, 16) || 'Pilota';
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+    this.capo(campo.value);
+    salvataggio.name = campo.value.trim().slice(0, 16) || 'Pilota';
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 300);
   },
 
-  async capo(t) {
-    t = t.trim().toLowerCase();
+  async capo(testo) {
+    testo = testo.trim().toLowerCase();
 
-    if (t.length !== 11 || !window.crypto?.subtle) {
+    if (testo.length !== 11 || !window.crypto?.subtle) {
       return;
     }
 
     try {
-      await Boss.apri(t);
+      await Boss.apri(testo);
     } catch (e) {
       return;
     }
 
-    S.boss = S.bossOn = true;
-    S.name = 'Boss';
-    save();
-    UI.re();
+    salvataggio.boss = salvataggio.bossOn = true;
+    salvataggio.name = 'Boss';
+    salva();
+    UI.ridisegna();
     UI.toast('Modalità Boss attiva');
     return true;
   },
 
-  num(e) {
-    S.num = clamp(parseInt(e.value) || 1, 1, 999);
-    clearTimeout(colT);
-    colT = setTimeout(() => {
+  num(campo) {
+    salvataggio.num = clamp(parseInt(campo.value) || 1, 1, 999);
+    clearTimeout(timerColori);
+    timerColori = setTimeout(() => {
       garage.refresh();
-      save();
+      salva();
     }, 300);
   },
 
-  srpm(e) {
-    Snd.user.rpm = +e.value;
-    document.getElementById('srpmo').textContent = e.value;
+  srpm(campo) {
+    Snd.user.rpm = +campo.value;
+    document.getElementById('srpmo').textContent = campo.value;
 
     if (Snd.src) {
-      Snd.cut(Snd.user.at, +e.value);
+      Snd.cut(Snd.user.at, +campo.value);
     } else {
       Snd.save();
     }
   },
 
-  sat(e) {
-    Snd.cut(+e.value, Snd.user.rpm);
-    document.getElementById('sato').textContent = (+e.value).toFixed(1).replace('.', ',') + ' s';
+  sat(campo) {
+    Snd.cut(+campo.value, Snd.user.rpm);
+    document.getElementById('sato').textContent =
+      (+campo.value).toFixed(1).replace('.', ',') + ' s';
   },
 };
 
@@ -22128,7 +22374,7 @@ document.addEventListener('input', e => {
   const k = e.target.dataset?.i;
 
   if (k && k !== 'sfile') {
-    INP[k]?.(e.target);
+    CAMPI[k]?.(e.target);
   }
 });
 
@@ -22137,16 +22383,16 @@ document.addEventListener('change', async e => {
     return;
   }
 
-  const m = document.getElementById('smsg');
-  m.textContent = 'Analizzo il file…';
+  const montaggio = document.getElementById('smsg');
+  montaggio.textContent = 'Analizzo il file…';
 
   try {
     await Snd.load(e.target.files[0]);
-    S.opt.snd = 'user';
-    save();
-    UI.re();
+    salvataggio.opt.snd = 'user';
+    salva();
+    UI.ridisegna();
   } catch (x) {
-    m.textContent = 'Non riesco a leggere l’audio di questo file. Prova con mp3 o wav.';
+    montaggio.textContent = 'Non riesco a leggere l’audio di questo file. Prova con mp3 o wav.';
   }
 });
 
@@ -22169,7 +22415,7 @@ const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
 // regolazioni sempre in vista, le altre sono "fini"
 const BASE = new Set(['jet', 'mix', 'vc', 'sq', 'rol', 'zp', 'zs', 'bst', 'pf', 'pr']);
-const nomePz = k => (is4(S.mount.m) && ET4[k]) || PARTS[k].label;
+const nomePz = k => (is4(salvataggio.mount.m) && ETICHETTE_4T[k]) || PARTS[k].label;
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
 
 // Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte
@@ -22177,12 +22423,12 @@ const Stima = {
   mem: new Map(),
 
   dist(D) {
-    return D.curve ? D.dist[0] : distPer(D, UI.dr.dist);
+    return D.curve ? D.dist[0] : distPer(D, UI.scelteGara.distanza);
   }, // dove ci sono curve conta lo scatto
 
-  chiave: (m, D) => D.id + '|' + distPer(D, UI.dr.dist) + '|' + JSON.stringify(m),
+  chiave: (m, D) => D.id + '|' + distPer(D, UI.scelteGara.distanza) + '|' + JSON.stringify(m),
 
-  di(m, D = trk(UI.tr)) {
+  di(m, D = percorsoDi(UI.stradaRegolazioni)) {
     const k = this.chiave(m, D);
     let r = this.mem.get(k);
 
@@ -22232,19 +22478,19 @@ const Stima = {
 
   // Il montaggio che si otterrebbe con quel pezzo, senza toccare quello vero
   con(k, i) {
-    const m = { ...S.mount, [k]: i.id };
+    const m = { ...salvataggio.mount, [k]: i.id };
     delete m.rotto;
     let cil = part('cil', m.cil);
 
-    if (k === 'car' && UI.vuoi) {
-      cil = part('cil', UI.vuoi);
+    if (k === 'car' && UI.cilindroInAttesa) {
+      cil = part('cil', UI.cilindroInAttesa);
       m.cil = cil.id;
-      m.lu = { ...LU0, ...S.luci[cil.id] };
+      m.lu = { ...LU0, ...salvataggio.luci[cil.id] };
     }
 
     if (k === 'cil') {
       cil = i;
-      m.lu = { ...LU0, ...S.luci[i.id] };
+      m.lu = { ...LU0, ...salvataggio.luci[i.id] };
 
       if (!is4(m.m) && !adatto('car', part('car', m.car), i)) {
         m.car =
@@ -22260,7 +22506,7 @@ const Stima = {
   },
 
   ora() {
-    const m = { ...S.mount };
+    const m = { ...salvataggio.mount };
     delete m.rotto;
     return m;
   },
@@ -22271,7 +22517,7 @@ const Stima = {
     let j = 0;
 
     const f = () => {
-      if (n !== this.n || race || UI.cur !== 'officina') {
+      if (n !== this.n || gara || UI.pagina !== 'officina') {
         return;
       }
 
@@ -22294,48 +22540,52 @@ const Stima = {
 };
 
 Object.assign(UI, {
-  tab: '',
-  pz: null,
-  vuoi: null,
+  zonaAperta: '',
+  pezzoAperto: null,
+  cilindroInAttesa: null,
 
   zone() {
-    return Object.keys(ZONE).filter(k => k !== 'turbo' || is4(S.mount.m));
+    return Object.keys(ZONE).filter(k => k !== 'turbo' || is4(salvataggio.mount.m));
   },
 
   pezzi(z) {
-    return Object.keys(PARTS).filter(k => zonaDi(k) === z && nelCat(PARTS[k], S.mount.m));
+    return Object.keys(PARTS).filter(k => zonaDi(k) === z && nelCat(PARTS[k], salvataggio.mount.m));
   },
 
   vaCon(k, i) {
     return (
-      adatto(k, i, part('cil', (k === 'car' && this.vuoi) || S.mount.cil)) &&
-      !(k === 'alb' && part('cil', S.mount.cil).alb)
+      adatto(k, i, part('cil', (k === 'car' && this.cilindroInAttesa) || salvataggio.mount.cil)) &&
+      !(k === 'alb' && part('cil', salvataggio.mount.cil).alb)
     );
   },
 
   officina() {
-    if (!this.zone().includes(this.tab)) {
-      this.tab = '';
-      this.pz = null;
+    if (!this.zone().includes(this.zonaAperta)) {
+      this.zonaAperta = '';
+      this.pezzoAperto = null;
     }
 
-    if (this.pz && this.pz !== 'luci' && !this.pezzi(this.tab).includes(this.pz)) {
-      this.pz = null;
+    if (
+      this.pezzoAperto &&
+      this.pezzoAperto !== 'luci' &&
+      !this.pezzi(this.zonaAperta).includes(this.pezzoAperto)
+    ) {
+      this.pezzoAperto = null;
     }
 
-    const t = this.tr || (this.tr = nextTrack());
-    const D = trk(t);
-    const a = getAdj(t);
-    const A = advice(S.mount, a, D);
+    const t = this.stradaRegolazioni || (this.stradaRegolazioni = prossimaStrada());
+    const D = percorsoDi(t);
+    const a = regolazioniDi(t);
+    const A = advice(salvataggio.mount, a, D);
     const c = A.c;
-    const z = this.tab;
-    const k = this.pz;
+    const z = this.zonaAperta;
+    const k = this.pezzoAperto;
     const est = z === 'estetica';
     const tit = k ? (k === 'luci' ? 'Luci del cilindro' : nomePz(k)) : z ? ZONE[z] : 'Officina';
     return (
       `<section class="panel wide off"><header>` +
-      btn(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
-      `<h1>${tit}</h1><span class="cash">${eur(S.money)}</span></header>` +
+      pulsante(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
+      `<h1>${tit}</h1><span class="cash">${euro(salvataggio.money)}</span></header>` +
       `<nav class="tabs" aria-label="Zone dello scooter">` +
       [['', 'Riepilogo'], ...this.zone().map(x => [x, ZONE[x]])]
         .map(
@@ -22353,8 +22603,8 @@ Object.assign(UI, {
           `${Math.round(c.heat)}</b>°C a regime</div></div></div>`) +
       `\n      ` +
       `<div class="scroller">` +
-      (S.mount.rotto
-        ? this.avaria() + `<div class="row">${btn('ripara', 'Ripara il motore', 'main')}</div>`
+      (salvataggio.mount.rotto
+        ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
         : '') +
       (k === 'luci'
         ? this.luci()
@@ -22370,9 +22620,9 @@ Object.assign(UI, {
         ? ''
         : `<div class="row foot">` +
           (k === 'luci'
-            ? btn('lucigara', 'Lavora per la gara') + btn('luciserie', 'Luci di serie')
-            : btn('autoset', 'Regola tu, ' + mecc(1)) + btn('bench', 'Prova al banco')) +
-          `${btn('testrun', 'Prova su strada', 'main')}</div>`) +
+            ? pulsante('lucigara', 'Lavora per la gara') + pulsante('luciserie', 'Luci di serie')
+            : pulsante('autoset', 'Regola tu, ' + mecc(1)) + pulsante('bench', 'Prova al banco')) +
+          `${pulsante('testrun', 'Prova su strada', 'main')}</div>`) +
       `</section>`
     );
   },
@@ -22382,7 +22632,7 @@ Object.assign(UI, {
       `<div class="tr"><label for="trs">Regolato per</label><select id="trs" data-i="trs">` +
       RETTI.map(
         x =>
-          `<option value="${x.id}"${x.id === this.tr ? ' selected' : ''}>` +
+          `<option value="${x.id}"${x.id === this.stradaRegolazioni ? ' selected' : ''}>` +
           `${x.name}, ${x.temp} °C</option>`,
       ).join('') +
       `</select></div>`
@@ -22390,8 +22640,8 @@ Object.assign(UI, {
   },
 
   riepilogo(A, D) {
-    const m = S.mount;
-    const a = getAdj(this.tr);
+    const m = salvataggio.mount;
+    const a = regolazioniDi(this.stradaRegolazioni);
     const c = A.c;
     const F = famiglia(m.m);
     const lav = Object.values(m.lu || {}).some(v => v > 0);
@@ -22410,7 +22660,7 @@ Object.assign(UI, {
     };
 
     return (
-      `<p class="fine">Stai lavorando su: <b>${esc(nomeSc(S.garage[S.sc]))}</b></p>` +
+      `<p class="fine">Stai lavorando su: <b>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</b></p>` +
       `${this.scegliStrada()}<h3>Per andare più forte</h3>` +
       `<div id="cons" aria-live="polite">` +
       (this.htmlCons && this.kCons === this.chCons()
@@ -22426,14 +22676,14 @@ Object.assign(UI, {
       `\n      ` +
       `<h3>Zone dello scooter</h3><div class="aree">` +
       this.zone()
-        .map(z => btn('tab', `${ZONE[z]}<small>${som[z]}</small>`, '', z))
+        .map(z => pulsante('tab', `${ZONE[z]}<small>${som[z]}</small>`, '', z))
         .join('') +
       `</div>`
     );
   },
 
   zona(z, A) {
-    const a = getAdj(this.tr);
+    const a = regolazioniDi(this.stradaRegolazioni);
 
     const adj = Object.keys(ADJ)
       .map(k => [k, adjD(k)])
@@ -22442,14 +22692,14 @@ Object.assign(UI, {
     const R = L => L.map(([k, d]) => this.regolo(k, d, a[k])).join('');
     const b = adj.filter(([k]) => BASE.has(k));
     const f = adj.filter(([k]) => !BASE.has(k));
-    const m = S.mount;
+    const m = salvataggio.mount;
     return (
       `<ul class="comp">` +
       this.pezzi(z)
         .map(
           k =>
             `<li>` +
-            btn(
+            pulsante(
               'pz',
               `<span>${nomePz(k)}<small>` +
                 (k === 'alb' && part('cil', m.cil).alb
@@ -22464,7 +22714,7 @@ Object.assign(UI, {
         .join('') +
       (z === 'testa' && !is4(m.m)
         ? `<li>` +
-          btn(
+          pulsante(
             'pz',
             `<span>Luci del cilindro<small>` +
               (Object.values(m.lu || {}).some(v => v > 0) ? 'Lavorate' : 'Di serie') +
@@ -22513,7 +22763,7 @@ Object.assign(UI, {
   regolo(k, d, v) {
     return (
       `<div class="adj"><label for="a-${k}">${d.label}<output id="o-${k}">` +
-      `${this.av(k, v)}</output></label><div>` +
+      `${this.testoRegolazione(k, v)}</output></label><div>` +
       `<button data-a="nud" data-v="${k},-1" aria-label="${d.label}, meno">−</button>` +
       `<input type="range" id="a-${k}" data-i="adj" data-k="${k}" min="${d.min}" ` +
       `max="${d.max}" step="${d.step}" value="${v}">` +
@@ -22528,9 +22778,9 @@ Object.assign(UI, {
       return;
     }
 
-    const a = getAdj(this.tr);
+    const a = regolazioniDi(this.stradaRegolazioni);
     const b = Stima.di(Stima.ora()).a;
-    const m = S.mount.m;
+    const m = salvataggio.mount.m;
     const r = Math.abs(totale(a.zp, a.zs, m) / totale(b.zp, b.zs, m) - 1) < 0.04;
 
     for (const e of app.querySelectorAll('.giusto')) {
@@ -22539,13 +22789,15 @@ Object.assign(UI, {
       const z = k === 'zp' || k === 'zs';
       const ok = z ? r : Math.abs(a[k] - b[k]) <= d.step * 1.01;
       e.classList.toggle('no', !ok);
-      e.textContent = ok ? 'Va bene così. ' : 'Consigliato: ' + this.av(k, b[k]) + '. ';
+      e.textContent = ok
+        ? 'Va bene così. '
+        : 'Consigliato: ' + this.testoRegolazione(k, b[k]) + '. ';
     }
   },
 
   scheda(k) {
     const d = PARTS[k];
-    const m = S.mount;
+    const m = salvataggio.mount;
     const cil = part('cil', m.cil);
     const lungo = k === 'alb' && cil.alb;
 
@@ -22558,7 +22810,7 @@ Object.assign(UI, {
     const due = L.some(i => i.price && i.st) && L.some(i => i.price && !i.st);
 
     const riga = i => {
-      const own = mio(k, i.id);
+      const own = posseduto(k, i.id);
       const on = m[k] === i.id && !lungo;
       const va = this.vaCon(k, i);
 
@@ -22572,8 +22824,8 @@ Object.assign(UI, {
         (n ? `<small>${n}</small>` : '') +
         `${k === 'cil' && !on ? serveCarter(i) : ''}` +
         (va && !on ? `<small class="eff" data-e="${i.id}">Calcolo l’effetto…</small>` : '') +
-        (!own && S.money < i.price
-          ? `<small class="manca">Ti mancano ${eur(i.price - S.money)}</small>`
+        (!own && salvataggio.money < i.price
+          ? `<small class="manca">Ti mancano ${euro(i.price - salvataggio.money)}</small>`
           : '') +
         `</span><b class="pz">${own && i.price ? 'È tuo' : prezzo(i.price)}</b>` +
         (on
@@ -22585,18 +22837,23 @@ Object.assign(UI, {
                 : 'Non per il ' + classe() + ' cc') +
               `</small>`
             : own
-              ? btn('mount', 'Monta', '', k + ',' + i.id)
-              : btn('buy', 'Compra', S.money < i.price ? 'no' : 'buy', k + ',' + i.id)) +
+              ? pulsante('mount', 'Monta', '', k + ',' + i.id)
+              : pulsante(
+                  'buy',
+                  'Compra',
+                  salvataggio.money < i.price ? 'no' : 'buy',
+                  k + ',' + i.id,
+                )) +
         `</li>`
       );
     };
 
     const su = L.filter(i => m[k] === i.id && !lungo);
     const si = L.filter(i => !su.includes(i) && this.vaCon(k, i));
-    const tuoi = si.filter(i => mio(k, i.id));
+    const tuoi = si.filter(i => posseduto(k, i.id));
 
     const neg = si.filter(
-      i => !mio(k, i.id) && (!due || fl === 'tutto' || !!i.st === (fl === 'strada')),
+      i => !posseduto(k, i.id) && (!due || fl === 'tutto' || !!i.st === (fl === 'strada')),
     );
 
     const no = L.filter(i => !su.includes(i) && !si.includes(i));
@@ -22604,7 +22861,7 @@ Object.assign(UI, {
     const alb =
       k === 'alb'
         ? PARTS.cil.items.filter(
-            c => c.alb && c !== cil && perMod('cil', c, m.m) && (!c.x || S[c.x]),
+            c => c.alb && c !== cil && perMod('cil', c, m.m) && (!c.x || salvataggio[c.x]),
           )
         : [];
 
@@ -22615,9 +22872,9 @@ Object.assign(UI, {
       `` +
       (k === 'car'
         ? `<p class="fine">` +
-          (this.vuoi
+          (this.cilindroInAttesa
             ? 'Scegli il carter per il <b>' +
-              part('cil', this.vuoi).name +
+              part('cil', this.cilindroInAttesa).name +
               '</b>: appena è tuo monto tutti e due.'
             : 'Va bene con qualsiasi cilindro della cilindrata giusta, anche di un’altra marca.') +
           `</p>`
@@ -22628,7 +22885,7 @@ Object.assign(UI, {
       `${ul('Montato ora', su)}${ul('Già in garage', tuoi)}` +
       (due && !lungo
         ? `<h3>In negozio</h3>` +
-          opts(
+          scelte(
             'uso',
             [
               ['tutto', 'Tutti'],
@@ -22655,8 +22912,8 @@ Object.assign(UI, {
             .join('') +
           `</ul></details>`
         : '') +
-      `<p class="fine">I tempi sono quelli previsti sui ${Stima.dist(trk(this.tr))} m ` +
-      `di ${trk(this.tr).breve}, con le regolazioni ` +
+      `<p class="fine">I tempi sono quelli previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
+      `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni ` +
       `rifatte ${conMecc('da', 'dal meccanico')}.</p>`
     );
   },
@@ -22697,8 +22954,8 @@ Object.assign(UI, {
   dopo() {
     this.dyno();
     this.segna();
-    const z = this.tab;
-    const k = this.pz;
+    const z = this.zonaAperta;
+    const k = this.pezzoAperto;
 
     if (k && k !== 'luci') {
       const o = Stima.di(Stima.ora());
@@ -22716,9 +22973,9 @@ Object.assign(UI, {
 
   // I tre ricambi che rendono di più con i soldi in cassa, uno per tipo, e il prossimo obiettivo
   consiglia() {
-    const D = trk(this.tr);
+    const D = percorsoDi(this.stradaRegolazioni);
     const o = Stima.di(Stima.ora());
-    const m = S.mount;
+    const m = salvataggio.mount;
     const L = [];
 
     if (m.rotto) {
@@ -22757,14 +23014,14 @@ Object.assign(UI, {
         const g = s0 - Stima.svelta(m, D, o);
 
         if (g > 0) {
-          V.push({ k, i, m, g, c: mio(k, i.id) ? 0 : i.price });
+          V.push({ k, i, m, g, c: posseduto(k, i.id) ? 0 : i.price });
         }
       },
       () => {
         // conto completo solo per i migliori di ogni tipo, fra quelli alla portata e fra i sogni
         const F = [];
 
-        for (const f of [x => x.c <= S.money, x => x.c > S.money]) {
+        for (const f of [x => x.c <= salvataggio.money, x => x.c > salvataggio.money]) {
           const B = {};
 
           for (const x of V.filter(f).sort((a, b) => b.g - a.g)) {
@@ -22803,21 +23060,27 @@ Object.assign(UI, {
                 .sort((a, b) => b.g - a.g);
             };
 
-            const T = best(R.filter(x => x.c <= S.money)).slice(0, 3);
+            const T = best(R.filter(x => x.c <= salvataggio.money)).slice(0, 3);
             const top = T[0]?.g || 0;
-            const P = best(R.filter(x => x.c > S.money && x.g > top + 0.04))[0];
+            const P = best(R.filter(x => x.c > salvataggio.money && x.g > top + 0.04))[0];
             const d = Stima.dist(D);
-            const ta = tempo(calc(Stima.ora(), getAdj(this.tr), D), d, 0, pendenza(D, d)).t - o.t;
+            const ta =
+              tempo(
+                calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D),
+                d,
+                0,
+                pendenza(D, d),
+              ).t - o.t;
 
             const riga = x =>
               `<li><button class="apri" data-a="pz" data-v="${x.k}"><small>${nomePz(x.k)}</small>` +
               `${x.i.name}<small class="eff meg">${this.effetto(x.n, o)[0]}</small></button>` +
-              `<b class="pz">${x.c ? eur(x.c) : 'È tuo'}</b>` +
-              (x.c > S.money
+              `<b class="pz">${x.c ? euro(x.c) : 'È tuo'}</b>` +
+              (x.c > salvataggio.money
                 ? ''
                 : x.c
-                  ? btn('buy', 'Compra', 'buy', x.k + ',' + x.i.id)
-                  : btn('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
+                  ? pulsante('buy', 'Compra', 'buy', x.k + ',' + x.i.id)
+                  : pulsante('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
               `</li>`;
 
             this.cons(
@@ -22826,7 +23089,7 @@ Object.assign(UI, {
                   ? `<li><span>Fai rifare le regolazioni ${conMecc('a', 'al meccanico')}` +
                     `<small class="eff meg">` +
                     (ta > 60 ? 'Così com’è fatica a partire' : virg(ta) + ' s più veloce') +
-                    `</small></span><b class="pz">Gratis</b>${btn('autoset', 'Regola', 'main')}</li>`
+                    `</small></span><b class="pz">Gratis</b>${pulsante('autoset', 'Regola', 'main')}</li>`
                   : '') +
                 `${T.map(riga).join('')}</ul>` +
                 (!T.length && !P
@@ -22836,7 +23099,7 @@ Object.assign(UI, {
                     ? '<p>Con i soldi in cassa non trovo altro che ti faccia guadagnare tempo.</p>'
                     : '') +
                 (P
-                  ? `<p class="fine">Prossimo obiettivo, ti mancano ${eur(P.c - S.money)}:</p>` +
+                  ? `<p class="fine">Prossimo obiettivo, ti mancano ${euro(P.c - salvataggio.money)}:</p>` +
                     `<ul class="parts">${riga(P)}</ul>`
                   : ''),
             );
@@ -22847,7 +23110,11 @@ Object.assign(UI, {
   },
 
   chCons() {
-    return Stima.chiave(S.mount, trk(this.tr)) + S.money + JSON.stringify(getAdj(this.tr));
+    return (
+      Stima.chiave(salvataggio.mount, percorsoDi(this.stradaRegolazioni)) +
+      salvataggio.money +
+      JSON.stringify(regolazioniDi(this.stradaRegolazioni))
+    );
   },
 
   cons(h) {
@@ -22861,15 +23128,15 @@ Object.assign(UI, {
   },
 
   scatto(c) {
-    const D = trk(this.tr);
+    const D = percorsoDi(this.stradaRegolazioni);
     const d = Stima.dist(D);
     const t = tempo(c, d, 0, pendenza(D, d)).t;
     return t < 100 ? virg(t) : '–';
   },
 
   live() {
-    const t = this.tr;
-    const A = advice(S.mount, getAdj(t), trk(t));
+    const t = this.stradaRegolazioni;
+    const A = advice(salvataggio.mount, regolazioniDi(t), percorsoDi(t));
 
     const set = (i, v) => {
       const e = document.getElementById(i);
@@ -22903,29 +23170,29 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   tab(v) {
-    UI.tab = v;
-    UI.pz = UI.vuoi = null;
+    UI.zonaAperta = v;
+    UI.pezzoAperto = UI.cilindroInAttesa = null;
     UI.go('officina');
   },
 
   pz(v) {
-    UI.tab = v === 'luci' ? 'testa' : zonaDi(v);
+    UI.zonaAperta = v === 'luci' ? 'testa' : zonaDi(v);
 
     if (v !== 'car') {
-      UI.vuoi = null;
+      UI.cilindroInAttesa = null;
     }
 
-    UI.pz = v;
+    UI.pezzoAperto = v;
     UI.go('officina');
   },
 
   su() {
-    if (UI.pz) {
-      UI.pz = UI.vuoi = null;
+    if (UI.pezzoAperto) {
+      UI.pezzoAperto = UI.cilindroInAttesa = null;
     } else {
-      UI.tab = '';
+      UI.zonaAperta = '';
     }
 
     UI.go('officina');
@@ -22933,85 +23200,86 @@ Object.assign(ACT, {
 
   uso(v) {
     UI.uso = v;
-    UI.re();
+    UI.ridisegna();
   },
 
   carter(id) {
-    if (!mio('cil', id)) {
+    if (!posseduto('cil', id)) {
       return;
     }
 
-    UI.vuoi = id;
-    UI.tab = 'motore';
-    UI.pz = 'car';
+    UI.cilindroInAttesa = id;
+    UI.zonaAperta = 'motore';
+    UI.pezzoAperto = 'car';
     UI.go('officina');
     UI.toast('Ora scegli un carter adatto');
   },
 
   esiste(k, id) {
     return (
-      Object.hasOwn(PARTS, k) && PARTS[k].items.some(i => i.id === id && perMod(k, i, S.mount.m))
+      Object.hasOwn(PARTS, k) &&
+      PARTS[k].items.some(i => i.id === id && perMod(k, i, salvataggio.mount.m))
     );
   },
 
   mount(v) {
     const [k, id] = v.split(',');
 
-    if (!ACT.esiste(k, id) || !mio(k, id) || (k !== 'cil' && !UI.vaCon(k, part(k, id)))) {
+    if (!AZIONI.esiste(k, id) || !posseduto(k, id) || (k !== 'cil' && !UI.vaCon(k, part(k, id)))) {
       return;
     }
 
-    if (k === 'cil' && !is4(S.mount.m) && !carterPer(part(k, id))) {
-      ACT.carter(id);
+    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(part(k, id))) {
+      AZIONI.carter(id);
       return;
     }
 
-    if (k === 'car' && UI.vuoi) {
-      const c = UI.vuoi;
-      UI.vuoi = null;
-      mountPart('cil', c);
+    if (k === 'car' && UI.cilindroInAttesa) {
+      const c = UI.cilindroInAttesa;
+      UI.cilindroInAttesa = null;
+      montaPezzo('cil', c);
     }
 
-    mountPart(k, id);
-    UI.re();
+    montaPezzo(k, id);
+    UI.ridisegna();
     UI.toast(part(k, id).name + ' montato');
   },
 
   buy(v) {
     const [k, id] = v.split(',');
 
-    if (!ACT.esiste(k, id)) {
+    if (!AZIONI.esiste(k, id)) {
       return;
     }
 
     const i = part(k, id);
 
-    if (mio(k, id)) {
-      ACT.mount(v);
+    if (posseduto(k, id)) {
+      AZIONI.mount(v);
       return;
     }
 
-    if (S.money < i.price) {
-      UI.toast('Ti mancano ' + eur(i.price - S.money));
+    if (salvataggio.money < i.price) {
+      UI.toast('Ti mancano ' + euro(i.price - salvataggio.money));
       return;
     }
 
-    S.money -= i.price;
-    S.owned[k].push(id);
+    salvataggio.money -= i.price;
+    salvataggio.owned[k].push(id);
 
-    if (k === 'cil' && !is4(S.mount.m) && !carterPer(i)) {
-      save();
-      ACT.carter(id);
+    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(i)) {
+      salva();
+      AZIONI.carter(id);
       return;
     }
 
     if (k === 'cil' || UI.vaCon(k, i)) {
-      ACT.mount(v);
+      AZIONI.mount(v);
       return;
     }
 
-    save();
-    UI.re();
+    salva();
+    UI.ridisegna();
     UI.toast(i.name + ' in garage, pronto per il cilindro giusto');
   },
 
@@ -23019,14 +23287,17 @@ Object.assign(ACT, {
     UI.graf = 1;
     app.querySelector('.bench')?.classList.add('graf');
     UI.dyno();
-    UI.rev(true);
+    UI.suonaMotore(true);
   },
 
   autoset() {
-    S.adj[UI.tr] = autoSetup(S.mount, trk(UI.tr));
-    save();
-    UI.re();
-    UI.toast('Regolazioni per ' + trk(UI.tr).breve);
+    salvataggio.adj[UI.stradaRegolazioni] = autoSetup(
+      salvataggio.mount,
+      percorsoDi(UI.stradaRegolazioni),
+    );
+    salva();
+    UI.ridisegna();
+    UI.toast('Regolazioni per ' + percorsoDi(UI.stradaRegolazioni).breve);
   },
 });
 
@@ -23044,7 +23315,7 @@ document.addEventListener(
 
 ;
 // Team corsa: stemma, livrea dello Zip, nome in stanza e meccanico. Non cambia le prestazioni.
-// S.team e look.te: 0 nessuno, poi la posizione in TEAM. look.l usa gli stessi numeri per la livrea
+// salvataggio.team e look.te: 0 nessuno, poi la posizione in TEAM. look.l usa gli stessi numeri per la livrea
 // completa dello Zip
 const TEAM = [
   null,
@@ -23085,12 +23356,12 @@ const TEAM = [
 const okTeam = v => (Number.isInteger(v) && v > 0 && v < TEAM.length ? v : 0);
 
 const mecc = corto => {
-  const t = TEAM[okTeam(S.team)];
+  const t = TEAM[okTeam(salvataggio.team)];
   return t ? (corto ? t.mb : t.mec) : corto ? 'meccanico' : 'Il meccanico';
 };
 
 const conMecc = (p, no) => {
-  const t = TEAM[okTeam(S.team)];
+  const t = TEAM[okTeam(salvataggio.team)];
   return t ? p + ' ' + t.mec : no;
 }; // chi lavora in officina
 
@@ -23545,45 +23816,47 @@ const toppa = te =>
 // Cambio squadra: gli scooter con una livrea di team passano a quella nuova, gli altri tengono i
 // loro colori
 function entra(te) {
-  S.team = okTeam(te);
-  posa();
+  salvataggio.team = okTeam(te);
+  riponiScooter();
 
-  for (const g of S.garage) {
+  for (const g of salvataggio.garage) {
     if (g.look.l) {
-      g.look.l = S.team;
+      g.look.l = salvataggio.team;
 
-      if (S.team) {
-        g.look.c = [...TEAM[S.team].c];
+      if (salvataggio.team) {
+        g.look.c = [...TEAM[salvataggio.team].c];
       }
     }
   }
 
-  S.look = S.garage[S.sc].look;
-  save();
+  salvataggio.look = salvataggio.garage[salvataggio.sc].look;
+  salva();
   garage.refresh();
 }
 
 Object.assign(UI, {
   team() {
-    const t = okTeam(S.team);
+    const t = okTeam(salvataggio.team);
     const T = TEAM[t];
-    const l = S.look;
-    const v = t && l.c.join() === T.c.join() && (S.mount.m !== 'zip' || l.l === t);
+    const l = salvataggio.look;
+    const v = t && l.c.join() === T.c.join() && (salvataggio.mount.m !== 'zip' || l.l === t);
     return (
-      `<section class="panel">${head('Team corsa')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Team corsa')}<div class="scroller">` +
       `<p>Corri per una squadra: stemma sullo scooter e sulla tuta, nome del team nelle ` +
       `stanze online e il suo meccanico in officina. Le prestazioni non cambiano, e puoi ` +
       `cambiare squadra quando vuoi.</p>\n      ` +
       (t && !v
         ? `<div class="row">` +
-          btn(
+          pulsante(
             'tliv',
-            S.mount.m === 'zip' ? 'Metti la livrea del team' : 'Metti i colori del team',
+            salvataggio.mount.m === 'zip' ? 'Metti la livrea del team' : 'Metti i colori del team',
             'main',
           ) +
           `</div><p class="fine">` +
-          (S.mount.m === 'zip' ? 'La livrea completa cambia i colori' : 'I colori cambiano') +
-          ` dello scooter in uso, ${esc(nomeSc(S.garage[S.sc]))}. Lo stemma c’è già.</p>`
+          (salvataggio.mount.m === 'zip'
+            ? 'La livrea completa cambia i colori'
+            : 'I colori cambiano') +
+          ` dello scooter in uso, ${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}. Lo stemma c’è già.</p>`
         : '') +
       `\n      ` +
       `<div class="teams">` +
@@ -23595,7 +23868,7 @@ Object.assign(UI, {
           : '',
       ).join('') +
       `</div>\n      ` +
-      (t ? `<div class="row">${btn('team', 'Corri senza squadra', '', '0')}</div>` : '') +
+      (t ? `<div class="row">${pulsante('team', 'Corri senza squadra', '', '0')}</div>` : '') +
       `</div></section>`
     );
   },
@@ -23606,8 +23879,8 @@ Object.assign(UI, {
     const p = N.tp();
 
     if (
-      !N.r ||
-      (new Set(N.peers.map(x => x.look.te).filter(Boolean)).size < 2 && !p.some(Boolean))
+      !N.collegamento ||
+      (new Set(N.piloti.map(x => x.look.te).filter(Boolean)).size < 2 && !p.some(Boolean))
     ) {
       return '';
     }
@@ -23615,7 +23888,7 @@ Object.assign(UI, {
     return (
       `<h3>Punti squadra</h3><ol class="squadre">` +
       TEAM.map((T, i) => i)
-        .filter(i => i && (p[i - 1] || N.peers.some(x => x.look.te === i)))
+        .filter(i => i && (p[i - 1] || N.piloti.some(x => x.look.te === i)))
         .sort((a, b) => p[b - 1] - p[a - 1])
         .map(i => `<li>${stemmaImg(i, 40)}<span>${TEAM[i].n}</span><b>${p[i - 1]}</b></li>`)
         .join('') +
@@ -23625,16 +23898,16 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   team(v) {
     const t = okTeam(+v);
-    const n = t !== okTeam(S.team);
+    const n = t !== okTeam(salvataggio.team);
 
     if (n) {
       entra(t);
     }
 
-    UI.re();
+    UI.ridisegna();
 
     if (n) {
       UI.toast(t ? 'Benvenuto! In officina ti aspetta ' + TEAM[t].mec : 'Corri senza squadra');
@@ -23642,36 +23915,36 @@ Object.assign(ACT, {
   },
 
   tliv() {
-    const t = okTeam(S.team);
+    const t = okTeam(salvataggio.team);
 
     if (!t) {
       return;
     }
 
-    S.look.c = [...TEAM[t].c];
-    S.look.l = S.mount.m === 'zip' ? t : 0;
-    save();
+    salvataggio.look.c = [...TEAM[t].c];
+    salvataggio.look.l = salvataggio.mount.m === 'zip' ? t : 0;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 });
 
 Object.assign(Net, {
   tp() {
-    const a = this.hostP?.raw.tp;
+    const a = this.direttore?.raw.tp;
     return [0, 1, 2, 3].map(i => clamp(Math.round(+(Array.isArray(a) ? a[i] : 0)) || 0, 0, 999));
   },
 
   punti(force) {
-    const D = this.db;
+    const D = this.tabellone;
 
-    if (!this.isHost || !this.r || !D || this.segnato === D.rid) {
+    if (!this.isHost || !this.collegamento || !D || this.segnato === D.rid) {
       return;
     }
 
-    const L = this.duels(force);
+    const L = this.sfide(force);
 
-    if (!L.every(d => d.ok)) {
+    if (!L.every(d => d.conclusa)) {
       return;
     }
 
@@ -23680,16 +23953,16 @@ Object.assign(Net, {
     let n = 0;
 
     for (const d of L) {
-      const w = d.w;
+      const w = d.vincitore;
 
-      if (w && w.look.te && d.L.some(l => l !== w && l.look.te !== w.look.te)) {
+      if (w && w.look.te && d.piloti.some(l => l !== w && l.look.te !== w.look.te)) {
         p[w.look.te - 1]++;
         n++;
       }
     }
 
     if (n) {
-      this.r.presence({ tp: p }).catch(() => {});
+      this.collegamento.presence({ tp: p }).catch(() => {});
     }
   },
 });
@@ -23701,9 +23974,9 @@ Object.assign(Net, {
 // gioco non ha un server che li conti.
 const VOLTE = 10;
 
-// S.codici: impronta -> [ultima volta, quante volte]. Prima c'era solo la data, cioè una volta
+// salvataggio.codici: impronta -> [ultima volta, quante volte]. Prima c'era solo la data, cioè una volta
 const usato = h => {
-  const x = S.codici?.[h];
+  const x = salvataggio.codici?.[h];
   return !x ? [0, 0] : Array.isArray(x) ? [+x[0] || 0, Math.max(1, x[1] | 0)] : [+x || 0, 1];
 };
 
@@ -23726,8 +23999,8 @@ const BUONI = {
 };
 
 const TRUCCHI = {
-  '9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2': () => UI.cheat(),
-  'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0': () => UI.tutti(),
+  '9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2': () => UI.sbloccaRicambi(),
+  'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0': () => UI.sbloccaScooter(),
 };
 
 const impronta = async t =>
@@ -23736,37 +24009,37 @@ const impronta = async t =>
     .join('');
 
 function regalo() {
-  if (S.bonus) {
+  if (salvataggio.bonus) {
     return 0;
   }
 
-  S.bonus = 1;
-  S.money += BONUS;
-  save();
+  salvataggio.bonus = 1;
+  salvataggio.money += BONUS;
+  salva();
   return BONUS;
 }
 
 Object.assign(UI, {
   codici() {
-    const L = Object.keys(S.codici || {})
+    const L = Object.keys(salvataggio.codici || {})
       .filter(h => BUONI[h])
       .map(h => [h, ...usato(h)])
       .sort((a, b) => b[1] - a[1]);
 
     return (
       `<section class="panel">` +
-      head('Codici', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Codici', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p>` +
       `<div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" ` +
       `autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" ` +
       `aria-label="Codice" placeholder="Il tuo codice">` +
-      `${btn('riscatta', 'Riscatta', 'main')}</div><p id="cmsg" role="status">` +
-      `${this.cm || ''}</p>\n    ` +
+      `${pulsante('riscatta', 'Riscatta', 'main')}</div><p id="cmsg" role="status">` +
+      `${this.messaggioCodice || ''}</p>\n    ` +
       (L.length
         ? `<h3>Buoni riscattati</h3><ul class="parts">` +
           L.map(
             ([h, d, n]) =>
-              `<li><span>Buono da ${eur(BUONI[h])}` +
+              `<li><span>Buono da ${euro(BUONI[h])}` +
               `<small>Ultima volta il ${new Date(d).toLocaleDateString('it-IT')}</small></span>` +
               `<small>` +
               (n >= VOLTE ? 'Esaurito' : `Usato ${n} su ${VOLTE}`) +
@@ -23780,14 +24053,14 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   async riscatta() {
     const e = document.getElementById('cod');
     const t = e?.value || '';
     const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
     const di = m => {
-      UI.cm = m;
+      UI.messaggioCodice = m;
       const p = document.getElementById('cmsg');
 
       if (p) {
@@ -23805,7 +24078,7 @@ Object.assign(ACT, {
       return;
     }
 
-    if (await INP.capo(t)) {
+    if (await CAMPI.capo(t)) {
       di('Modalità Boss attiva.');
       return;
     }
@@ -23813,7 +24086,7 @@ Object.assign(ACT, {
     const h = await impronta(c);
 
     if (TRUCCHI[h]) {
-      UI.cm = '';
+      UI.messaggioCodice = '';
       TRUCCHI[h]();
       return;
     }
@@ -23825,7 +24098,7 @@ Object.assign(ACT, {
       return;
     }
 
-    S.codici = S.codici || {};
+    salvataggio.codici = salvataggio.codici || {};
     const n = usato(h)[1] + 1;
 
     if (n > VOLTE) {
@@ -23833,26 +24106,26 @@ Object.assign(ACT, {
       return;
     }
 
-    S.codici[h] = [Date.now(), n];
-    S.money += v;
-    save();
-    UI.cm =
+    salvataggio.codici[h] = [Date.now(), n];
+    salvataggio.money += v;
+    salva();
+    UI.messaggioCodice =
       'Buono riscattato: +' +
-      eur(v) +
+      euro(v) +
       '. ' +
       (n < VOLTE
         ? `Puoi usarlo ancora ${VOLTE - n} ${VOLTE - n === 1 ? 'volta' : 'volte'}.`
         : 'Era l’ultima volta.');
     Snd.init();
     [660, 880, 1320].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.18), i * 110));
-    UI.re();
+    UI.ridisegna();
   },
 });
 
 document.addEventListener('keydown', e => {
   if (e.target.id === 'cod' && e.key === 'Enter') {
     e.preventDefault();
-    ACT.riscatta();
+    AZIONI.riscatta();
   }
 });
 
@@ -24180,7 +24453,7 @@ class Regia {
     addEventListener('pointerdown', this.giu, true);
     addEventListener('keydown', this.giu, true);
 
-    if (S.opt.cine !== 0) {
+    if (salvataggio.opt.cine !== 0) {
       const n = CINE.viste++;
 
       const L = r.net
@@ -24437,7 +24710,7 @@ class Regia {
     if (P.done && !P.lost && !this.fine) {
       this.fine = 1;
 
-      if (S.opt.cine !== 0 && !r.test) {
+      if (salvataggio.opt.cine !== 0 && !r.test) {
         this.t0 = r.t;
         const v = Math.max(9, P.v);
         this.tre = {
@@ -24665,7 +24938,7 @@ class Regia {
 ;
 // Drag race: gara, sfide a soldi e tabellone. Le strade sono in js/strade.js, i paesaggi in
 // js/scena.js.
-const DWHY = [
+const MOTIVI_STOP = [
   'Fermo',
   'Partenza anticipata',
   'Invasione di corsia',
@@ -24677,18 +24950,18 @@ const DWHY = [
 ];
 
 // Sfidanti a soldi: stesso modello di motore e trasmissione del giocatore, regolati dal meccanico
-const sfC = {};
+const cacheScooterSfidanti = {};
 
-function sfScooter(r) {
-  const D = strada(UI.dr.st);
-  const k = r.id + D.id + distPer(D, UI.dr.dist);
+function scooterSfidante(sfidante) {
+  const percorso = strada(UI.scelteGara.strada);
+  const chiave = sfidante.id + percorso.id + distPer(percorso, UI.scelteGara.distanza);
 
-  if (!sfC[k]) {
-    const m = { ...START, ...r.m };
-    sfC[k] = calc(m, autoSetup(m, D), D);
+  if (!cacheScooterSfidanti[chiave]) {
+    const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
+    cacheScooterSfidanti[chiave] = calc(montaggio, autoSetup(montaggio, percorso), percorso);
   }
 
-  return sfC[k];
+  return cacheScooterSfidanti[chiave];
 }
 
 // Un passo di fisica su strada: stessa funzione per giocatore, rivali e quota. o: comandi e pilota;
@@ -24714,114 +24987,138 @@ const suStrada = (c, X, o, M, gr, w, h, g = 1) => {
 
 // Condizioni del giorno: vento lungo la strada (m/s, positivo se contrario) e di traverso, aria e
 // asfalto. La pressione scende con la quota. Densità relativa a 26 °C e 1013 hPa
-function giornata(r, D = strada(UI.dr.st)) {
-  const temp = Math.round(D.temp + (r() * 2 - 1) * D.dt);
-  const hpa = Math.round((1000 + r() * 25) * Math.pow(1 - 2.25577e-5 * D.alt, 5.2559));
-  const um = Math.round(lerp(D.um[0], D.um[1], r()));
-  const asf = Math.round(temp + 4 + r() * 20);
-  const [m, x] = D.vento;
-  const w = (m && r() < 0.5 ? -1 : 1) * m + (r() + r() - 1) * x + (m ? 0 : 0.4);
-  const tr = (r() * 2 - 1) * D.tra;
+function giornata(casuale, percorso = strada(UI.scelteGara.strada)) {
+  const temp = Math.round(percorso.temp + (casuale() * 2 - 1) * percorso.dt);
+  const hpa = Math.round((1000 + casuale() * 25) * Math.pow(1 - 2.25577e-5 * percorso.alt, 5.2559));
+  const umidita = Math.round(lerp(percorso.um[0], percorso.um[1], casuale()));
+  const asfalto = Math.round(temp + 4 + casuale() * 20);
+  const [ventoMedio, ventoVariabile] = percorso.vento;
+  const ventoLungo =
+    (ventoMedio && casuale() < 0.5 ? -1 : 1) * ventoMedio +
+    (casuale() + casuale() - 1) * ventoVariabile +
+    (ventoMedio ? 0 : 0.4);
+  const ventoTraverso = (casuale() * 2 - 1) * percorso.tra;
 
-  const ro = (t, p, u) => {
-    const e = (u / 100) * 6.112 * Math.exp((17.67 * t) / (t + 243.5));
-    return (p - 29 - 0.378 * e) / (t + 273.15);
+  const densita = (gradi, pressione, umiditaAria) => {
+    const vapore = (umiditaAria / 100) * 6.112 * Math.exp((17.67 * gradi) / (gradi + 243.5));
+    return (pressione - 29 - 0.378 * vapore) / (gradi + 273.15);
   };
 
   return {
     temp,
     hpa,
-    um,
-    asf,
-    w,
-    tr,
-    dens: ro(temp, hpa, um) / ro(26, 1013, 55),
-    grip: clamp(1.015 - 0.00009 * Math.pow(asf - 44, 2), 0.93, 1.015) * D.mu,
+    um: umidita,
+    asf: asfalto,
+    w: ventoLungo,
+    tr: ventoTraverso,
+    dens: densita(temp, hpa, umidita) / densita(26, 1013, 55),
+    grip: clamp(1.015 - 0.00009 * Math.pow(asfalto - 44, 2), 0.93, 1.015) * percorso.mu,
   };
 }
 
-const aria = (cda, v, M) => 0.5 * 1.2 * M.dens * cda * v * Math.abs(v);
+const aria = (resistenza, velocita, condizioni) =>
+  0.5 * 1.2 * condizioni.dens * resistenza * velocita * Math.abs(velocita);
 
-const meteo = M =>
+const meteo = condizioni =>
   `` +
-  (Math.abs(M.w) < 0.4
+  (Math.abs(condizioni.w) < 0.4
     ? 'Vento quasi assente'
-    : `Vento ${Math.round(Math.abs(M.w) * 3.6)} km/h ${M.w > 0 ? 'contro' : 'a favore'}`) +
-  `, ${M.temp} °C, ${M.hpa} hPa, umidità ${M.um}%. Asfalto a ${M.asf} °C: ` +
-  (M.grip > 1
+    : `Vento ${Math.round(Math.abs(condizioni.w) * 3.6)} km/h ${condizioni.w > 0 ? 'contro' : 'a favore'}`) +
+  `, ${condizioni.temp} °C, ${condizioni.hpa} hPa, umidità ${condizioni.um}%. Asfalto a ${condizioni.asf} °C: ` +
+  (condizioni.grip > 1
     ? 'tiene bene'
-    : M.grip > 0.97
+    : condizioni.grip > 0.97
       ? 'tiene'
-      : M.asf > 44
+      : condizioni.asf > 44
         ? 'è scivoloso, troppo caldo'
         : 'è freddo, tiene poco') +
   `.`;
 
 // Due scooter uguali non rendono mai allo stesso modo: motore, presa della frizione a terra,
 // raffiche sulla propria corsia
-const varia = r => ({
-  p: 1 + (r() + r() - 1) * 0.022,
-  g: 1 + (r() + r() - 1) * 0.05,
-  f: r() * 6.3,
-  h: r() * 6.3,
+const variazioneScooter = casuale => ({
+  p: 1 + (casuale() + casuale() - 1) * 0.022,
+  g: 1 + (casuale() + casuale() - 1) * 0.05,
+  f: casuale() * 6.3,
+  h: casuale() * 6.3,
 });
 
-const vento = (M, a, t) =>
-  M.w + (0.5 + Math.abs(M.w) * 0.3) * (Math.sin(t * 1.1 + a.f) * 0.6 + Math.sin(t * 0.37 + a.h));
+const vento = (condizioni, variazione, secondi) =>
+  condizioni.w +
+  (0.5 + Math.abs(condizioni.w) * 0.3) *
+    (Math.sin(secondi * 1.1 + variazione.f) * 0.6 + Math.sin(secondi * 0.37 + variazione.h));
 
 // Velocità che uno scooter può tenere in ogni punto di una strada con curve vere; i piloti lasciano
 // un piccolo margine
-const curvaLim = (T, c, M, g = 1) => {
+const limiteInCurva = (T, c, M, g = 1) => {
   const m = c.grip * 0.9 * M.grip * g * G * 0.95;
   return T.lim(m * 0.94, Math.min(c.brake * 9.6, m) * 0.65);
 };
 
-const sfT = new WeakMap();
+const cacheTempiSfidanti = new WeakMap();
 
-function sfTempo(c, k, dist) {
-  const D = strada(UI.dr.st);
-  const T = via3d(D);
-  const M = UI.met();
-  const o = sfT.get(c);
+function tempoSfidante(prestazioni, resa, distanza) {
+  const percorso = strada(UI.scelteGara.strada);
+  const tracciato = via3d(percorso);
+  const condizioni = UI.meteoDelGiorno();
+  const salvato = cacheTempiSfidanti.get(prestazioni);
 
-  if (o && o.M === M && o.d === dist && o.k === k && o.D === D) {
-    return o.t;
+  if (
+    salvato &&
+    salvato.M === condizioni &&
+    salvato.d === distanza &&
+    salvato.k === resa &&
+    salvato.D === percorso
+  ) {
+    return salvato.t;
   }
 
-  const X = inizio(c);
-  const u = { thr: 1, aiuto: 0, pow: k * M.dens };
-  const L = D.curve && curvaLim(T, c, M);
-  let s = 0;
-  let t = 0;
+  const stato = inizio(prestazioni);
+  const comandi = { thr: 1, aiuto: 0, pow: resa * condizioni.dens };
+  const limite = percorso.curve && limiteInCurva(tracciato, prestazioni, condizioni);
+  let spazio = 0;
+  let secondi = 0;
 
-  while (s < dist && t < 600) {
-    if (L) {
-      X.v = Math.min(X.v, L(s));
+  while (spazio < distanza && secondi < 600) {
+    if (limite) {
+      stato.v = Math.min(stato.v, limite(spazio));
     }
 
-    const h = X.att && t > 0.8 && X.pitch <= 0 ? 0.05 : 1 / 60;
-    X.tuck = X.v > 12 ? 1 : 0;
-    suStrada(c, X, u, M, T.grade(s), M.w, h);
-    s += X.v * h;
-    t += h;
+    const passo = stato.att && secondi > 0.8 && stato.pitch <= 0 ? 0.05 : 1 / 60;
+    stato.tuck = stato.v > 12 ? 1 : 0;
+    suStrada(prestazioni, stato, comandi, condizioni, tracciato.grade(spazio), condizioni.w, passo);
+    spazio += stato.v * passo;
+    secondi += passo;
   }
 
-  sfT.set(c, { M, D, k, d: dist, t });
-  return t;
+  cacheTempiSfidanti.set(prestazioni, {
+    M: condizioni,
+    D: percorso,
+    k: resa,
+    d: distanza,
+    t: secondi,
+  });
+  return secondi;
 }
 
 // Quota: probabilità di vittoria stimata dai due scooter, con una partenza umana normale. Il banco
 // tiene il 6%
-function quota(r, mio) {
-  const D = strada(UI.dr.st);
-  const d = distPer(D, UI.dr.dist);
-  const io = mio || calc(S.mount, getAdj(D.id), D);
-  const me = sfTempo(io, 0.97, d) + 0.42 + (io.tur ? 0.12 : 0);
-  const lui = sfTempo(sfScooter(r), r.k, d) + 0.27 + (1 - r.k) * 2;
-  const p = 1 / (1 + Math.exp((me - lui) / (0.35 + 0.0011 * d)));
+function quota(sfidante, prestazioniMie) {
+  const percorso = strada(UI.scelteGara.strada);
+  const distanza = distPer(percorso, UI.scelteGara.distanza);
+  const mioScooter =
+    prestazioniMie || calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+  const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
+  const tempoSuo =
+    tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) + 0.27 + (1 - sfidante.k) * 2;
+  const probabilita = 1 / (1 + Math.exp((tempoMio - tempoSuo) / (0.35 + 0.0011 * distanza)));
   return (
     Math.round(
-      clamp(1 + (0.94 / p - 1) * 1.25, r.max <= 3000 ? 1.5 : r.max <= 6000 ? 1.3 : 1.15, 6) * 20,
+      clamp(
+        1 + (0.94 / probabilita - 1) * 1.25,
+        sfidante.max <= 3000 ? 1.5 : sfidante.max <= 6000 ? 1.3 : 1.15,
+        6,
+      ) * 20,
     ) / 20
   );
 } // il minimo tiene viva la vincita anche contro chi è più lento
@@ -24829,65 +25126,75 @@ function quota(r, mio) {
 // Pilota del tabellone: motore e trasmissione dello sfidante più vicino per potenza, con i cavalli
 // che servono per il tempo previsto dal suo livello.
 // cv e lim: potenza e spinta massima in partenza che definiscono il livello
-const rivC = {};
+const cacheRivali = {};
 
-function rivale(cv, lim, D) {
-  const id = [cv.toFixed(1), lim.toFixed(1), D.id].join();
+function rivale(potenza, spintaMax, percorso) {
+  const id = [potenza.toFixed(1), spintaMax.toFixed(1), percorso.id].join();
 
-  if (rivC[id]) {
-    return rivC[id];
+  if (cacheRivali[id]) {
+    return cacheRivali[id];
   }
 
-  let b = null;
-  let d = 1e9;
-  let v = 0;
-  let s = 0;
-  let t = 0;
+  let vicino = null;
+  let scarto = 1e9;
+  let velocita = 0;
+  let spazio = 0;
+  let tempoPrevisto = 0;
 
-  for (const r of SFIDANTI) {
-    if (!is4(r.m.m)) {
-      const m = { ...START, ...r.m };
-      const x = Math.abs(Math.log(calc(m, baseSetup(m, D), D).P / cv));
+  for (const sfidante of SFIDANTI) {
+    if (!is4(sfidante.m.m)) {
+      const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
+      const differenza = Math.abs(
+        Math.log(calc(montaggio, baseSetup(montaggio, percorso), percorso).P / potenza),
+      );
 
-      if (x < d) {
-        d = x;
-        b = r;
+      if (differenza < scarto) {
+        scarto = differenza;
+        vicino = sfidante;
       }
     }
   }
 
-  while (s < 402 && t < 60) {
-    v += (Math.min(lim, (cv * CV) / Math.max(v, 7) / 150) - (0.252 * v * v) / 150 - 0.18) * 0.02;
-    s += v * 0.02;
-    t += 0.02;
+  while (spazio < 402 && tempoPrevisto < 60) {
+    velocita +=
+      (Math.min(spintaMax, (potenza * CV) / Math.max(velocita, 7) / 150) -
+        (0.252 * velocita * velocita) / 150 -
+        0.18) *
+      0.02;
+    spazio += velocita * 0.02;
+    tempoPrevisto += 0.02;
   }
 
-  const o = sfScooter(b);
-  const g = rapporti({ ...o, curve: r => (o.curve(r) * cv) / o.P }, D, b.m.m || 'zip');
+  const base = scooterSfidante(vicino);
+  const rapporto = rapporti(
+    { ...base, curve: giri => (base.curve(giri) * potenza) / base.P },
+    percorso,
+    vicino.m.m || 'zip',
+  );
 
-  const fa = p => ({
-    ...o,
-    P: p,
-    curve: r => (o.curve(r) * p) / o.P,
-    lo: o.vlo * g.r,
-    hi: o.vhi * g.r,
+  const conPotenza = cavalli => ({
+    ...base,
+    P: cavalli,
+    curve: giri => (base.curve(giri) * cavalli) / base.P,
+    lo: base.vlo * rapporto.r,
+    hi: base.vhi * rapporto.r,
   });
 
-  let a = cv * 0.6;
-  let z = cv * 1.7;
+  let minimo = potenza * 0.6;
+  let massimo = potenza * 1.7;
 
   for (let i = 0; i < 9; i++) {
-    const m = (a + z) / 2;
-    const c = fa(m);
+    const medio = (minimo + massimo) / 2;
+    const prova = conPotenza(medio);
 
-    if (tempo(c, 402, 0, 0, 1 / 30).t > t) {
-      a = m;
+    if (tempo(prova, 402, 0, 0, 1 / 30).t > tempoPrevisto) {
+      minimo = medio;
     } else {
-      z = m;
+      massimo = medio;
     }
   }
 
-  return (rivC[id] = fa((a + z) / 2));
+  return (cacheRivali[id] = conPotenza((minimo + massimo) / 2));
 }
 
 const _fu = new THREE.Vector3();
@@ -24898,7 +25205,14 @@ class Drag {
     GFX.gara();
     Object.assign(
       this,
-      { mode: 'drag', assist: S.opt.assist, ended: false, bikes: [], fx: {}, track: 'drag' },
+      {
+        mode: 'drag',
+        assist: salvataggio.opt.assist,
+        ended: false,
+        bikes: [],
+        fx: {},
+        track: 'drag',
+      },
       o,
     );
 
@@ -24907,15 +25221,15 @@ class Drag {
       .concat(this.foe || [])
       .slice(0, 2)
       .map(f => {
-        if (this.net || f.m || !is4(S.mount.m)) {
+        if (this.net || f.m || !is4(salvataggio.mount.m)) {
           return f;
         }
 
-        const l = this.diff || S.diff;
+        const l = this.diff || salvataggio.diff;
         return {
           ...f,
-          id: f.id + S.mount.m + l,
-          m: RIV4(S.mount.m, l),
+          id: f.id + salvataggio.mount.m + l,
+          m: RIV4(salvataggio.mount.m, l),
           k: 0.93 + 0.07 * clamp((f.skill - 0.94) / 0.06, 0, 1),
         };
       });
@@ -24960,10 +25274,10 @@ class Drag {
       s.environment = garage.env;
     }
 
-    this.boss = !!S.boss && S.bossOn !== false;
+    this.boss = !!salvataggio.boss && salvataggio.bossOn !== false;
     this.mb = 1.2 + Math.random() * 5;
-    this.met = this.net ? giornata(mulberry(this.rid), D) : UI.met();
-    UI.dr.met = null;
+    this.met = this.net ? giornata(mulberry(this.rid), D) : UI.meteoDelGiorno();
+    UI.scelteGara.meteo = null;
     this.world(s, q);
 
     if (!L) {
@@ -24979,14 +25293,17 @@ class Drag {
       return c;
     };
 
-    this.setup = getAdj(D.id);
-    this.c = calc(S.mount, this.setup, D);
-    this.lm = Guardia.limite(S.mount, this.setup, D, this.dist, this.met);
-    const P = (this.P = new Bike({ id: 'me', name: S.name, num: S.num }, mk(playerLook(), 1)));
+    this.setup = regolazioniDi(D.id);
+    this.c = calc(salvataggio.mount, this.setup, D);
+    this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
+    const P = (this.P = new Bike(
+      { id: 'me', name: salvataggio.name, num: salvataggio.num },
+      mk(aspettoPilota(), 1),
+    ));
     P.reset = () => {};
     P.thrT = 0;
     P.temp = 62;
-    P.va = varia(this.rnd);
+    P.va = variazioneScooter(this.rnd);
     P.pow = P.va.p * this.met.dens;
     P.psi = 0;
     P.peso = 0;
@@ -25010,7 +25327,7 @@ class Drag {
           mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name, m: r.m.m, np: senzaTarga(r.m) }),
         );
 
-        b.c = sfScooter(r);
+        b.c = scooterSfidante(r);
         b.k = r.k * (1 + (this.rnd() - 0.5) * 0.03);
         b.react = 0.2 + (1 - r.k) * 2 + this.rnd() * 0.14;
         const cil = part('cil', r.m.cil || 'orig');
@@ -25019,11 +25336,11 @@ class Drag {
       } else {
         const r = foe;
         const b = new Bike(r, mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name }));
-        const df = rivali(DIFF[this.diff || S.diff]);
+        const df = rivali(DIFF[this.diff || salvataggio.diff]);
         const k = (r.skill - 0.94) / 0.06;
 
         const [f0, f1] = { amatore: [0.68, 0.26], esperto: [0.92, 0.16], pro: [0.98, 0.14] }[
-          this.diff || S.diff
+          this.diff || salvataggio.diff
         ] || [1, 0.1];
 
         const pw =
@@ -25034,7 +25351,7 @@ class Drag {
 
         b.lim =
           { amatore: 4.2 + 1.5 * k, esperto: 6.2 + 0.8 * k, pro: 7.2 + 0.8 * k }[
-            this.diff || S.diff
+            this.diff || salvataggio.diff
           ] || 7;
         b.c = rivale(pw, b.lim, D);
 
@@ -25060,7 +25377,7 @@ class Drag {
       b.mb = this.mb + i * 0.9;
 
       if (!this.net) {
-        b.va = varia(this.rnd);
+        b.va = variazioneScooter(this.rnd);
       }
     });
 
@@ -25078,10 +25395,10 @@ class Drag {
     this.tmax = Math.max(60, 30 + this.dist / 8);
     this.t = this.net ? -(4.6 + (this.rid % 17) / 10) : -(4.4 + this.rnd() * 1.6);
     this.L = 0;
-    this.cm = S.opt.cam === 1 ? 1 : S.opt.cam;
+    this.cm = salvataggio.opt.cam === 1 ? 1 : salvataggio.opt.cam;
     this.camH = P.h;
-    this.key = UI.rkey(D, this.dist);
-    this.record = S.drag?.[this.key];
+    this.key = UI.chiaveRecord(D, this.dist);
+    this.record = salvataggio.drag?.[this.key];
     HUD.start(this);
     this.dt = [...document.querySelectorAll('#times dt')];
     this.dtx = this.dt.map(e => e.textContent);
@@ -25117,8 +25434,8 @@ class Drag {
     b.h = p.h + (b.psi || 0);
   }
 
-  msg(t, k = '') {
-    HUD.msg(t, k);
+  msg(testo, classe = '') {
+    HUD.msg(testo, classe);
   }
 
   world(s, q) {
@@ -25591,26 +25908,31 @@ class Drag {
     return -(0.18 + G * this.T.grade(s));
   }
 
-  start(b) {
-    if (b.rt == null && b.s > 0.3) {
-      b.rt = Math.max(0, this.t);
-      b.t0 = this.t;
+  start(scooter) {
+    if (scooter.rt == null && scooter.s > 0.3) {
+      scooter.rt = Math.max(0, this.t);
+      scooter.t0 = this.t;
     }
   }
 
-  mark(b, ps) {
-    for (const d of [150, 201, 402, this.dist]) {
-      if (d <= this.dist && ps < d && b.s >= d && !b.split[d]) {
-        const f = (d - ps) / Math.max(1e-6, b.s - ps);
-        b.split[d] = this.t - this.step * (1 - f) - (b.t0 ?? 0);
+  mark(scooter, spazioPrima) {
+    for (const distanza of [150, 201, 402, this.dist]) {
+      if (
+        distanza <= this.dist &&
+        spazioPrima < distanza &&
+        scooter.s >= distanza &&
+        !scooter.split[distanza]
+      ) {
+        const frazione = (distanza - spazioPrima) / Math.max(1e-6, scooter.s - spazioPrima);
+        scooter.split[distanza] = this.t - this.step * (1 - frazione) - (scooter.t0 ?? 0);
 
-        if (d === this.dist) {
-          b.done = true;
-          b.total = b.split[d];
-          b.tot = b.total + (b.rt || 0);
-          b.vf = b.v * 3.6;
-        } else if (b === this.P) {
-          this.msg(distN(d) + ': ' + fmt(b.split[d]).slice(0, -1) + ' s');
+        if (distanza === this.dist) {
+          scooter.done = true;
+          scooter.total = scooter.split[distanza];
+          scooter.tot = scooter.total + (scooter.rt || 0);
+          scooter.vf = scooter.v * 3.6;
+        } else if (scooter === this.P) {
+          this.msg(distN(distanza) + ': ' + fmt(scooter.split[distanza]).slice(0, -1) + ' s');
         }
       }
     }
@@ -25875,232 +26197,249 @@ class Drag {
   // online: ognuno si vede nella corsia destra. Conta reazione + tempo misurati sul proprio
   // dispositivo, così il ritardo di rete non toglie nulla
   packet() {
-    const P = this.P;
-    const r = (x, k) => Math.round(x * k) / k;
-    const f = P.done && !P.lost ? r(P.tot, 1e3) : P.lost || this.ended || this.gone ? -1 : 0;
+    const pilota = this.P;
+    const arrotonda = (x, scala) => Math.round(x * scala) / scala;
+    const esito =
+      pilota.done && !pilota.lost
+        ? arrotonda(pilota.tot, 1e3)
+        : pilota.lost || this.ended || this.gone
+          ? -1
+          : 0;
 
-    const o = {
+    const messaggio = {
       rr: this.rid,
-      t: r(this.t, 1e3),
-      s: r(P.s, 100),
-      v: r(P.v, 100),
-      d: r(P.d, 100),
-      l: r(P.lean, 100),
-      q: r(P.pitch + (P.mus || 0), 100),
-      g: P.thr > 0.1 ? 1 : 0,
-      gi: Math.round(P.rpm / 10) * 10,
-      cp: r(P.peso, 10),
-      dn: P.down > 0 ? 1 : 0,
-      f,
+      t: arrotonda(this.t, 1e3),
+      s: arrotonda(pilota.s, 100),
+      v: arrotonda(pilota.v, 100),
+      d: arrotonda(pilota.d, 100),
+      l: arrotonda(pilota.lean, 100),
+      q: arrotonda(pilota.pitch + (pilota.mus || 0), 100),
+      g: pilota.thr > 0.1 ? 1 : 0,
+      gi: Math.round(pilota.rpm / 10) * 10,
+      cp: arrotonda(pilota.peso, 10),
+      dn: pilota.down > 0 ? 1 : 0,
+      f: esito,
     };
 
-    if (f > 0) {
-      Object.assign(o, {
-        rt: r(P.rt || 0, 1e3),
-        et: r(P.total, 1e3),
-        vf: r(P.vf, 10),
-        sp: [150, 201, 402, 1000].map(k => r(P.split[k] || 0, 1e3)),
+    if (esito > 0) {
+      Object.assign(messaggio, {
+        rt: arrotonda(pilota.rt || 0, 1e3),
+        et: arrotonda(pilota.total, 1e3),
+        vf: arrotonda(pilota.vf, 10),
+        sp: [150, 201, 402, 1000].map(distanza => arrotonda(pilota.split[distanza] || 0, 1e3)),
       });
     }
 
-    if (f < 0) {
-      o.w = Math.max(0, DWHY.indexOf(this.why));
+    if (esito < 0) {
+      messaggio.w = Math.max(0, MOTIVI_STOP.indexOf(this.why));
     }
 
-    return o;
+    return messaggio;
   }
 
-  feed(p, b = this.R) {
-    const n = (k, a, z) => clamp(Number.isFinite(p[k]) ? p[k] : 0, a, z);
+  feed(messaggio, rivale = this.R) {
+    const numero = (campo, minimo, massimo) =>
+      clamp(Number.isFinite(messaggio[campo]) ? messaggio[campo] : 0, minimo, massimo);
 
-    if (p.rr !== this.rid) {
+    if (messaggio.rr !== this.rid) {
       return;
     }
 
-    b.ready = 1;
-    const lm = b.boss ? null : Guardia.suo(p, this.rid, this.def, this.dist);
+    rivale.ready = 1;
+    const limite = rivale.boss
+      ? null
+      : Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
 
-    const k = {
-      t: n('t', -9, 900),
-      s: n('s', 0, 4500),
-      v: n('v', 0, b.boss ? 110 : lm?.v || 0),
-      d: n('d', -6, 6),
-      l: n('l', -1, 1),
-      q: n('q', -0.2, 1.2),
-      g: p.g ? 1 : 0,
-      gi: Number.isFinite(p.gi) ? clamp(p.gi, 0, 20000) : null,
-      cp: n('cp', -1, 1),
-      dn: p.dn ? 1 : 0,
+    const stato = {
+      t: numero('t', -9, 900),
+      s: numero('s', 0, 4500),
+      v: numero('v', 0, rivale.boss ? 110 : limite?.v || 0),
+      d: numero('d', -6, 6),
+      l: numero('l', -1, 1),
+      q: numero('q', -0.2, 1.2),
+      g: messaggio.g ? 1 : 0,
+      gi: Number.isFinite(messaggio.gi) ? clamp(messaggio.gi, 0, 20000) : null,
+      cp: numero('cp', -1, 1),
+      dn: messaggio.dn ? 1 : 0,
     };
 
-    const L = b.L;
+    const storia = rivale.L;
 
-    if (!L.length || k.t > L.at(-1).t) {
-      L.push(k);
+    if (!storia.length || stato.t > storia.at(-1).t) {
+      storia.push(stato);
 
-      if (L.length > 60) {
-        L.shift();
+      if (storia.length > 60) {
+        storia.shift();
       }
     }
 
-    const f = n('f', -1, 900);
+    const esito = numero('f', -1, 900);
 
     if (
-      f < 0 ||
-      (f > 0 && !b.boss && !Guardia.valido(p, { rid: this.rid, st: this.def.id, ds: this.dist }))
+      esito < 0 ||
+      (esito > 0 &&
+        !rivale.boss &&
+        !Guardia.risultatoValido(messaggio, { rid: this.rid, st: this.def.id, ds: this.dist }))
     ) {
-      b.out = 1;
-    } else if (f > 0 && !b.done) {
-      const sp = Array.isArray(p.sp) ? p.sp : [];
-      b.done = true;
-      b.tot = f;
-      b.rt = n('rt', 0, 20);
-      b.total = n('et', 0, 900);
-      b.vf = n('vf', 0, 400);
-      [150, 201, 402, 1000].forEach((d, i) => {
-        if (sp[i] > 0 && sp[i] < 900) {
-          b.split[d] = +sp[i];
+      rivale.out = 1;
+    } else if (esito > 0 && !rivale.done) {
+      const parziali = Array.isArray(messaggio.sp) ? messaggio.sp : [];
+      rivale.done = true;
+      rivale.tot = esito;
+      rivale.rt = numero('rt', 0, 20);
+      rivale.total = numero('et', 0, 900);
+      rivale.vf = numero('vf', 0, 400);
+      [150, 201, 402, 1000].forEach((distanza, indice) => {
+        if (parziali[indice] > 0 && parziali[indice] < 900) {
+          rivale.split[distanza] = +parziali[indice];
         }
       });
     }
   }
 
-  remote(dt, b) {
-    const L = b.L;
+  remote(dt, rivale) {
+    const storia = rivale.L;
 
-    if (b.gone) {
-      b.sc.root.visible = false;
+    if (rivale.gone) {
+      rivale.sc.root.visible = false;
       return;
     }
 
-    if (!L.length) {
+    if (!storia.length) {
       return;
     }
 
-    const e = L.at(-1);
-    const t = this.t;
-    let k = e;
-    let s;
+    const ultimo = storia.at(-1);
+    const adesso = this.t;
+    let stato = ultimo;
+    let spazio;
 
-    if (t >= e.t) {
-      s = e.s + e.v * Math.min(t - e.t, 0.8);
+    if (adesso >= ultimo.t) {
+      spazio = ultimo.s + ultimo.v * Math.min(adesso - ultimo.t, 0.8);
     } else {
-      let i = L.length - 1;
+      let i = storia.length - 1;
 
-      while (i > 0 && L[i - 1].t > t) {
+      while (i > 0 && storia[i - 1].t > adesso) {
         i--;
       }
 
-      const a = L[Math.max(0, i - 1)];
-      const c = L[i];
-      const u = c.t > a.t ? clamp((t - a.t) / (c.t - a.t), 0, 1) : 0;
-      s = lerp(a.s, c.s, u);
-      k = c;
+      const prima = storia[Math.max(0, i - 1)];
+      const dopo = storia[i];
+      const frazione = dopo.t > prima.t ? clamp((adesso - prima.t) / (dopo.t - prima.t), 0, 1) : 0;
+      spazio = lerp(prima.s, dopo.s, frazione);
+      stato = dopo;
     }
 
-    const m = Math.min(1, dt * 9);
-    b.v += (k.v - b.v) * m;
-    b.s +=
-      (s - b.s) * Math.min(1, dt * 7) +
-      (k.v > 0.3 && t - e.t < 0.8 ? b.v * dt * (1 - Math.min(1, dt * 7)) : 0);
+    const morbido = Math.min(1, dt * 9);
+    rivale.v += (stato.v - rivale.v) * morbido;
+    rivale.s +=
+      (spazio - rivale.s) * Math.min(1, dt * 7) +
+      (stato.v > 0.3 && adesso - ultimo.t < 0.8 ? rivale.v * dt * (1 - Math.min(1, dt * 7)) : 0);
 
     {
-      const ce = b.cs === 0;
-      b.d += ((ce ? clamp(k.d - this.cor, -1, 1) : -k.d) - b.d) * m;
-      b.lean += ((ce ? k.l : -k.l) - b.lean) * m;
+      const alCentro = rivale.cs === 0;
+      rivale.d += ((alCentro ? clamp(stato.d - this.cor, -1, 1) : -stato.d) - rivale.d) * morbido;
+      rivale.lean += ((alCentro ? stato.l : -stato.l) - rivale.lean) * morbido;
     }
 
-    b.pitch += (k.q - b.pitch) * m;
-    b.thr = k.g;
-    b.peso = (b.peso || 0) + (k.cp - (b.peso || 0)) * m;
-    b.tuck += ((k.g && b.v > 12 ? 1 : 0) - b.tuck) * Math.min(1, dt * 4);
+    rivale.pitch += (stato.q - rivale.pitch) * morbido;
+    rivale.thr = stato.g;
+    rivale.peso = (rivale.peso || 0) + (stato.cp - (rivale.peso || 0)) * morbido;
+    rivale.tuck += ((stato.g && rivale.v > 12 ? 1 : 0) - rivale.tuck) * Math.min(1, dt * 4);
 
-    if (k.dn && !(b.down > 0) && !b.fell) {
-      b.fell = 1;
-      b.crash(1);
+    if (stato.dn && !(rivale.down > 0) && !rivale.fell) {
+      rivale.fell = 1;
+      rivale.crash(1);
     }
 
-    if (b.down > 0) {
-      b.down = k.dn ? Math.max(0.05, b.down - dt) : 0;
+    if (rivale.down > 0) {
+      rivale.down = stato.dn ? Math.max(0.05, rivale.down - dt) : 0;
     }
 
-    if (k.gi != null) {
-      b.rpm += (k.gi - b.rpm) * Math.min(1, dt * 16);
+    if (stato.gi != null) {
+      rivale.rpm += (stato.gi - rivale.rpm) * Math.min(1, dt * 16);
     } else {
-      b.rpm =
-        b.cc >= 300
-          ? t < 0.1
-            ? k.g
+      rivale.rpm =
+        rivale.cc >= 300
+          ? adesso < 0.1
+            ? stato.g
               ? 4200
               : 1500
-            : clamp(5400 + b.v * 45, 1800, 9200) * (k.g ? 1 : 0.6)
-          : t < 0.1
-            ? k.g
+            : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
+          : adesso < 0.1
+            ? stato.g
               ? 7200
               : 1900
-            : clamp(8200 + b.v * 110, 2500, 13800) * (k.g ? 1 : 0.6);
+            : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
     }
 
-    this.put(b);
+    this.put(rivale);
   }
 
-  rival(dt, b) {
-    if (b.remote) {
-      return this.remote(dt, b);
+  rival(dt, rivale) {
+    if (rivale.remote) {
+      return this.remote(dt, rivale);
     }
 
-    const P = this.P;
+    const pilota = this.P;
 
-    if (b.rap == null) {
-      b.va = b.va || { p: 1, g: 1, f: 0, h: 0 };
-      inizio(b.c, b);
-      b.rpm = 1900;
-      b.bo = 0;
+    if (rivale.rap == null) {
+      rivale.va = rivale.va || { p: 1, g: 1, f: 0, h: 0 };
+      inizio(rivale.c, rivale);
+      rivale.rpm = 1900;
+      rivale.bo = 0;
     }
 
-    const ps = b.s;
-    const via = this.t >= b.react;
+    const spazioPrima = rivale.s;
+    const partito = this.t >= rivale.react;
 
-    if (b.s > this.dist + 30) {
-      b.thr = 0;
+    if (rivale.s > this.dist + 30) {
+      rivale.thr = 0;
     } else {
-      b.thr = via ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
+      rivale.thr = partito ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
     }
 
-    const v0 = b.v;
-    this.corri(b, dt, !via);
+    const velocitaPrima = rivale.v;
+    this.corri(rivale, dt, !partito);
 
-    if (b.s > this.dist + 30) {
-      b.v = Math.max(0, b.v - (this.def.frena ? 7 : 3.4) * dt);
+    if (rivale.s > this.dist + 30) {
+      rivale.v = Math.max(0, rivale.v - (this.def.frena ? 7 : 3.4) * dt);
     }
 
-    if (this.boss && !P.done) {
-      const e = b.s - P.s - lerp(3, -b.mb, clamp(P.s / (this.dist * 0.75), 0, 1));
+    if (this.boss && !pilota.done) {
+      const eccesso =
+        rivale.s - pilota.s - lerp(3, -rivale.mb, clamp(pilota.s / (this.dist * 0.75), 0, 1));
 
-      if (e > -4) {
-        b.v = Math.max(0, Math.min(b.v, Math.max(P.v - e * 0.6, v0 - 7 * dt)));
+      if (eccesso > -4) {
+        rivale.v = Math.max(
+          0,
+          Math.min(rivale.v, Math.max(pilota.v - eccesso * 0.6, velocitaPrima - 7 * dt)),
+        );
       }
     }
 
-    b.s += b.v * dt;
+    rivale.s += rivale.v * dt;
 
-    if (this.boss && !P.done && b.s > this.dist - b.mb * 0.7) {
-      b.s = this.dist - b.mb * 0.7;
-      b.v = Math.min(b.v, P.v);
+    if (this.boss && !pilota.done && rivale.s > this.dist - rivale.mb * 0.7) {
+      rivale.s = this.dist - rivale.mb * 0.7;
+      rivale.v = Math.min(rivale.v, pilota.v);
     }
 
-    b.tuck += ((b.thr && b.v > 12 && b.pitch <= 0 ? 1 : 0) - b.tuck) * Math.min(1, dt * 4);
-    this.start(b);
-    this.put(b);
+    rivale.tuck +=
+      ((rivale.thr && rivale.v > 12 && rivale.pitch <= 0 ? 1 : 0) - rivale.tuck) *
+      Math.min(1, dt * 4);
+    this.start(rivale);
+    this.put(rivale);
 
-    if (!b.done) {
-      this.mark(b, ps);
+    if (!rivale.done) {
+      this.mark(rivale, spazioPrima);
     }
   }
 
   corri(b, dt, fermo = false) {
     let thr = b.thr;
-    const L = this.def.curve && !this.boss && (b.lcu ||= curvaLim(this.T, b.c, this.met, b.va.g));
+    const L =
+      this.def.curve && !this.boss && (b.lcu ||= limiteInCurva(this.T, b.c, this.met, b.va.g));
     const vl = L ? L(b.s) : 1e9;
 
     if (b.v > vl - 0.3) {
@@ -26139,7 +26478,7 @@ class Drag {
 
     if (
       this.net &&
-      (this.wb = this.riv.find(b => !b.ready && !b.gone)) &&
+      (this.wb = this.riv.find(rivale => !rivale.ready && !rivale.gone)) &&
       (this.w0 = (this.w0 || 0) + dt) < 20
     ) {
       this.wt = 1;
@@ -26147,23 +26486,23 @@ class Drag {
     }
 
     this.wt = 0;
-    const w = this.t;
+    const tempoPrima = this.t;
     this.t += dt;
 
     for (let i = 0; i < 3; i++) {
-      if (w < -1.5 + i * 0.5 && this.t >= -1.5 + i * 0.5 && !this.foul) {
+      if (tempoPrima < -1.5 + i * 0.5 && this.t >= -1.5 + i * 0.5 && !this.foul) {
         Snd.beep(520, 0.12);
       }
     }
 
-    if (w < 0 && this.t >= 0 && !this.foul) {
+    if (tempoPrima < 0 && this.t >= 0 && !this.foul) {
       Snd.beep(1040, 0.45);
     }
 
     this.player(dt, this.test ? this.auto() : Input.read());
 
-    for (const b of this.riv) {
-      this.rival(dt, b);
+    for (const rivale of this.riv) {
+      this.rival(dt, rivale);
     }
 
     if (this.fx.crash) {
@@ -26175,42 +26514,44 @@ class Drag {
 
     this.regia?.passo(dt);
     this.fx = {};
-    const P = this.P;
-    const R = this.R;
-    const manca = this.t > this.tmax ? null : this.manca()[0];
-    const mia = !manca;
+    const pilota = this.P;
+    const rivalePrincipale = this.R;
+    const atteso = this.t > this.tmax ? null : this.manca()[0];
+    const esitoNoto = !atteso;
 
-    if (P.done && !P.said && !P.lost && !mia && !P.att) {
-      P.att = 1;
-      this.msg('Traguardo! Aspetto ' + manca.info.name, 'good');
+    if (pilota.done && !pilota.said && !pilota.lost && !esitoNoto && !pilota.att) {
+      pilota.att = 1;
+      this.msg('Traguardo! Aspetto ' + atteso.info.name, 'good');
     }
 
-    if (P.done && !P.said && mia) {
-      P.said = 1;
-      const da = this.davanti();
-      const v = !P.lost && !da.length;
+    if (pilota.done && !pilota.said && esitoNoto) {
+      pilota.said = 1;
+      const davanti = this.davanti();
+      const vittoria = !pilota.lost && !davanti.length;
       this.msg(
-        P.lost
+        pilota.lost
           ? this.why
-          : R
-            ? v
+          : rivalePrincipale
+            ? vittoria
               ? 'Hai vinto!'
               : this.a3
-                ? da.length + 1 + '° posto, vince ' + da[0].info.name
-                : 'Battuto da ' + da[0].info.name
+                ? davanti.length + 1 + '° posto, vince ' + davanti[0].info.name
+                : 'Battuto da ' + davanti[0].info.name
             : 'Traguardo!',
-        v ? 'good' : 'bad',
+        vittoria ? 'good' : 'bad',
       );
     }
 
     if (
       !this.endT &&
-      (P.done ||
-        (P.lost && (P.down > 0 || this.foul || P.done || P.rotto) && this.t > 2) ||
-        (P.s < 1 && this.t > 70) ||
+      (pilota.done ||
+        (pilota.lost &&
+          (pilota.down > 0 || this.foul || pilota.done || pilota.rotto) &&
+          this.t > 2) ||
+        (pilota.s < 1 && this.t > 70) ||
         this.t > this.tmax + 10)
     ) {
-      this.endT = this.t + (P.done ? (this.regia?.c && !this.net ? 3.8 : 2.4) : 2.6);
+      this.endT = this.t + (pilota.done ? (this.regia?.c && !this.net ? 3.8 : 2.4) : 2.6);
     }
 
     if (this.endT && this.t > this.endT && !this.ended) {
@@ -26222,14 +26563,21 @@ class Drag {
 
   // rivali online di cui non si sa ancora l'esito; rivali arrivati davanti a me, dal più veloce
   manca() {
-    return this.riv.filter(b => b.remote && !b.done && !b.out && !b.gone);
+    return this.riv.filter(rivale => rivale.remote && !rivale.done && !rivale.out && !rivale.gone);
   }
 
   davanti() {
-    const P = this.P;
+    const pilota = this.P;
     return this.riv
-      .filter(b => b.done && !(b.remote && b.boss !== this.boss ? this.boss : P.tot < b.tot))
-      .sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || a.tot - b.tot);
+      .filter(
+        rivale =>
+          rivale.done &&
+          !(rivale.remote && rivale.boss !== this.boss ? this.boss : pilota.tot < rivale.tot),
+      )
+      .sort(
+        (primo, secondo) =>
+          (secondo.boss ? 1 : 0) - (primo.boss ? 1 : 0) || primo.tot - secondo.tot,
+      );
   }
 
   auto() {
@@ -26266,80 +26614,87 @@ class Drag {
     }
 
     this.sg = 1;
-    const P = this.P;
+    const pilota = this.P;
 
-    if (this.why === 'Valori non validi' || (P.done && P.total < this.lm.t)) {
+    if (this.why === 'Valori non validi' || (pilota.done && pilota.total < this.lm.t)) {
       return (this.rec = false);
     }
 
-    let rec = false;
+    let nuovoRecord = false;
 
-    if (P.done && !P.lost && (!this.record || P.total < this.record)) {
-      S.drag = { ...S.drag, [this.key]: P.total };
-      rec = true;
+    if (pilota.done && !pilota.lost && (!this.record || pilota.total < this.record)) {
+      salvataggio.drag = { ...salvataggio.drag, [this.key]: pilota.total };
+      nuovoRecord = true;
     }
 
-    if (P.done && !P.lost && P.total > 0) {
-      this.posto = registra(this.def.id, this.dist, {
-        t: +P.total.toFixed(3),
+    if (pilota.done && !pilota.lost && pilota.total > 0) {
+      this.posto = registraTempo(this.def.id, this.dist, {
+        t: +pilota.total.toFixed(3),
         cc: voce(),
-        m: S.mount.m,
-        n: S.garage[S.sc].n || '',
+        m: salvataggio.mount.m,
+        n: salvataggio.garage[salvataggio.sc].n || '',
         cv: +this.c.P.toFixed(1),
-        v: Math.round(P.vf || 0),
+        v: Math.round(pilota.vf || 0),
         d: Date.now(),
       });
     }
 
-    if ((this.vm || 0) > (S.punta?.v || 0)) {
-      S.punta = { v: +this.vm.toFixed(1), n: nomeSc(S.garage[S.sc]), st: this.def.breve };
+    if ((this.vm || 0) > (salvataggio.punta?.v || 0)) {
+      salvataggio.punta = {
+        v: +this.vm.toFixed(1),
+        n: nomeScooter(salvataggio.garage[salvataggio.sc]),
+        st: this.def.breve,
+      };
     }
 
-    save();
-    return (this.rec = rec);
+    salva();
+    return (this.rec = nuovoRecord);
   }
 
   finish() {
-    const P = this.P;
-    const rec = this.segna();
+    const pilota = this.P;
+    const nuovoRecord = this.segna();
 
-    for (const R of this.riv) {
-      if (!R.done && !R.remote) {
-        let t = this.t;
-        R.thr = 1;
+    for (const rivale of this.riv) {
+      if (!rivale.done && !rivale.remote) {
+        let secondi = this.t;
+        rivale.thr = 1;
 
-        while (R.s < this.dist && t < 900) {
-          this.corri(R, 0.01);
-          R.s += R.v * 0.01;
-          t += 0.01;
+        while (rivale.s < this.dist && secondi < 900) {
+          this.corri(rivale, 0.01);
+          rivale.s += rivale.v * 0.01;
+          secondi += 0.01;
         }
 
-        R.total = t - (R.t0 ?? t);
-        R.vf = R.v * 3.6;
-        R.tot = R.total + (R.rt || R.react);
+        rivale.total = secondi - (rivale.t0 ?? secondi);
+        rivale.vf = rivale.v * 3.6;
+        rivale.tot = rivale.total + (rivale.rt || rivale.react);
       }
     }
 
-    const R = this.riv.slice().sort((a, b) => (a.tot || 1e9) - (b.tot || 1e9))[0];
-    const riv = this.riv;
-    const ok = !P.lost && P.done;
+    const migliore = this.riv
+      .slice()
+      .sort((primo, secondo) => (primo.tot || 1e9) - (secondo.tot || 1e9))[0];
+    const rivali = this.riv;
+    const arrivato = !pilota.lost && pilota.done;
 
-    const pos = ok
-      ? 1 + riv.filter(b => (!b.remote || b.done) && b.tot <= P.tot).length
-      : riv.length + 1;
+    const posizione = arrivato
+      ? 1 +
+        rivali.filter(rivale => (!rivale.remote || rivale.done) && rivale.tot <= pilota.tot).length
+      : rivali.length + 1;
 
     this.onEnd({
-      win: ok && pos === 1,
-      pos,
-      riv,
-      why: P.lost ? this.why : '',
-      P,
-      R,
-      rec,
-      rt: P.rt,
-      et: P.done && !P.lost ? P.total : 0,
-      vf: P.vf,
-      split: P.split,
+      vittoria: arrivato && posizione === 1,
+      posizione,
+      rivali,
+      motivo: pilota.lost ? this.why : '',
+      giocatore: pilota,
+      rivale: migliore,
+      record: nuovoRecord,
+      rt: pilota.rt,
+      et: pilota.done && !pilota.lost ? pilota.total : 0,
+      vf: pilota.vf,
+      split: pilota.split,
     });
   }
 
@@ -26489,54 +26844,57 @@ class Drag {
       return;
     }
 
-    const P = this.P;
-    const R = this.R;
-    const el = HUD.el;
+    const pilota = this.P;
+    const rivale = this.R;
+    const elemento = HUD.el;
 
-    const set = (i, t) => {
-      const e = el(i);
+    const scrivi = (i, testo) => {
+      const nodo = elemento(i);
 
-      if (e.textContent !== t) {
-        e.textContent = t;
+      if (nodo.textContent !== testo) {
+        nodo.textContent = testo;
       }
     };
 
-    set('spd', String(Math.round(P.v * 3.6)));
-    set('rpmn', (Math.round(P.rpm / 100) / 10).toFixed(1).replace('.', ','));
-    const on = clamp((P.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
-    HUD.leds.forEach((l, i) => l.classList.toggle('on', i < on));
-    set(
+    scrivi('spd', String(Math.round(pilota.v * 3.6)));
+    scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
+    const ledAccesi = clamp((pilota.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
+    HUD.leds.forEach((led, i) => led.classList.toggle('on', i < ledAccesi));
+    scrivi(
       'tmp',
-      Math.round(P.temp) +
+      Math.round(pilota.temp) +
         ' °C' +
-        (this.c.tur ? ' · ' + (P.bo || 0).toFixed(1).replace('.', ',') + ' bar' : ''),
+        (this.c.tur ? ' · ' + (pilota.bo || 0).toFixed(1).replace('.', ',') + ' bar' : ''),
     );
-    const g = this.T.grade(P.s) * 100;
-    set('posn', Math.max(0, Math.ceil(this.dist - P.s)) + ' m');
-    set('posd', '');
-    set('lapn', 'Pendenza ' + (g > 0 ? '+' : '') + g.toFixed(1).replace('.', ',') + '%');
-    set(
+    const pendenza = this.T.grade(pilota.s) * 100;
+    scrivi('posn', Math.max(0, Math.ceil(this.dist - pilota.s)) + ' m');
+    scrivi('posd', '');
+    scrivi(
+      'lapn',
+      'Pendenza ' + (pendenza > 0 ? '+' : '') + pendenza.toFixed(1).replace('.', ',') + '%',
+    );
+    scrivi(
       'cur',
-      P.done
-        ? fmt(P.total)
-        : P.t0 != null && this.t > P.t0
-          ? fmt(this.t - P.t0).slice(0, -1)
+      pilota.done
+        ? fmt(pilota.total)
+        : pilota.t0 != null && this.t > pilota.t0
+          ? fmt(this.t - pilota.t0).slice(0, -1)
           : '0,00',
     );
-    set('lst', P.split[150] ? fmt(P.split[150]) : '–');
-    set('bst', fmt(S.drag?.[this.key]));
-    set(
+    scrivi('lst', pilota.split[150] ? fmt(pilota.split[150]) : '–');
+    scrivi('bst', fmt(salvataggio.drag?.[this.key]));
+    scrivi(
       'warn',
       this.wt
-        ? 'Aspetto ' + (this.wb || R).info.name + '…'
+        ? 'Aspetto ' + (this.wb || rivale).info.name + '…'
         : this.foul
           ? ''
           : this.t < -1.6
             ? 'Freno e gas insieme'
             : this.t < 0 && !this.foul
               ? 'Aspetta il verde…'
-              : P.pitch > (this.assist === 2 ? 0.28 : 0.3) && !this.boss
-                ? P.pitch > equilibrio(this.c, P.peso) - 0.09
+              : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3) && !this.boss
+                ? pilota.pitch > equilibrio(this.c, pilota.peso) - 0.09
                   ? 'Chiudi il gas e tocca il freno!'
                   : 'Si impenna: molla il gas!'
                 : this.cv
@@ -26546,48 +26904,49 @@ class Drag {
                   : '',
     );
 
-    const H = R
+    const distacchi = rivale
       ? `` +
         this.riv
-          .filter(b => !b.gone || !this.a3)
-          .sort((a, b) => b.s - a.s)
+          .filter(rivale => !rivale.gone || !this.a3)
+          .sort((primo, secondo) => secondo.s - primo.s)
           .map(
-            b =>
-              `<li><span>${esc(b.info.name.split(' ').pop())}</span><em>` +
-              (m => (m >= 0 ? '+' : '−') + Math.abs(m).toFixed(1).replace('.', ',') + ' m')(
-                b.s - P.s,
+            rivale =>
+              `<li><span>${esc(rivale.info.name.split(' ').pop())}</span><em>` +
+              (metri =>
+                (metri >= 0 ? '+' : '−') + Math.abs(metri).toFixed(1).replace('.', ',') + ' m')(
+                rivale.s - pilota.s,
               ) +
               `</em></li>`,
           )
           .join('') +
-        (P.rt != null
+        (pilota.rt != null
           ? `<li class="me"><span>Reazione</span><em>` +
-            `${P.rt.toFixed(3).replace('.', ',')}</em></li>`
+            `${pilota.rt.toFixed(3).replace('.', ',')}</em></li>`
           : '')
       : '';
 
-    if (H !== HUD.lh) {
-      el('rank').innerHTML = H;
-      HUD.lh = H;
+    if (distacchi !== HUD.lh) {
+      elemento('rank').innerHTML = distacchi;
+      HUD.lh = distacchi;
     }
 
     // barra dell'impennata: angolo, zona di equilibrio e oltre
     {
-      const e = el('imp');
-      const on = P.pitch > 0.03 && !(P.down > 0);
+      const barra = elemento('imp');
+      const impennata = pilota.pitch > 0.03 && !(pilota.down > 0);
 
-      if (on !== this.im) {
-        this.im = on;
-        e.classList.toggle('on', on);
+      if (impennata !== this.im) {
+        this.im = impennata;
+        barra.classList.toggle('on', impennata);
       }
 
-      if (on) {
-        const q = x => clamp(((x * 57.3) / 60) * 100, 0, 100);
-        const b = equilibrio(this.c, P.peso);
-        e.style.setProperty('--a', q(b - 0.14) + '%');
-        e.style.setProperty('--b', q(b + 0.02) + '%');
-        e.style.setProperty('--p', q(P.pitch) + '%');
-        set('impg', Math.round(P.pitch * 57.3) + '°');
+      if (impennata) {
+        const percento = x => clamp(((x * 57.3) / 60) * 100, 0, 100);
+        const puntoEquilibrio = equilibrio(this.c, pilota.peso);
+        barra.style.setProperty('--a', percento(puntoEquilibrio - 0.14) + '%');
+        barra.style.setProperty('--b', percento(puntoEquilibrio + 0.02) + '%');
+        barra.style.setProperty('--p', percento(pilota.pitch) + '%');
+        scrivi('impg', Math.round(pilota.pitch * 57.3) + '°');
       }
     }
 
@@ -26597,59 +26956,63 @@ class Drag {
       return;
     }
 
-    const c = el('map').getContext('2d');
-    const pn = this.def.curve && (this.pn ||= this.T.pianta(this.dist));
-    const X = pn ? s => 14 + (pn(s)[0] / pn.n) * 272 : s => 14 + (s / this.dist) * 272;
-    const P0 = this.prf || (this.prf = UI.prof(this.T, this.dist));
-    const y0 = P0.lo;
-    const top = P0.top;
-    const Y = pn ? s => 100 - (pn(s)[1] / pn.n) * 272 : s => 176 - ((this.T.Y(s) - y0) / top) * 120;
+    const ctx = elemento('map').getContext('2d');
+    const pianta = this.def.curve && (this.pn ||= this.T.pianta(this.dist));
+    const ascissa = pianta
+      ? spazio => 14 + (pianta(spazio)[0] / pianta.n) * 272
+      : spazio => 14 + (spazio / this.dist) * 272;
+    const profilo = this.prf || (this.prf = UI.profilo(this.T, this.dist));
+    const base = profilo.lo;
+    const altezza = profilo.top;
+    const ordinata = pianta
+      ? spazio => 100 - (pianta(spazio)[1] / pianta.n) * 272
+      : spazio => 176 - ((this.T.Y(spazio) - base) / altezza) * 120;
 
     if (!this.prc) {
-      const v = (this.prc = document.createElement('canvas'));
-      v.width = 300;
-      v.height = 200;
-      const c = v.getContext('2d');
-      c.beginPath();
-      c.moveTo(X(0), 196);
+      const sfondo = (this.prc = document.createElement('canvas'));
+      sfondo.width = 300;
+      sfondo.height = 200;
+      const pennello = sfondo.getContext('2d');
+      pennello.beginPath();
+      pennello.moveTo(ascissa(0), 196);
 
-      for (let s = 0; s <= this.dist; s += this.dist / 40) {
-        c.lineTo(X(s), Y(s));
+      for (let spazio = 0; spazio <= this.dist; spazio += this.dist / 40) {
+        pennello.lineTo(ascissa(spazio), ordinata(spazio));
       }
 
-      c.lineTo(X(this.dist), 196);
-      c.closePath();
+      pennello.lineTo(ascissa(this.dist), 196);
+      pennello.closePath();
 
-      if (pn) {
-        c.beginPath();
-        c.roundRect?.(0, 40, 300, 120, 12);
+      if (pianta) {
+        pennello.beginPath();
+        pennello.roundRect?.(0, 40, 300, 120, 12);
       }
 
-      c.fillStyle = 'rgba(18,18,18,.6)';
-      c.fill();
-      c.beginPath();
+      pennello.fillStyle = 'rgba(18,18,18,.6)';
+      pennello.fill();
+      pennello.beginPath();
 
-      for (let s = 0; s <= this.dist + 0.1; s += this.dist / 40) {
-        c.lineTo(X(s), Y(s));
+      for (let spazio = 0; spazio <= this.dist + 0.1; spazio += this.dist / 40) {
+        pennello.lineTo(ascissa(spazio), ordinata(spazio));
       }
 
-      c.strokeStyle = '#fff';
-      c.lineWidth = pn ? 8 : 5;
-      c.stroke();
+      pennello.strokeStyle = '#fff';
+      pennello.lineWidth = pianta ? 8 : 5;
+      pennello.stroke();
     }
 
-    c.clearRect(0, 0, 300, 200);
-    c.drawImage(this.prc, 0, 0);
+    ctx.clearRect(0, 0, 300, 200);
+    ctx.drawImage(this.prc, 0, 0);
 
-    for (const b of this.bikes.slice().reverse()) {
-      const s = clamp(b.s, 0, this.dist);
-      c.beginPath();
-      c.arc(X(s), Y(s), b === P ? 9 : 7, 0, 7);
-      c.fillStyle = b === P ? '#b9e51e' : '#ff3b12';
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = '#111';
-      c.stroke();
+    for (const scooter of this.bikes.slice().reverse()) {
+      const spazio = clamp(scooter.s, 0, this.dist);
+      ctx.beginPath();
+      ctx.arc(ascissa(spazio), ordinata(spazio), scooter === pilota ? 9 : 7, 0, 7);
+      ctx.fillStyle = scooter === pilota ? '#b9e51e' : '#ff3b12';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#111';
+      ctx.stroke();
     }
   }
 
@@ -26664,7 +27027,7 @@ class Drag {
     if (this.net && !this.ended) {
       this.gone = 1;
       this.why = this.why || 'Ritirato';
-      Net.send(this, 1e12);
+      Net.invia(this, 1e12);
     }
 
     document.body.classList.remove('drag');
@@ -26704,78 +27067,78 @@ class Drag {
 
 // --- menu e tabellone
 Object.assign(UI, {
-  met() {
-    return this.dr.met || (this.dr.met = giornata(Math.random));
+  meteoDelGiorno() {
+    return this.scelteGara.meteo || (this.scelteGara.meteo = giornata(Math.random));
   },
 
-  rkey(D, d) {
-    return (D.id === 'drag' ? '' : D.id + '_') + d + '_' + voce();
+  chiaveRecord(percorso, distanza) {
+    return (percorso.id === 'drag' ? '' : percorso.id + '_') + distanza + '_' + voce();
   },
 
-  prof(T, d) {
-    let lo = 1e9;
-    let hi = -1e9;
+  profilo(tracciato, distanza) {
+    let minimo = 1e9;
+    let massimo = -1e9;
 
-    for (let s = 0; s <= d; s += 10) {
-      const y = T.Y(s);
-      lo = Math.min(lo, y);
-      hi = Math.max(hi, y);
+    for (let spazio = 0; spazio <= distanza; spazio += 10) {
+      const altezza = tracciato.Y(spazio);
+      minimo = Math.min(minimo, altezza);
+      massimo = Math.max(massimo, altezza);
     }
 
-    return { lo, hi, top: Math.max(8, hi - lo) };
+    return { lo: minimo, hi: massimo, top: Math.max(8, massimo - minimo) };
   },
 
-  dr: { st: 'drag', dist: 605, mode: 'soldi', r: 0, bet: 50 },
-  DR: ['Quarti di finale', 'Semifinale', 'Finale'],
-  PZ: [200, 350, 700],
+  scelteGara: { strada: 'drag', distanza: 605, modo: 'soldi', turno: 0, puntata: 50 },
+  NOMI_TURNI: ['Quarti di finale', 'Semifinale', 'Finale'],
+  PREMI_TABELLONE: [200, 350, 700],
 
   // scelta della strada e della distanza, uguale da soli e online
-  strade(net) {
-    const q = this.dr;
-    const D = strada(q.st);
+  strade(online) {
+    const scelteGara = this.scelteGara;
+    const percorso = strada(scelteGara.strada);
     return (
       `<h3>Strada</h3><div class="sfide">` +
-      RETTI.map(r => {
-        const p = pendenza(r, r.dist.at(-1)) * 100;
+      RETTI.map(voce => {
+        const pendenzaMedia = pendenza(voce, voce.dist.at(-1)) * 100;
         return (
-          `<button data-a="dst" data-v="${r.id}" aria-pressed="${r === D}"><b>${r.name}</b><em>` +
-          String(r.dist.at(-1)).replace(/(\d)(\d{3})$/, '$1.$2') +
-          ` m</em><small>${r.place}. ${r.alt} m di quota, ` +
-          (Math.abs(p) < 0.15
+          `<button data-a="dst" data-v="${voce.id}" aria-pressed="${voce === percorso}"><b>${voce.name}</b><em>` +
+          String(voce.dist.at(-1)).replace(/(\d)(\d{3})$/, '$1.$2') +
+          ` m</em><small>${voce.place}. ${voce.alt} m di quota, ` +
+          (Math.abs(pendenzaMedia) < 0.15
             ? 'in piano'
-            : (p > 0 ? 'in salita' : 'in discesa') +
+            : (pendenzaMedia > 0 ? 'in salita' : 'in discesa') +
               ' al ' +
-              Math.abs(p).toFixed(1).replace('.', ',') +
+              Math.abs(pendenzaMedia).toFixed(1).replace('.', ',') +
               '%') +
           `</small></button>`
         );
       }).join('') +
       `</div>` +
-      (net
+      (online
         ? ''
-        : `<p>${D.d}</p>${this.dprof(D)}<h3>Oggi sulla strada</h3><p>${meteo(this.met())}</p>` +
+        : `<p>${percorso.d}</p>${this.disegnaProfilo(percorso)}<h3>Oggi sulla strada</h3><p>${meteo(this.meteoDelGiorno())}</p>` +
           `<p class="fine">Vento e aria cambiano a ogni gara.</p>`) +
       `\n    ` +
       `<h3>Distanza</h3>` +
-      opts(
+      scelte(
         'ddist',
-        D.dist.map(k => [k, distN(k)]),
-        distPer(D, q.dist),
+        percorso.dist.map(metri => [metri, distN(metri)]),
+        distPer(percorso, scelteGara.distanza),
       )
     );
   },
 
   drag() {
-    const q = this.dr;
-    const D = strada(q.st);
-    const dd = distPer(D, q.dist);
-    const d = q.diff || S.diff;
-    const rec = S.drag?.[this.rkey(D, dd)];
+    const scelteGara = this.scelteGara;
+    const percorso = strada(scelteGara.strada);
+    const distanza = distPer(percorso, scelteGara.distanza);
+    const livello = scelteGara.livello || salvataggio.diff;
+    const record = salvataggio.drag?.[this.chiaveRecord(percorso, distanza)];
     return (
       `<section class="panel">` +
-      head('Drag race', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Drag race', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller">${this.strade()}<h3>Formula</h3>` +
-      opts(
+      scelte(
         'dmode',
         [
           ['soldi', 'Sfida a soldi'],
@@ -26784,16 +27147,16 @@ Object.assign(UI, {
           ['tre', 'Gara a tre'],
           ['solo', 'Contro il tempo'],
         ],
-        q.mode,
+        scelteGara.modo,
       ) +
-      `${q.mode === 'soldi' ? this.sfide() : ''}` +
-      (q.mode === 'solo' || q.mode === 'soldi'
+      `${scelteGara.modo === 'soldi' ? this.sfide() : ''}` +
+      (scelteGara.modo === 'solo' || scelteGara.modo === 'soldi'
         ? ''
         : `<h3>Avversari, classe ${classe()} cc</h3>` +
-          opts(
+          scelte(
             'ddiff',
-            Object.entries(DIFF).map(([k, x]) => [k, x.name]),
-            d,
+            Object.entries(DIFF).map(([id, voce]) => [id, voce.name]),
+            livello,
           )) +
       `\n    ` +
       `<p class="fine">Tieni freno e gas per caricare i giri, molla il freno al verde. Se ` +
@@ -26804,161 +27167,189 @@ Object.assign(UI, {
         'con gli aiuti medi correggi tu la direzione. Se si impenna non ti ribalti, ma col ' +
           'gas spalancato resta su e perdi tempo.',
         'senza aiuti, se si impenna, modula il gas o ti ribalti.',
-      ][S.opt.assist] +
-      `</p><p>Record ${voce()} cc su ${dd} m: <b>` +
-      `${rec ? fmt(rec) + ' s' : 'da stabilire'}</b>` +
-      (S.punta
-        ? `. Punta più alta: <b>${S.punta.v.toFixed(1).replace('.', ',')} km/h</b> ` +
-          `con ${esc(S.punta.n)}, ${esc(S.punta.st)}`
+      ][salvataggio.opt.assist] +
+      `</p><p>Record ${voce()} cc su ${distanza} m: <b>` +
+      `${record ? fmt(record) + ' s' : 'da stabilire'}</b>` +
+      (salvataggio.punta
+        ? `. Punta più alta: <b>${salvataggio.punta.v.toFixed(1).replace('.', ',')} km/h</b> ` +
+          `con ${esc(salvataggio.punta.n)}, ${esc(salvataggio.punta.st)}`
         : '') +
       `</p>\n    ` +
       `<div class="row">` +
-      (q.mode === 'soldi'
-        ? this.dbet()
-          ? btn('dgo', 'Punta ' + eur(this.dbet()), 'main')
+      (scelteGara.modo === 'soldi'
+        ? this.puntataValida()
+          ? pulsante('dgo', 'Punta ' + euro(this.puntataValida()), 'main')
           : ''
-        : btn('dgo', q.mode === 'tab' ? 'Entra nel tabellone' : 'Alla partenza', 'main')) +
-      btn('setupfor', 'Regola lo scooter', '', D.id) +
-      `${btn('tapri', 'Migliori tempi', '', D.id)}</div>` +
+        : pulsante(
+            'dgo',
+            scelteGara.modo === 'tab' ? 'Entra nel tabellone' : 'Alla partenza',
+            'main',
+          )) +
+      pulsante('setupfor', 'Regola lo scooter', '', percorso.id) +
+      `${pulsante('tapri', 'Migliori tempi', '', percorso.id)}</div>` +
       `<p class="fine">Strade chiuse al traffico, e solo nel ` +
-      `gioco. ${D.f || ''}</p></div></section>`
+      `gioco. ${percorso.f || ''}</p></div></section>`
     );
   },
 
   // --- migliori tempi, strada per strada
-  tm: { st: 'drag', cc: 0 },
+  filtroTempi: { st: 'drag', cc: 0 },
 
   tempi() {
-    const D = strada(this.tm.st);
-    const K = D.dist.map(d => [d, S.tempi[D.id + '_' + d] || []]);
-    const C = [...new Set(K.flatMap(([, L]) => L.map(x => x.cc)))].sort((a, b) => a - b);
-    const cc = C.includes(this.tm.cc) ? this.tm.cc : 0;
-    const n = (v, k = 0) => v.toFixed(k).replace('.', ',');
+    const percorso = strada(this.filtroTempi.st);
+    const classifiche = percorso.dist.map(distanza => [
+      distanza,
+      salvataggio.tempi[percorso.id + '_' + distanza] || [],
+    ]);
+    const cilindrate = [
+      ...new Set(classifiche.flatMap(([, tempi]) => tempi.map(tempoFatto => tempoFatto.cc))),
+    ].sort((prima, dopo) => prima - dopo);
+    const filtro = cilindrate.includes(this.filtroTempi.cc) ? this.filtroTempi.cc : 0;
+    const formatta = (numero, decimali = 0) => numero.toFixed(decimali).replace('.', ',');
 
-    const riga = (x, i) =>
-      `<li><b>${i + 1}</b><span>` +
-      (x.m ? esc(x.n || MODELLI[x.m]?.n || 'Scooter') : 'Record precedente') +
+    const riga = (tempoFatto, indice) =>
+      `<li><b>${indice + 1}</b><span>` +
+      (tempoFatto.m
+        ? esc(tempoFatto.n || MODELLI[tempoFatto.m]?.n || 'Scooter')
+        : 'Record precedente') +
       `<small>` +
-      (x.m
-        ? `${x.n ? (MODELLI[x.m]?.n || '') + ', ' : ''}` +
-          `${x.cc} cc, ${n(x.cv, 1)} CV, uscita a ${x.v} ` +
-          `km/h. ${new Date(x.d).toLocaleDateString('it-IT')}`
-        : x.cc + ' cc') +
-      `</small></span><em>${fmt(x.t)}</em></li>`;
+      (tempoFatto.m
+        ? `${tempoFatto.n ? (MODELLI[tempoFatto.m]?.n || '') + ', ' : ''}` +
+          `${tempoFatto.cc} cc, ${formatta(tempoFatto.cv, 1)} CV, uscita a ${tempoFatto.v} ` +
+          `km/h. ${new Date(tempoFatto.d).toLocaleDateString('it-IT')}`
+        : tempoFatto.cc + ' cc') +
+      `</small></span><em>${fmt(tempoFatto.t)}</em></li>`;
 
     return (
-      `<section class="panel">${head('Migliori tempi')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Migliori tempi')}<div class="scroller">` +
       `<h3>Strada</h3>` +
-      opts(
+      scelte(
         'tst',
-        RETTI.map(r => [r.id, r.breve]),
-        D.id,
+        RETTI.map(voce => [voce.id, voce.breve]),
+        percorso.id,
       ) +
-      (C.length > 1
-        ? `<h3>Cilindrata</h3>` + opts('tcc', [[0, 'Tutte'], ...C.map(c => [c, c + ' cc'])], cc)
+      (cilindrate.length > 1
+        ? `<h3>Cilindrata</h3>` +
+          scelte(
+            'tcc',
+            [[0, 'Tutte'], ...cilindrate.map(cilindrata => [cilindrata, cilindrata + ' cc'])],
+            filtro,
+          )
         : '') +
       `\n      ` +
-      K.map(([d, L]) => {
-        L = L.filter(x => !cc || x.cc === cc).slice(0, 10);
-        return (
-          `<h3>${distN(d)}</h3>` +
-          (L.length
-            ? `<ol class="tempi">${L.map(riga).join('')}</ol>`
-            : '<p class="fine">Ancora nessun tempo.</p>')
-        );
-      }).join('') +
+      classifiche
+        .map(([distanza, tempi]) => {
+          tempi = tempi.filter(tempoFatto => !filtro || tempoFatto.cc === filtro).slice(0, 10);
+          return (
+            `<h3>${distN(distanza)}</h3>` +
+            (tempi.length
+              ? `<ol class="tempi">${tempi.map(riga).join('')}</ol>`
+              : '<p class="fine">Ancora nessun tempo.</p>')
+          );
+        })
+        .join('') +
       `\n      ` +
       `<div class="row">` +
-      btn('tcorri', 'Corri su questa strada', 'main', D.id) +
+      pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
       `</div><p class="fine">Il cronometro parte quando ti muovi, quindi la reazione non ` +
       `conta. Valgono tutte le gare finite, anche online. Restano i 5 tempi migliori per ` +
       `ogni cilindrata, salvati solo in questo browser.</p></div></section>`
     );
   },
 
-  dprof(R) {
-    const T = via3d(R);
-    const L = R.dist.at(-1);
-    const D = distPer(R, this.dr.dist);
-    const P = this.prof(T, L);
-    const X = s => (s / L) * 400;
-    const Y = s => 76 - ((T.Y(s) - P.lo) / P.top) * (P.hi - P.lo < 8 ? 20 : 58);
-    let p = '';
-    let mx = 0;
+  disegnaProfilo(percorso) {
+    const tracciato = via3d(percorso);
+    const lunghezza = percorso.dist.at(-1);
+    const distanza = distPer(percorso, this.scelteGara.distanza);
+    const profilo = this.profilo(tracciato, lunghezza);
+    const ascissa = spazio => (spazio / lunghezza) * 400;
+    const ordinata = spazio =>
+      76 -
+      ((tracciato.Y(spazio) - profilo.lo) / profilo.top) * (profilo.hi - profilo.lo < 8 ? 20 : 58);
+    let linea = '';
+    let pendenzaMassima = 0;
 
-    for (let s = 0; s <= L + 0.1; s += L / 60) {
-      p += (p ? 'L' : 'M') + X(s).toFixed(1) + ' ' + Y(s).toFixed(1);
+    for (let spazio = 0; spazio <= lunghezza + 0.1; spazio += lunghezza / 60) {
+      linea += (linea ? 'L' : 'M') + ascissa(spazio).toFixed(1) + ' ' + ordinata(spazio).toFixed(1);
     }
 
-    for (let s = 0; s < D; s += 5) {
-      if (Math.abs(T.grade(s)) > Math.abs(mx)) {
-        mx = T.grade(s);
+    for (let spazio = 0; spazio < distanza; spazio += 5) {
+      if (Math.abs(tracciato.grade(spazio)) > Math.abs(pendenzaMassima)) {
+        pendenzaMassima = tracciato.grade(spazio);
       }
     }
 
-    const n = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
-    let cu = '';
-    let rg = '';
+    const percento = numero =>
+      (numero < 0 ? '−' : '') + Math.abs(numero).toFixed(1).replace('.', ',') + '%';
+    let curve = '';
+    let notaRaggio = '';
 
-    if (R.curve) {
-      const q = T.pianta(L);
-      const k = 396 / q.n;
-      const m = [];
-      let r = 1e9;
-      let a = 0;
-      let b = 0;
+    if (percorso.curve) {
+      const pianta = tracciato.pianta(lunghezza);
+      const scala = 396 / pianta.n;
+      const punti = [];
+      let raggioMinimo = 1e9;
+      let alto = 0;
+      let basso = 0;
 
-      for (let s = 0; s <= L; s += 5) {
-        const [x, y] = q(s);
-        m.push((2 + x * k).toFixed(1) + ' ' + (-y * k).toFixed(1));
-        a = Math.min(a, -y * k);
-        b = Math.max(b, -y * k);
+      for (let spazio = 0; spazio <= lunghezza; spazio += 5) {
+        const [x, y] = pianta(spazio);
+        punti.push((2 + x * scala).toFixed(1) + ' ' + (-y * scala).toFixed(1));
+        alto = Math.min(alto, -y * scala);
+        basso = Math.max(basso, -y * scala);
 
-        if (s <= D) {
-          r = Math.min(r, 1 / Math.max(1e-4, Math.abs(T.curv(s))));
+        if (spazio <= distanza) {
+          raggioMinimo = Math.min(
+            raggioMinimo,
+            1 / Math.max(1e-4, Math.abs(tracciato.curv(spazio))),
+          );
         }
       }
 
-      const [x, y] = q(D);
-      cu =
-        `<svg class="dprof" viewBox="0 ${(a - 12).toFixed(1)} ` +
-        `400 ${(b - a + 24).toFixed(1)}" role="img" aria-label="Strada vista dall'alto">` +
-        `<path d="M${m.join('L')}" fill="none" stroke="#171717" stroke-width="7"/>` +
-        `<circle cx="${Math.min(392, 2 + x * k).toFixed(1)}" cy="${(-y * k).toFixed(1)}" ` +
+      const [x, y] = pianta(distanza);
+      curve =
+        `<svg class="dprof" viewBox="0 ${(alto - 12).toFixed(1)} ` +
+        `400 ${(basso - alto + 24).toFixed(1)}" role="img" aria-label="Strada vista dall'alto">` +
+        `<path d="M${punti.join('L')}" fill="none" stroke="#171717" stroke-width="7"/>` +
+        `<circle cx="${Math.min(392, 2 + x * scala).toFixed(1)}" cy="${(-y * scala).toFixed(1)}" ` +
         `r="6" fill="#ff3b12"/></svg>`;
 
-      if (r < 400) {
-        rg =
-          ` Curva più stretta: raggio ${Math.round(r / 5) * 5} m, con i motori grossi si ` +
+      if (raggioMinimo < 400) {
+        notaRaggio =
+          ` Curva più stretta: raggio ${Math.round(raggioMinimo / 5) * 5} m, con i motori grossi si ` +
           `chiude il gas.`;
       }
     }
 
     return (
-      cu +
+      curve +
       (`<svg class="dprof" viewBox="0 0 400 84" role="img" aria-label="Profilo altimetrico">` +
-        `<path d="${p}L400 84L0 84Z" fill="#e4dfd4"/>` +
-        `<path d="${p}" fill="none" stroke="#171717" stroke-width="2.5"/>` +
-        `<path d="M${Math.min(398, X(D))} ${Y(D) - 12}V84" stroke="#ff3b12" ` +
+        `<path d="${linea}L400 84L0 84Z" fill="#e4dfd4"/>` +
+        `<path d="${linea}" fill="none" stroke="#171717" stroke-width="2.5"/>` +
+        `<path d="M${Math.min(398, ascissa(distanza))} ${ordinata(distanza) - 12}V84" stroke="#ff3b12" ` +
         `stroke-width="3"/></svg><p class="fine">Fino al traguardo: ` +
-        `dislivello ${Math.round(T.Y(D))} m, pendenza media ${n((T.Y(D) / D) * 100)}, ` +
-        `massima ${n(mx * 100)}.${rg}</p>`)
+        `dislivello ${Math.round(tracciato.Y(distanza))} m, pendenza media ${percento((tracciato.Y(distanza) / distanza) * 100)}, ` +
+        `massima ${percento(pendenzaMassima * 100)}.${notaRaggio}</p>`)
     );
   },
 
-  sfi() {
-    return clamp(this.dr.sf ?? S.sfide, 0, Math.min(S.sfide, SFIDANTI.length - 1));
+  indiceSfidante() {
+    return clamp(
+      this.scelteGara.sfidante ?? salvataggio.sfide,
+      0,
+      Math.min(salvataggio.sfide, SFIDANTI.length - 1),
+    );
   },
 
   puntate() {
-    const m = Math.min(S.money, SFIDANTI[this.sfi()].max);
-    return PUNTATE.filter(p => p <= m);
+    const massimo = Math.min(salvataggio.money, SFIDANTI[this.indiceSfidante()].max);
+    return PUNTATE.filter(puntata => puntata <= massimo);
   },
 
-  dbet() {
+  puntataValida() {
     return (
       this.puntate()
-        .filter(p => p <= this.dr.bet)
+        .filter(puntata => puntata <= this.scelteGara.puntata)
         .at(-1) ||
       this.puntate()[0] ||
       0
@@ -26966,33 +27357,33 @@ Object.assign(UI, {
   },
 
   sfide() {
-    const i = this.sfi();
-    const L = this.puntate();
-    const b = this.dbet();
-    const n = v => v.toFixed(2).replace('.', ',');
-    const D = strada(this.dr.st);
-    const c = calc(S.mount, getAdj(D.id), D);
-    const x = quota(SFIDANTI[i], c);
+    const scelto = this.indiceSfidante();
+    const puntate = this.puntate();
+    const puntata = this.puntataValida();
+    const formatta = numero => numero.toFixed(2).replace('.', ',');
+    const percorso = strada(this.scelteGara.strada);
+    const prestazioni = calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    const quotaScelta = quota(SFIDANTI[scelto], prestazioni);
     return (
       `<h3>Con chi</h3><div class="sfide">` +
-      SFIDANTI.map((r, j) =>
-        j > S.sfide
-          ? `<button disabled><b>${r.name}</b>` +
-            `<small>Batti prima ${SFIDANTI[j - 1].name}</small></button>`
-          : `<button data-a="dsf" data-v="${j}" aria-pressed="${j === i}"><b>${r.name}</b><em>` +
-            `${n(quota(r, c))}</em><small>${r.d}. Accetta fino a ${eur(r.max)}</small></button>`,
+      SFIDANTI.map((sfidante, indice) =>
+        indice > salvataggio.sfide
+          ? `<button disabled><b>${sfidante.name}</b>` +
+            `<small>Batti prima ${SFIDANTI[indice - 1].name}</small></button>`
+          : `<button data-a="dsf" data-v="${indice}" aria-pressed="${indice === scelto}"><b>${sfidante.name}</b><em>` +
+            `${formatta(quota(sfidante, prestazioni))}</em><small>${sfidante.d}. Accetta fino a ${euro(sfidante.max)}</small></button>`,
       ).join('') +
       `</div>\n    ` +
       `<h3>Puntata</h3>` +
-      (b
+      (puntata
         ? `` +
-          opts(
+          scelte(
             'dbet',
-            L.map(p => [p, eur(p)]),
-            b,
+            puntate.map(importo => [importo, euro(importo)]),
+            puntata,
           ) +
-          `<p>Se vinci incassi <b>${eur(Math.round(b * x))}</b>, ` +
-          `cioè ${eur(Math.round(b * x) - b)} di guadagno. Se perdi, parti in anticipo o ` +
+          `<p>Se vinci incassi <b>${euro(Math.round(puntata * quotaScelta))}</b>, ` +
+          `cioè ${euro(Math.round(puntata * quotaScelta) - puntata)} di guadagno. Se perdi, parti in anticipo o ` +
           `abbandoni, la puntata è persa.</p>`
         : '<p>Non hai abbastanza soldi per puntare. Rifatti con i premi del Tabellone a 8, che ' +
           'è gratis.</p>') +
@@ -27003,595 +27394,660 @@ Object.assign(UI, {
 
   // Biglietto della gara: modo, puntata, quota e avversari si fissano alla partenza e valgono per
   // una corsa sola. Cambiare i pulsanti dopo non conta
-  biglietto(foes, o) {
-    const q = this.dr;
+  biglietto(avversari, altro) {
+    const scelteGara = this.scelteGara;
     return {
-      mode: q.mode,
-      st: q.st,
-      dist: distPer(strada(q.st), q.dist),
-      diff: q.diff || S.diff,
-      r: 0,
-      foes,
-      ...o,
+      modo: scelteGara.modo,
+      strada: scelteGara.strada,
+      distanza: distPer(strada(scelteGara.strada), scelteGara.distanza),
+      livello: scelteGara.livello || salvataggio.diff,
+      turno: 0,
+      avversari,
+      ...altro,
     };
   },
 
-  dgo() {
-    const q = this.dr;
-    let foes;
+  preparaGara() {
+    const scelteGara = this.scelteGara;
+    let avversari;
 
-    if (S.mount.rotto) {
-      this.guasto(() => this.dgo(), 'drag');
+    if (salvataggio.mount.rotto) {
+      this.guasto(() => this.preparaGara(), 'drag');
       return;
     }
 
-    if (q.mode === 'soldi') {
-      const b = this.dbet();
-      const r = SFIDANTI[this.sfi()];
+    if (scelteGara.modo === 'soldi') {
+      const puntata = this.puntataValida();
+      const sfidante = SFIDANTI[this.indiceSfidante()];
 
-      if (!b) {
-        if (race) {
-          this.quit();
+      if (!puntata) {
+        if (gara) {
+          this.chiudiGara();
         }
 
         this.go('drag');
         return;
       }
 
-      q.sf = this.sfi();
-      q.bet = b;
-      q.via = this.biglietto([r], { sf: q.sf, bet: b, x: quota(r) });
-      S.money -= b;
-      save();
-      this.drun();
+      scelteGara.sfidante = this.indiceSfidante();
+      scelteGara.puntata = puntata;
+      scelteGara.biglietto = this.biglietto([sfidante], {
+        sfidante: scelteGara.sfidante,
+        puntata: puntata,
+        quota: quota(sfidante),
+      });
+      salvataggio.money -= puntata;
+      salva();
+      this.avviaGara();
       return;
     }
 
-    const L = RIDERS.slice().sort((a, b) => a.skill - b.skill);
-    const pick = (a, b) => L[a + Math.floor(Math.random() * (b - a))];
+    const piloti = RIDERS.slice().sort((primo, secondo) => primo.skill - secondo.skill);
+    const pesca = (da, fino) => piloti[da + Math.floor(Math.random() * (fino - da))];
 
-    if (q.mode === 'tab') {
-      foes = [pick(0, 4), pick(4, 8), pick(8, 11)];
-    } else if (q.mode === 'tre') {
-      const a = (Math.random() * L.length) | 0;
-      foes = [[L[a], L[(a + 1 + ((Math.random() * (L.length - 1)) | 0)) % L.length]]];
+    if (scelteGara.modo === 'tab') {
+      avversari = [pesca(0, 4), pesca(4, 8), pesca(8, 11)];
+    } else if (scelteGara.modo === 'tre') {
+      const primoAvversario = (Math.random() * piloti.length) | 0;
+      avversari = [
+        [
+          piloti[primoAvversario],
+          piloti[
+            (primoAvversario + 1 + ((Math.random() * (piloti.length - 1)) | 0)) % piloti.length
+          ],
+        ],
+      ];
     } else {
-      foes = q.mode === 'solo' ? [null] : [pick(0, 11)];
+      avversari = scelteGara.modo === 'solo' ? [null] : [pesca(0, 11)];
     }
 
-    q.via = this.biglietto(foes);
-    this.drun();
+    scelteGara.biglietto = this.biglietto(avversari);
+    this.avviaGara();
   },
 
-  drun() {
-    const g = this.dr.via;
+  avviaGara() {
+    const biglietto = this.scelteGara.biglietto;
 
-    if (!g) {
+    if (!biglietto) {
       return;
     }
 
-    this.dr.via = null;
+    this.scelteGara.biglietto = null;
 
-    if (race) {
-      this.quit(true);
+    if (gara) {
+      this.chiudiGara(true);
     }
 
-    this.run({
+    this.caricaGara({
       mode: 'drag',
-      track: g.st === 'drag' ? 'drag' : 'drag-' + g.st,
-      st: g.st,
-      dist: g.dist,
-      diff: g.diff,
-      foe: g.foes[g.r],
+      track: biglietto.strada === 'drag' ? 'drag' : 'drag-' + biglietto.strada,
+      st: biglietto.strada,
+      dist: biglietto.distanza,
+      diff: biglietto.livello,
+      foe: biglietto.avversari[biglietto.turno],
       back: 'drag',
-      onEnd: r => this.dend(r, g),
+      onEnd: esito => this.fineGara(esito, biglietto),
     });
   },
 
-  dend(r, g) {
-    const q = this.dr;
-    const R = r.R;
-    const n = v => (v == null || !isFinite(v) ? '–' : v.toFixed(3).replace('.', ','));
-    const tab = g.mode === 'tab';
-    let extra = '';
-    let b = '';
-    q.ult = g;
+  fineGara(esito, biglietto) {
+    const scelteGara = this.scelteGara;
+    const rivale = esito.rivale;
+    const formatta = secondi =>
+      secondi == null || !isFinite(secondi) ? '–' : secondi.toFixed(3).replace('.', ',');
+    const inTabellone = biglietto.modo === 'tab';
+    let dettagli = '';
+    let pulsanti = '';
+    scelteGara.ultimoBiglietto = biglietto;
 
-    if (g.mode === 'soldi') {
-      const i = g.sf;
-      const w = Math.round(g.bet * g.x);
+    if (biglietto.modo === 'soldi') {
+      const indice = biglietto.sfidante;
+      const vincita = Math.round(biglietto.puntata * biglietto.quota);
 
-      if (r.win) {
-        S.money += w;
+      if (esito.vittoria) {
+        salvataggio.money += vincita;
 
-        if (i === S.sfide && i < SFIDANTI.length - 1) {
-          S.sfide++;
-          q.sf = null;
-          extra = `<p>Adesso ti sfida <b>${SFIDANTI[i + 1].name}</b>: ${SFIDANTI[i + 1].d}.</p>`;
+        if (indice === salvataggio.sfide && indice < SFIDANTI.length - 1) {
+          salvataggio.sfide++;
+          scelteGara.sfidante = null;
+          dettagli = `<p>Adesso ti sfida <b>${SFIDANTI[indice + 1].name}</b>: ${SFIDANTI[indice + 1].d}.</p>`;
         }
 
-        if (i === ERC && !(S.re || []).includes(g.st)) {
-          S.re = [...(S.re || []), g.st];
-          const p = premi();
-          extra += p.length
-            ? `<p class="champ">Premio speciale: ${p.join(' e ')}! Lo trovi in Garage.</p>`
-            : `<p>${SFIDANTI[i].name} battuto su ${vinte()} strade su ${TROFEI.runner.p}.</p>`;
+        if (indice === INDICE_ERCOLE && !(salvataggio.re || []).includes(biglietto.strada)) {
+          salvataggio.re = [...(salvataggio.re || []), biglietto.strada];
+          const nuoviPremi = assegnaPremi();
+          dettagli += nuoviPremi.length
+            ? `<p class="champ">Premio speciale: ${nuoviPremi.join(' e ')}! Lo trovi in Garage.</p>`
+            : `<p>${SFIDANTI[indice].name} battuto su ${stradeVinte()} strade su ${TROFEI.runner.p}.</p>`;
         }
 
-        save();
+        salva();
       }
 
-      extra =
+      dettagli =
         `<p>` +
-        (r.win ? `Incassi <b>${eur(w)}</b>` : `Hai perso <b>${eur(g.bet)}</b>`) +
-        `. In cassa ${eur(S.money)}.</p>` +
-        extra;
-      b =
-        btn('endrace', 'Prossima sfida', 'main', 'drag') +
-        btn('endrace', 'Officina', '', 'officina');
-    } else if (tab && r.win) {
-      const pay = Math.round(this.PZ[g.r] * DIFF[g.diff].pay);
-      S.money += pay;
-      save();
-      extra = `<p>Premio: <b>${eur(pay)}</b></p>`;
+        (esito.vittoria
+          ? `Incassi <b>${euro(vincita)}</b>`
+          : `Hai perso <b>${euro(biglietto.puntata)}</b>`) +
+        `. In cassa ${euro(salvataggio.money)}.</p>` +
+        dettagli;
+      pulsanti =
+        pulsante('endrace', 'Prossima sfida', 'main', 'drag') +
+        pulsante('endrace', 'Officina', '', 'officina');
+    } else if (inTabellone && esito.vittoria) {
+      const premio = Math.round(
+        this.PREMI_TABELLONE[biglietto.turno] * DIFF[biglietto.livello].pay,
+      );
+      salvataggio.money += premio;
+      salva();
+      dettagli = `<p>Premio: <b>${euro(premio)}</b></p>`;
 
-      if (++g.r < 3) {
-        q.via = g;
+      if (++biglietto.turno < 3) {
+        scelteGara.biglietto = biglietto;
       }
 
-      b =
-        g.r < 3
-          ? btn('dnext', this.DR[g.r] + ' contro ' + esc(g.foes[g.r].name), 'main')
-          : btn('dgo', 'Nuovo tabellone', 'main');
+      pulsanti =
+        biglietto.turno < 3
+          ? pulsante(
+              'dnext',
+              this.NOMI_TURNI[biglietto.turno] +
+                ' contro ' +
+                esc(biglietto.avversari[biglietto.turno].name),
+              'main',
+            )
+          : pulsante('dgo', 'Nuovo tabellone', 'main');
     } else {
-      b = btn(tab ? 'dgo' : 'dagain', tab ? 'Nuovo tabellone' : 'Riprova', 'main');
+      pulsanti = pulsante(
+        inTabellone ? 'dgo' : 'dagain',
+        inTabellone ? 'Nuovo tabellone' : 'Riprova',
+        'main',
+      );
     }
 
-    const T = r.why
-      ? r.why
-      : !R
+    const titolo = esito.motivo
+      ? esito.motivo
+      : !rivale
         ? 'Tempo registrato'
-        : r.win
-          ? tab && g.r === 3
+        : esito.vittoria
+          ? inTabellone && biglietto.turno === 3
             ? 'Hai vinto il tabellone!'
             : 'Hai vinto!'
-          : (r.riv.length > 1
-              ? (r.pos === 2 ? 'Secondo' : 'Terzo') + ' posto, vince '
-              : 'Ha vinto ') + R.info.name;
+          : (esito.rivali.length > 1
+              ? (esito.posizione === 2 ? 'Secondo' : 'Terzo') + ' posto, vince '
+              : 'Ha vinto ') + rivale.info.name;
 
-    this.result(
-      R
-        ? tab
-          ? this.DR[Math.min(2, r.win ? g.r - 1 : g.r)]
-          : g.mode === 'soldi'
+    this.mostraRisultato(
+      rivale
+        ? inTabellone
+          ? this.NOMI_TURNI[Math.min(2, esito.vittoria ? biglietto.turno - 1 : biglietto.turno)]
+          : biglietto.modo === 'soldi'
             ? 'Sfida a soldi'
-            : r.riv.length > 1
+            : esito.rivali.length > 1
               ? 'Gara a tre'
               : 'Duello'
         : 'Contro il tempo',
-      `<div class="band"><h2>${esc(T)}</h2>${r.rec ? '<p>Nuovo record personale!</p>' : ''}` +
-        (R && !r.why && r.P.done
+      `<div class="band"><h2>${esc(titolo)}</h2>${esito.record ? '<p>Nuovo record personale!</p>' : ''}` +
+        (rivale && !esito.motivo && esito.giocatore.done
           ? `<p>Distacco` +
-            (r.riv.length > 1 ? (r.win ? ' sul secondo' : ' dal primo') : '') +
-            ` ${n(Math.abs(r.P.tot - R.tot))} s</p>`
+            (esito.rivali.length > 1 ? (esito.vittoria ? ' sul secondo' : ' dal primo') : '') +
+            ` ${formatta(Math.abs(esito.giocatore.tot - rivale.tot))} s</p>`
           : '') +
-        `</div>${this.dtab(r.P, r.riv, g.dist)}${extra}`,
-      b + (g.mode === 'soldi' ? '' : btn('endrace', 'Fine', '', 'drag')),
+        `</div>${this.tabellaTempi(esito.giocatore, esito.rivali, biglietto.distanza)}${dettagli}`,
+      pulsanti + (biglietto.modo === 'soldi' ? '' : pulsante('endrace', 'Fine', '', 'drag')),
     );
   },
 
-  dtab(P, L, dist) {
-    const R = L[0];
-    const t3 = L.length > 1;
-    const n = v => (v == null || !isFinite(v) ? '–' : v.toFixed(3).replace('.', ','));
+  tabellaTempi(giocatore, rivali, distanza) {
+    const rivale = rivali[0];
+    const inTre = rivali.length > 1;
+    const formatta = secondi =>
+      secondi == null || !isFinite(secondi) ? '–' : secondi.toFixed(3).replace('.', ',');
 
-    const row = (t, f) =>
-      `<tr><th>${t}</th><td>${f(P)}</td>${L.map(b => `<td>${f(b)}</td>`).join('')}</tr>`;
+    const riga = (titolo, cella) =>
+      `<tr><th>${titolo}</th><td>${cella(giocatore)}</td>${rivali.map(scooter => `<td>${cella(scooter)}</td>`).join('')}</tr>`;
 
     return (
-      `<table class="dtab${t3 ? ' d3' : ''}"><tr><td></td><th>${esc(S.name)}</th>` +
-      L.map(
-        b => `<th>` + esc(t3 && !b.remote ? b.info.name.split(' ').pop() : b.info.name) + `</th>`,
-      ).join('') +
-      `</tr>${row('Reazione', b => n(b.rt))}` +
-      [150, 201, 402, 1000]
-        .filter(d => d < dist)
-        .map(d => row(d + ' m', b => n(b.split[d])))
+      `<table class="dtab${inTre ? ' d3' : ''}"><tr><td></td><th>${esc(salvataggio.name)}</th>` +
+      rivali
+        .map(
+          scooter =>
+            `<th>` +
+            esc(inTre && !scooter.remote ? scooter.info.name.split(' ').pop() : scooter.info.name) +
+            `</th>`,
+        )
         .join('') +
-      `${row(dist + ' m', b => n(b.total || null))}` +
-      row('Uscita', b => (b.vf ? Math.round(b.vf) + ' km/h' : '–')) +
-      (R && R.va
-        ? row(
+      `</tr>${riga('Reazione', scooter => formatta(scooter.rt))}` +
+      [150, 201, 402, 1000]
+        .filter(parziale => parziale < distanza)
+        .map(parziale => riga(parziale + ' m', scooter => formatta(scooter.split[parziale])))
+        .join('') +
+      `${riga(distanza + ' m', scooter => formatta(scooter.total || null))}` +
+      riga('Uscita', scooter => (scooter.vf ? Math.round(scooter.vf) + ' km/h' : '–')) +
+      (rivale && rivale.va
+        ? riga(
             'Resa del motore',
-            b =>
-              (b.va.p >= 1 ? '+' : '−') +
-              Math.abs((b.va.p - 1) * 100)
+            scooter =>
+              (scooter.va.p >= 1 ? '+' : '−') +
+              Math.abs((scooter.va.p - 1) * 100)
                 .toFixed(1)
                 .replace('.', ',') +
               '%',
           ) +
-          row('Vento in corsia', b =>
-            b.wn
-              ? (w => (w ? Math.abs(w) + (w > 0 ? ' km/h contro' : ' km/h a favore') : 'nullo'))(
-                  Math.round((b.wa / b.wn) * 3.6),
-                )
+          riga('Vento in corsia', scooter =>
+            scooter.wn
+              ? (ventoMedio =>
+                  ventoMedio
+                    ? Math.abs(ventoMedio) + (ventoMedio > 0 ? ' km/h contro' : ' km/h a favore')
+                    : 'nullo')(Math.round((scooter.wa / scooter.wn) * 3.6))
               : '–',
           )
         : '') +
       `</table>` +
-      (race?.posto
+      (gara?.posto
         ? `<p>` +
-          (race.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + race.posto + '° tempo') +
+          (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +
           ` con ${voce()} cc su questa distanza.</p>`
         : '') +
-      (race?.met ? `<p class="fine">${meteo(race.met)}</p>` : '')
+      (gara?.met ? `<p class="fine">${meteo(gara.met)}</p>` : '')
     );
   },
 
   // --- online: tabellone a eliminazione diretta fra i piloti della stanza, tutte le sfide del
   // turno insieme
-  startDrag() {
-    const D = Net.db;
-    const foe = (D.hs.find(h => h.some(p => p.me)) || []).filter(p => !p.me);
+  avviaGaraOnline() {
+    const tabellone = Net.tabellone;
+    const avversari = (
+      tabellone.hs.find(batteria => batteria.some(pilota => pilota.me)) || []
+    ).filter(pilota => !pilota.me);
 
-    if (!foe.length) {
-      if (!race) {
-        this.netChange();
-      } else if (race.net && race.ended) {
-        this.dnet();
+    if (!avversari.length) {
+      if (!gara) {
+        this.aggiornaStanza();
+      } else if (gara.net && gara.ended) {
+        this.risultatoOnline();
       }
 
       return;
     }
 
-    if (race) {
-      this.quit(true);
+    if (gara) {
+      this.chiudiGara(true);
     }
 
     document.getElementById('pause').hidden = true;
-    getAdj(strada(D.st).id);
-    Guardia.scooter(S);
-    Net.r
-      ?.presence({ cf: Guardia.codifica(S.mount, getAdj(strada(D.st).id), D.rid) })
+    regolazioniDi(strada(tabellone.st).id);
+    Guardia.correggiScooter(salvataggio);
+    Net.collegamento
+      ?.presence({
+        cf: Guardia.codifica(
+          salvataggio.mount,
+          regolazioniDi(strada(tabellone.st).id),
+          tabellone.rid,
+        ),
+      })
       .catch(() => {});
-    this.run({
+    this.caricaGara({
       mode: 'drag',
       net: true,
-      rid: D.rid,
+      rid: tabellone.rid,
       track: 'drag',
-      st: D.st,
-      dist: D.ds,
-      foe,
+      st: tabellone.st,
+      dist: tabellone.ds,
+      foe: avversari,
       back: 'online',
-      onEnd: () => this.dnet(),
+      onEnd: () => this.risultatoOnline(),
     });
   },
 
-  dround(D) {
-    const n = D.hs.length;
-    return n <= 1
-      ? D.rd > 1
+  nomeTurno(tabellone) {
+    const gare = tabellone.hs.length;
+    return gare <= 1
+      ? tabellone.rd > 1
         ? 'Finale'
-        : D.gr.length > 2
+        : tabellone.gr.length > 2
           ? 'Gara a tre'
           : 'Duello'
-      : n <= 2
+      : gare <= 2
         ? 'Semifinali'
-        : n <= 4
+        : gare <= 4
           ? 'Quarti di finale'
           : 'Ottavi di finale';
   },
 
-  board() {
-    const D = Net.db;
+  tabellone() {
+    const tabellone = Net.tabellone;
 
-    if (!D) {
+    if (!tabellone) {
       return '';
     }
 
-    const L = Net.duels();
+    const sfide = Net.sfide();
 
-    const st = p => {
-      const r = Net.raw(p.id);
-      return !r
+    const stato = pilota => {
+      const dati = Net.datiDi(pilota.id);
+      return !dati
         ? 'uscito'
-        : Net.falso(p)
+        : Net.nonValido(pilota)
           ? 'valori non validi'
-          : r.rr !== D.rid
+          : dati.rr !== tabellone.rid
             ? 'in arrivo'
-            : r.f > 0
-              ? r.f.toFixed(3).replace('.', ',') + ' s'
-              : r.f < 0
-                ? (DWHY[r.w] || 'fermo').replace('!', '').toLowerCase()
+            : dati.f > 0
+              ? dati.f.toFixed(3).replace('.', ',') + ' s'
+              : dati.f < 0
+                ? (MOTIVI_STOP[dati.w] || 'fermo').replace('!', '').toLowerCase()
                 : 'in gara';
     };
 
-    const ch = Net.champ();
+    const campione = Net.campione();
     return (
-      `<h3>${this.dround(D)}, ${strada(D.st).breve}, ${D.ds} m</h3><ol class="duels">` +
-      L.map(
-        d =>
-          `<li>` +
-          d.L.map(
-            p =>
-              `<div class="${d.w === p ? 'win' : d.ok ? 'out' : ''}"><b>${stemmaImg(p.look.te, 26)}` +
-              `${esc(p.name)}${p.me ? ' (tu)' : ''}</b><small>${p.boss ? 'Boss, ' : ''}` +
-              `${p.cc} cc</small><em>${d.L.length > 1 ? st(p) : 'passa il turno'}</em></div>`,
-          ).join('') +
-          `</li>`,
-      ).join('') +
+      `<h3>${this.nomeTurno(tabellone)}, ${strada(tabellone.st).breve}, ${tabellone.ds} m</h3><ol class="duels">` +
+      sfide
+        .map(
+          sfida =>
+            `<li>` +
+            sfida.piloti
+              .map(
+                pilota =>
+                  `<div class="${sfida.vincitore === pilota ? 'win' : sfida.conclusa ? 'out' : ''}"><b>${stemmaImg(pilota.look.te, 26)}` +
+                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.boss ? 'Boss, ' : ''}` +
+                  `${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
+              )
+              .join('') +
+            `</li>`,
+        )
+        .join('') +
       `</ol>` +
-      (ch
+      (campione
         ? `<p class="champ">` +
-          (ch.me
-            ? D.hs.length > 1 || D.rd > 1
+          (campione.me
+            ? tabellone.hs.length > 1 || tabellone.rd > 1
               ? 'Hai vinto il tabellone!'
-              : D.gr.length > 2
+              : tabellone.gr.length > 2
                 ? 'La gara è tua!'
                 : 'Il duello è tuo!'
-            : 'Vince ' + esc(ch.name) + '!') +
+            : 'Vince ' + esc(campione.name) + '!') +
           `</p>`
         : '') +
       `<p class="fine">Conta la somma di reazione e tempo` +
-      (D.gr.some(p => p.boss) ? '. Chi è in modalità Boss vince le sue sfide' : '') +
+      (tabellone.gr.some(pilota => pilota.boss)
+        ? '. Chi è in modalità Boss vince le sue sfide'
+        : '') +
       `.</p>`
     );
   },
 
   posta() {
-    const N = Net;
-    const v = N.bt();
-    const me = N.peers.find(p => p.me);
+    const rete = Net;
+    const importo = rete.postaRichiesta();
+    const io = rete.piloti.find(pilota => pilota.me);
 
-    if (!N.r || !me) {
+    if (!rete.collegamento || !io) {
       return '';
     }
 
-    if (S.posta) {
+    if (salvataggio.posta) {
       return (
-        `<p>In gioco un piatto da <b>${eur(S.posta.tot)}</b>. Chi esce dalla stanza perde la ` +
+        `<p>In gioco un piatto da <b>${euro(salvataggio.posta.tot)}</b>. Chi esce dalla stanza perde la ` +
         `posta.</p>`
       );
     }
 
-    if (!v || (N.db && !N.champ() && !N.duels().every(d => d.ok))) {
+    if (
+      !importo ||
+      (rete.tabellone && !rete.campione() && !rete.sfide().every(sfida => sfida.conclusa))
+    ) {
       return '';
     }
 
-    const n = N.peers.filter(p => N.accetta(p)).length;
-    const si = N.accetta(me);
+    const accettano = rete.piloti.filter(pilota => rete.accettaPosta(pilota)).length;
+    const accetto = rete.accettaPosta(io);
     return (
-      `<h3>Posta: ${eur(v)} a testa</h3><p>` +
-      (n
-        ? (n === 1 ? 'Un pilota ci sta' : n + ' piloti ci stanno') + ', piatto da ' + eur(v * n)
+      `<h3>Posta: ${euro(importo)} a testa</h3><p>` +
+      (accettano
+        ? (accettano === 1 ? 'Un pilota ci sta' : accettano + ' piloti ci stanno') +
+          ', piatto da ' +
+          euro(importo * accettano)
         : 'Il piatto va') +
       ` a chi vince il tabellone. ` +
-      (N.peers.some(p => p.boss)
+      (rete.piloti.some(pilota => pilota.boss)
         ? '<b>Attenzione: ' +
           esc(
-            N.peers
-              .filter(p => p.boss)
-              .map(p => p.look.name)
+            rete.piloti
+              .filter(pilota => pilota.boss)
+              .map(pilota => pilota.look.name)
               .join(', '),
           ) +
           ' in modalità Boss, vince sempre.</b> '
         : '') +
-      `Corre solo chi accetta. Hai ${eur(S.money)}.</p><div class="row">` +
-      (si
-        ? btn('ptira', 'Mi ritiro')
-        : S.money < v
+      `Corre solo chi accetta. Hai ${euro(salvataggio.money)}.</p><div class="row">` +
+      (accetto
+        ? pulsante('ptira', 'Mi ritiro')
+        : salvataggio.money < importo
           ? '<p>Non hai abbastanza soldi per questa posta.</p>'
-          : btn('pacc', 'Ci sto, ' + eur(v), 'main')) +
+          : pulsante('pacc', 'Ci sto, ' + euro(importo), 'main')) +
       `</div>`
     );
   },
 
-  bctl() {
-    const D = Net.db;
+  comandiDirettore() {
+    const tabellone = Net.tabellone;
 
-    if (!D || !Net.isHost || !Net.r) {
+    if (!tabellone || !Net.isHost || !Net.collegamento) {
       return '';
     }
 
-    const L = Net.duels();
-    const ok = L.every(d => d.ok);
-    const ch = Net.champ();
+    const sfide = Net.sfide();
+    const concluse = sfide.every(sfida => sfida.conclusa);
+    const campione = Net.campione();
 
-    if (ch || (ok && !L.some(d => d.w))) {
-      return btn('dnew', D.hs.length < 2 && D.rd < 2 ? 'Rivincita' : 'Nuovo tabellone', 'main');
+    if (campione || (concluse && !sfide.some(sfida => sfida.vincitore))) {
+      return pulsante(
+        'dnew',
+        tabellone.hs.length < 2 && tabellone.rd < 2 ? 'Rivincita' : 'Nuovo tabellone',
+        'main',
+      );
     }
 
-    return ok
-      ? btn('dadv', 'Via al prossimo turno', 'main')
-      : btn('dadv', 'Prosegui senza aspettare');
+    return concluse
+      ? pulsante('dadv', 'Via al prossimo turno', 'main')
+      : pulsante('dadv', 'Prosegui senza aspettare');
   },
 
-  dnet() {
-    if (!race || !race.net) {
+  risultatoOnline() {
+    if (!gara || !gara.net) {
       return;
     }
 
-    const D = Net.db;
-    const r = race;
-    const P = r.P;
-    const asp = r.manca();
-    const d = D && D.rid === r.rid ? Net.duels().find(d => d.L.some(p => p.me)) : 0;
-    const mio = D && D.gr.find(p => p.me);
+    const tabellone = Net.tabellone;
+    const corsa = gara;
+    const giocatore = corsa.P;
+    const attesi = corsa.manca();
+    const sfida =
+      tabellone && tabellone.rid === corsa.rid
+        ? Net.sfide().find(sfida => sfida.piloti.some(pilota => pilota.me))
+        : 0;
+    const ioInGara = tabellone && tabellone.gr.find(pilota => pilota.me);
 
-    const T =
-      mio && D.rid === r.rid && Net.falso(mio)
+    const titolo =
+      ioInGara && tabellone.rid === corsa.rid && Net.nonValido(ioInGara)
         ? 'Squalificato: valori non validi'
-        : d && d.ok && d.w
-          ? d.w.me
+        : sfida && sfida.conclusa && sfida.vincitore
+          ? sfida.vincitore.me
             ? 'Hai vinto!'
-            : 'Ha vinto ' + d.w.name
-          : P.lost
-            ? r.why
-            : asp.length
-              ? 'Aspetto ' + asp.map(b => b.info.name).join(' e ') + '…'
+            : 'Ha vinto ' + sfida.vincitore.name
+          : giocatore.lost
+            ? corsa.why
+            : attesi.length
+              ? 'Aspetto ' + attesi.map(rivale => rivale.info.name).join(' e ') + '…'
               : 'Aspetto i risultati…';
 
-    const win = d && d.w?.me;
+    const vittoria = sfida && sfida.vincitore?.me;
 
-    if (d) {
-      this.dT1 = { rid: r.rid, T, win };
+    if (sfida) {
+      this.ultimoEsito = { rid: corsa.rid, T: titolo, win: vittoria };
     }
 
-    const X = this.dT1?.rid === r.rid ? this.dT1 : { T };
+    const mostrato = this.ultimoEsito?.rid === corsa.rid ? this.ultimoEsito : { T: titolo };
 
-    const h =
+    const html =
       `<section class="panel"><header><h1>Drag online</h1></header><div class="scroller">` +
-      `<div class="band"><h2>${esc(X.T)}</h2>` +
-      (P.lost && X.T !== r.why ? `<p>${esc(r.why)}</p>` : '') +
-      `</div>${this.avaria()}${this.dtab(P, r.riv, r.dist)}${this.board()}${this.posta()}` +
-      (!Net.r
+      `<div class="band"><h2>${esc(mostrato.T)}</h2>` +
+      (giocatore.lost && mostrato.T !== corsa.why ? `<p>${esc(corsa.why)}</p>` : '') +
+      `</div>${this.avaria()}${this.tabellaTempi(giocatore, corsa.riv, corsa.dist)}${this.tabellone()}${this.posta()}` +
+      (!Net.collegamento
         ? '<p>Collegamento con la stanza perso.</p>'
         : Net.isHost
           ? ''
-          : Net.champ()
+          : Net.campione()
             ? ''
             : '<p>Il direttore di gara dà il via al prossimo turno.</p>') +
-      `<div class="row">${this.bctl()}` +
-      `${btn('lobby', 'Torna alla stanza')}</div></div></section>`;
+      `<div class="row">${this.comandiDirettore()}` +
+      `${pulsante('lobby', 'Torna alla stanza')}</div></div></section>`;
 
     app.hidden = false;
 
-    if (this.cur === 'res' && h === this.lh) {
+    if (this.pagina === 'res' && html === this.ultimoRisultato) {
       return;
     }
 
-    const y = app.querySelector('.s-res .scroller')?.scrollTop || 0;
-    this.cur = 'res';
-    this.lh = h;
+    const scorrimento = app.querySelector('.s-res .scroller')?.scrollTop || 0;
+    this.pagina = 'res';
+    this.ultimoRisultato = html;
     app.className = 's-res';
-    app.innerHTML = h;
-    app.querySelector('.scroller').scrollTop = y;
+    app.innerHTML = html;
+    app.querySelector('.scroller').scrollTop = scorrimento;
   },
 });
 
 // Cambiando strada o distanza, le regolazioni mai toccate a mano seguono da sole
-UI.cambia = function (f) {
-  const L = RETTI.filter(
-    D => S.adj[D.id] && JSON.stringify(S.adj[D.id]) === JSON.stringify(autoSetup(S.mount, D)),
+UI.cambia = function (modifica) {
+  const automatiche = RETTI.filter(
+    percorso =>
+      salvataggio.adj[percorso.id] &&
+      JSON.stringify(salvataggio.adj[percorso.id]) ===
+        JSON.stringify(autoSetup(salvataggio.mount, percorso)),
   );
 
-  f();
+  modifica();
 
-  for (const D of L) {
-    S.adj[D.id] = autoSetup(S.mount, D);
+  for (const percorso of automatiche) {
+    salvataggio.adj[percorso.id] = autoSetup(salvataggio.mount, percorso);
   }
 
-  if (L.length) {
-    save();
+  if (automatiche.length) {
+    salva();
   }
 
-  this.re();
+  this.ridisegna();
 };
 
-Object.assign(ACT, {
-  tst(v) {
-    UI.tm.st = v;
-    UI.re();
+Object.assign(AZIONI, {
+  tst(strada) {
+    UI.filtroTempi.st = strada;
+    UI.ridisegna();
   },
 
-  tcc(v) {
-    UI.tm.cc = +v;
-    UI.re();
+  tcc(cilindrata) {
+    UI.filtroTempi.cc = +cilindrata;
+    UI.ridisegna();
   },
 
-  tapri(v) {
-    UI.tm.st = v;
+  tapri(strada) {
+    UI.filtroTempi.st = strada;
     UI.go('tempi');
   },
 
-  tcorri(v) {
-    if (UI.dr.st !== v) {
-      ACT.dst(v);
+  tcorri(strada) {
+    if (UI.scelteGara.strada !== strada) {
+      AZIONI.dst(strada);
     }
 
     UI.go('drag');
   },
 
-  dsf(v) {
-    UI.dr.sf = +v;
-    UI.re();
+  dsf(indice) {
+    UI.scelteGara.sfidante = +indice;
+    UI.ridisegna();
   },
 
-  dbet(v) {
-    UI.dr.bet = +v;
-    UI.re();
+  dbet(puntata) {
+    UI.scelteGara.puntata = +puntata;
+    UI.ridisegna();
   },
 
-  opost(v) {
-    Net.r?.presence({ bt: +v }).catch(() => {});
+  opost(importo) {
+    Net.collegamento?.presence({ bt: +importo }).catch(() => {});
 
-    if (+v && S.money < +v) {
-      Net.punta(0);
-      UI.toast('Ti mancano ' + eur(+v - S.money) + ' per questa posta');
+    if (+importo && salvataggio.money < +importo) {
+      Net.offriPosta(0);
+      UI.toast('Ti mancano ' + euro(+importo - salvataggio.money) + ' per questa posta');
     } else {
-      Net.punta(+v);
+      Net.offriPosta(+importo);
     }
   },
 
   pacc() {
-    Net.punta(Net.bt());
+    Net.offriPosta(Net.postaRichiesta());
   },
 
   ptira() {
-    Net.punta(0);
+    Net.offriPosta(0);
   },
 
   dnew() {
-    Net.dragNew(UI.dr.st, distPer(strada(UI.dr.st), UI.dr.dist));
+    Net.nuovoTabellone(
+      UI.scelteGara.strada,
+      distPer(strada(UI.scelteGara.strada), UI.scelteGara.distanza),
+    );
   },
 
-  onc(v) {
-    UI.dr.nc = +v;
-    UI.re();
+  onc(quanti) {
+    UI.scelteGara.pilotiInPista = +quanti;
+    UI.ridisegna();
   },
 
   dadv() {
-    Net.dragNext();
+    Net.prossimoTurno();
   },
 
-  ddist(v) {
-    UI.cambia(() => (UI.dr.dist = +v));
+  ddist(distanza) {
+    UI.cambia(() => (UI.scelteGara.distanza = +distanza));
   },
 
-  dst(v) {
+  dst(idStrada) {
     UI.cambia(() => {
-      UI.dr.st = UI.tr = strada(v).id;
-      UI.dr.met = null;
+      UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
+      UI.scelteGara.meteo = null;
     });
   },
 
-  dmode(v) {
-    UI.dr.mode = v;
-    UI.re();
+  dmode(modo) {
+    UI.scelteGara.modo = modo;
+    UI.ridisegna();
   },
 
-  ddiff(v) {
-    UI.dr.diff = v;
-    UI.re();
+  ddiff(livello) {
+    UI.scelteGara.livello = livello;
+    UI.ridisegna();
   },
 
   dgo() {
-    UI.dgo();
+    UI.preparaGara();
   },
 
   dnext() {
-    UI.drun();
+    UI.avviaGara();
   },
 
   dagain() {
-    const g = UI.dr.ult;
+    const biglietto = UI.scelteGara.ultimoBiglietto;
 
-    if (!g || g.mode === 'soldi' || g.mode === 'tab') {
+    if (!biglietto || biglietto.modo === 'soldi' || biglietto.modo === 'tab') {
       return;
     }
 
-    UI.dr.via = g;
-    UI.drun();
+    UI.scelteGara.biglietto = biglietto;
+    UI.avviaGara();
   },
 });
 
@@ -32104,436 +32560,497 @@ Object.assign(Drag.prototype, {
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERS = 56;
+const VERSIONE_REGOLE = 56;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
-  campo(k, m) {
-    if (!Object.hasOwn(ADJ, k)) {
+  limitiRegolazione(voce, montaggio) {
+    if (!Object.hasOwn(ADJ, voce)) {
       return null;
     }
 
-    const d = adjD(k, m.m);
+    const limiti = adjD(voce, montaggio.m);
 
-    if (k === 'bst') {
-      d.max = part('tur', m.tur).bar || 2.1;
+    if (voce === 'bst') {
+      limiti.max = part('tur', montaggio.tur).bar || 2.1;
     }
 
-    return d;
+    return limiti;
   },
 
   // numero ammesso più vicino; null se non è un numero
-  num(k, v, m) {
-    const d = this.campo(k, m);
+  valoreAmmesso(voce, numero, montaggio) {
+    const limiti = this.limitiRegolazione(voce, montaggio);
 
-    if (!d || typeof v !== 'number' || !Number.isFinite(v)) {
+    if (!limiti || typeof numero !== 'number' || !Number.isFinite(numero)) {
       return null;
     }
 
     return +clamp(
-      (d.step >= 1 && d.names) || ['spi', 'mol'].includes(k) ? Math.round(v) : v,
-      d.min,
-      d.max,
+      (limiti.step >= 1 && limiti.names) || ['spi', 'mol'].includes(voce)
+        ? Math.round(numero)
+        : numero,
+      limiti.min,
+      limiti.max,
     ).toFixed(2);
   },
 
-  luci(l) {
-    const o = { ...LU0 };
+  luciAmmesse(lavorazioni) {
+    const ammesse = { ...LU0 };
 
-    for (const k in LUCI) {
-      const v = l?.[k];
+    for (const voce in LUCI) {
+      const millimetri = lavorazioni?.[voce];
 
-      if (typeof v === 'number' && Number.isFinite(v)) {
-        o[k] = +clamp(v, 0, LUCI[k].max).toFixed(1);
+      if (typeof millimetri === 'number' && Number.isFinite(millimetri)) {
+        ammesse[voce] = +clamp(millimetri, 0, LUCI[voce].max).toFixed(1);
       }
     }
 
-    return o;
+    return ammesse;
   },
 
   // rimette a posto montaggio e regolazioni di uno scooter: niente pezzi inventati, niente valori
   // fuori scala
-  scooter(g) {
-    const m = g.mount;
+  correggiScooter(scooter) {
+    const montaggio = scooter.mount;
 
-    if (!Object.hasOwn(MODELLI, m.m)) {
-      m.m = 'zip';
+    if (!Object.hasOwn(MODELLI, montaggio.m)) {
+      montaggio.m = 'zip';
     }
 
-    for (const k of Object.keys(m)) {
-      if (!['m', 'pil', 'lu', 'rotto'].includes(k) && !Object.hasOwn(PARTS, k)) {
-        delete m[k];
+    for (const chiave of Object.keys(montaggio)) {
+      if (!['m', 'pil', 'lu', 'rotto'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
+        delete montaggio[chiave];
       }
     }
 
-    for (const k in PARTS) {
-      const i = PARTS[k].items.find(i => i.id === m[k]);
+    for (const tipo in PARTS) {
+      const pezzo = PARTS[tipo].items.find(voce => voce.id === montaggio[tipo]);
 
-      if (!i || !perMod(k, i, m.m)) {
-        m[k] = diSerie(k, m.m);
+      if (!pezzo || !perMod(tipo, pezzo, montaggio.m)) {
+        montaggio[tipo] = diSerie(tipo, montaggio.m);
       }
     }
 
-    m.pil = { ...PIL0 };
+    montaggio.pil = { ...PIL0 };
 
-    if (m.lu) {
-      m.lu = this.luci(m.lu);
+    if (montaggio.lu) {
+      montaggio.lu = this.luciAmmesse(montaggio.lu);
     }
 
-    if (m.rotto && !Object.hasOwn(GUASTI, m.rotto)) {
-      delete m.rotto;
+    if (montaggio.rotto && !Object.hasOwn(GUASTI, montaggio.rotto)) {
+      delete montaggio.rotto;
     }
 
-    const L = {};
+    const luciAmmesse = {};
 
-    for (const k in g.luci || {}) {
-      if (PARTS.cil.items.some(i => i.id === k)) {
-        L[k] = this.luci(g.luci[k]);
+    for (const cilindro in scooter.luci || {}) {
+      if (PARTS.cil.items.some(i => i.id === cilindro)) {
+        luciAmmesse[cilindro] = this.luciAmmesse(scooter.luci[cilindro]);
       }
     }
 
-    g.luci = L;
-    const A = {};
+    scooter.luci = luciAmmesse;
+    const regolazioniAmmesse = {};
 
-    for (const t in g.adj || {}) {
-      const D = RETTI.find(r => r.id === t);
-      const a = g.adj[t];
+    for (const strada in scooter.adj || {}) {
+      const percorso = RETTI.find(voce => voce.id === strada);
+      const regolazioni = scooter.adj[strada];
 
-      if (!D || !a || typeof a !== 'object') {
+      if (!percorso || !regolazioni || typeof regolazioni !== 'object') {
         continue;
       }
 
-      let base;
-      const o = (A[t] = {});
+      let ideali;
+      const ammesse = (regolazioniAmmesse[strada] = {});
 
-      for (const k in ADJ) {
-        if (a[k] == null) {
+      for (const voce in ADJ) {
+        if (regolazioni[voce] == null) {
           continue;
         }
 
-        o[k] = this.num(k, a[k], m) ?? (base ||= baseSetup(m, D))[k];
+        ammesse[voce] =
+          this.valoreAmmesso(voce, regolazioni[voce], montaggio) ??
+          (ideali ||= baseSetup(montaggio, percorso))[voce];
       }
 
-      for (const k in (base ||= baseSetup(m, D))) {
-        o[k] ??= base[k];
+      for (const voce in (ideali ||= baseSetup(montaggio, percorso))) {
+        ammesse[voce] ??= ideali[voce];
       }
     }
 
-    g.adj = A;
-    return g;
+    scooter.adj = regolazioniAmmesse;
+    return scooter;
   },
 
   // tutto il salvataggio
-  salvataggio() {
-    const n = (v, a, z, d) =>
-      typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(v), a, z) : d;
+  correggiSalvataggio() {
+    const intero = (dato, minimo, massimo, predefinito) =>
+      typeof dato === 'number' && Number.isFinite(dato)
+        ? clamp(Math.round(dato), minimo, massimo)
+        : predefinito;
 
-    const c = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
-    S.money = n(S.money, 0, 1e8, 800);
-    S.name = String(S.name || 'Pilota').slice(0, 16);
-    S.num = n(S.num, 1, 999, 26);
-    S.sfide = n(S.sfide, 0, SFIDANTI.length - 1, 0);
-    S.titles = n(S.titles, 0, 99, 0);
-    S.team = okTeam(S.team);
+    const colore = (dato, predefinito) => (/^#[0-9a-f]{6}$/i.test(dato) ? dato : predefinito);
+    salvataggio.money = intero(salvataggio.money, 0, 1e8, 800);
+    salvataggio.name = String(salvataggio.name || 'Pilota').slice(0, 16);
+    salvataggio.num = intero(salvataggio.num, 1, 999, 26);
+    salvataggio.sfide = intero(salvataggio.sfide, 0, SFIDANTI.length - 1, 0);
+    salvataggio.titles = intero(salvataggio.titles, 0, 99, 0);
+    salvataggio.team = okTeam(salvataggio.team);
 
-    if (!Object.hasOwn(DIFF, S.diff)) {
-      S.diff = 'amatore';
+    if (!Object.hasOwn(DIFF, salvataggio.diff)) {
+      salvataggio.diff = 'amatore';
     }
 
-    const O = {};
+    const posseduti = {};
 
-    for (const k in PARTS) {
-      O[k] = [
+    for (const tipo in PARTS) {
+      posseduti[tipo] = [
         ...new Set(
-          (Array.isArray(S.owned?.[k]) ? S.owned[k] : []).filter(id =>
-            PARTS[k].items.some(i => i.id === id),
+          (Array.isArray(salvataggio.owned?.[tipo]) ? salvataggio.owned[tipo] : []).filter(id =>
+            PARTS[tipo].items.some(pezzo => pezzo.id === id),
           ),
         ),
       ];
     }
 
-    if (!S.owned?.car) {
-      delete O.car;
+    if (!salvataggio.owned?.car) {
+      delete posseduti.car;
     }
 
-    S.owned = O;
+    salvataggio.owned = posseduti;
 
-    for (const k of ['vinti', 're']) {
-      if (S[k] && !Array.isArray(S[k])) {
-        S[k] = [];
+    for (const campo of ['vinti', 're']) {
+      if (salvataggio[campo] && !Array.isArray(salvataggio[campo])) {
+        salvataggio[campo] = [];
       }
     }
 
-    S.vinti = (S.vinti || []).filter(k => Object.hasOwn(TROFEI, k));
+    salvataggio.vinti = (salvataggio.vinti || []).filter(premio => Object.hasOwn(TROFEI, premio));
 
-    if (Array.isArray(S.garage)) {
-      S.garage = S.garage
-        .filter(g => g && typeof g === 'object' && (g.mount || S.mount))
+    if (Array.isArray(salvataggio.garage)) {
+      salvataggio.garage = salvataggio.garage
+        .filter(
+          scooter => scooter && typeof scooter === 'object' && (scooter.mount || salvataggio.mount),
+        )
         .slice(0, 14);
     }
 
-    for (const g of [S, ...(S.garage || [])]) {
-      if (!g.mount) {
+    for (const scooter of [salvataggio, ...(salvataggio.garage || [])]) {
+      if (!scooter.mount) {
         continue;
       }
 
-      this.scooter(g);
+      this.correggiScooter(scooter);
 
-      if (g !== S) {
-        g.n = String(g.n || '').slice(0, 18);
+      if (scooter !== salvataggio) {
+        scooter.n = String(scooter.n || '').slice(0, 18);
 
-        if (g.tr && !Object.hasOwn(TROFEI, g.tr)) {
-          delete g.tr;
+        if (scooter.tr && !Object.hasOwn(TROFEI, scooter.tr)) {
+          delete scooter.tr;
         }
       }
 
-      const l = g.look;
+      const aspetto = scooter.look;
 
-      if (l) {
-        l.c = [0, 1, 2].map(i => c(l.c?.[i], ['#ff3b12', '#ff9d1c', '#b9e51e'][i]));
-        l.rim = c(l.rim, '#17181a');
+      if (aspetto) {
+        aspetto.c = [0, 1, 2].map(indice =>
+          colore(aspetto.c?.[indice], ['#ff3b12', '#ff9d1c', '#b9e51e'][indice]),
+        );
+        aspetto.rim = colore(aspetto.rim, '#17181a');
       }
     }
 
-    this.record();
+    this.correggiRecord();
   },
 
   // Tempi e punte che nessun motore del catalogo può fare: tutta la potenza in accelerazione, senza
   // aria né attrito
-  cv(m) {
-    const f = famiglia(m || 'zip');
-    return f === 'z' || f === 'r' ? 75 : f === 'sh' ? 135 : 200;
+  potenzaMassima(modello) {
+    const tipoMotore = famiglia(modello || 'zip');
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
   },
 
-  minimo(d, cv, m) {
-    return Math.cbrt((9 * (is4(m) ? 200 : 118) * d * d) / (8 * cv * 735.5)) * 0.97;
+  tempoMinimo(distanza, potenza, modello) {
+    return (
+      Math.cbrt((9 * (is4(modello) ? 200 : 118) * distanza * distanza) / (8 * potenza * 735.5)) *
+      0.97
+    );
   },
 
-  record() {
-    for (const [k, L] of Object.entries(S.tempi || {})) {
-      const d = +k.split('_').at(-1);
-      S.tempi[k] = (Array.isArray(L) ? L : [])
-        .filter(x => {
-          if (!x || !(x.t > 0) || !(d > 0)) {
+  correggiRecord() {
+    for (const [chiave, classifica] of Object.entries(salvataggio.tempi || {})) {
+      const distanza = +chiave.split('_').at(-1);
+      salvataggio.tempi[chiave] = (Array.isArray(classifica) ? classifica : [])
+        .filter(tempoFatto => {
+          if (!tempoFatto || !(tempoFatto.t > 0) || !(distanza > 0)) {
             return false;
           }
 
-          const m = Object.hasOwn(MODELLI, x.m || '') ? x.m : x.cc >= 300 ? 'tmax560' : 'zip';
-          const cv = this.cv(m);
+          const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
+            ? tempoFatto.m
+            : tempoFatto.cc >= 300
+              ? 'tmax560'
+              : 'zip';
+          const potenza = this.potenzaMassima(modello);
           return (
-            !(x.cv > cv) &&
-            x.t >= this.minimo(d, Math.min(cv, x.cv * 1.06 || cv), m) &&
-            !(x.v > this.punta(m))
+            !(tempoFatto.cv > potenza) &&
+            tempoFatto.t >=
+              this.tempoMinimo(
+                distanza,
+                Math.min(potenza, tempoFatto.cv * 1.06 || potenza),
+                modello,
+              ) &&
+            !(tempoFatto.v > this.velocitaMassima(modello))
           );
         })
-        .map(x => ({ ...x, cc: +x.cc || 70 }));
+        .map(tempoFatto => ({ ...tempoFatto, cc: +tempoFatto.cc || 70 }));
 
-      if (!S.tempi[k].length) {
-        delete S.tempi[k];
+      if (!salvataggio.tempi[chiave].length) {
+        delete salvataggio.tempi[chiave];
       }
     }
 
-    for (const [k, t] of Object.entries(S.drag || {})) {
-      const q = k.split('_');
-      const cc = +q.at(-1);
-      const d = +q.at(-2);
-      const m = cc >= 300 ? (cc > 300 ? 'tmax560' : 'sh300') : 'zip';
+    for (const [chiave, secondi] of Object.entries(salvataggio.drag || {})) {
+      const parti = chiave.split('_');
+      const cilindrata = +parti.at(-1);
+      const distanza = +parti.at(-2);
+      const modello = cilindrata >= 300 ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
 
-      if (!(t >= this.minimo(d, this.cv(m), m))) {
-        delete S.drag[k];
+      if (!(secondi >= this.tempoMinimo(distanza, this.potenzaMassima(modello), modello))) {
+        delete salvataggio.drag[chiave];
       }
     }
 
-    if (S.punta && !(S.punta.v > 0 && S.punta.v <= this.punta('tmax560'))) {
-      S.punta = null;
+    if (
+      salvataggio.punta &&
+      !(salvataggio.punta.v > 0 && salvataggio.punta.v <= this.velocitaMassima('tmax560'))
+    ) {
+      salvataggio.punta = null;
     }
   },
 
-  punta(m) {
-    const f = famiglia(m);
-    return f === 'z' || f === 'r' ? 230 : f === 'sh' ? 270 : 340;
+  velocitaMassima(modello) {
+    const tipoMotore = famiglia(modello);
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
 
   // --- online: scooter dichiarato, in numeri. Le posizioni valgono solo a parità di versione
-  codifica(m, a, r) {
+  codifica(montaggio, regolazioni, idGara) {
     return {
-      r,
-      m: m.m,
-      p: Object.keys(PARTS).map(k => PARTS[k].items.findIndex(i => i.id === m[k])),
-      a: Object.keys(ADJ).map(k => a[k] ?? null),
-      l: Object.keys(LUCI).map(k => m.lu?.[k] || 0),
+      r: idGara,
+      m: montaggio.m,
+      p: Object.keys(PARTS).map(tipo =>
+        PARTS[tipo].items.findIndex(pezzo => pezzo.id === montaggio[tipo]),
+      ),
+      a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
+      l: Object.keys(LUCI).map(luce => montaggio.lu?.[luce] || 0),
     };
   },
 
-  decodifica(x) {
-    if (!x || typeof x !== 'object' || typeof x.m !== 'string' || !Object.hasOwn(MODELLI, x.m)) {
-      return null;
-    }
-
-    const K = Object.keys(PARTS);
-    const A = Object.keys(ADJ);
-    const L = Object.keys(LUCI);
-
+  decodifica(dati) {
     if (
-      ![
-        [x.p, K],
-        [x.a, A],
-        [x.l, L],
-      ].every(([v, k]) => Array.isArray(v) && v.length === k.length)
+      !dati ||
+      typeof dati !== 'object' ||
+      typeof dati.m !== 'string' ||
+      !Object.hasOwn(MODELLI, dati.m)
     ) {
       return null;
     }
 
-    const m = { m: x.m, pil: { ...PIL0, kg: PESO }, lu: {} };
-    const a = {};
+    const tipi = Object.keys(PARTS);
+    const vociRegolazione = Object.keys(ADJ);
+    const vociLuci = Object.keys(LUCI);
 
-    for (let i = 0; i < K.length; i++) {
-      const p = Number.isInteger(x.p[i]) && PARTS[K[i]].items[x.p[i]];
+    if (
+      ![
+        [dati.p, tipi],
+        [dati.a, vociRegolazione],
+        [dati.l, vociLuci],
+      ].every(([valori, chiavi]) => Array.isArray(valori) && valori.length === chiavi.length)
+    ) {
+      return null;
+    }
 
-      if (!p || (!perMod(K[i], p, x.m) && p.id !== diSerie(K[i], x.m))) {
+    const montaggio = { m: dati.m, pil: { ...PIL0, kg: PESO }, lu: {} };
+    const regolazioni = {};
+
+    for (let i = 0; i < tipi.length; i++) {
+      const pezzo = Number.isInteger(dati.p[i]) && PARTS[tipi[i]].items[dati.p[i]];
+
+      if (!pezzo || (!perMod(tipi[i], pezzo, dati.m) && pezzo.id !== diSerie(tipi[i], dati.m))) {
         return null;
       }
 
-      m[K[i]] = p.id;
+      montaggio[tipi[i]] = pezzo.id;
     }
 
-    if (!is4(x.m)) {
-      const c = part('cil', m.cil);
+    if (!is4(dati.m)) {
+      const cilindro = part('cil', montaggio.cil);
 
-      if (!adatto('car', part('car', m.car), c) || !adatto('lam', part('lam', m.lam), c)) {
+      if (
+        !adatto('car', part('car', montaggio.car), cilindro) ||
+        !adatto('lam', part('lam', montaggio.lam), cilindro)
+      ) {
         return null;
       }
     }
 
-    for (let i = 0; i < L.length; i++) {
-      const v = x.l[i];
+    for (let i = 0; i < vociLuci.length; i++) {
+      const millimetri = dati.l[i];
 
-      if (!(typeof v === 'number' && v >= 0 && v <= LUCI[L[i]].max)) {
+      if (!(
+        typeof millimetri === 'number' &&
+        millimetri >= 0 &&
+        millimetri <= LUCI[vociLuci[i]].max
+      )) {
         return null;
       }
 
-      m.lu[L[i]] = v;
+      montaggio.lu[vociLuci[i]] = millimetri;
     }
 
-    for (let i = 0; i < A.length; i++) {
-      const v = x.a[i];
+    for (let i = 0; i < vociRegolazione.length; i++) {
+      const numero = dati.a[i];
 
-      if (v == null) {
+      if (numero == null) {
         continue;
       }
 
-      if (this.num(A[i], v, m) !== v) {
+      if (this.valoreAmmesso(vociRegolazione[i], numero, montaggio) !== numero) {
         return null;
       }
 
-      a[A[i]] = v;
+      regolazioni[vociRegolazione[i]] = numero;
     }
 
-    for (const k in baseSetup(m, DRAGDEF)) {
-      if (a[k] == null && k !== 'mix' && k !== 'bst') {
+    for (const voce in baseSetup(montaggio, DRAGDEF)) {
+      if (regolazioni[voce] == null && voce !== 'mix' && voce !== 'bst') {
         return null;
       }
     }
 
-    return { m, a };
+    return { m: montaggio, a: regolazioni };
   },
 
   // Il meglio che quello scooter può fare quel giorno su quella strada: via perfetta, raffiche
   // tutte a favore, motore in giornata sì, curve ignorate.
   // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa
-  limite(m, a, D, dist, M) {
-    const c = calc(m, a, D);
-    const T = via3d(D);
-    const w = M.w - (0.5 + Math.abs(M.w) * 0.3) * 1.65;
-    let t = 1e9;
-    let v = 0;
+  limiteScooter(montaggio, regolazioni, percorso, distanza, condizioni) {
+    const prestazioni = calc(montaggio, regolazioni, percorso);
+    const tracciato = via3d(percorso);
+    const ventoMigliore = condizioni.w - (0.5 + Math.abs(condizioni.w) * 0.3) * 1.65;
+    let tempoMigliore = 1e9;
+    let velocitaMigliore = 0;
 
     for (const peso of [0, 1]) {
-      const X = inizio(c);
-      const u = { thr: 1, aiuto: 0, peso, pow: 1.024 * M.dens };
-      let s = 0;
-      let q = 0;
-      let t0 = null;
+      const stato = inizio(prestazioni);
+      const comandi = { thr: 1, aiuto: 0, peso, pow: 1.024 * condizioni.dens };
+      let spazio = 0;
+      let orologio = 0;
+      let istantePartenza = null;
 
-      while (s < dist && q < 240) {
-        const h = 1 / 120;
-        X.tuck = 1;
-        suStrada(c, X, u, M, T.grade(s), w, h, 1.052);
-        s += X.v * h;
-        q += h;
+      while (spazio < distanza && orologio < 240) {
+        const passo = 1 / 120;
+        stato.tuck = 1;
+        suStrada(
+          prestazioni,
+          stato,
+          comandi,
+          condizioni,
+          tracciato.grade(spazio),
+          ventoMigliore,
+          passo,
+          1.052,
+        );
+        spazio += stato.v * passo;
+        orologio += passo;
 
-        if (t0 == null && s > 0.3) {
-          t0 = q;
+        if (istantePartenza == null && spazio > 0.3) {
+          istantePartenza = orologio;
         }
 
-        v = Math.max(v, X.v);
+        velocitaMigliore = Math.max(velocitaMigliore, stato.v);
       }
 
-      if (s >= dist) {
-        t = Math.min(t, q - t0);
+      if (spazio >= distanza) {
+        tempoMigliore = Math.min(tempoMigliore, orologio - istantePartenza);
       }
     }
 
-    return { t: t > 1e8 ? 0 : t * 0.96 - 0.15, v: v * 1.1 + 2.5 };
+    return {
+      t: tempoMigliore > 1e8 ? 0 : tempoMigliore * 0.96 - 0.15,
+      v: velocitaMigliore * 1.1 + 2.5,
+    };
   },
 
-  memo: new Map(),
+  cacheLimiti: new Map(),
 
   // limite di un avversario, dai dati che trasmette. null: scooter non dichiarato o impossibile
-  suo(r, rid, D, dist) {
-    const x = r?.cf;
+  limiteAvversario(dati, idGara, percorso, distanza) {
+    const dichiarato = dati?.cf;
 
-    if (!x || x.r !== rid) {
+    if (!dichiarato || dichiarato.r !== idGara) {
       return null;
     }
 
-    const k = rid + JSON.stringify(x);
+    const chiave = idGara + JSON.stringify(dichiarato);
 
-    if (!this.memo.has(k)) {
-      if (this.memo.size > 40) {
-        this.memo.clear();
+    if (!this.cacheLimiti.has(chiave)) {
+      if (this.cacheLimiti.size > 40) {
+        this.cacheLimiti.clear();
       }
 
-      let o = null;
+      let limite = null;
 
       try {
-        const g = this.decodifica(x);
+        const scooter = this.decodifica(dichiarato);
 
-        if (g && x.m === r.lk?.m && (part('cil', g.m.cil).cc || 70) === (+r.lk?.cc || 70)) {
-          o = this.limite(g.m, g.a, D, dist, giornata(mulberry(rid), D));
+        if (
+          scooter &&
+          dichiarato.m === dati.lk?.m &&
+          (part('cil', scooter.m.cil).cc || 70) === (+dati.lk?.cc || 70)
+        ) {
+          limite = this.limiteScooter(
+            scooter.m,
+            scooter.a,
+            percorso,
+            distanza,
+            giornata(mulberry(idGara), percorso),
+          );
         }
       } catch (e) {}
 
-      this.memo.set(k, o);
+      this.cacheLimiti.set(chiave, limite);
     }
 
-    return this.memo.get(k);
+    return this.cacheLimiti.get(chiave);
   },
 
   // il risultato sta in piedi?
-  valido(r, db) {
-    const o = this.suo(r, db.rid, strada(db.st), db.ds);
-    const n = v => typeof v === 'number' && Number.isFinite(v);
+  risultatoValido(dati, tabellone) {
+    const limite = this.limiteAvversario(dati, tabellone.rid, strada(tabellone.st), tabellone.ds);
+    const numero = dato => typeof dato === 'number' && Number.isFinite(dato);
 
-    if (!o || ![r.f, r.rt, r.et, r.vf].every(n)) {
+    if (!limite || ![dati.f, dati.rt, dati.et, dati.vf].every(numero)) {
       return false;
     }
 
     return (
-      r.rt >= 0 &&
-      r.rt <= 20 &&
-      Math.abs(r.f - r.rt - r.et) < 0.006 &&
-      r.et >= o.t &&
-      r.vf <= o.v * 3.6
+      dati.rt >= 0 &&
+      dati.rt <= 20 &&
+      Math.abs(dati.f - dati.rt - dati.et) < 0.006 &&
+      dati.et >= limite.t &&
+      dati.vf <= limite.v * 3.6
     );
   },
 
   // fine del caricamento: catalogo e regole non si toccano più
-  chiudi() {
-    const g = o => {
-      if (o && typeof o === 'object' && !Object.isFrozen(o)) {
-        Object.freeze(o);
-        Object.values(o).forEach(g);
+  bloccaCatalogo() {
+    const congela = oggetto => {
+      if (oggetto && typeof oggetto === 'object' && !Object.isFrozen(oggetto)) {
+        Object.freeze(oggetto);
+        Object.values(oggetto).forEach(congela);
       }
     };
 
@@ -32555,11 +33072,11 @@ const Guardia = {
       TEAM,
       PIL0,
       LU0,
-      START,
+      MONTAGGIO_INIZIALE,
       BUONI,
       TRUCCHI,
       GUASTI,
-    ].forEach(g);
+    ].forEach(congela);
     Object.freeze(Guardia);
   },
 };
@@ -32567,130 +33084,162 @@ const Guardia = {
 // Modalità Boss: una firma al posto di un sì. La chiave che firma è cifrata con il codice, gli
 // altri la verificano con quella pubblica: senza codice non si può fingere.
 const Boss = {
-  P: {
+  CHIAVE_PUBBLICA: {
     kty: 'EC',
     crv: 'P-256',
     x: 'wywxbsYQ-aun7nwIgoek1dV3RS3UeCToMaMmGcflAx4',
     y: 'zUHkuk-y6F7vr5DdUw3G7zRtUs2ci0BhD8EG9Hus2A4',
   },
-  C: [
+  CHIAVE_CIFRATA: [
     'Fvn0Z976Vut06MHGULTypA==',
     'nF97KzFOISuDYZSx',
     'ul9s9CkxaivKo0VhgB9VR9cl0zShUEB2jaPkQtqlAbz4/sJmb0NyO6iXDdtCfGzjdGfUNQ1HDrWKHy4=',
   ],
-  k: null,
-  ok: new Map(),
-  b: s => Uint8Array.from(atob(s), c => c.charCodeAt(0)),
-  t: s => new TextEncoder().encode(s),
-  A: { name: 'ECDSA', hash: 'SHA-256' },
+  chiavePrivata: null,
+  firmeVerificate: new Map(),
+  daBase64: testo => Uint8Array.from(atob(testo), carattere => carattere.charCodeAt(0)),
+  inByte: testo => new TextEncoder().encode(testo),
+  ALGORITMO_FIRMA: { name: 'ECDSA', hash: 'SHA-256' },
 
-  async chiave(d) {
-    const C = { name: 'ECDSA', namedCurve: 'P-256' };
-    const k = await crypto.subtle.importKey('jwk', { ...this.P, d }, C, false, ['sign']);
-    this.pub ||= await crypto.subtle.importKey('jwk', this.P, C, false, ['verify']);
-    const m = this.t('prova');
+  async usaChiave(segreto) {
+    const curva = { name: 'ECDSA', namedCurve: 'P-256' };
+    const chiave = await crypto.subtle.importKey(
+      'jwk',
+      { ...this.CHIAVE_PUBBLICA, d: segreto },
+      curva,
+      false,
+      ['sign'],
+    );
+    this.chiaveVerifica ||= await crypto.subtle.importKey(
+      'jwk',
+      this.CHIAVE_PUBBLICA,
+      curva,
+      false,
+      ['verify'],
+    );
+    const messaggio = this.inByte('prova');
 
     if (
-      !(await crypto.subtle.verify(this.A, this.pub, await crypto.subtle.sign(this.A, k, m), m))
+      !(await crypto.subtle.verify(
+        this.ALGORITMO_FIRMA,
+        this.chiaveVerifica,
+        await crypto.subtle.sign(this.ALGORITMO_FIRMA, chiave, messaggio),
+        messaggio,
+      ))
     ) {
       throw 0;
     }
 
-    this.k = k;
+    this.chiavePrivata = chiave;
     return true;
   },
 
-  async apri(cod) {
-    const [s, iv, c] = this.C.map(this.b);
+  async apri(codice) {
+    const [sale, iv, cifrato] = this.CHIAVE_CIFRATA.map(this.daBase64);
 
-    const K = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: s, iterations: 400000, hash: 'SHA-256' },
-      await crypto.subtle.importKey('raw', this.t(cod), 'PBKDF2', false, ['deriveKey']),
+    const chiave = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: sale, iterations: 400000, hash: 'SHA-256' },
+      await crypto.subtle.importKey('raw', this.inByte(codice), 'PBKDF2', false, ['deriveKey']),
       { name: 'AES-GCM', length: 256 },
       false,
       ['decrypt'],
     );
 
-    const d = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, K, c));
-    await this.chiave(d);
+    const segreto = new TextDecoder().decode(
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, chiave, cifrato),
+    );
+    await this.usaChiave(segreto);
 
     try {
-      localStorage.setItem('zip27k', d);
+      localStorage.setItem('zip27k', segreto);
     } catch (e) {}
   },
 
   // all'avvio: vale solo se c'è la chiave, non basta scriverlo nel salvataggio
-  async riprendi(era) {
-    let d = null;
+  async riprendi(eraAttiva) {
+    let segreto = null;
 
     try {
-      d = localStorage.getItem('zip27k');
+      segreto = localStorage.getItem('zip27k');
     } catch (e) {}
 
-    if (d && window.crypto?.subtle) {
+    if (segreto && window.crypto?.subtle) {
       try {
-        await this.chiave(d);
-        S.boss = true;
+        await this.usaChiave(segreto);
+        salvataggio.boss = true;
 
-        if (!race) {
-          UI.re();
+        if (!gara) {
+          UI.ridisegna();
         }
 
         return;
       } catch (e) {}
     }
 
-    if (era) {
+    if (eraAttiva) {
       UI.toast('Modalità Boss: riscrivi il codice una volta');
     }
   },
 
   async firma(id) {
-    const t = (Date.now() / 6e4) | 0;
+    const minuto = (Date.now() / 6e4) | 0;
     return {
-      t,
+      t: minuto,
       s: btoa(
         String.fromCharCode(
-          ...new Uint8Array(await crypto.subtle.sign(this.A, this.k, this.t(id + '|' + t))),
+          ...new Uint8Array(
+            await crypto.subtle.sign(
+              this.ALGORITMO_FIRMA,
+              this.chiavePrivata,
+              this.inByte(id + '|' + minuto),
+            ),
+          ),
         ),
       ),
     };
   },
 
   // vero solo a firma verificata; se è nuova la controlla e richiama fatto()
-  vero(id, f, fatto) {
+  firmaValida(id, firma, fatto) {
     if (
-      !f ||
-      typeof f.s !== 'string' ||
-      f.s.length > 120 ||
-      !Number.isInteger(f.t) ||
-      Math.abs(Date.now() / 6e4 - f.t) > 1440
+      !firma ||
+      typeof firma.s !== 'string' ||
+      firma.s.length > 120 ||
+      !Number.isInteger(firma.t) ||
+      Math.abs(Date.now() / 6e4 - firma.t) > 1440
     ) {
       return false;
     }
 
-    const k = id + f.t + f.s;
+    const chiave = id + firma.t + firma.s;
 
-    if (this.ok.has(k)) {
-      return this.ok.get(k);
+    if (this.firmeVerificate.has(chiave)) {
+      return this.firmeVerificate.get(chiave);
     }
 
-    if (this.ok.size > 200) {
-      this.ok.clear();
+    if (this.firmeVerificate.size > 200) {
+      this.firmeVerificate.clear();
     }
 
-    this.ok.set(k, false);
+    this.firmeVerificate.set(chiave, false);
     (async () => {
-      this.pub ||= await crypto.subtle.importKey(
+      this.chiaveVerifica ||= await crypto.subtle.importKey(
         'jwk',
-        this.P,
+        this.CHIAVE_PUBBLICA,
         { name: 'ECDSA', namedCurve: 'P-256' },
         false,
         ['verify'],
       );
 
-      if (await crypto.subtle.verify(this.A, this.pub, this.b(f.s), this.t(id + '|' + f.t))) {
-        this.ok.set(k, true);
+      if (
+        await crypto.subtle.verify(
+          this.ALGORITMO_FIRMA,
+          this.chiaveVerifica,
+          this.daBase64(firma.s),
+          this.inByte(id + '|' + firma.t),
+        )
+      ) {
+        this.firmeVerificate.set(chiave, true);
         fatto();
       }
     })().catch(() => {});
@@ -32698,9 +33247,9 @@ const Boss = {
   },
 };
 
-Guardia.salvataggio();
-garageOk();
-Guardia.chiudi();
+Guardia.correggiSalvataggio();
+sistemaGarage();
+Guardia.bloccaCatalogo();
 
 ;
 // Avvio e ciclo principale.
@@ -32708,7 +33257,7 @@ Guardia.chiudi();
   const cv = document.getElementById('view');
 
   const boot = () => {
-    Snd.vol = S.opt.vol;
+    Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
     Input.init();
@@ -32718,7 +33267,7 @@ Guardia.chiudi();
       const h = WEB && /^#([a-z]{4})$/i.exec(location.hash);
 
       if (h) {
-        UI.inv = h[1].toUpperCase();
+        UI.codiceInvito = h[1].toUpperCase();
       }
 
       UI.go(h ? 'online' : 'home');
@@ -32728,13 +33277,13 @@ Guardia.chiudi();
 
     {
       const a = document.getElementById('avviso');
-      document.getElementById('avvisot').textContent = PERSO;
+      document.getElementById('avvisot').textContent = AVVISO_SALVATAGGIO;
 
       {
         if (dono) {
           const p = document.createElement('p');
           p.className = 'dono';
-          p.textContent = 'Regalo per tutti i piloti: +' + eur(dono) + ' in cassa!';
+          p.textContent = 'Regalo per tutti i piloti: +' + euro(dono) + ' in cassa!';
           document.getElementById('avvisot').before(p);
         }
       }
@@ -32743,7 +33292,7 @@ Guardia.chiudi();
       a.querySelector('button').focus();
     }
 
-    initCloud();
+    avviaCloud();
     Boss.riprendi(eraBoss).then(() => {
       if (ripreso) {
         UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');
@@ -32757,11 +33306,11 @@ Guardia.chiudi();
       GFX.passo(dt);
       const j = performance.now();
 
-      if (race) {
-        race.frame(dt);
+      if (gara) {
+        gara.frame(dt);
 
-        if (race && race.net) {
-          Net.send(race, now);
+        if (gara && gara.net) {
+          Net.invia(gara, now);
         }
       } else {
         garage.frame(dt);
@@ -32774,7 +33323,7 @@ Guardia.chiudi();
     requestAnimationFrame(loop);
     let px = null;
     cv.addEventListener('pointerdown', e => {
-      if (!race) {
+      if (!gara) {
         px = [e.clientX, e.clientY];
       }
     });
@@ -32792,14 +33341,14 @@ Guardia.chiudi();
     cv.addEventListener(
       'wheel',
       e => {
-        if (!race) {
+        if (!gara) {
           garage.dist = clamp(garage.dist + e.deltaY * 0.002, 2.2, 5);
         }
       },
       { passive: true },
     );
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && race && !race.paused && !race.net) {
+      if (document.hidden && gara && !gara.paused && !gara.net) {
         UI.pause();
       }
     });

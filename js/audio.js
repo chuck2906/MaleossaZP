@@ -22,7 +22,7 @@ const VOCE = {
 };
 
 const BANDE = [180, 360, 720, 1440, 2880, 5760]; // centri di ottava per la taratura sul suono vero
-const voce = () => (part('cil', S.mount.cil).id === 'orig' ? 50 : classe());
+const voce = () => (part('cil', salvataggio.mount.cil).id === 'orig' ? 50 : classe());
 
 const Snd = {
   cc: 0,
@@ -275,7 +275,7 @@ const Snd = {
     const vera = this.mode === 'user' && this.user;
     V.lo.gain.setTargetAtTime(vera ? 0 : K.b, t, 0.05);
     V.me.gain.setTargetAtTime(vera ? 0 : K.m, t, 0.05);
-    const E = !vera && S.timbro?.[cc];
+    const E = !vera && salvataggio.timbro?.[cc];
     V.eq.forEach((b, i) => b.gain.setTargetAtTime(E ? +E[i] || 0 : 0, t, 0.05));
     vol *= vera ? 1 : K.g;
     V.g.gain.setTargetAtTime(vol, t, 0.04);
@@ -627,7 +627,7 @@ const Snd = {
         b.copyToChannel(v.d, 0);
         this.user = { buf: b, rpm: v.rpm, name: v.name };
 
-        if (S.opt.snd === 'user') {
+        if (salvataggio.opt.snd === 'user') {
           this.mode = 'user';
         }
       };
@@ -823,8 +823,8 @@ const Tara = {
       const md = d.reduce((a, v, i) => a + v * w[i], 0) / W;
       d = d.map(v => +clamp((v - md) * 0.8, -9, 9).toFixed(1));
       giri.sort((a, b) => a - b);
-      S.timbro = { ...S.timbro, [cc]: d };
-      save();
+      salvataggio.timbro = { ...salvataggio.timbro, [cc]: d };
+      salva();
       return {
         d,
         sicuro: giri.length > n * 0.4,
@@ -849,7 +849,7 @@ const Tara = {
     const top = cc >= 300 ? 8800 : cc === 50 ? 9000 : 13200;
 
     const f = () => {
-      if (k !== this.k || race) {
+      if (k !== this.k || gara) {
         return;
       }
 

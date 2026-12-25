@@ -4,9 +4,9 @@
 // gioco non ha un server che li conti.
 const VOLTE = 10;
 
-// S.codici: impronta -> [ultima volta, quante volte]. Prima c'era solo la data, cioè una volta
+// salvataggio.codici: impronta -> [ultima volta, quante volte]. Prima c'era solo la data, cioè una volta
 const usato = h => {
-  const x = S.codici?.[h];
+  const x = salvataggio.codici?.[h];
   return !x ? [0, 0] : Array.isArray(x) ? [+x[0] || 0, Math.max(1, x[1] | 0)] : [+x || 0, 1];
 };
 
@@ -29,8 +29,8 @@ const BUONI = {
 };
 
 const TRUCCHI = {
-  '9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2': () => UI.cheat(),
-  'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0': () => UI.tutti(),
+  '9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2': () => UI.sbloccaRicambi(),
+  'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0': () => UI.sbloccaScooter(),
 };
 
 const impronta = async t =>
@@ -39,37 +39,37 @@ const impronta = async t =>
     .join('');
 
 function regalo() {
-  if (S.bonus) {
+  if (salvataggio.bonus) {
     return 0;
   }
 
-  S.bonus = 1;
-  S.money += BONUS;
-  save();
+  salvataggio.bonus = 1;
+  salvataggio.money += BONUS;
+  salva();
   return BONUS;
 }
 
 Object.assign(UI, {
   codici() {
-    const L = Object.keys(S.codici || {})
+    const L = Object.keys(salvataggio.codici || {})
       .filter(h => BUONI[h])
       .map(h => [h, ...usato(h)])
       .sort((a, b) => b[1] - a[1]);
 
     return (
       `<section class="panel">` +
-      head('Codici', `<span class="cash">${eur(S.money)}</span>`) +
+      intestazione('Codici', `<span class="cash">${euro(salvataggio.money)}</span>`) +
       `<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p>` +
       `<div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" ` +
       `autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" ` +
       `aria-label="Codice" placeholder="Il tuo codice">` +
-      `${btn('riscatta', 'Riscatta', 'main')}</div><p id="cmsg" role="status">` +
-      `${this.cm || ''}</p>\n    ` +
+      `${pulsante('riscatta', 'Riscatta', 'main')}</div><p id="cmsg" role="status">` +
+      `${this.messaggioCodice || ''}</p>\n    ` +
       (L.length
         ? `<h3>Buoni riscattati</h3><ul class="parts">` +
           L.map(
             ([h, d, n]) =>
-              `<li><span>Buono da ${eur(BUONI[h])}` +
+              `<li><span>Buono da ${euro(BUONI[h])}` +
               `<small>Ultima volta il ${new Date(d).toLocaleDateString('it-IT')}</small></span>` +
               `<small>` +
               (n >= VOLTE ? 'Esaurito' : `Usato ${n} su ${VOLTE}`) +
@@ -83,14 +83,14 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   async riscatta() {
     const e = document.getElementById('cod');
     const t = e?.value || '';
     const c = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
     const di = m => {
-      UI.cm = m;
+      UI.messaggioCodice = m;
       const p = document.getElementById('cmsg');
 
       if (p) {
@@ -108,7 +108,7 @@ Object.assign(ACT, {
       return;
     }
 
-    if (await INP.capo(t)) {
+    if (await CAMPI.capo(t)) {
       di('Modalità Boss attiva.');
       return;
     }
@@ -116,7 +116,7 @@ Object.assign(ACT, {
     const h = await impronta(c);
 
     if (TRUCCHI[h]) {
-      UI.cm = '';
+      UI.messaggioCodice = '';
       TRUCCHI[h]();
       return;
     }
@@ -128,7 +128,7 @@ Object.assign(ACT, {
       return;
     }
 
-    S.codici = S.codici || {};
+    salvataggio.codici = salvataggio.codici || {};
     const n = usato(h)[1] + 1;
 
     if (n > VOLTE) {
@@ -136,25 +136,25 @@ Object.assign(ACT, {
       return;
     }
 
-    S.codici[h] = [Date.now(), n];
-    S.money += v;
-    save();
-    UI.cm =
+    salvataggio.codici[h] = [Date.now(), n];
+    salvataggio.money += v;
+    salva();
+    UI.messaggioCodice =
       'Buono riscattato: +' +
-      eur(v) +
+      euro(v) +
       '. ' +
       (n < VOLTE
         ? `Puoi usarlo ancora ${VOLTE - n} ${VOLTE - n === 1 ? 'volta' : 'volte'}.`
         : 'Era l’ultima volta.');
     Snd.init();
     [660, 880, 1320].forEach((f, i) => setTimeout(() => Snd.beep(f, 0.18), i * 110));
-    UI.re();
+    UI.ridisegna();
   },
 });
 
 document.addEventListener('keydown', e => {
   if (e.target.id === 'cod' && e.key === 'Enter') {
     e.preventDefault();
-    ACT.riscatta();
+    AZIONI.riscatta();
   }
 });

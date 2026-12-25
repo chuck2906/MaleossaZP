@@ -5,7 +5,9 @@
 // Nel canale alfa c'è quanto un pixel può brillare: il cielo vale zero, tranne il sole.
 
 const ridotto = () =>
-  S.opt.mosso != null ? !!+S.opt.mosso : matchMedia('(prefers-reduced-motion: reduce)').matches;
+  salvataggio.opt.mosso != null
+    ? !!+salvataggio.opt.mosso
+    : matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class Finale {
   static puo(r) {

@@ -39,7 +39,7 @@ const adatto = (k, i, cil) => {
 const PIL0 = { cm: 175 };
 const PESO = 75;
 // peso del pilota fisso, altezza fissa di 175 cm per tutti
-const pesoPil = m => m.pil?.kg || (S.boss ? 60 : PESO);
+const pesoPil = m => m.pil?.kg || (salvataggio.boss ? 60 : PESO);
 const LU0 = { sc: 0, la: 0, tr: 0, bo: 0 };
 
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
@@ -136,8 +136,8 @@ const resa = lu =>
   0.05 * Math.pow(rientro(lu), 2);
 
 // Classe di cilindrata: i rivali corrono con la stessa del giocatore
-const classe = () => part('cil', S.mount.cil).cc || 70;
-const rivali = d => ({ ...d, p: d.p * (part('cil', S.mount.cil).k || 1) });
+const classe = () => part('cil', salvataggio.mount.cil).cc || 70;
+const rivali = d => ({ ...d, p: d.p * (part('cil', salvataggio.mount.cil).k || 1) });
 
 function ideals(mount, trk) {
   if (is4(mount.m)) {
@@ -706,7 +706,7 @@ const spinta = c => {
 
 // Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
 const pista = trk => {
-  const d = distPer(trk, UI.dr?.dist || 402);
+  const d = distPer(trk, UI.scelteGara?.distanza || 402);
   return [d, 0, pendenza(trk, d)];
 };
 
@@ -789,7 +789,7 @@ function baseSetup(mount, trk) {
 // lunghi arriva a regime
 const tiro = (c, trk) => {
   const T = 51 + (c.heat - 48) * 1.05;
-  const d = distPer(trk, UI.dr?.dist || 402);
+  const d = distPer(trk, UI.scelteGara?.distanza || 402);
   return 62 + (T - 62) * Math.max(0.66, 1 - Math.exp(-(8 + d / 38) / 16));
 };
 
@@ -912,8 +912,8 @@ function sforzo(P, c, dt, race) {
   if (t) {
     P.rotto = t;
     P.duro = 0;
-    S.mount.rotto = t;
-    save();
+    salvataggio.mount.rotto = t;
+    salva();
     race.msg(GUASTI[t][0] + '!', 'bad');
     race.fx.crash = 1;
   }

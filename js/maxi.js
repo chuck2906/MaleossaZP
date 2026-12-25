@@ -1114,7 +1114,7 @@ const ADJF = {
   },
 };
 
-const adjD = (k, m = S.mount.m) => {
+const adjD = (k, m = salvataggio.mount.m) => {
   const f = famiglia(m);
   const d = { ...ADJ[k], ...(ADJF[f]?.[k] || {}) };
 
@@ -1127,7 +1127,7 @@ const adjD = (k, m = S.mount.m) => {
   }
 
   if (k === 'bst') {
-    const b = part('tur', S.mount.tur).bar;
+    const b = part('tur', salvataggio.mount.tur).bar;
     d.no = !b;
     d.max = b || 2.1;
   }

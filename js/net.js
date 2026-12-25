@@ -1,29 +1,37 @@
 // Stanze online: ogni pagina simula il proprio scooter e ne trasmette lo stato assoluto.
 // Sfide di un turno: in due l'ultimo rimasto passa da solo, in tre si divide in gruppi da tre e da
 // due, così corrono tutti
-const batterie = (L, k) => {
-  const n = L.length;
-  const h = Math.ceil(n / k);
-  const o = [];
-  let i = 0;
+const dividiInBatterie = (piloti, perGara) => {
+  const quanti = piloti.length;
+  const gare = Math.ceil(quanti / perGara);
+  const gruppi = [];
+  let primo = 0;
 
-  for (let j = 0; j < h; j++) {
-    const m = k === 2 ? 2 : Math.floor(n / h) + (j < n % h ? 1 : 0);
-    o.push(L.slice(i, i + m));
-    i += m;
+  for (let numero = 0; numero < gare; numero++) {
+    const posti = perGara === 2 ? 2 : Math.floor(quanti / gare) + (numero < quanti % gare ? 1 : 0);
+    gruppi.push(piloti.slice(primo, primo + posti));
+    primo += posti;
   }
 
-  return o;
+  return gruppi;
 };
 
+// Campi trasmessi nella stanza. Restano brevi perché li leggono anche gli altri browser: cambiarli
+// rompe l'online con chi ha un'altra versione.
+//   k nome, lk aspetto (te team, zv zavorra), ho quando è nata la stanza, vg versione delle regole
+//   rid gara in corso, tk tipo, st strada, ds distanza, rd turno, nc piloti per gara, gr iscritti
+//   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
+//   bo Boss, bf firma del Boss, tp punti dei team, ch chat, cf scooter dichiarato
+//   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
+// tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
   room: null,
-  r: null,
-  rid: 0,
+  collegamento: null,
+  idGara: 0,
   host: false,
-  peers: [],
+  piloti: [],
 
-  async avail() {
+  async disponibile() {
     if (this.room) {
       return true;
     }
@@ -36,55 +44,55 @@ const Net = {
     try {
       this.room = await Promise.race([
         window.claude?.use?.('room') ?? null,
-        new Promise(r => setTimeout(() => r(null), 9000)),
+        new Promise(risolvi => setTimeout(() => risolvi(null), 9000)),
       ]);
     } catch (e) {}
 
     return !!this.room;
   },
 
-  look() {
-    return { ...playerLook(), name: S.name, cc: classe() };
+  aspetto() {
+    return { ...aspettoPilota(), name: salvataggio.name, cc: classe() };
   },
 
-  async join(code, host) {
-    if (!(await this.avail())) {
+  async entra(code, host) {
+    if (!(await this.disponibile())) {
       throw Error('no');
     }
 
-    await this.leave();
-    this.r = await this.room.join('zip-' + code, host);
+    await this.esci();
+    this.collegamento = await this.room.join('zip-' + code, host);
     this.code = code;
     this.host = host;
-    this.rid = 0;
-    this.db = null;
+    this.idGara = 0;
+    this.tabellone = null;
     this.segnato = 0;
-    const L = this.look();
-    await this.r.presence({
-      k: S.name.slice(0, 16),
+    const aspetto = this.aspetto();
+    await this.collegamento.presence({
+      k: salvataggio.name.slice(0, 16),
       lk: {
-        cc: L.cc,
-        m: L.m,
-        f: L.f,
-        r: L.r,
-        c: L.c,
-        num: L.num,
-        rim: L.rim || null,
-        tb: L.tb ? 1 : 0,
-        np: L.np ? 1 : 0,
-        l: okTeam(L.l),
-        te: okTeam(L.te),
-        zv: L.zv || 0,
+        cc: aspetto.cc,
+        m: aspetto.m,
+        f: aspetto.f,
+        r: aspetto.r,
+        c: aspetto.c,
+        num: aspetto.num,
+        rim: aspetto.rim || null,
+        tb: aspetto.tb ? 1 : 0,
+        np: aspetto.np ? 1 : 0,
+        l: okTeam(aspetto.l),
+        te: okTeam(aspetto.te),
+        zv: aspetto.zv || 0,
       },
       ho: host ? Date.now() : 0,
-      vg: VERS,
+      vg: VERSIONE_REGOLE,
       rid: 0,
       f: 0,
     });
-    this.off = this.r.onPeers(
-      c => this.change(c),
+    this.smettiAscolto = this.collegamento.onPeers(
+      stato => this.aggiorna(stato),
       () => {
-        UI.netLost();
+        UI.stanzaPersa();
       },
     );
     Chat.apri();
@@ -92,357 +100,421 @@ const Net = {
 
   // direttore è solo chi ha aperto la stanza: lo dice il collegamento, non il messaggio. Boss solo
   // con la firma
-  clean(p) {
-    const q = p.presence && typeof p.presence === 'object' ? p.presence : {};
-    const l = q.lk || {};
-    const col = (x, d) => (/^#[0-9a-f]{6}$/i.test(x) ? x : d);
-    const c = Array.isArray(l.c) ? l.c : [];
+  leggiPilota(voce) {
+    const dati = voce.presence && typeof voce.presence === 'object' ? voce.presence : {};
+    const aspetto = dati.lk || {};
+    const colore = (scelto, predefinito) => (/^#[0-9a-f]{6}$/i.test(scelto) ? scelto : predefinito);
+    const colori = Array.isArray(aspetto.c) ? aspetto.c : [];
     return {
-      id: p.peer,
-      me: p.sameTab,
-      ho: WEB && p.peer !== 'trofeozip26-zip-' + this.code ? 0 : +q.ho || 0,
+      id: voce.peer,
+      me: voce.sameTab,
+      ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
       boss:
-        q.bo === 1 &&
-        Boss.vero(p.peer, q.bf, () => {
-          if (this.ult) {
-            this.change(this.ult);
+        dati.bo === 1 &&
+        Boss.firmaValida(voce.peer, dati.bf, () => {
+          if (this.ultimoStato) {
+            this.aggiorna(this.ultimoStato);
           }
         }),
       look: {
-        cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(l.cc) ? l.cc : 70,
-        m: Object.keys(MODELLI).includes(l.m) ? l.m : 'zip',
-        f: l.f === 2 ? 2 : 1,
-        r: l.r === 2 ? 2 : 1,
-        c: [col(c[0], '#e1121b'), col(c[1], '#ffffff'), col(c[2], '#111111')],
-        rim: col(l.rim, undefined),
-        tb: l.tb === 1 ? 1 : 0,
-        np: l.np === 1 ? 1 : 0,
-        l: okTeam(l.l),
-        te: okTeam(l.te),
-        zv: clamp(Math.round(+l.zv) || 0, 0, 20),
-        num: clamp(Math.round(+l.num) || 0, 0, 999),
-        name: String(q.k || 'Pilota').slice(0, 16),
+        cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(aspetto.cc) ? aspetto.cc : 70,
+        m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',
+        f: aspetto.f === 2 ? 2 : 1,
+        r: aspetto.r === 2 ? 2 : 1,
+        c: [
+          colore(colori[0], '#e1121b'),
+          colore(colori[1], '#ffffff'),
+          colore(colori[2], '#111111'),
+        ],
+        rim: colore(aspetto.rim, undefined),
+        tb: aspetto.tb === 1 ? 1 : 0,
+        np: aspetto.np === 1 ? 1 : 0,
+        l: okTeam(aspetto.l),
+        te: okTeam(aspetto.te),
+        zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
+        num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
+        name: String(dati.k || 'Pilota').slice(0, 16),
       },
-      raw: q,
+      raw: dati,
     };
   },
 
-  change(c) {
-    this.ult = c;
-    this.peers = c.peers.filter(p => p.kind === 'viewer').map(p => this.clean(p));
-    const h = this.peers.filter(p => p.ho).sort((a, b) => a.ho - b.ho)[0];
-    this.isHost = h ? h.me : false;
-    this.hostP = h;
-    Chat.leggi(this.peers);
+  aggiorna(stato) {
+    this.ultimoStato = stato;
+    this.piloti = stato.peers
+      .filter(voce => voce.kind === 'viewer')
+      .map(voce => this.leggiPilota(voce));
+    const direttore = this.piloti
+      .filter(pilota => pilota.ho)
+      .sort((primo, secondo) => primo.ho - secondo.ho)[0];
+    this.isHost = direttore ? direttore.me : false;
+    this.direttore = direttore;
+    Chat.leggi(this.piloti);
 
     {
-      const io = this.peers.find(p => p.me);
+      const io = this.piloti.find(pilota => pilota.me);
 
-      if (io && S.boss && S.bossOn !== false && Boss.k && this.fir !== io.id) {
-        this.fir = io.id;
+      if (
+        io &&
+        salvataggio.boss &&
+        salvataggio.bossOn !== false &&
+        Boss.chiavePrivata &&
+        this.firmatoPer !== io.id
+      ) {
+        this.firmatoPer = io.id;
         Boss.firma(io.id)
-          .then(bf => this.r?.presence({ bo: 1, bf }))
+          .then(firma => this.collegamento?.presence({ bo: 1, bf: firma }))
           .catch(() => {});
       }
     }
 
-    if (!h && this.rimborsa()) {
+    if (!direttore && this.rimborsaPosta()) {
       UI.toast('Direttore di gara uscito: posta restituita');
     }
 
-    if (h && h.raw.rid && h.raw.rid !== this.rid) {
-      const prima = this.rid;
-      this.rid = h.raw.rid;
+    if (direttore && direttore.raw.rid && direttore.raw.rid !== this.idGara) {
+      const garaPrima = this.idGara;
+      this.idGara = direttore.raw.rid;
 
-      if (h.raw.vg !== VERS) {
+      if (direttore.raw.vg !== VERSIONE_REGOLE) {
         UI.toast('Il direttore di gara ha un’altra versione del gioco: ricaricate tutti la pagina');
       }
 
-      const g = Array.isArray(h.raw.gr) ? h.raw.gr.slice(0, 12) : [];
+      const iscritti = Array.isArray(direttore.raw.gr) ? direttore.raw.gr.slice(0, 12) : [];
 
-      if (h.raw.vg === VERS && h.raw.tk === 'drag' && g.length) {
-        const D = strada(h.raw.st);
-        this.db = {
-          rid: this.rid,
-          st: D.id,
-          ds: D.dist.includes(+h.raw.ds) ? +h.raw.ds : D.dist.at(-1),
-          rd: clamp(Math.round(+h.raw.rd) || 1, 1, 9),
-          nc: h.raw.nc === 3 ? 3 : 2,
+      if (direttore.raw.vg === VERSIONE_REGOLE && direttore.raw.tk === 'drag' && iscritti.length) {
+        const percorso = strada(direttore.raw.st);
+        this.tabellone = {
+          rid: this.idGara,
+          st: percorso.id,
+          ds: percorso.dist.includes(+direttore.raw.ds) ? +direttore.raw.ds : percorso.dist.at(-1),
+          rd: clamp(Math.round(+direttore.raw.rd) || 1, 1, 9),
+          nc: direttore.raw.nc === 3 ? 3 : 2,
         };
 
-        const v = id => {
-          const p = this.peers.find(p => p.id === id);
-          return p
-            ? { id, me: p.me, boss: p.boss, name: p.look.name, cc: p.look.cc, look: p.look }
+        const pilotaDi = id => {
+          const pilota = this.piloti.find(pilota => pilota.id === id);
+          return pilota
+            ? {
+                id,
+                me: pilota.me,
+                boss: pilota.boss,
+                name: pilota.look.name,
+                cc: pilota.look.cc,
+                look: pilota.look,
+              }
             : null;
         };
 
-        this.db.hs = batterie(g, this.db.nc)
-          .map(x => x.map(v).filter(Boolean))
-          .filter(x => x.length);
-        this.db.gr = this.db.hs.flat();
-        this.versa(prima, +h.raw.bg || 0);
-        UI.startDrag();
+        this.tabellone.hs = dividiInBatterie(iscritti, this.tabellone.nc)
+          .map(gruppo => gruppo.map(pilotaDi).filter(Boolean))
+          .filter(gruppo => gruppo.length);
+        this.tabellone.gr = this.tabellone.hs.flat();
+        this.versaPosta(garaPrima, +direttore.raw.bg || 0);
+        UI.avviaGaraOnline();
       }
     }
 
-    if (this.db && h && h.raw.fo === this.db.rid) {
-      this.db.force = 1;
+    if (this.tabellone && direttore && direttore.raw.fo === this.tabellone.rid) {
+      this.tabellone.force = 1;
     }
 
-    if (race && race.net) {
-      for (const b of race.riv) {
-        const p = this.peers.find(p => p.id === b.peer);
+    if (gara && gara.net) {
+      for (const rivale of gara.riv) {
+        const pilota = this.piloti.find(pilota => pilota.id === rivale.peer);
 
-        if (p) {
-          race.feed(p.raw, b);
+        if (pilota) {
+          gara.feed(pilota.raw, rivale);
         } else {
-          b.gone = true;
+          rivale.gone = true;
         }
       }
     }
 
     this.punti();
-    this.salda();
-    UI.netChange();
+    this.saldaPosta();
+    UI.aggiornaStanza();
   },
 
   // posta: la decide il direttore di gara, corre solo chi l'accetta, e ognuno muove soltanto i
   // propri soldi. pk è la cifra accettata, pr il tabellone precedente
-  bt() {
-    const v = +this.hostP?.raw.bt || 0;
-    return [50, 100, 250, 500, 1000].includes(v) ? v : 0;
+  postaRichiesta() {
+    const importo = +this.direttore?.raw.bt || 0;
+    return [50, 100, 250, 500, 1000].includes(importo) ? importo : 0;
   },
 
-  accetta(p) {
-    return p.raw.pk === this.bt() && p.raw.pr === this.rid;
+  accettaPosta(pilota) {
+    return pilota.raw.pk === this.postaRichiesta() && pilota.raw.pr === this.idGara;
   },
 
-  punta(v) {
-    if (!this.r) {
+  offriPosta(importo) {
+    if (!this.collegamento) {
       return;
     }
 
-    this.ac = v ? { v, r: this.rid } : null;
-    this.r.presence({ pk: v || 0, pr: this.rid }).catch(() => {});
+    this.postaAccettata = importo ? { v: importo, r: this.idGara } : null;
+    this.collegamento.presence({ pk: importo || 0, pr: this.idGara }).catch(() => {});
   },
 
-  versa(prima, v) {
-    if (this.db.rd > 1) {
+  versaPosta(garaPrima, importo) {
+    if (this.tabellone.rd > 1) {
       return;
     }
 
-    this.rimborsa();
-    const a = this.ac;
-    this.ac = null;
+    this.rimborsaPosta();
+    const accettata = this.postaAccettata;
+    this.postaAccettata = null;
 
-    if (!v || !a || a.v !== v || a.r !== prima || S.money < v || !this.db.gr.some(p => p.me)) {
+    if (
+      !importo ||
+      !accettata ||
+      accettata.v !== importo ||
+      accettata.r !== garaPrima ||
+      salvataggio.money < importo ||
+      !this.tabellone.gr.some(pilota => pilota.me)
+    ) {
       return;
     }
 
-    S.money -= v;
-    S.posta = { v, tot: v * this.db.gr.length };
-    save();
+    salvataggio.money -= importo;
+    salvataggio.posta = { v: importo, tot: importo * this.tabellone.gr.length };
+    salva();
   },
 
-  rimborsa() {
-    if (!S.posta) {
+  rimborsaPosta() {
+    if (!salvataggio.posta) {
       return 0;
     }
 
-    S.money += S.posta.v;
-    S.posta = null;
-    save();
+    salvataggio.money += salvataggio.posta.v;
+    salvataggio.posta = null;
+    salva();
     return 1;
   },
 
-  salda() {
-    const P = S.posta;
+  saldaPosta() {
+    const posta = salvataggio.posta;
 
-    if (!P || !this.db) {
+    if (!posta || !this.tabellone) {
       return;
     }
 
-    const d = this.duels().find(d => d.L.some(p => p.me));
+    const sfida = this.sfide().find(sfida => sfida.piloti.some(pilota => pilota.me));
 
-    if (!d || !d.ok) {
+    if (!sfida || !sfida.conclusa) {
       return;
     }
 
-    if (!d.w) {
-      this.rimborsa();
+    if (!sfida.vincitore) {
+      this.rimborsaPosta();
       UI.toast('Nessun vincitore: posta restituita');
       return;
     }
 
-    if (!d.w.me) {
-      S.posta = null;
-      save();
-      UI.toast('Hai perso la posta di ' + eur(P.v));
-    } else if (this.champ()?.me) {
-      S.money += P.tot;
-      S.posta = null;
-      save();
-      UI.toast('Incassi il piatto: ' + eur(P.tot));
+    if (!sfida.vincitore.me) {
+      salvataggio.posta = null;
+      salva();
+      UI.toast('Hai perso la posta di ' + euro(posta.v));
+    } else if (this.campione()?.me) {
+      salvataggio.money += posta.tot;
+      salvataggio.posta = null;
+      salva();
+      UI.toast('Incassi il piatto: ' + euro(posta.tot));
     }
   },
 
   // drag: esito di ogni sfida, calcolato allo stesso modo da tutti sui dati della stanza
   // chi dichiara tempi impossibili o uno scooter che non esiste vale come uscito
-  falso(p) {
-    const r = this.raw(p.id);
-    return !!r && !p.boss && r.rr === this.db.rid && r.f > 0 && !Guardia.valido(r, this.db);
+  nonValido(pilota) {
+    const dati = this.datiDi(pilota.id);
+    return (
+      !!dati &&
+      !pilota.boss &&
+      dati.rr === this.tabellone.rid &&
+      dati.f > 0 &&
+      !Guardia.risultatoValido(dati, this.tabellone)
+    );
   },
 
-  raw(id) {
-    return this.peers.find(p => p.id === id)?.raw;
+  datiDi(id) {
+    return this.piloti.find(pilota => pilota.id === id)?.raw;
   },
 
-  score(p, force) {
-    const r = this.raw(p.id);
+  punteggio(pilota, force) {
+    const dati = this.datiDi(pilota.id);
 
-    if (!r) {
+    if (!dati) {
       return -1;
     }
 
-    if (r.rr !== this.db.rid) {
+    if (dati.rr !== this.tabellone.rid) {
       return force ? 0 : null;
     }
 
-    if (this.falso(p)) {
+    if (this.nonValido(pilota)) {
       return -1;
     }
 
-    const s = clamp(+r.s || 0, 0, 4500) / 1e4;
-    return r.f > 0 ? (p.boss ? 2000 : 1000) - r.f : r.f < 0 || force ? s : null;
+    const strada = clamp(+dati.s || 0, 0, 4500) / 1e4;
+    return dati.f > 0 ? (pilota.boss ? 2000 : 1000) - dati.f : dati.f < 0 || force ? strada : null;
   },
 
-  duels(force) {
-    const D = this.db;
-    const o = [];
-    force = force || D.force;
+  sfide(forza) {
+    const tabellone = this.tabellone;
+    const esiti = [];
+    forza = forza || tabellone.force;
 
-    for (const L of D.hs) {
-      const V = L.map(p => [this.score(p, force), p]).filter(v => v[0] !== -1);
-      let ok = true;
-      let w = null;
+    for (const piloti of tabellone.hs) {
+      const punteggi = piloti
+        .map(pilota => [this.punteggio(pilota, forza), pilota])
+        .filter(voce => voce[0] !== -1);
+      let conclusa = true;
+      let vincitore = null;
 
-      if (V.length === 1) {
-        w = V[0][1];
-      } else if (V.some(v => v[0] == null)) {
-        ok = false;
-      } else if (V.length) {
-        w = V.reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+      if (punteggi.length === 1) {
+        vincitore = punteggi[0][1];
+      } else if (punteggi.some(voce => voce[0] == null)) {
+        conclusa = false;
+      } else if (punteggi.length) {
+        vincitore = punteggi.reduce((migliore, altro) =>
+          altro[0] > migliore[0] ? altro : migliore,
+        )[1];
       }
 
-      o.push({ L, ok, w });
+      esiti.push({ piloti, conclusa, vincitore });
     }
 
-    return o;
+    return esiti;
   },
 
-  champ() {
-    const D = this.db;
+  campione() {
+    const tabellone = this.tabellone;
 
-    if (!D) {
+    if (!tabellone) {
       return null;
     }
 
-    const L = this.duels();
-    return (L.length === 1 && L[0].ok && L[0].w) || null;
+    const sfide = this.sfide();
+    return (sfide.length === 1 && sfide[0].conclusa && sfide[0].vincitore) || null;
   },
 
-  dragGo(ids, st, ds, rd, bg = 0, nc = 2) {
-    let r = (Date.now() % 1e9) | 0 || 1;
+  avviaTurno(ids, strada, distanza, turno, posta = 0, perGara = 2) {
+    let idGara = (Date.now() % 1e9) | 0 || 1;
 
-    if (r === this.rid) {
-      r++;
+    if (idGara === this.idGara) {
+      idGara++;
     }
 
-    this.r.presence({ rid: r, tk: 'drag', st, ds, rd, bg, nc, gr: ids }).catch(() => {});
+    this.collegamento
+      .presence({
+        rid: idGara,
+        tk: 'drag',
+        st: strada,
+        ds: distanza,
+        rd: turno,
+        bg: posta,
+        nc: perGara,
+        gr: ids,
+      })
+      .catch(() => {});
   },
 
   // chi ha un'altra versione non si può controllare: non corre
-  vecchi() {
-    return this.peers.filter(p => p.raw.vg !== VERS);
+  versioniVecchie() {
+    return this.piloti.filter(pilota => pilota.raw.vg !== VERSIONE_REGOLE);
   },
 
-  dragNew(st, ds) {
-    const v = this.bt();
+  nuovoTabellone(strada, distanza) {
+    const posta = this.postaRichiesta();
 
-    const a = this.peers
-      .filter(p => p.raw.vg === VERS && (!v || this.accetta(p)))
+    const iscritti = this.piloti
+      .filter(pilota => pilota.raw.vg === VERSIONE_REGOLE && (!posta || this.accettaPosta(pilota)))
       .slice(0, 12)
-      .map(p => p.id);
+      .map(pilota => pilota.id);
 
-    if (a.length < 2) {
+    if (iscritti.length < 2) {
       UI.toast(
-        v && this.peers.length > 1
+        posta && this.piloti.length > 1
           ? 'Servono almeno due piloti che accettano la posta'
           : 'Serve almeno un altro pilota nella stanza',
       );
       return;
     }
 
-    for (let i = a.length - 1; i > 0; i--) {
+    for (let i = iscritti.length - 1; i > 0; i--) {
       const j = (Math.random() * (i + 1)) | 0;
-      [a[i], a[j]] = [a[j], a[i]];
+      [iscritti[i], iscritti[j]] = [iscritti[j], iscritti[i]];
     }
 
-    this.dragGo(a, st, ds, 1, v, UI.dr.nc === 2 ? 2 : 3);
+    this.avviaTurno(
+      iscritti,
+      strada,
+      distanza,
+      1,
+      posta,
+      UI.scelteGara.pilotiInPista === 2 ? 2 : 3,
+    );
   },
 
-  dragNext() {
+  prossimoTurno() {
     this.punti(true);
-    const L = this.duels(true);
+    const sfide = this.sfide(true);
 
-    const w = L.filter(d => d.w && d.L.length < 2)
-      .concat(L.filter(d => d.w && d.L.length > 1))
-      .map(d => d.w.id);
+    const vincitori = sfide
+      .filter(sfida => sfida.vincitore && sfida.piloti.length < 2)
+      .concat(sfide.filter(sfida => sfida.vincitore && sfida.piloti.length > 1))
+      .map(sfida => sfida.vincitore.id);
 
-    if (w.length > 1) {
-      this.dragGo(w, this.db.st, this.db.ds, this.db.rd + 1, 0, this.db.nc);
+    if (vincitori.length > 1) {
+      this.avviaTurno(
+        vincitori,
+        this.tabellone.st,
+        this.tabellone.ds,
+        this.tabellone.rd + 1,
+        0,
+        this.tabellone.nc,
+      );
     } else {
-      this.db.force = 1;
-      this.r.presence({ fo: this.rid }).catch(() => {});
-      UI.netChange();
+      this.tabellone.force = 1;
+      this.collegamento.presence({ fo: this.idGara }).catch(() => {});
+      UI.aggiornaStanza();
     }
   },
 
-  send(P, now) {
-    if (!this.r || now - (this.ls || 0) < 70) {
+  invia(corsa, adesso) {
+    if (!this.collegamento || adesso - (this.ultimoInvio || 0) < 70) {
       return;
     }
 
-    this.ls = now > 1e11 ? 0 : now;
-    this.r.presence(P.packet()).catch(() => {});
+    this.ultimoInvio = adesso > 1e11 ? 0 : adesso;
+    this.collegamento.presence(corsa.packet()).catch(() => {});
   },
 
-  async leave() {
-    this.fir = this.ult = null;
+  async esci() {
+    this.firmatoPer = this.ultimoStato = null;
     Chat.via();
 
-    if (S.posta) {
-      S.posta = null;
-      save();
+    if (salvataggio.posta) {
+      salvataggio.posta = null;
+      salva();
     }
 
-    this.ac = null;
-    this.hostP = null;
+    this.postaAccettata = null;
+    this.direttore = null;
 
-    if (this.off) {
-      this.off();
+    if (this.smettiAscolto) {
+      this.smettiAscolto();
     }
 
-    this.off = null;
-    const r = this.r;
-    this.r = null;
-    this.peers = [];
-    this.db = null;
+    this.smettiAscolto = null;
+    const collegamento = this.collegamento;
+    this.collegamento = null;
+    this.piloti = [];
+    this.tabellone = null;
 
-    if (r) {
+    if (collegamento) {
       try {
-        await r.leave();
+        await collegamento.leave();
       } catch (e) {}
     }
   },

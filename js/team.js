@@ -1,5 +1,5 @@
 // Team corsa: stemma, livrea dello Zip, nome in stanza e meccanico. Non cambia le prestazioni.
-// S.team e look.te: 0 nessuno, poi la posizione in TEAM. look.l usa gli stessi numeri per la livrea
+// salvataggio.team e look.te: 0 nessuno, poi la posizione in TEAM. look.l usa gli stessi numeri per la livrea
 // completa dello Zip
 const TEAM = [
   null,
@@ -40,12 +40,12 @@ const TEAM = [
 const okTeam = v => (Number.isInteger(v) && v > 0 && v < TEAM.length ? v : 0);
 
 const mecc = corto => {
-  const t = TEAM[okTeam(S.team)];
+  const t = TEAM[okTeam(salvataggio.team)];
   return t ? (corto ? t.mb : t.mec) : corto ? 'meccanico' : 'Il meccanico';
 };
 
 const conMecc = (p, no) => {
-  const t = TEAM[okTeam(S.team)];
+  const t = TEAM[okTeam(salvataggio.team)];
   return t ? p + ' ' + t.mec : no;
 }; // chi lavora in officina
 
@@ -500,45 +500,47 @@ const toppa = te =>
 // Cambio squadra: gli scooter con una livrea di team passano a quella nuova, gli altri tengono i
 // loro colori
 function entra(te) {
-  S.team = okTeam(te);
-  posa();
+  salvataggio.team = okTeam(te);
+  riponiScooter();
 
-  for (const g of S.garage) {
+  for (const g of salvataggio.garage) {
     if (g.look.l) {
-      g.look.l = S.team;
+      g.look.l = salvataggio.team;
 
-      if (S.team) {
-        g.look.c = [...TEAM[S.team].c];
+      if (salvataggio.team) {
+        g.look.c = [...TEAM[salvataggio.team].c];
       }
     }
   }
 
-  S.look = S.garage[S.sc].look;
-  save();
+  salvataggio.look = salvataggio.garage[salvataggio.sc].look;
+  salva();
   garage.refresh();
 }
 
 Object.assign(UI, {
   team() {
-    const t = okTeam(S.team);
+    const t = okTeam(salvataggio.team);
     const T = TEAM[t];
-    const l = S.look;
-    const v = t && l.c.join() === T.c.join() && (S.mount.m !== 'zip' || l.l === t);
+    const l = salvataggio.look;
+    const v = t && l.c.join() === T.c.join() && (salvataggio.mount.m !== 'zip' || l.l === t);
     return (
-      `<section class="panel">${head('Team corsa')}<div class="scroller">` +
+      `<section class="panel">${intestazione('Team corsa')}<div class="scroller">` +
       `<p>Corri per una squadra: stemma sullo scooter e sulla tuta, nome del team nelle ` +
       `stanze online e il suo meccanico in officina. Le prestazioni non cambiano, e puoi ` +
       `cambiare squadra quando vuoi.</p>\n      ` +
       (t && !v
         ? `<div class="row">` +
-          btn(
+          pulsante(
             'tliv',
-            S.mount.m === 'zip' ? 'Metti la livrea del team' : 'Metti i colori del team',
+            salvataggio.mount.m === 'zip' ? 'Metti la livrea del team' : 'Metti i colori del team',
             'main',
           ) +
           `</div><p class="fine">` +
-          (S.mount.m === 'zip' ? 'La livrea completa cambia i colori' : 'I colori cambiano') +
-          ` dello scooter in uso, ${esc(nomeSc(S.garage[S.sc]))}. Lo stemma c’è già.</p>`
+          (salvataggio.mount.m === 'zip'
+            ? 'La livrea completa cambia i colori'
+            : 'I colori cambiano') +
+          ` dello scooter in uso, ${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}. Lo stemma c’è già.</p>`
         : '') +
       `\n      ` +
       `<div class="teams">` +
@@ -550,7 +552,7 @@ Object.assign(UI, {
           : '',
       ).join('') +
       `</div>\n      ` +
-      (t ? `<div class="row">${btn('team', 'Corri senza squadra', '', '0')}</div>` : '') +
+      (t ? `<div class="row">${pulsante('team', 'Corri senza squadra', '', '0')}</div>` : '') +
       `</div></section>`
     );
   },
@@ -561,8 +563,8 @@ Object.assign(UI, {
     const p = N.tp();
 
     if (
-      !N.r ||
-      (new Set(N.peers.map(x => x.look.te).filter(Boolean)).size < 2 && !p.some(Boolean))
+      !N.collegamento ||
+      (new Set(N.piloti.map(x => x.look.te).filter(Boolean)).size < 2 && !p.some(Boolean))
     ) {
       return '';
     }
@@ -570,7 +572,7 @@ Object.assign(UI, {
     return (
       `<h3>Punti squadra</h3><ol class="squadre">` +
       TEAM.map((T, i) => i)
-        .filter(i => i && (p[i - 1] || N.peers.some(x => x.look.te === i)))
+        .filter(i => i && (p[i - 1] || N.piloti.some(x => x.look.te === i)))
         .sort((a, b) => p[b - 1] - p[a - 1])
         .map(i => `<li>${stemmaImg(i, 40)}<span>${TEAM[i].n}</span><b>${p[i - 1]}</b></li>`)
         .join('') +
@@ -580,16 +582,16 @@ Object.assign(UI, {
   },
 });
 
-Object.assign(ACT, {
+Object.assign(AZIONI, {
   team(v) {
     const t = okTeam(+v);
-    const n = t !== okTeam(S.team);
+    const n = t !== okTeam(salvataggio.team);
 
     if (n) {
       entra(t);
     }
 
-    UI.re();
+    UI.ridisegna();
 
     if (n) {
       UI.toast(t ? 'Benvenuto! In officina ti aspetta ' + TEAM[t].mec : 'Corri senza squadra');
@@ -597,36 +599,36 @@ Object.assign(ACT, {
   },
 
   tliv() {
-    const t = okTeam(S.team);
+    const t = okTeam(salvataggio.team);
 
     if (!t) {
       return;
     }
 
-    S.look.c = [...TEAM[t].c];
-    S.look.l = S.mount.m === 'zip' ? t : 0;
-    save();
+    salvataggio.look.c = [...TEAM[t].c];
+    salvataggio.look.l = salvataggio.mount.m === 'zip' ? t : 0;
+    salva();
     garage.refresh();
-    UI.re();
+    UI.ridisegna();
   },
 });
 
 Object.assign(Net, {
   tp() {
-    const a = this.hostP?.raw.tp;
+    const a = this.direttore?.raw.tp;
     return [0, 1, 2, 3].map(i => clamp(Math.round(+(Array.isArray(a) ? a[i] : 0)) || 0, 0, 999));
   },
 
   punti(force) {
-    const D = this.db;
+    const D = this.tabellone;
 
-    if (!this.isHost || !this.r || !D || this.segnato === D.rid) {
+    if (!this.isHost || !this.collegamento || !D || this.segnato === D.rid) {
       return;
     }
 
-    const L = this.duels(force);
+    const L = this.sfide(force);
 
-    if (!L.every(d => d.ok)) {
+    if (!L.every(d => d.conclusa)) {
       return;
     }
 
@@ -635,16 +637,16 @@ Object.assign(Net, {
     let n = 0;
 
     for (const d of L) {
-      const w = d.w;
+      const w = d.vincitore;
 
-      if (w && w.look.te && d.L.some(l => l !== w && l.look.te !== w.look.te)) {
+      if (w && w.look.te && d.piloti.some(l => l !== w && l.look.te !== w.look.te)) {
         p[w.look.te - 1]++;
         n++;
       }
     }
 
     if (n) {
-      this.r.presence({ tp: p }).catch(() => {});
+      this.collegamento.presence({ tp: p }).catch(() => {});
     }
   },
 });
