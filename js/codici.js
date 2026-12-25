@@ -2,6 +2,7 @@
 // scritto in maiuscolo, senza spazi né trattini. Ogni buono vale una volta per giocatore, il gioco non ha un server che li conti.
 const BONUS=2000; // regalo a tutti, una volta sola: chi giocava già lo trova alla prima apertura
 const BUONI={
+  'a4286ca90171a0d88b000ab862444c624669c22249c5a83369ec1c79b8330337':20000,
   '6be5019c4f9139810b580f4c73708226fd9f571261b12657efd1bd81ad449439':500,
   'f7c9ad279e7233465db2e2a2d24713bb7cfe1af0cdfe67d20accc570167d563f':500,
   '44fd70caddbf80f234f64ccd255aa7ff48aa7c416977da2ed32bc840472f0ca0':500,
