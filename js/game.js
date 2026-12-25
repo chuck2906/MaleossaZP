@@ -1,9 +1,19 @@
 // Motore grafico, officina 3D, comandi e strumenti.
 const isTouch=matchMedia('(pointer:coarse)').matches;
-const GFX={q:1,
-  init(cv){this.r=new THREE.WebGLRenderer({canvas:cv,antialias:!isTouch,powerPreference:'high-performance'});this.r.toneMapping=THREE.ACESFilmicToneMapping;this.r.toneMappingExposure=1.06;this.r.shadowMap.enabled=true;this.r.shadowMap.type=THREE.PCFSoftShadowMap;this.cam=new THREE.PerspectiveCamera(55,1,.12,1900);this.quality(S.opt.gfx);addEventListener('resize',()=>this.size());},
-  quality(q){this.q=q==='bassa'?0:q==='alta'?2:isTouch?0:1;this.size()},
-  size(){const w=innerWidth,h=innerHeight;this.r.setPixelRatio(Math.min(devicePixelRatio||1,[1,1.5,2][this.q]));this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()}};
+const GFX={q:1,sc:1,
+  init(cv){this.r=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});this.r.toneMapping=THREE.ACESFilmicToneMapping;this.r.toneMappingExposure=1.06;this.r.shadowMap.enabled=true;this.r.shadowMap.type=THREE.PCFSoftShadowMap;this.cam=new THREE.PerspectiveCamera(55,1,.12,1900);this.quality(S.opt.gfx);addEventListener('resize',()=>this.size());},
+  // tre livelli: 0 bassa, 1 media, 2 alta. Automatica parte da media e scende a bassa solo se il dispositivo non ce la fa
+  quality(q){this.auto=!['bassa','media','alta'].includes(q);this.q=q==='bassa'?0:q==='alta'?2:1;this.riparti();this.size()},
+  size(){const w=innerWidth,h=innerHeight;this.pr=Math.max(.7,Math.min(devicePixelRatio||1,[1.25,2,2][this.q])*this.sc);this.r.setPixelRatio(this.pr);this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix()},
+  // risoluzione dinamica: scende solo se i fotogrammi calano davvero, e se scendere non serve a niente torna nitida
+  riparti(){this.sc=1;this.m={n:-20,t:0,f:0,ok:0,vani:0,att:4,fermo:false}},
+  passo(dt){const m=this.m;if(dt>.12||this.fisso)return;if(++m.n<=0){m.t=0;return}m.t+=dt;if(m.n<40)return;const f=m.n/m.t,sc=this.sc;m.n=0;m.t=0;this.fps=f;if(m.fermo)return;
+    if(f<54){if(m.giu&&f<m.f*1.04)m.vani++;else m.vani=0;m.ok=0;if(m.vani>2){m.fermo=true;if(this.auto&&f<36)this.lento=1;this.sc=1}else if(sc>.5){if(m.su)m.att=Math.min(40,m.att*2);this.sc=Math.max(.5,sc*clamp(Math.sqrt(f/60),.8,.94));m.giu=1;m.su=0}else if(this.auto&&f<36)this.lento=1}
+    else{m.giu=0;if(f>58&&sc<1&&++m.ok>=m.att){m.ok=0;m.su=1;this.sc=Math.min(1,sc*1.07)}}
+    m.f=f;if(this.sc!==sc){this.size();m.n=-6}},
+  // si chiama all'inizio di ogni gara: se in automatico era troppo lenta, da qui in poi scene più leggere
+  gara(){if(this.lento&&this.auto&&this.q>0){this.q=0}this.lento=0;this.riparti();this.size()},
+  disegna(s,c){this.r.render(s,c);if(S.opt.fps&&performance.now()>(this.tf||0)){this.tf=performance.now()+500;const e=document.getElementById('fps'),i=this.r.info.render;e.hidden=false;e.textContent=`${this.fps?Math.round(this.fps):'–'} fps · ${this.pr.toFixed(2).replace('.',',')}x · ${i.calls} draw · ${Math.round(i.triangles/1000)}k tri · ${['bassa','media','alta'][this.q]}`}}};
 class Garage{
   constructor(){const s=this.scene=new THREE.Scene();s.background=C3('#8f9aa0');s.fog=new THREE.Fog('#8f9aa0',9,20);this.a=.8;this.y=1.2;this.dist=3.5;this.auto=true;
     s.add(new THREE.HemisphereLight('#ffffff','#55606a',1.7));const d=new THREE.DirectionalLight('#fff6e6',3.1);d.position.set(3,5,3.5);d.castShadow=true;d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-2.5,right:2.5,top:2.5,bottom:-2.5});d.shadow.bias=-.0006;d.shadow.normalBias=.02;s.add(d);const b=new THREE.DirectionalLight('#cfe3ff',1.5);b.position.set(-3,2.5,-4);s.add(b);
@@ -24,7 +34,7 @@ class Garage{
   refresh(){this.sc.build(playerLook());this.sc.body.position.x=-this.sc.wb/2;}
   frame(dt){if(this.auto&&!matchMedia('(prefers-reduced-motion:reduce)').matches)this.a+=dt*.14;const c=GFX.cam,w=innerWidth,h=innerHeight,p=document.querySelector('.panel'),r=p&&p.getBoundingClientRect();
     let ox=0,oy=0,k=1;if(r&&r.width){if(r.width<w*.8)ox=-(r.right)/2*(r.right<w*.75?1:.96),k=clamp((w-r.right)/h/1.05,.45,1);else{oy=(h-r.top)/2;k=clamp(r.top/h*1.25*Math.min(1.2,1),.35,1)}}
-    const z=ox?1/k:Math.max(1/k,.78*h/w*Math.min(1,1)),D=this.dist;c.fov=Math.min(88,2*Math.atan(Math.tan(.28)*z)*180/Math.PI);c.position.set(Math.cos(this.a)*D,this.y,Math.sin(this.a)*D);c.lookAt(0,.58,0);c.setViewOffset(w,h,ox,oy,w,h);c.updateProjectionMatrix();GFX.r.render(this.scene,c)}
+    const z=ox?1/k:Math.max(1/k,.78*h/w*Math.min(1,1)),D=this.dist;c.fov=Math.min(88,2*Math.atan(Math.tan(.28)*z)*180/Math.PI);c.position.set(Math.cos(this.a)*D,this.y,Math.sin(this.a)*D);c.lookAt(0,.58,0);c.setViewOffset(w,h,ox,oy,w,h);c.updateProjectionMatrix();GFX.disegna(this.scene,c)}
 }
 const fmt=t=>{if(!t||!isFinite(t))return'–';const m=Math.floor(t/60),s=t-m*60;return(m?m+':':'')+(m&&s<10?'0':'')+s.toFixed(3).replace('.',',')};
 const Input={k:{},t:{s:0,g:0,b:0,p:0},s:0,
