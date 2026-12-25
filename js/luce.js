@@ -17,7 +17,7 @@ const LUCE2=(()=>{const C=window.THREE&&THREE.ShaderChunk;if(!C?.lights_fragment
 #endif
 ${P}`);
   const om=(n,f)=>`${f}( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, directionalLightShadows[ ${n} ].shadowBias, vDirectionalShadowCoord[ ${n} ] )`;
-  b=b.replace(m[0],`\n#if NUM_DIR_LIGHT_SHADOWS == 2\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ? ${om(0,'ombV')} * mix( ${om(1,'ombM')}, 1.0, smoothstep( 0.8, 1.0, max( abs( vDirectionalShadowCoord[ 1 ].x * 2.0 - 1.0 ), abs( vDirectionalShadowCoord[ 1 ].y * 2.0 - 1.0 ) ) ) ) : 1.0;\n#endif\n#else\n${m[0]}\n#endif\n`)
+  b=b.replace(m[0],`\n#if NUM_DIR_LIGHT_SHADOWS == 2\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ? smoothstep( 0.04, 0.2, dot( geometryNormal, directLight.direction ) ) * ${om(0,'ombV')} * mix( ${om(1,'ombM')}, 1.0, smoothstep( 0.8, 1.0, max( abs( vDirectionalShadowCoord[ 1 ].x * 2.0 - 1.0 ), abs( vDirectionalShadowCoord[ 1 ].y * 2.0 - 1.0 ) ) ) ) : 1.0;\n#endif\n#else\n${m[0]}\n#endif\n`)
      .replace(k,`\n#if NUM_DIR_LIGHT_SHADOWS != 2 || UNROLLED_LOOP_INDEX != 1\n${k}\n#endif\n`);
   C.lights_fragment_begin=a+b;
   C.fog_fragment=`#ifdef USE_FOG

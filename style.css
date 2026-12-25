@@ -111,3 +111,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 
 #fps{position:fixed;left:50%;bottom:env(safe-area-inset-bottom,0px);transform:translateX(-50%);z-index:50;padding:2px 8px;background:#000b;color:#b9e51e;font:600 11px/1.4 ui-monospace,monospace;white-space:nowrap;pointer-events:none}
 #fps[hidden]{display:none}
+/* riprese prima del via e all'arrivo */
+#salta{display:none}.cine #salta{display:block;position:absolute;left:0;right:0;bottom:calc(9vh + 14px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-weight:600;font-size:16px;text-shadow:0 1px 6px #000c}
+.cine.racing #hud>*:not(#salta):not(#mid){opacity:0}.cine .hbtn{pointer-events:none!important;visibility:hidden}.cine:not(.arrivo) #mid{opacity:0}
+.cine.racing #hud::before,.cine.racing #hud::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;top:0}.cine.racing #hud::after{top:auto;bottom:0}
+.arrivo #mid{top:calc(9vh + 14px)!important;left:calc(24px + env(safe-area-inset-left,0px))}.arrivo #msgs p{margin:4px 0!important}.arrivo #msgs p:not(:last-child),.arrivo #warn{display:none}

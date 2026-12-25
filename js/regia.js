@@ -1,0 +1,88 @@
+// Regia della gara (per ora solo sulla SS624): camera di inseguimento, riprese prima del via e all'arrivo,
+// fumo di gomma, polvere, scintille e scie degli stop. Guarda la gara e basta: non tocca fisica, tempi e rete.
+const CINE={viste:0};
+const dolce=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+// Particelle: un solo disegno. Si scrive un granello quando nasce, poi lo muove la scheda grafica
+class Polveri{
+  constructor(g,q,sole){const N=this.N=[90,200,320][q],G=this.G=new THREE.InstancedBufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));G.setIndex([0,1,2,0,2,3]);G.instanceCount=N;
+    this.A=['aP','aV','aC'].map(n=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(N*4),4);a.setUsage(THREE.DynamicDrawUsage);if(n==='aV')for(let i=0;i<N;i++)a.array[i*4+3]=1;if(n==='aP')for(let i=0;i<N;i++)a.array[i*4+3]=-99;G.setAttribute(n,a);return a});this.i=0;
+    // sbuffo: macchie morbide sovrapposte. r = luce, g = densità
+    const n=64,D=new Uint8Array(n*n*4),r=mulberry(77),B=[...Array(26)].map(()=>{const a=r()*6.28,d=Math.sqrt(r())*.52;return[Math.cos(a)*d,Math.sin(a)*d,.14+r()*.26,.4+r()*.6]});
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1;let d=0,l=0;for(const[a,b,s,k]of B){const e=((u-a)**2+(v-b)**2)/(s*s);if(e<4){const w=k*Math.exp(-e*1.6);d+=w;l+=w*((v-b)/s*.5+.55)}}const o=(y*n+x)*4,f=clamp((1-Math.hypot(u,v))*2.6,0,1);D[o]=clamp(d?l/d:.5,0,1)*255;D[o+1]=(1-Math.exp(-d*.9))*f*255;D[o+3]=255}
+    const t=this.t=new THREE.DataTexture(D,n,n);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
+    // colore premoltiplicato: il fumo copre, le scintille si sommano. L'alfa sotto (quanto brilla) resta com'è
+    this.m=new THREE.ShaderMaterial({uniforms:{T:{value:0},t:{value:t},so:{value:new THREE.Color(sole)}},transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+      vertexShader:`attribute vec4 aP,aV,aC;uniform float T;varying vec2 u;varying vec4 k;void main(){float t=T-aP.w,a=t/aV.w,s=mix(aC.x,aC.y,sqrt(clamp(a,0.,1.)));u=position.xy*.5+.5;k=vec4(a,aC.z,aC.w,0.);if(a<0.||a>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec4 q;if(aC.z>1.5){vec3 p=aP.xyz+aV.xyz*t;p.y-=4.9*t*t;p.y=max(p.y,aC.y);vec3 w=(viewMatrix*vec4(aV.x,aV.y-9.8*t,aV.z,0.)).xyz;vec2 d=normalize(w.xy+vec2(1e-4,0.));q=viewMatrix*vec4(p,1.);q.xy+=d*position.x*(.02+length(w.xy)*.011)+vec2(-d.y,d.x)*position.y*aC.x;}
+        else{vec3 p=aP.xyz+aV.xyz*(1.-exp(-2.2*t))/2.2;p.y=max(p.y+s*.35*a,aP.y-.1+s*.72);q=viewMatrix*vec4(p,1.);float r=aC.w*6.283+t*(aC.w-.5)*1.6,c=cos(r),e=sin(r);q.xy+=mat2(c,e,-e,c)*position.xy*s;}
+        k.w=smoothstep(.5,1.9,-q.z);gl_Position=projectionMatrix*q;}`,
+      fragmentShader:`uniform sampler2D t;uniform vec3 so;varying vec2 u;varying vec4 k;void main(){vec4 c;float a=k.x;if(k.y>1.5){vec2 e=u*2.-1.;float f=(1.-e.y*e.y)*(1.-e.x*e.x)*(1.-a);c=vec4(mix(vec3(9.,2.1,.25),vec3(14.,8.5,3.4),f)*f,0.);}
+        else{vec4 x=texture2D(t,u);float d=x.g*smoothstep(0.,.07,a)*(1.-a)*(1.-a)*k.w;vec3 h=k.y<.5?vec3(.56,.59,.64):k.y<1.2?vec3(.44,.35,.24):vec3(.4,.45,.56);d*=k.y<.5?.56*(1.-2.*k.y):k.y<1.2?.4:.2;c=vec4(h*mix(vec3(.5,.56,.68),so*1.25,x.r)*d,d);}
+        gl_FragColor=c;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+    this.o=new THREE.Mesh(G,this.m);this.o.frustumCulled=false;this.o.renderOrder=6;g.add(this.o)}
+  // tipo: 0 gomma (verso .5 sfuma), 1 polvere, 1.4 scarico, 2 scintilla (b = quota della strada)
+  nasce(x,y,z,vx,vy,vz,vita,a,b,tipo){const i=this.i*4,[P,V,C]=this.A;this.i=(this.i+1)%this.N;P.array.set([x,y,z,this.m.uniforms.T.value],i);V.array.set([vx,vy,vz,vita],i);C.array.set([a,b,tipo,Math.random()],i);P.needsUpdate=V.needsUpdate=C.needsUpdate=true}
+  dispose(){this.G.dispose();this.m.dispose();this.t.dispose()}
+}
+// Scia dello stop: una striscia sottile lungo gli ultimi metri percorsi dal fanale
+class Scie{
+  constructor(g,B){this.K=15;this.b=B.map(b=>{const p=new THREE.Vector3(),v=new THREE.Vector3();let n=0,o=null;b.sc.root.updateMatrixWorld(true);b.sc.root.traverse(m=>{if(!m.isMesh||!m.material.isMeshBasicMaterial||!m.material.vertexColors)return;const c=m.geometry.attributes.color,a=m.geometry.attributes.position;let k=0;for(let i=0;i<c.count;i++)if(c.getX(i)>.3&&c.getY(i)<.09){v.fromBufferAttribute(a,i);p.add(v);k++}if(k){n+=k;o=o||m}});return o?{b,o,c:p.multiplyScalar(1/n),L:[]}:null}).filter(Boolean);
+    const n=this.b.length*this.K*2,G=this.G=new THREE.BufferGeometry(),ix=[];this.p=new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage);this.c=new THREE.BufferAttribute(new Float32Array(n*2),2).setUsage(THREE.DynamicDrawUsage);G.setAttribute('position',this.p);G.setAttribute('uv',this.c);
+    for(let k=0;k<this.b.length;k++)for(let i=0;i<this.K-1;i++){const a=(k*this.K+i)*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}G.setIndex(ix);
+    this.m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
+      vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 u;void main(){float e=1.-u.x*u.x;gl_FragColor=vec4(vec3(1.25,.045,.02)*e*e*u.y,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+    this.o=new THREE.Mesh(G,this.m);this.o.frustumCulled=false;this.o.renderOrder=5;g.add(this.o)}
+  agg(cam,io,ripresa,dt){const K=this.K,a=_r1,s=_r2,t=_r3;let j=0;for(const T of this.b){const b=T.b,L=T.L,forte=b.down>0?0:clamp((b.v-11)/24,0,1)*(b.brk>.08?1.9:b===io&&!ripresa?.22:1);T.o.updateWorldMatrix(true,false);const q=T.o.localToWorld(a.copy(T.c));
+      if(dt>0){if(L.length&&L[0].distanceToSquared(q)>400)L.length=0;const passo=.25+b.v*.008;if(L.length<2||L[1].distanceTo(q)>passo)L.unshift(q.clone());else L[0].copy(q);if(L.length>K)L.length=K}
+      const max=b===io&&!ripresa?1.5:5.5;let l=0;for(let i=0;i<K;i++){const p=L[Math.min(i,L.length-1)]||q,n=L[Math.min(i+1,L.length-1)]||q,m=L[Math.max(0,Math.min(i,L.length-1)-1)]||q;if(i)l+=p.distanceTo(m);s.subVectors(m,n);t.subVectors(cam.position,p);s.cross(t);const z=s.length();s.multiplyScalar(z>1e-5?.03/z:0);const f=forte*Math.max(0,1-l/max)**1.6*(i>=L.length?0:1);
+        this.p.setXYZ(j,p.x+s.x,p.y+s.y,p.z+s.z);this.c.setXY(j++,-1,f);this.p.setXYZ(j,p.x-s.x,p.y-s.y,p.z-s.z);this.c.setXY(j++,1,f)}}
+    this.p.needsUpdate=this.c.needsUpdate=true}
+  dispose(){this.G.dispose();this.m.dispose()}
+}
+const _r1=new THREE.Vector3(),_r2=new THREE.Vector3(),_r3=new THREE.Vector3();
+class Regia{
+  constructor(r){this.r=r;this.pv=new Polveri(r.g,GFX.q,r.def.sunC);this.sc=new Scie(r.g,r.bikes);this.d=r.P.d;this.ac=0;this.vp=0;this.urto=0;this.tv=0;this.em=new Map(r.bikes.map(b=>[b,{f:0,p:0,s:0}]));this.pos=new THREE.Vector3();this.occ=new THREE.Vector3();
+    this.giu=e=>{const k=this.c;if(!k||r.paused||r.ended||e.type==='keydown'&&(e.repeat||/^(Escape|KeyP|KeyC|Tab|F\d+)$/.test(e.code))||e.target?.closest?.('#pause,#avviso,#chat'))return;this.salta()};addEventListener('pointerdown',this.giu,true);addEventListener('keydown',this.giu,true);
+    if(S.opt.cine!==0){const n=CINE.viste++;const L=r.net?[['basso',Math.max(.1,-2.6-r.t-1.3)],['entra',1.3]]:n?[['entra',1.9]]:[['ponte',2.6],['basso',2.1],['entra',1.5]];this.apri('via',L)}}
+  apri(k,L){this.c={k,L,t:0};document.body.classList.add('cine');document.body.classList.toggle('arrivo',k==='arrivo');const e=document.getElementById('salta');if(e)e.textContent=isTouch?'Tocca per saltare':'Premi un tasto o clicca per saltare'}
+  chiudi(){this.c=null;document.body.classList.remove('cine','arrivo')}
+  salta(){const c=this.c,r=this.r;if(!c)return;if(c.k==='via'){if(!r.net)HUD.msg('Tieni freno e gas, lascia il freno al verde','');this.chiudi()}else if(c.t>.6){this.chiudi();if(!r.net&&r.endT)r.endT=Math.min(r.endT,r.t)}}
+  // vero finché la ripresa iniziale tiene fermo il conto alla rovescia. Online il tempo non si ferma mai: la ripresa sta nei secondi d'attesa
+  intro(dt){const c=this.c,r=this.r;if(!c||c.k!=='via')return false;if(r.test){this.chiudi();return false}const gp=[...(navigator.getGamepads?.()||[])].find(Boolean);if(gp?.buttons.some(b=>b.pressed)){this.salta();return false}
+    if(!(r.net&&r.wt))c.t+=dt;if(c.t>=c.L.reduce((a,x)=>a+x[1],0)||r.net&&r.t>-2.6){this.salta();return false}if(!r.net)this.passo(dt);return!r.net}
+  // un passo della gara: fumo, polvere, scintille
+  passo(dt){const r=this.r,T=r.T,pv=this.pv,q=[.45,.75,1][GFX.q],R=Math.random;pv.m.uniforms.T.value+=dt;
+    for(const b of r.bikes){const e=this.em.get(b),wb=b.sc.wb/2,c=Math.cos(b.h),s=Math.sin(b.h),px=(f,l)=>b.x+c*f-s*l,pz=(f,l)=>b.z+s*f+c*l,vx=c*b.v,vz=s*b.v;if(b.sc.root.visible===false)continue;
+      if(b.down>0){if(b.v>1.5){e.s+=dt*70*q;while(e.s>1){e.s--;const f=R()*1.2-.6,w=(R()-.5)*3;pv.nasce(px(f,b.downS*.4),b.y+.06,pz(f,b.downS*.4),vx*(.3+R()*.5)-s*w,.6+R()*2.6,vz*(.3+R()*.5)+c*w,.25+R()*.45,.011,b.y+.015,2)}e.p+=dt*14*q;while(e.p>1){e.p--;pv.nasce(px(-.4,0),b.y+.15,pz(-.4,0),vx*.25,.5,vz*.25,.9+R()*.6,.25,1.1,1)}}continue}
+      // gomma: tanta se la ruota pattina davvero, poca nei primi metri
+      const via=r.t>=0&&b.thr>.45&&b.v>.25&&b.v<17,n=via?(b.pat&&b.v<14?85:b.s<16?48*(1-b.s/22):0)*(1-b.v/21):0;e.f+=dt*n*q;while(e.f>1){e.f--;const l=(R()-.5)*.2,w=(R()-.5)*3.6,k=-(.3+R()*2);pv.nasce(px(-wb-.02,l),b.y+.1,pz(-wb-.02,l),c*k-s*w+vx*.45,.2+R()*.8,s*k+c*w+vz*.45,.8+R()*.9,.16,.6+R()*.7,.46*(1-clamp(n/40,0,1)))}
+      // miscela bruciata allo scarico, solo due tempi e solo da fermo o quasi
+      if(!(b.c?.t4||b.cc>=300)&&b.v<5){e.s+=dt*(2.5+8*b.thr)*q;while(e.s>1){e.s--;pv.nasce(px(-wb-.3,.17),b.y+.3,pz(-wb-.3,.17),-c*(1+R()),.25+R()*.3,-s*(1+R()),.7+R()*.6,.05,.34,1.4)}}
+      // polvere: fitta fuori dalla riga bianca, un velo in scia ad alta velocità
+      const fu=Math.abs(b.d)>4.9;if(b.v>7&&(fu||b.v>24)){e.p+=dt*(fu?30:7)*q*Math.min(1,b.v/22);while(e.p>1){e.p--;const l=(R()-.5)*.3,w=(R()-.5)*1.6;pv.nasce(px(-wb-.25,l),b.y+.08,pz(-wb-.25,l),vx*.3-s*w,.3+R()*.5,vz*.3+c*w,.45+R()*.5,.1,fu?.85:.5,1)}}
+    }
+    const f=r.fx,P=r.P;if(f.crash){this.urto=1;this.scoppio(P,26,0)}else if(f.hit){this.urto=Math.max(this.urto,.55);if(P.d>5.5&&P.v>4&&!(this.ts>pv.m.uniforms.T.value)){this.ts=pv.m.uniforms.T.value+.09;this.scoppio(P,15,.36)}}
+    if(P.done&&!P.lost&&!this.fine){this.fine=1;if(S.opt.cine!==0&&!r.test){this.t0=r.t;const v=Math.max(9,P.v);this.tre={s:P.s+v*.8,d:P.d>3.3?P.d-1.9:P.d+2.1};this.apri('arrivo',[['traguardo',1.55],['fronte',1e9]])}}}
+  scoppio(b,n,l){const c=Math.cos(b.h),s=Math.sin(b.h),R=Math.random;n=Math.round(n*[.45,.75,1][GFX.q]);for(let i=0;i<n;i++){const f=R()*.9-.45,w=-(R()*3.2),k=b.v*(.35+R()*.5);this.pv.nasce(b.x+c*f-s*l,b.y+.25+R()*.45,b.z+s*f+c*l,c*k-s*w,.4+R()*3,s*k+c*w,.2+R()*.45,.009+R()*.006,b.y+.015,2)}}
+  // inquadratura: vero se ha deciso la regia, falso se resta la visuale dal manubrio
+  camera(c,dt,fermo){if(this.r.test&&this.c)this.chiudi();const r=this.r,P=r.P,T=r.T,por=innerWidth<innerHeight,k=this.c,rid=ridotto()?.12:1;if(fermo)dt=0;const a=dt>0?(P.v-this.vp)/dt:0;this.vp=P.v;this.ac+=(clamp(a,-9,11)-this.ac)*Math.min(1,dt*3.2);this.d+=(P.d-this.d)*Math.min(1,dt*5);this.urto=Math.max(0,this.urto-dt*2.6);this.tv+=dt;if(k&&k.k==='arrivo')k.t+=dt;
+    if(!k&&r.cm===1&&!(P.down>0)){this.sc.agg(c,P,false,dt);return false}if(P.sc.rider)P.sc.rider.visible=true;
+    const lungo=r.cm===2,vk=1-Math.exp(-P.v/26),v=r.R&&por?1.85:0,D=(lungo?6.1:3.5)+v*2.4-vk*.35+this.ac*.065,H=(lungo?2.35:1.34)+v*.35-vk*.08,o=T.at(P.s-D,this.d-v),l=T.at(P.s+5+vk*5,(this.d+P.d)/2-v),x=this.tv,am=(.0042*Math.min(1.5,(P.v/36)**1.6)+this.urto*this.urto*.05)*rid;
+    let fov=55+30*vk+clamp(this.ac,0,8)*.45+(por?13:0);this.pos.set(o.x,o.y+H,o.z);this.occ.set(l.x,l.y+.42,l.z);let rollio=P.down>0?0:P.lean*.13;
+    if(k){const f=(p,q,g)=>{const a=T.at(p[0],p[1]),b=T.at(q[0],q[1]);return[new THREE.Vector3(a.x,a.y+p[2],a.z),new THREE.Vector3(b.x,b.y+q[2],b.z),por?Math.min(80,2*Math.atan(Math.tan(g*Math.PI/360)*Math.max(1,1.1/c.aspect))*57.3):g]},mix=(a,b,u)=>a.map((x,i)=>lerp(x,b[i],u));
+      let t=k.t,i=0;while(i<k.L.length-1&&t>=k.L[i][1])t-=k.L[i++][1];const[n,du]=k.L[i],u=clamp(t/du,0,1),e=dolce(u);let V;const due=r.R?0:1.5;
+      if(n==='ponte')V=f(mix([64,-3,8.5],[31,-.6,1.5],e),mix([6,0,3.6],[4,.2,2.9],e),lerp(46,50,e));
+      else if(n==='basso')V=por||due?f(mix([4.6,.6,.42],[3.6,1.1,.7],u),mix([0,2.1,.8],[0,2.4,.85],u),44):f(mix([6.6,-.5,.38],[4.7,.25,.62],u),mix([0,-.1,.95],[0,.35,.92],u),40);
+      else if(n==='entra'){V=f(mix([1.5,5.4,.7],[-1.2,5.5,1],Math.min(1,u*1.4)),[.1,2.4,.85],46);const w=dolce((u-.3)/.7);V[0].lerp(this.pos,w);V[1].lerp(this.occ,w);V[2]=lerp(V[2],fov,w)}
+      else if(n==='traguardo'){const z=this.tre;V=f([z.s,z.d,.5],[P.s+.4,P.d,.95],44)}
+      else{const z=t;V=P.s>688&&T.via(P.s)>.9?f([P.s+11-z*.7,P.d+17,4.6+z*.12],[P.s-.5,P.d-1,-.1],36):f([P.s+4.6+z*.12,P.d>2?P.d-1.7:P.d+1.7,.8],[P.s-.3,P.d,.98],50)}
+      this.pos.copy(V[0]);this.occ.copy(V[1]);fov=V[2];rollio=0;c.clearViewOffset();r.fov=fov}
+    else r.fov=r.fov?r.fov+(fov-r.fov)*Math.min(1,dt*4.5):fov;
+    const s1=Math.sin(x*83)+.6*Math.sin(x*131+1),s2=Math.sin(x*71+2)+.6*Math.sin(x*117),h=P.h,A=k?0:am;c.position.copy(this.pos);c.position.y+=s1*A;c.position.x-=Math.sin(h)*s2*A*.7;c.position.z+=Math.cos(h)*s2*A*.7;
+    rollio+=s2*A*.35;c.up.set(-Math.sin(h)*rollio,1,Math.cos(h)*rollio);_r1.copy(this.occ);_r1.y-=s1*A*1.2;c.lookAt(_r1);this.sc.agg(c,P,!!k,dt);return true}
+  dispose(){this.chiudi();removeEventListener('pointerdown',this.giu,true);removeEventListener('keydown',this.giu,true);this.pv.dispose();this.sc.dispose()}
+}
