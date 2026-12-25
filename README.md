@@ -57,6 +57,6 @@ Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`.
 
 Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERS` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. Il salvataggio ha un sigillo e una copia di riserva. Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 
-Codici: `js/codici.js` riconosce trucchi e buoni dalla loro impronta SHA-256. Senza server ogni buono vale una volta per browser. Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
+Codici: `js/codici.js` riconosce trucchi e buoni dalla loro impronta SHA-256. Senza server ogni buono vale dieci volte per browser (`VOLTE`). Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.

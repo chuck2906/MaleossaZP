@@ -1,5 +1,8 @@
 // Codici: trucchi e buoni da riscattare. Qui ci sono solo le impronte SHA-256: per un buono nuovo si aggiunge l'impronta del codice
-// scritto in maiuscolo, senza spazi né trattini. Ogni buono vale una volta per giocatore, il gioco non ha un server che li conti.
+// scritto in maiuscolo, senza spazi né trattini. Ogni buono vale VOLTE volte per giocatore, il gioco non ha un server che li conti.
+const VOLTE=10;
+// S.codici: impronta -> [ultima volta, quante volte]. Prima c'era solo la data, cioè una volta
+const usato=h=>{const x=S.codici?.[h];return!x?[0,0]:Array.isArray(x)?[+x[0]||0,Math.max(1,x[1]|0)]:[+x||0,1]};
 const BONUS=2000; // regalo a tutti, una volta sola: chi giocava già lo trova alla prima apertura
 const BUONI={
   'a4286ca90171a0d88b000ab862444c624669c22249c5a83369ec1c79b8330337':20000,
@@ -20,9 +23,9 @@ const TRUCCHI={'9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2
 const impronta=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function regalo(){if(S.bonus)return 0;S.bonus=1;S.money+=BONUS;save();return BONUS}
 Object.assign(UI,{
-  codici(){const L=Object.entries(S.codici||{}).sort((a,b)=>b[1]-a[1]);return`<section class="panel">${head('Codici',`<span class="cash">${eur(S.money)}</span>`)}<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p><div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Codice" placeholder="Il tuo codice">${btn('riscatta','Riscatta','main')}</div><p id="cmsg" role="status">${this.cm||''}</p>
-    ${L.length?`<h3>Buoni riscattati</h3><ul class="parts">${L.map(([h,d])=>`<li><span>Buono da ${eur(BUONI[h]||0)}</span><small>${new Date(d).toLocaleDateString('it-IT')}</small></li>`).join('')}</ul>`:''}<p class="fine">Maiuscole, spazi e trattini non contano. Ogni buono vale una volta per giocatore.</p></div></section>`}});
+  codici(){const L=Object.keys(S.codici||{}).filter(h=>BUONI[h]).map(h=>[h,...usato(h)]).sort((a,b)=>b[1]-a[1]);return`<section class="panel">${head('Codici',`<span class="cash">${eur(S.money)}</span>`)}<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p><div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Codice" placeholder="Il tuo codice">${btn('riscatta','Riscatta','main')}</div><p id="cmsg" role="status">${this.cm||''}</p>
+    ${L.length?`<h3>Buoni riscattati</h3><ul class="parts">${L.map(([h,d,n])=>`<li><span>Buono da ${eur(BUONI[h])}<small>Ultima volta il ${new Date(d).toLocaleDateString('it-IT')}</small></span><small>${n>=VOLTE?'Esaurito':`Usato ${n} su ${VOLTE}`}</small></li>`).join('')}</ul>`:''}<p class="fine">Maiuscole, spazi e trattini non contano. Ogni buono vale ${VOLTE} volte per giocatore.</p></div></section>`}});
 Object.assign(ACT,{async riscatta(){const e=document.getElementById('cod'),t=e?.value||'',c=t.toUpperCase().replace(/[^A-Z0-9]/g,''),di=m=>{UI.cm=m;const p=document.getElementById('cmsg');if(p)p.textContent=m};if(!c){di('Scrivi un codice.');return}if(!window.crypto?.subtle){di('Questo browser non può controllare i codici: apri il gioco dal link https.');return}
-  if(await INP.capo(t)){di('Modalità Boss attiva.');return}const h=await impronta(c);if(TRUCCHI[h]){UI.cm='';TRUCCHI[h]();return}const v=BUONI[h];if(!v){di('Codice non valido. Controlla di averlo scritto giusto.');return}S.codici=S.codici||{};if(S.codici[h]){di('Hai già riscattato questo buono.');return}
-  S.codici[h]=Date.now();S.money+=v;save();UI.cm='Buono riscattato: +'+eur(v)+'.';Snd.init();[660,880,1320].forEach((f,i)=>setTimeout(()=>Snd.beep(f,.18),i*110));UI.re()}});
+  if(await INP.capo(t)){di('Modalità Boss attiva.');return}const h=await impronta(c);if(TRUCCHI[h]){UI.cm='';TRUCCHI[h]();return}const v=BUONI[h];if(!v){di('Codice non valido. Controlla di averlo scritto giusto.');return}S.codici=S.codici||{};const n=usato(h)[1]+1;if(n>VOLTE){di(`Hai già usato questo buono ${VOLTE} volte.`);return}
+  S.codici[h]=[Date.now(),n];S.money+=v;save();UI.cm='Buono riscattato: +'+eur(v)+'. '+(n<VOLTE?`Puoi usarlo ancora ${VOLTE-n} ${VOLTE-n===1?'volta':'volte'}.`:'Era l’ultima volta.');Snd.init();[660,880,1320].forEach((f,i)=>setTimeout(()=>Snd.beep(f,.18),i*110));UI.re()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='cod'&&e.key==='Enter'){e.preventDefault();ACT.riscatta()}});
