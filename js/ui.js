@@ -1466,6 +1466,9 @@ const UI = {
         `<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" ` +
         `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.codiceInvito || '')}">` +
         `${pulsante('join', 'Entra')}</div><p id="nmsg" role="status">${this.messaggioRete || ''}</p>` +
+        (this.daAggiornare
+          ? `<div class="row">${pulsante('aggiorna', 'Aggiorna il gioco', 'main')}</div>`
+          : '') +
         (WEB
           ? `<div class="row">${pulsante('prete', 'Prova la connessione')}</div>` +
             ('<p class="fine">Non serve un account. Chi crea la stanza può uscire un attimo per ' +
@@ -1610,6 +1613,7 @@ const UI = {
   async entraInStanza(code, host) {
     const tentativo = (this.tentativoRete = (this.tentativoRete || 0) + 1);
     this.messaggioRete = 'Collegamento in corso…';
+    this.daAggiornare = false;
     this.ridisegna();
     P2P.dice = testo => {
       if (Net.collegamento && Net.piloti.length) {
@@ -1638,6 +1642,12 @@ const UI = {
         (WEB
           ? 'Il collegamento non riesce. Riprova.'
           : 'Da questa copia non si gioca online. Usa il gioco pubblico.');
+
+      if (errore.obsoleta) {
+        this.daAggiornare = true;
+        this.codiceInvito = code.toUpperCase();
+      }
+
       Net.collegamento = null;
       this.ridisegna();
     }
@@ -2264,6 +2274,12 @@ const AZIONI = {
               ? 'Si gioca solo se anche l’altra rete lo permette.'
               : 'Questa rete blocca il gioco online: prova con un’altra.'),
     );
+  },
+
+  // ricarica la pagina con il codice nell'indirizzo, così la stanza è già scritta
+  aggiorna() {
+    location.hash = UI.codiceInvito || '';
+    location.reload();
   },
 
   async invite() {

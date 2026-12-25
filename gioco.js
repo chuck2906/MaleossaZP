@@ -1,5 +1,6 @@
 // Generato da strumenti/pacchetto.js: non modificare qui, i sorgenti sono in js/
 (()=>{
+const VERSIONE_GIOCO = 59;
 // Blinda: va per primo nel pacchetto. Blocca le funzioni di base del browser che ricevono i dati
 // veri del gioco (soldi, garage, codici),
 // così dalla console non si possono sostituire con altre che li cambiano. Non ferma chi modifica
@@ -17374,6 +17375,20 @@ const P2P = {
     return e;
   },
 
+  // Nella stanza si entra solo con la stessa versione del gioco (VERSIONE_GIOCO la scrive
+  // strumenti/pacchetto.js). Senza numero è una versione fino alla 58, che non lo dichiarava
+  altraVersione(versione) {
+    const obsoleta = versione > VERSIONE_GIOCO;
+    const e = this.err(
+      obsoleta
+        ? 'La tua versione del gioco è obsoleta: riavvialo per aggiornarlo.'
+        : 'Chi ha creato la stanza ha una versione obsoleta del gioco: deve riavviarlo e creare ' +
+            'un’altra stanza.',
+    );
+    e.obsoleta = obsoleta;
+    return e;
+  },
+
   async join(name, host) {
     this.ferma?.();
     await this.lib();
@@ -17446,6 +17461,46 @@ const P2P = {
       } else {
         p?.destroy();
       }
+    };
+
+    // chi entra: la stanza ha un'altra versione, si esce subito
+    const rifiuta = versione => {
+      const e = this.altraVersione(versione);
+      saluta();
+      close(300);
+
+      if (dentro) {
+        dice(e.msg);
+        lost?.();
+      } else {
+        no_(e);
+      }
+    };
+
+    // Chi crea la stanza: fuori chi ha un'altra versione. Dalla 59 basta il numero, il messaggio lo
+    // scrive il gioco di chi entra. Fino alla 58 non lo conosce: glielo si fa leggere come messaggio
+    // in chat e poi lo si scollega. Non entra mai fra i piloti
+    const respingi = c => {
+      if (c.metadata?.versione) {
+        c.send({ versione: VERSIONE_GIOCO });
+        setTimeout(() => c.close(), 800);
+        return;
+      }
+
+      const { k, lk, ho, vg } = data.get(me) || {};
+      const ch = [
+        [
+          Date.now(),
+          'La tua versione del gioco è obsoleta: chiudilo e riaprilo per aggiornarlo, poi rientra.',
+        ],
+      ];
+      c.send({ u: [[me, { k, lk, ho, vg, ch }]], x: [] });
+      setTimeout(() => {
+        if (c.open) {
+          c.send({ bye: 1 });
+          setTimeout(() => c.close(), 800);
+        }
+      }, 6000);
     };
 
     const via = () => {
@@ -17585,7 +17640,11 @@ const P2P = {
         return poi(collega, 1500);
       }
 
-      const c = peer.connect(HID, { serialization: 'json', reliable: true });
+      const c = peer.connect(HID, {
+        serialization: 'json',
+        reliable: true,
+        metadata: { versione: VERSIONE_GIOCO },
+      });
 
       if (!c) {
         return poi(collega, 1500);
@@ -17634,8 +17693,9 @@ const P2P = {
         seen = Date.now();
         c.send({ d: data.get(me) });
       });
+      let verificata = false;
       c.on('data', m => {
-        if (up !== c) {
+        if (up !== c || !open) {
           return;
         }
 
@@ -17652,6 +17712,16 @@ const P2P = {
 
         if (m.bye) {
           return fail();
+        }
+
+        // la stanza dichiara la versione nel primo messaggio; se manca è fino alla 58
+        if (!verificata) {
+          if (m.versione !== VERSIONE_GIOCO) {
+            return rifiuta(+m.versione || 0);
+          }
+
+          verificata = true;
+          return;
         }
 
         for (const x of Array.isArray(m.x) ? m.x : []) {
@@ -17754,6 +17824,10 @@ const P2P = {
       if (host) {
         p.on('connection', c => {
           c.on('open', () => {
+            if (c.metadata?.versione !== VERSIONE_GIOCO) {
+              return respingi(c);
+            }
+
             const v = conns.get(c.peer);
 
             if (!v && conns.size >= this.max - 1) {
@@ -17762,6 +17836,7 @@ const P2P = {
               return;
             }
 
+            c.send({ versione: VERSIONE_GIOCO });
             conns.set(c.peer, {
               c,
               dirty: new Set(data.keys()),
@@ -21152,6 +21227,9 @@ const UI = {
         `<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" ` +
         `aria-label="Codice stanza" placeholder="ABCD" value="${esc(this.codiceInvito || '')}">` +
         `${pulsante('join', 'Entra')}</div><p id="nmsg" role="status">${this.messaggioRete || ''}</p>` +
+        (this.daAggiornare
+          ? `<div class="row">${pulsante('aggiorna', 'Aggiorna il gioco', 'main')}</div>`
+          : '') +
         (WEB
           ? `<div class="row">${pulsante('prete', 'Prova la connessione')}</div>` +
             ('<p class="fine">Non serve un account. Chi crea la stanza può uscire un attimo per ' +
@@ -21296,6 +21374,7 @@ const UI = {
   async entraInStanza(code, host) {
     const tentativo = (this.tentativoRete = (this.tentativoRete || 0) + 1);
     this.messaggioRete = 'Collegamento in corso…';
+    this.daAggiornare = false;
     this.ridisegna();
     P2P.dice = testo => {
       if (Net.collegamento && Net.piloti.length) {
@@ -21324,6 +21403,12 @@ const UI = {
         (WEB
           ? 'Il collegamento non riesce. Riprova.'
           : 'Da questa copia non si gioca online. Usa il gioco pubblico.');
+
+      if (errore.obsoleta) {
+        this.daAggiornare = true;
+        this.codiceInvito = code.toUpperCase();
+      }
+
       Net.collegamento = null;
       this.ridisegna();
     }
@@ -21950,6 +22035,12 @@ const AZIONI = {
               ? 'Si gioca solo se anche l’altra rete lo permette.'
               : 'Questa rete blocca il gioco online: prova con un’altra.'),
     );
+  },
+
+  // ricarica la pagina con il codice nell'indirizzo, così la stanza è già scritta
+  aggiorna() {
+    location.hash = UI.codiceInvito || '';
+    location.reload();
   },
 
   async invite() {

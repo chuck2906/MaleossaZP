@@ -118,6 +118,20 @@ const P2P = {
     return e;
   },
 
+  // Nella stanza si entra solo con la stessa versione del gioco (VERSIONE_GIOCO la scrive
+  // strumenti/pacchetto.js). Senza numero è una versione fino alla 58, che non lo dichiarava
+  altraVersione(versione) {
+    const obsoleta = versione > VERSIONE_GIOCO;
+    const e = this.err(
+      obsoleta
+        ? 'La tua versione del gioco è obsoleta: riavvialo per aggiornarlo.'
+        : 'Chi ha creato la stanza ha una versione obsoleta del gioco: deve riavviarlo e creare ' +
+            'un’altra stanza.',
+    );
+    e.obsoleta = obsoleta;
+    return e;
+  },
+
   async join(name, host) {
     this.ferma?.();
     await this.lib();
@@ -190,6 +204,46 @@ const P2P = {
       } else {
         p?.destroy();
       }
+    };
+
+    // chi entra: la stanza ha un'altra versione, si esce subito
+    const rifiuta = versione => {
+      const e = this.altraVersione(versione);
+      saluta();
+      close(300);
+
+      if (dentro) {
+        dice(e.msg);
+        lost?.();
+      } else {
+        no_(e);
+      }
+    };
+
+    // Chi crea la stanza: fuori chi ha un'altra versione. Dalla 59 basta il numero, il messaggio lo
+    // scrive il gioco di chi entra. Fino alla 58 non lo conosce: glielo si fa leggere come messaggio
+    // in chat e poi lo si scollega. Non entra mai fra i piloti
+    const respingi = c => {
+      if (c.metadata?.versione) {
+        c.send({ versione: VERSIONE_GIOCO });
+        setTimeout(() => c.close(), 800);
+        return;
+      }
+
+      const { k, lk, ho, vg } = data.get(me) || {};
+      const ch = [
+        [
+          Date.now(),
+          'La tua versione del gioco è obsoleta: chiudilo e riaprilo per aggiornarlo, poi rientra.',
+        ],
+      ];
+      c.send({ u: [[me, { k, lk, ho, vg, ch }]], x: [] });
+      setTimeout(() => {
+        if (c.open) {
+          c.send({ bye: 1 });
+          setTimeout(() => c.close(), 800);
+        }
+      }, 6000);
     };
 
     const via = () => {
@@ -329,7 +383,11 @@ const P2P = {
         return poi(collega, 1500);
       }
 
-      const c = peer.connect(HID, { serialization: 'json', reliable: true });
+      const c = peer.connect(HID, {
+        serialization: 'json',
+        reliable: true,
+        metadata: { versione: VERSIONE_GIOCO },
+      });
 
       if (!c) {
         return poi(collega, 1500);
@@ -378,8 +436,9 @@ const P2P = {
         seen = Date.now();
         c.send({ d: data.get(me) });
       });
+      let verificata = false;
       c.on('data', m => {
-        if (up !== c) {
+        if (up !== c || !open) {
           return;
         }
 
@@ -396,6 +455,16 @@ const P2P = {
 
         if (m.bye) {
           return fail();
+        }
+
+        // la stanza dichiara la versione nel primo messaggio; se manca è fino alla 58
+        if (!verificata) {
+          if (m.versione !== VERSIONE_GIOCO) {
+            return rifiuta(+m.versione || 0);
+          }
+
+          verificata = true;
+          return;
         }
 
         for (const x of Array.isArray(m.x) ? m.x : []) {
@@ -498,6 +567,10 @@ const P2P = {
       if (host) {
         p.on('connection', c => {
           c.on('open', () => {
+            if (c.metadata?.versione !== VERSIONE_GIOCO) {
+              return respingi(c);
+            }
+
             const v = conns.get(c.peer);
 
             if (!v && conns.size >= this.max - 1) {
@@ -506,6 +579,7 @@ const P2P = {
               return;
             }
 
+            c.send({ versione: VERSIONE_GIOCO });
             conns.set(c.peer, {
               c,
               dirty: new Set(data.keys()),

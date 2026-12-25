@@ -50,16 +50,20 @@ if (require.main === module) {
     throw Error('File non elencati: ' + mancano);
   }
 
+  const f = R + '/index.html';
+  const pagina = fs.readFileSync(f, 'utf8');
+  const v = process.argv[2] || /\?v=(\d+)/.exec(pagina)[1];
+
+  if (!/^\d+$/.test(v)) {
+    throw Error('La versione deve essere un numero: ' + v);
+  }
+
   fs.writeFileSync(
     R + '/gioco.js',
     '// Generato da strumenti/pacchetto.js: non modificare qui, i sorgenti sono in js/\n(()=>{\n' +
+      `const VERSIONE_GIOCO = ${v};\n` +
       FILE.map(f => fs.readFileSync(R + '/js/' + f + '.js', 'utf8')).join('\n;\n') +
       '\n})();\n',
   );
-  const v = process.argv[2];
-
-  if (v) {
-    const f = R + '/index.html';
-    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\?v=\d+/g, '?v=' + v));
-  }
+  fs.writeFileSync(f, pagina.replace(/\?v=\d+/g, '?v=' + v));
 }
