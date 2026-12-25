@@ -66,12 +66,12 @@ class Regia{
       const fu=Math.abs(b.d)>T.riga;if(b.v>7&&(fu||b.v>24)){e.p+=dt*(fu?30:7)*q*Math.min(1,b.v/22);while(e.p>1){e.p--;const l=(R()-.5)*.3,w=(R()-.5)*1.6;pv.nasce(px(-wb-.25,l),b.y+.08,pz(-wb-.25,l),vx*.3-s*w,.3+R()*.5,vz*.3+c*w,.45+R()*.5,.1,fu?.85:.5,1)}}
     }
     const f=r.fx,P=r.P;if(f.crash){this.urto=1;this.scoppio(P,26,0)}else if(f.hit){this.urto=Math.max(this.urto,.55);if(P.d>r.T.bor-.25&&P.v>4&&!(this.ts>pv.m.uniforms.T.value)){this.ts=pv.m.uniforms.T.value+.09;this.scoppio(P,15,.36)}}
-    if(P.done&&!P.lost&&!this.fine){this.fine=1;if(S.opt.cine!==0&&!r.test){this.t0=r.t;const v=Math.max(9,P.v);this.tre={s:P.s+v*.8,d:this.kd<1?P.d+(P.d>1.7?-1.15:1.15):P.d>3.3?P.d-1.9:P.d+2.1};this.apri('arrivo',[['traguardo',1.55],['fronte',1e9]])}}}
+    if(P.done&&!P.lost&&!this.fine){this.fine=1;if(S.opt.cine!==0&&!r.test){this.t0=r.t;const v=Math.max(9,P.v);this.tre={s:P.s+v*.8,d:r.a3?P.d+(this.kd<1?1.1:1.9):this.kd<1?P.d+(P.d>1.7?-1.15:1.15):P.d>3.3?P.d-1.9:P.d+2.1};this.apri('arrivo',[['traguardo',1.55],['fronte',1e9]])}}}
   scoppio(b,n,l){const c=Math.cos(b.h),s=Math.sin(b.h),R=Math.random;n=Math.round(n*[.45,.75,1][GFX.q]);for(let i=0;i<n;i++){const f=R()*.9-.45,w=-(R()*3.2),k=b.v*(.35+R()*.5);this.pv.nasce(b.x+c*f-s*l,b.y+.25+R()*.45,b.z+s*f+c*l,c*k-s*w,.4+R()*3,s*k+c*w,.2+R()*.45,.009+R()*.006,b.y+.015,2)}}
   // inquadratura: vero se ha deciso la regia, falso se resta la visuale dal manubrio
   camera(c,dt,fermo){if(this.r.test&&this.c)this.chiudi();const r=this.r,P=r.P,T=r.T,por=innerWidth<innerHeight,k=this.c,rid=ridotto()?.12:1;if(fermo)dt=0;const a=dt>0?(P.v-this.vp)/dt:0;this.vp=P.v;this.ac+=(clamp(a,-9,11)-this.ac)*Math.min(1,dt*3.2);this.d+=(P.d-this.d)*Math.min(1,dt*5);this.urto=Math.max(0,this.urto-dt*2.6);this.tv+=dt;if(k&&k.k==='arrivo')k.t+=dt;
     if(!k&&r.cm===1&&!(P.down>0)){this.sc.agg(c,P,false,dt);return false}if(P.sc.rider)P.sc.rider.visible=true;
-    const lungo=r.cm===2,vk=1-Math.exp(-P.v/26),v=r.R&&por?1.85:0,D=(lungo?6.1:3.5)+v*2.4-vk*.35+this.ac*.065,H=(lungo?2.35:1.34)+v*.35-vk*.08,o=T.at(P.s-D,this.d-v),l=T.at(P.s+5+vk*5,(this.d+P.d)/2-v),x=this.tv,am=(.0042*Math.min(1.5,(P.v/36)**1.6)+this.urto*this.urto*.05)*rid;
+    const lungo=r.cm===2,vk=1-Math.exp(-P.v/26),v=r.R&&por?r.a3?lerp(this.kd<1?1.85:2.5,r.cor/2,dolce(P.v/9)):1.85:0,D=(lungo?6.1:3.5)+v*2.4-vk*.35+(r.a3?(por?1.2:.9)*(1-vk):0)+this.ac*.065,H=(lungo?2.35:1.34)+v*.35-vk*.08,o=T.at(P.s-D,this.d-v),l=T.at(P.s+5+vk*5,(this.d+P.d)/2-v),x=this.tv,am=(.0042*Math.min(1.5,(P.v/36)**1.6)+this.urto*this.urto*.05)*rid;
     let fov=55+30*vk+clamp(this.ac,0,8)*.45+(por?13:0);this.pos.set(o.x,o.y+H,o.z);this.occ.set(l.x,l.y+.42,l.z);let rollio=P.down>0?0:P.lean*.13;
     if(k){const kd=this.kd,f=(p,q,g,k=kd)=>{const a=T.at(p[0],p[1]*k),b=T.at(q[0],q[1]*k);return[new THREE.Vector3(a.x,a.y+p[2],a.z),new THREE.Vector3(b.x,b.y+q[2],b.z),por?Math.min(80,2*Math.atan(Math.tan(g*Math.PI/360)*Math.max(1,1.1/c.aspect))*57.3):g]},mix=(a,b,u)=>a.map((x,i)=>lerp(x,b[i],u));
       let t=k.t,i=0;while(i<k.L.length-1&&t>=k.L[i][1])t-=k.L[i++][1];const[n,du]=k.L[i],u=clamp(t/du,0,1),e=dolce(u);let V;const due=r.R?0:1.5;
@@ -79,7 +79,7 @@ class Regia{
       else if(n==='basso')V=por||due?f(mix([4.6,.6,.42],[3.6,1.1,.7],u),mix([0,2.1,.8],[0,2.4,.85],u),44):f(mix([6.6,-.5,.38],[4.7,.25,.62],u),mix([0,-.1,.95],[0,.35,.92],u),40);
       else if(n==='entra'){V=f(mix([1.5,5.4,.7],[-1.2,5.5,1],Math.min(1,u*1.4)),[.1,2.4,.85],46);const w=dolce((u-.3)/.7);V[0].lerp(this.pos,w);V[1].lerp(this.occ,w);V[2]=lerp(V[2],fov,w)}
       else if(n==='traguardo'){const z=this.tre;V=f([z.s,z.d,.5],[P.s+.4,P.d,.95],44,1)}
-      else{const z=t;V=P.s>688&&T.via(P.s)>.9?f([P.s+11-z*.7,P.d+17,4.6+z*.12],[P.s-.5,P.d-1,-.1],36,1):f([P.s+4.6+z*.12,kd<1?P.d+(P.d>1.2?-1.2:1.2):P.d>2?P.d-1.7:P.d+1.7,.8],[P.s-.3,P.d,.98],50,1)}
+      else{const z=t;V=P.s>688&&T.via(P.s)>.9?f([P.s+11-z*.7,P.d+17,4.6+z*.12],[P.s-.5,P.d-1,-.1],36,1):f([P.s+4.6+z*.12,r.a3?P.d+(kd<1?1.1:1.7):kd<1?P.d+(P.d>1.2?-1.2:1.2):P.d>2?P.d-1.7:P.d+1.7,.8],[P.s-.3,P.d,.98],50,1)}
       this.pos.copy(V[0]);this.occ.copy(V[1]);fov=V[2];rollio=0;c.clearViewOffset();r.fov=fov}
     else r.fov=r.fov?r.fov+(fov-r.fov)*Math.min(1,dt*4.5):fov;
     const s1=Math.sin(x*83)+.6*Math.sin(x*131+1),s2=Math.sin(x*71+2)+.6*Math.sin(x*117),h=P.h,A=k?0:am;c.position.copy(this.pos);c.position.y+=s1*A;c.position.x-=Math.sin(h)*s2*A*.7;c.position.z+=Math.cos(h)*s2*A*.7;

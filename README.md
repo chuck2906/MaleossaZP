@@ -51,6 +51,8 @@ Officina: `js/officina.js` mostra un riepilogo con i consigli, le zone dello sco
 
 Team corsa: `js/team.js` disegna stemmi, livree dello Zip e toppa del pilota, e dà il nome al meccanico. Il team viaggia nello stato della stanza (`te`), i punti squadra li tiene il direttore di gara (`tp`).
 
+In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le corsie e mette il semaforo su un portale. Online `batterie` in `js/net.js` divide i piloti in gare da tre e da due. Il tabellone a tre parte solo se tutti nella stanza hanno una versione che lo conosce (`v3`).
+
 Codici: `js/codici.js` riconosce trucchi e buoni dalla loro impronta SHA-256. Senza server ogni buono vale una volta per browser. Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.

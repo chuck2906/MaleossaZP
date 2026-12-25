@@ -132,3 +132,4 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);backgr
 .dono{background:var(--lime);color:var(--ink);font-weight:600;padding:10px 14px;margin:0 0 12px}.cod input{flex:1 1 180px;width:auto;text-transform:uppercase;font-size:18px}.cod input::placeholder{text-transform:none}#cmsg{font-weight:600;min-height:1.5em}
 @media(min-width:761px) and (min-height:481px) and (max-height:820px){.home nav{grid-template-columns:1fr 1fr}.home nav .main{grid-column:1/-1}.home nav button{font-size:24px;padding:6px 12px;gap:2px 10px}}
 @media(max-width:760px) and (max-height:620px) and (orientation:portrait){.home{max-height:82%;padding-top:40px}.home h1{font-size:34px}.home nav{margin-top:6px}.home nav button{min-height:44px;font-size:21px}.home nav small{font-size:12px}}
+@media(max-width:480px){.dtab.d3 th,.dtab.d3 td{padding:7px 3px;font-size:14px}.dtab.d3 th{overflow-wrap:anywhere}}

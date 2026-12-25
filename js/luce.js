@@ -82,7 +82,7 @@ class Ombre{
   // quanti oggetti ripetuti restano davanti alla visuale (tutti, per le riprese che non guardano avanti)
   davanti(P){const s=this.tutti?-1e9:this.st(P.x,P.z)-40;for(const o of this.ord){let n=o.m.count;while(n>0&&o.st[n-1]<s)n--;while(n<o.n&&o.st[n]>=s)n++;o.m.count=n}}
   metti(l,x,y,z){l.target.position.set(x,y,z);l.position.set(x,y,z).addScaledVector(this.dir,90)}
-  prima(P,R){this.davanti(P);const f=Math.cos(P.h),g=Math.sin(P.h),vic=R&&Math.abs(R.s-P.s)<5,k=vic?(R.s-P.s)/2:.6,l=vic?clamp((P.d-R.d)/2,-2.6,2.6):0;this.metti(this.v,P.x+f*k+g*l,P.y+.4,P.z+g*k-f*l);
+  prima(P,riv){this.davanti(P);const f=Math.cos(P.h),g=Math.sin(P.h),V=riv.filter(b=>Math.abs(b.s-P.s)<5),me=k=>(Math.min(P[k],...V.map(b=>b[k]))+Math.max(P[k],...V.map(b=>b[k])))/2,k=V.length?me('s')-P.s:.6,l=V.length?clamp(P.d-me('d'),-3.3,3.3):0;this.metti(this.v,P.x+f*k+g*l,P.y+.4,P.z+g*k-f*l);
     if(!this.o||Math.hypot(P.x-this.o[0],P.z-this.o[1])>7){this.o=[P.x,P.z];const a=this.mw*.62,p=new THREE.Vector3(P.x+f*a,P.y,P.z+g*a),t=this.mw*2/this.w.shadow.mapSize.x,u=p.dot(this.ax),v=p.dot(this.ay);p.addScaledVector(this.ax,Math.round(u/t)*t-u).addScaledVector(this.ay,Math.round(v/t)*t-v);this.metti(this.w,p.x,p.y,p.z);this.w.shadow.needsUpdate=true}
     this.vis=this.sco().map(r=>r.visible)}
   dopo(){this.mondo.visible=true;for(const p of this.pro)p.visible=false;this.sco().forEach((r,i)=>r.visible=this.vis[i])}

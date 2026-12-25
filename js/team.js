@@ -66,4 +66,4 @@ Object.assign(UI,{
 Object.assign(ACT,{team(v){const t=okTeam(+v),n=t!==okTeam(S.team);if(n)entra(t);UI.re();if(n)UI.toast(t?'Benvenuto! In officina ti aspetta '+TEAM[t].mec:'Corri senza squadra')},
   tliv(){const t=okTeam(S.team);if(!t)return;S.look.c=[...TEAM[t].c];S.look.l=S.mount.m==='zip'?t:0;save();garage.refresh();UI.re()}});
 Object.assign(Net,{tp(){const a=this.hostP?.raw.tp;return[0,1,2,3].map(i=>clamp(Math.round(+(Array.isArray(a)?a[i]:0))||0,0,999))},
-  punti(force){const D=this.db;if(!this.isHost||!this.r||!D||this.segnato===D.rid)return;const L=this.duels(force);if(!L.every(d=>d.ok))return;this.segnato=D.rid;const p=this.tp();let n=0;for(const d of L){const w=d.w,l=w===d.a?d.b:d.a;if(w&&l&&w.look.te&&w.look.te!==l.look.te){p[w.look.te-1]++;n++}}if(n)this.r.presence({tp:p}).catch(()=>{})}});
+  punti(force){const D=this.db;if(!this.isHost||!this.r||!D||this.segnato===D.rid)return;const L=this.duels(force);if(!L.every(d=>d.ok))return;this.segnato=D.rid;const p=this.tp();let n=0;for(const d of L){const w=d.w;if(w&&w.look.te&&d.L.some(l=>l!==w&&l.look.te!==w.look.te)){p[w.look.te-1]++;n++}}if(n)this.r.presence({tp:p}).catch(()=>{})}});
