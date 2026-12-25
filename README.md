@@ -47,4 +47,6 @@ Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.co
 
 Librerie: [three.js](https://threejs.org) e [PeerJS](https://peerjs.com), entrambe con licenza MIT.
 
+Officina: `js/officina.js` mostra un riepilogo con i consigli, le zone dello scooter e una scheda per pezzo. L’effetto di ogni ricambio (`Stima`) è il tempo previsto sulla strada e sulla distanza scelte, con le regolazioni rifatte dal meccanico; sulle strade con curve vale il tratto più corto.
+
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.
