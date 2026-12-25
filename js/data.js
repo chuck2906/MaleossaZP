@@ -55,7 +55,7 @@ const PARTS = {
     {b:'pol', id:'pre100', name:'Polini Evolution P.R.E. 100', note:'Per 94 e 100 cc, alberi a corsa lunga.', m:1.02, min:94, max:100, price:799},
     {id:'cone', name:'Malossi C-One', note:'Fino a 70 cc. Accetta cilindri a prigionieri passanti e a flangia.', m:1.02, max:70, price:475},
     {id:'rcone', name:'Malossi RC-One', note:'Per 94 e 100 cc, con carter pompa per alberi a corsa lunga.', m:1.02, min:94, max:100, price:497},
-    {x:'otto', id:'fire', name:'8.1 Fireblade', note:'Per 70, 94 e 100 cc. Dal pieno, raffreddato ad acqua e aria.', m:1.02, max:100, cool:3, price:1499},
+    {x:'otto', id:'fire', name:'8.1 Fireblade', note:'Per 70, 94, 100 e 115 cc. Dal pieno, raffreddato ad acqua e aria.', m:1.02, max:115, cool:3, price:1499},
     {x:'lmr', id:'rclmr', name:'Malossi RC-One lavorato LMR', note:'Per 94, 100 e 115 cc. È il carter dei motori completi LMR.', m:1.03, min:94, max:115, price:796},
     {r:1, id:'rcar', name:'Originale Gilera', m:1, price:0}]},
   cil:{label:'Gruppo termico', tab:'motore', items:[

@@ -2,7 +2,7 @@
 // S.team e look.te: 0 nessuno, poi la posizione in TEAM. look.l usa gli stessi numeri per la livrea completa dello Zip
 const TEAM=[null,
   {n:'Team Beep Beep',r:['TEAM','BEEP BEEP'],m:'Sfrecci e lasci solo fumo.',c:['#0f5f55','#fff0d2','#ff7a1a'],mec:'Peppe il Cinese',mb:'Peppe'},
-  {n:'Training RR',r:['TRAINING','RR'],m:'Ogni giorno in allenamento, ogni sera un tempo nuovo.',c:['#c8141d','#ffffff','#16181c'],mec:'Franceschini',mb:'Franceschini'},
+  {n:'Training RR',r:['TRAINING','RR'],m:'Ogni giorno in allenamento, ogni sera un tempo nuovo.',c:['#c8141d','#ffffff','#16181c'],mec:'Franceschino',mb:'Franceschino'},
   {n:'Team Tromba',r:['TEAM','TROMBA'],m:'Vi suoniamo dal via al traguardo.',c:['#41178a','#ffc52b','#17101f'],mec:'Roberto',mb:'Roberto'},
   {n:'Team Lupo',r:['TEAM','LUPO'],m:'Si caccia in branco.',c:['#26313e','#e4ebf1','#1f9bff'],mec:'Piero',mb:'Piero'}];
 const okTeam=v=>Number.isInteger(v)&&v>0&&v<TEAM.length?v:0;
