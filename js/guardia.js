@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 62;
+const VERSIONE_REGOLE = 64;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -217,6 +217,11 @@ const Guardia = {
   // aria né attrito
   potenzaMassima(modello) {
     const tipoMotore = famiglia(modello || 'zip');
+    // lo Zip può montare il 4 cilindri Cristofolini
+    if ((modello || 'zip') === 'zip') {
+      return 105;
+    }
+
     return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
   },
 
@@ -238,7 +243,7 @@ const Guardia = {
 
           const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
             ? tempoFatto.m
-            : tempoFatto.cc >= 300
+            : cilindrataMaxi(tempoFatto.cc)
               ? 'tmax560'
               : 'zip';
           const potenza = this.potenzaMassima(modello);
@@ -264,7 +269,7 @@ const Guardia = {
       const parti = chiave.split('_');
       const cilindrata = +parti.at(-1);
       const distanza = +parti.at(-2);
-      const modello = cilindrata >= 300 ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
+      const modello = cilindrataMaxi(cilindrata) ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
 
       if (!(secondi >= this.tempoMinimo(distanza, this.potenzaMassima(modello), modello))) {
         delete salvataggio.drag[chiave];
@@ -281,6 +286,10 @@ const Guardia = {
 
   velocitaMassima(modello) {
     const tipoMotore = famiglia(modello);
+    if ((modello || 'zip') === 'zip') {
+      return 260;
+    }
+
     return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
 

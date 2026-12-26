@@ -376,7 +376,7 @@ class Drag {
 
         const pw =
           df.p *
-          ({ 94: 1.06, 100: 1.07, 115: 1.16 }[classe()] || 1) *
+          ({ 94: 1.06, 95: 1.06, 100: 1.07, 115: 1.16, 125: 1.16 }[classe()] || 1) *
           (f0 + f1 * k) *
           (1 + (this.rnd() - 0.5) * 0.03);
 
@@ -1412,18 +1412,17 @@ class Drag {
     if (stato.gi != null) {
       rivale.rpm += (stato.gi - rivale.rpm) * Math.min(1, dt * 16);
     } else {
-      rivale.rpm =
-        rivale.cc >= 300
-          ? adesso < 0.1
-            ? stato.g
-              ? 4200
-              : 1500
-            : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
-          : adesso < 0.1
-            ? stato.g
-              ? 7200
-              : 1900
-            : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
+      rivale.rpm = cilindrataMaxi(rivale.cc)
+        ? adesso < 0.1
+          ? stato.g
+            ? 4200
+            : 1500
+          : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
+        : adesso < 0.1
+          ? stato.g
+            ? 7200
+            : 1900
+          : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
     }
 
     this.put(rivale);

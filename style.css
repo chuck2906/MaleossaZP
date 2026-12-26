@@ -1268,6 +1268,7 @@ input[type='color'] {
 }
 
 .parts li i.top,
+.parts li i.tcr,
 .parts li i.pol {
   display: inline-block;
   background: #0b3f8f;
@@ -1280,6 +1281,9 @@ input[type='color'] {
 }
 .parts li i.pol {
   background: #b5121b;
+}
+.parts li i.tcr {
+  background: #0e5a3a;
 }
 .sfide {
   display: grid;

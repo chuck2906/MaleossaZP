@@ -419,6 +419,11 @@ const MIEI = {
     cl: 9600,
     mount: { car: 'fire', carb: 'c30' },
   },
+  tcr4: {
+    n: 'TCR 4 cilindri',
+    c: ['#ffffff', '#c8102e', '#101820'],
+    mount: { car: 'fire' },
+  },
 };
 
 const MONTAGGIO_MIO = {
@@ -445,6 +450,12 @@ function regolaMio(scooter) {
   scooter.adj = {};
 
   for (const percorso of RETTI) {
+    // il 4 cilindri non ha misure segrete: lo regola il meccanico
+    if (!T) {
+      scooter.adj[percorso.id] = autoSetup(scooter.mount, percorso);
+      continue;
+    }
+
     scooter.adj[percorso.id] = {
       ...baseSetup(scooter.mount, percorso),
       vc: +(Math.round(camera(cilindro, T.rc, T.sq) / 0.05) * 0.05).toFixed(2),
@@ -478,7 +489,7 @@ function scooterMiei() {
 
   for (const id in MIEI) {
     const scooter = trova(id);
-    const [sc, la, tr, bo] = taratura(part('cil', id)).mm;
+    const [sc, la, tr, bo] = taratura(part('cil', id))?.mm || [0, 0, 0, 0];
     const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil: id };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
     delete scooter.mount.rotto;
@@ -719,6 +730,7 @@ const senzaTarga = montaggio => (montaggio.aer && montaggio.aer !== 'orig' ? 1 :
 const aspettoPilota = () => ({
   ...salvataggio.look,
   m: salvataggio.mount.m,
+  cc: classe(),
   tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
@@ -1213,7 +1225,7 @@ const UI = {
       `viene salvato.</p>` +
       scelte(
         'tcc',
-        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(cc => [
+        [50, 70, 80, 94, 95, 100, 115, 125, 160, 180, 300, 344, 500, 560].map(cc => [
           cc,
           cc + ' cc' + (timbri[cc] ? ' ✓' : ''),
         ]),
@@ -1296,7 +1308,11 @@ const UI = {
     const lavorazioni = salvataggio.mount.lu || LU0;
     return (
       `<p class="fine">Lavori su: <b>` +
-      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
+      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.` +
+      (part('cil', salvataggio.mount.cil).pronto
+        ? ' Questo esce già con le luci a misura di gara: allargarle ancora toglie cavalli.'
+        : '') +
+      `</p>` +
       `<div id="fasi">${this.fasi()}</div>` +
       Object.entries(LUCI)
         .map(
@@ -1333,7 +1349,7 @@ const UI = {
           ? `<div><b>${formatta(ideals4(salvataggio.mount, percorsoDi(this.stradaRegolazioni), regolazioni).rcMax, 1)}:1</b>limite prima che ` +
             `detoni</div>`
           : `<div><b>${formatta(rapporto.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
-        `<div><b>${formatta(rapporto.vs, 1)}</b>cc di cilindrata</div><div><b>` +
+        `<div><b>${formatta(rapporto.vs * (cilindro.f ? 1 : cilindro.n || 1), 1)}</b>cc di cilindrata</div><div><b>` +
         `${formatta(rapporto.vt)}</b>cc sopra il pistone</div>`
       );
     }
@@ -2186,9 +2202,14 @@ const AZIONI = {
   },
 
   lucigara() {
-    impostaLuci(Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])));
+    const pronto = part('cil', salvataggio.mount.cil).pronto;
+    impostaLuci(
+      pronto
+        ? { ...LU0 }
+        : Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])),
+    );
     UI.ridisegna();
-    UI.toast('Luci lavorate per la gara');
+    UI.toast(pronto ? 'Le luci sono già a misura di gara' : 'Luci lavorate per la gara');
   },
 
   luciserie() {

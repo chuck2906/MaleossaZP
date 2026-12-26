@@ -9,12 +9,18 @@
 const VOCE = {
   50: { l: 0.72, d: 0.75, b: -4, m: 0, g: 0.66, ir: 0.6 },
   70: { l: 1, d: 1, b: -1, m: 2, g: 0.8, ir: 1 },
+  80: { l: 1.1, d: 1.15, b: 0, m: 4, g: 0.88, ir: 1.1 },
   94: { l: 1.22, d: 1.3, b: 0.5, m: 6, g: 0.95, ir: 1.25 },
+  95: { l: 1.24, d: 1.35, b: 0.5, m: 6.5, g: 0.97, ir: 1.25 },
   100: { l: 1.34, d: 1.45, b: 1.5, m: 7.5, g: 1.03, ir: 1.4 },
   115: { l: 1.55, d: 1.75, b: 3, m: 9.5, g: 1.15, ir: 1.7 },
   125: { l: 1.65, d: 1.8, b: 3.5, m: 10, g: 1.1, ir: 1.4 },
   180: { l: 2, d: 2.1, b: 5, m: 11.5, g: 1.25, ir: 1.6 },
-  // 4 tempi. sc: scoppi per giro. Il mono dell'SH ne fa uno ogni due giri, il bicilindrico del TMAX
+  // sc: scoppi per giro. I Cristofolini a più cilindri ne fanno due (bicilindrico) e quattro (uno
+  // ogni 90°): a pari giri il suono sale di una e due ottave
+  160: { l: 1.15, d: 1.6, b: 3, m: 8, g: 1.12, ir: 0.9, sc: 2 },
+  344: { l: 0.95, d: 1.75, b: 4.5, m: 8, g: 1.2, ir: 0.7, sc: 4 },
+  // 4 tempi. Il mono dell'SH ne fa uno ogni due giri, il bicilindrico del TMAX
   // uno per giro
   300: { l: 2.5, d: 1.7, b: 7, m: 7, g: 1.15, ir: 0.8, sc: 0.5 },
   500: { l: 2.7, d: 1.8, b: 7, m: 8, g: 1.2, ir: 0.7, sc: 1 },
@@ -846,7 +852,7 @@ const Tara = {
     Snd.tipo(cc);
     const t0 = performance.now();
     const k = (this.k = Math.random());
-    const top = cc >= 300 ? 8800 : cc === 50 ? 9000 : 13200;
+    const top = cilindrataMaxi(cc) ? 8800 : cc === 50 ? 9000 : 13200;
 
     const f = () => {
       if (k !== this.k || gara) {

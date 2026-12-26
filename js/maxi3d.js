@@ -5318,11 +5318,20 @@ function geoPic(look, lo, tb) {
   const mo = look.f;
   const sh = mo === 'sh300';
   const zip = !FORME[mo] && !sh;
+  // cilindri dei motori Cristofolini, che si riconoscono dalla cilindrata
+  const cil = zip ? { 160: 2, 344: 4 }[look.cc] || 1 : 1;
   const f = mo;
   const ro = look.r;
 
   const key =
-    'P' + f + '_' + ro + (lo ? 'l' : '') + (sh && tb ? 't' : '') + (look.np && !zip ? 'n' : '');
+    'P' +
+    f +
+    '_' +
+    ro +
+    (lo ? 'l' : '') +
+    (sh && tb ? 't' : '') +
+    (look.np && !zip ? 'n' : '') +
+    (cil > 1 ? 'c' + cil : '');
 
   if (geoCache[key]) {
     return geoCache[key];
@@ -6831,8 +6840,6 @@ function geoPic(look, lo, tb) {
   }
 
   {
-    A.metal.add(tubo(giri, N(sh ? 22 : 18)), sh ? '#3c3f43' : '#8a8078');
-
     const canna = (a, b, pr, col, o = {}) => {
       const d = U3.sub(b, a);
       const l = U3.len(d);
@@ -6910,6 +6917,7 @@ function geoPic(look, lo, tb) {
     };
 
     if (sh) {
+      A.metal.add(tubo(giri, N(22)), '#3c3f43');
       const e = giri.at(-2);
       const l = giri.at(-1);
       const d = U3.uni(U3.sub(l, e).slice(0, 3));
@@ -6956,50 +6964,121 @@ function geoPic(look, lo, tb) {
         }
       }
     } else {
-      const a = [PX(232), PY(539.5), 0.168];
-      const b = [PX(395), PY(597), 0.168];
-      const d = U3.uni(U3.sub(b, a));
-      canna(
-        a,
-        b,
-        [
-          [0.012, -0.03],
-          [0.0225, 0],
-          [0.0245, 0.03],
-          [0.0245, 0.95],
-          [0.021, 1],
-          [0.009, 1.01],
-        ],
-        '#c9cdd1',
-      );
-      fascia(U3.mad(a, d, 0.03), d, 0.0245);
-      fascia(U3.mad(b, d, -0.03), d, 0.0245);
-      tubF(b, [PX(424), PY(622), 0.168], 0.0095);
-      const g = giri[2];
-      const k = giri[3];
-      fascia(U3.mad(g, U3.sub(k, g).slice(0, 3), 0.35), U3.uni(U3.sub(k, g).slice(0, 3)), 0.0185);
-      A.metal.add(
-        tubo(
+      // espansioni: una di serie, due o quattro con i Cristofolini. dx, dy: spostamento; s: lato
+      const file = [
+        [0, 0, 1],
+        [0, 0, -1],
+        [0.03, 0.085, 1],
+        [0.03, 0.085, -1],
+      ].slice(0, cil);
+      const tinta = cil > 1 ? '#a9a39a' : '#8a8078';
+
+      for (const [dx, dy, s] of file) {
+        // sul lato sinistro sta più in fuori: dentro c'è la trasmissione
+        const largo = s < 0 ? 0.052 : dy ? 0.012 : 0;
+        const Q = ([x, y, z, ...resto]) => [
+          x + dx,
+          y + dy,
+          s * (z + largo * clamp((z - 0.03) / 0.09, 0, 1)),
+          ...resto,
+        ];
+        const G = giri.map(Q);
+        A.metal.add(tubo(G, N(18)), tinta);
+        const a = Q([PX(232), PY(539.5), 0.168]);
+        const b = Q([PX(395), PY(597), 0.168]);
+        const d = U3.uni(U3.sub(b, a));
+        canna(
+          a,
+          b,
           [
-            [PX(400), PY(560), 0.13, 0.006],
-            [PX(385), PY(580), 0.155, 0.006],
-            [PX(372), PY(589), 0.166, 0.007],
+            [0.012, -0.03],
+            [0.0225, 0],
+            [0.0245, 0.03],
+            [0.0245, 0.95],
+            [0.021, 1],
+            [0.009, 1.01],
           ],
-          N(8),
-        ),
-        '#34373b',
-      );
-      A.metal.add(
-        tubo(
-          [
-            [PX(540), PY(640), 0.03, 0.0025],
-            [PX(552), PY(648), 0.05, 0.0025],
-            [PX(546), PY(672), 0.085, 0.0025],
-          ],
-          6,
-        ),
-        '#d4d8db',
-      );
+          '#c9cdd1',
+        );
+        fascia(U3.mad(a, d, 0.03), d, 0.0245);
+        fascia(U3.mad(b, d, -0.03), d, 0.0245);
+        tubF(b, Q([PX(424), PY(622), 0.168]), 0.0095);
+        const g = G[2];
+        const k = G[3];
+        const v = U3.sub(k, g).slice(0, 3);
+        fascia(U3.mad(g, v, 0.35), U3.uni(v), 0.0185);
+        A.metal.add(
+          tubo(
+            [
+              [PX(400), PY(560), 0.13, 0.006],
+              [PX(385), PY(580), 0.155, 0.006],
+              [PX(372), PY(589), 0.166, 0.007],
+            ].map(Q),
+            N(8),
+          ),
+          '#34373b',
+        );
+        A.metal.add(
+          tubo(
+            [
+              [PX(540), PY(640), 0.03, 0.0025],
+              [PX(552), PY(648), 0.05, 0.0025],
+              [PX(546), PY(672), 0.085, 0.0025],
+            ].map(Q),
+            6,
+          ),
+          '#d4d8db',
+        );
+      }
+
+      // più cilindri: canne con testa in ergal e candela, e i carburatori con il loro cornetto
+      for (let i = 0; cil > 1 && i < cil; i++) {
+        const s = i % 2 ? -1 : 1;
+        const alto = i > 1;
+        const o = [PX(500), PY(alto ? 585 : 615), s * 0.075];
+        const d = U3.uni(alto ? [0.55, 0.85, s * 0.1] : [1, 0.12, s * 0.1]);
+        A.metal.add(
+          tornio(
+            [
+              [0.036, 0],
+              [0.038, 0.006],
+              [0.038, 0.062],
+              [0.034, 0.066],
+              [0.034, 0.07],
+              [0.04, 0.072],
+              [0.04, 0.09],
+              [0.03, 0.098],
+              [0.009, 0.1],
+              [0.007, 0.122],
+              [0, 0.123],
+            ],
+            N(20),
+          ),
+          '#b9bec2',
+          verso(o, d),
+        );
+        const c = [PX(alto ? 440 : 405), PY(alto ? 560 : 585), s * 0.085];
+        const e = U3.uni([-0.55, 0.75, s * 0.35]);
+        A.metal.add(
+          tornio(
+            [
+              [0.015, -0.03],
+              [0.017, 0],
+              [0.022, 0.004],
+              [0.022, 0.036],
+              [0.017, 0.04],
+              [0.018, 0.052],
+              [0.026, 0.064],
+              [0.024, 0.064],
+              [0.014, 0.05],
+              [0, 0.05],
+            ],
+            N(16),
+          ),
+          i % 2 ? '#c8a24a' : '#cfd3d6',
+          verso(c, e),
+        );
+      }
     }
   }
 

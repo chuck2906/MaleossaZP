@@ -16,7 +16,12 @@ const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
 // regolazioni sempre in vista, le altre sono "fini"
 const BASE = new Set(['jet', 'mix', 'vc', 'sq', 'rol', 'zp', 'zs', 'bst', 'pf', 'pr']);
+// pagine dell'officina che non sono un pezzo del catalogo
+const SCHEDE_SPECIALI = { luci: 'Luci del cilindro', tcr: 'Motori Cristofolini' };
 const nomePz = k => (is4(salvataggio.mount.m) && ETICHETTE_4T[k]) || PARTS[k].label;
+const costoConfigurazione = x =>
+  Object.entries(x.mount).reduce((s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price), 0);
+
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
 
 // Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte
@@ -156,7 +161,7 @@ Object.assign(UI, {
   vaCon(k, i) {
     return (
       adatto(k, i, part('cil', (k === 'car' && this.cilindroInAttesa) || salvataggio.mount.cil)) &&
-      !(k === 'alb' && part('cil', salvataggio.mount.cil).alb)
+      !compreso(part('cil', salvataggio.mount.cil), k)
     );
   },
 
@@ -168,7 +173,7 @@ Object.assign(UI, {
 
     if (
       this.pezzoAperto &&
-      this.pezzoAperto !== 'luci' &&
+      !SCHEDE_SPECIALI[this.pezzoAperto] &&
       !this.pezzi(this.zonaAperta).includes(this.pezzoAperto)
     ) {
       this.pezzoAperto = null;
@@ -182,7 +187,7 @@ Object.assign(UI, {
     const z = this.zonaAperta;
     const k = this.pezzoAperto;
     const est = z === 'estetica';
-    const tit = k ? (k === 'luci' ? 'Luci del cilindro' : nomePz(k)) : z ? ZONE[z] : 'Officina';
+    const tit = k ? SCHEDE_SPECIALI[k] || nomePz(k) : z ? ZONE[z] : 'Officina';
     return (
       `<section class="panel wide off"><header>` +
       pulsante(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
@@ -209,13 +214,15 @@ Object.assign(UI, {
         : '') +
       (k === 'luci'
         ? this.luci()
-        : k
-          ? this.scheda(k)
-          : est
-            ? this.estetica()
-            : z
-              ? this.zona(z, A)
-              : this.riepilogo(A, D)) +
+        : k === 'tcr'
+          ? this.configurazioni()
+          : k
+            ? this.scheda(k)
+            : est
+              ? this.estetica()
+              : z
+                ? this.zona(z, A)
+                : this.riepilogo(A, D)) +
       `</div>\n      ` +
       (est
         ? ''
@@ -302,11 +309,7 @@ Object.assign(UI, {
             `<li>` +
             pulsante(
               'pz',
-              `<span>${nomePz(k)}<small>` +
-                (k === 'alb' && part('cil', m.cil).alb
-                  ? part('cil', m.cil).alb.name
-                  : part(k, m[k]).name) +
-                `</small></span>`,
+              `<span>${nomePz(k)}<small>` + pezzo(m, k).name + `</small></span>`,
               '',
               k,
             ) +
@@ -322,6 +325,16 @@ Object.assign(UI, {
               `</small></span>`,
             '',
             'luci',
+          ) +
+          `</li>`
+        : '') +
+      (z === 'motore' && famiglia(m.m) === 'z'
+        ? `<li>` +
+          pulsante(
+            'pz',
+            `<span>Motori Cristofolini<small>Configurazioni complete, fino al 4 cilindri</small></span>`,
+            '',
+            'tcr',
           ) +
           `</li>`
         : '') +
@@ -354,6 +367,43 @@ Object.assign(UI, {
         ? `<div class="tips"><h3>${mecc()} dice</h3><ul id="tips">` +
           `${this.righe(A.tips)}</ul></div>`
         : '')
+    );
+  },
+
+  // Le configurazioni complete di Cristofolini, da comprare e montare in un colpo solo
+  configurazioni() {
+    const m = salvataggio.mount;
+    return (
+      `<p class="fine">Cilindro, carter, albero, espansione, carburatore e variatore montati ` +
+      `insieme e regolati ${conMecc('da', 'dal meccanico')}. Paghi solo i pezzi che non hai.</p>` +
+      `<ul class="parts">` +
+      CONFIGURAZIONI.filter(x => perMod('cil', part('cil', x.mount.cil), m.m))
+        .map(x => {
+          const costo = costoConfigurazione(x);
+          const su = Object.entries(x.mount).every(([k, id]) => m[k] === id);
+          const c = Stima.di({ ...m, ...x.mount, rotto: undefined, lu: { ...LU0 } });
+          return (
+            `<li class="${su ? 'on' : ''}"><span><i class="tcr">TCR</i>${x.n}<small>${x.d}</small>` +
+            `<small class="eff">${virg(c.P, 1)} CV, ${virg(c.t)} s sui ` +
+            `${Stima.dist(percorsoDi(this.stradaRegolazioni))} m</small>` +
+            (salvataggio.money < costo
+              ? `<small class="manca">Ti mancano ${euro(costo - salvataggio.money)}</small>`
+              : '') +
+            `</span><b class="pz">${costo ? euro(costo) : 'È tuo'}</b>` +
+            (su
+              ? '<em>Montato</em>'
+              : pulsante(
+                  'conf',
+                  costo ? 'Compra' : 'Monta',
+                  !costo ? '' : salvataggio.money < costo ? 'no' : 'buy',
+                  x.id,
+                )) +
+            `</li>`
+          );
+        })
+        .join('') +
+      `</ul><p class="fine">Misure, fasature e prezzi dei kit KC sono quelli di listino. Dove ` +
+      `Cristofolini non li ha pubblicati trovi scritto “stimato”.</p>`
     );
   },
 
@@ -413,12 +463,15 @@ Object.assign(UI, {
     const d = PARTS[k];
     const m = salvataggio.mount;
     const cil = part('cil', m.cil);
-    const lungo = k === 'alb' && cil.alb;
+    const lungo = compreso(cil, k);
 
     const sig = x =>
-      x ? `<i class="${x}">${{ otto: '8.1', lmr: 'LMR', top: 'Top', pol: 'Polini' }[x]}</i>` : '';
+      x
+        ? `<i class="${x}">${{ otto: '8.1', lmr: 'LMR', top: 'Top', pol: 'Polini', tcr: 'TCR' }[x]}</i>`
+        : '';
 
-    const nome = n => n.replace(/^(8\.1|LMR|Top|Polini) /, '').replace(/^./, c => c.toUpperCase());
+    const nome = n =>
+      n.replace(/^(8\.1|LMR|Top|Polini|TCR) /, '').replace(/^./, c => c.toUpperCase());
     const fl = this.uso || 'tutto';
     const L = d.items.filter(i => perMod(k, i, m.m)).sort((x, y) => x.price - y.price);
     const due = L.some(i => i.price && i.st) && L.some(i => i.price && !i.st);
@@ -494,7 +547,7 @@ Object.assign(UI, {
           `</p>`
         : '') +
       (lungo
-        ? `<p>Il ${cil.name} ha già il suo albero: <b>${cil.alb.name}</b>. ${cil.alb.note}</p>`
+        ? `<p>Il ${cil.name} ha già il suo pezzo: <b>${lungo.name}</b>. ${lungo.note}</p>`
         : '') +
       `${ul('Montato ora', su)}${ul('Già in garage', tuoi)}` +
       (due && !lungo
@@ -571,7 +624,7 @@ Object.assign(UI, {
     const z = this.zonaAperta;
     const k = this.pezzoAperto;
 
-    if (k && k !== 'luci') {
+    if (k && !SCHEDE_SPECIALI[k]) {
       const o = Stima.di(Stima.ora());
       Stima.coda([...app.querySelectorAll('[data-e]')], e => {
         const [t, c] = this.effetto(Stima.di(Stima.con(k, part(k, e.dataset.e))), o);
@@ -792,7 +845,7 @@ Object.assign(AZIONI, {
   },
 
   pz(v) {
-    UI.zonaAperta = v === 'luci' ? 'testa' : zonaDi(v);
+    UI.zonaAperta = { luci: 'testa', tcr: 'motore' }[v] || zonaDi(v);
 
     if (v !== 'car') {
       UI.cilindroInAttesa = null;
@@ -895,6 +948,40 @@ Object.assign(AZIONI, {
     salva();
     UI.ridisegna();
     UI.toast(i.name + ' in garage, pronto per il cilindro giusto');
+  },
+
+  conf(id) {
+    const x = CONFIGURAZIONI.find(x => x.id === id);
+
+    if (!x || !perMod('cil', part('cil', x.mount.cil), salvataggio.mount.m)) {
+      return;
+    }
+
+    const costo = costoConfigurazione(x);
+
+    if (salvataggio.money < costo) {
+      UI.toast('Ti mancano ' + euro(costo - salvataggio.money));
+      return;
+    }
+
+    salvataggio.money -= costo;
+
+    for (const [k, v] of Object.entries(x.mount)) {
+      if (!posseduto(k, v)) {
+        salvataggio.owned[k].push(v);
+      }
+    }
+
+    Object.assign(salvataggio.mount, x.mount, {
+      lu: { ...LU0, ...salvataggio.luci[x.mount.cil] },
+    });
+    sistemaMontaggio();
+    // motore nuovo, regolazioni nuove: le rifà il meccanico
+    salvataggio.adj = {};
+    salva();
+    garage?.refresh();
+    UI.ridisegna();
+    UI.toast(x.n + ' montato');
   },
 
   bench() {
