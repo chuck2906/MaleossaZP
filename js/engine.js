@@ -914,14 +914,6 @@ function rischi(c, trk) {
     );
   }
 
-  if (c.cin && c.P > c.cin) {
-    o.push(
-      'La cinghia regge ' +
-        n(c.cin) +
-        ' CV di continuo: sulle distanze lunghe chiudi il gas un attimo o si spezza.',
-    );
-  }
-
   return o;
 }
 

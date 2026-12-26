@@ -1054,7 +1054,7 @@ const PARTS = {
         rc: 13,
         cool: 46,
         ric: 789,
-        cin: 58,
+        cin: 80,
         price: 0,
         cc: 344,
         k: 2.4,
