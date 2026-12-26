@@ -811,7 +811,8 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  if (garage && ['aer', 'tur', 'zav', 'cro'].includes(tipo)) {
+  // il cilindro cambia anche l'aspetto: il bicilindrico ha due espansioni, una per lato
+  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil'].includes(tipo)) {
     garage.refresh();
   }
 }

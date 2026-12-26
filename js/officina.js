@@ -380,7 +380,7 @@ Object.assign(UI, {
         .join('') +
       `<div class="lati">` +
       [
-        ['dx', 'Lato scarico'],
+        ['dx', (part('cil', m.cil).n || 1) > 1 && !is4(m.m) ? 'Lato destro' : 'Lato scarico'],
         ['sx', 'Lato trasmissione'],
       ]
         .map(
