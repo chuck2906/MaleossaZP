@@ -360,6 +360,11 @@ function nuovoScooter(modello, daUsare) {
     }
   }
 
+  // lo scooter appena consegnato ha i pezzi nuovi
+  for (const tipo of Usura.tipi(montaggio)) {
+    Usura.imposta(montaggio, tipo, 1);
+  }
+
   salvataggio.garage.push({
     n: '',
     mount: montaggio,
@@ -1011,7 +1016,11 @@ const UI = {
       salvataggio.garage
         .map((scooter, indice) => {
           const cilindro = part('cil', scooter.mount.cil);
-          const prestazioni = calc(scooter.mount, baseSetup(scooter.mount, DRAGDEF), DRAGDEF);
+          const prestazioni = calc(
+            Usura.monta(scooter.mount),
+            baseSetup(scooter.mount, DRAGDEF),
+            DRAGDEF,
+          );
           const inUso = indice === salvataggio.sc;
           return (
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
@@ -1350,7 +1359,7 @@ const UI = {
     const cilindro = part('cil', salvataggio.mount.cil);
     const formatta = (numero, decimali = 2) => numero.toFixed(decimali).replace('.', ',');
 
-    if (this.zonaAperta === 'testa') {
+    if (this.reparto === 'testa') {
       const rapporto = compressione(cilindro, regolazioni, salvataggio.mount.lu || LU0);
       return (
         `<div><b>${formatta(rapporto.rc, 1)}:1</b>compressione geometrica</div>` +
@@ -1363,8 +1372,12 @@ const UI = {
       );
     }
 
-    if (this.zonaAperta === 'assetto') {
-      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    if (this.reparto === 'assetto') {
+      const prestazioni = calc(
+        Usura.monta(salvataggio.mount),
+        regolazioni,
+        percorsoDi(this.stradaRegolazioni),
+      );
       const forza = spinta(prestazioni);
       const interasse = 1.2 * (1 + (MODELLI[salvataggio.mount.m].wl - 1) * 0.6);
       return (
@@ -1382,8 +1395,12 @@ const UI = {
       );
     }
 
-    if (this.zonaAperta === 'turbo') {
-      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    if (this.reparto === 'turbo') {
+      const prestazioni = calc(
+        Usura.monta(salvataggio.mount),
+        regolazioni,
+        percorsoDi(this.stradaRegolazioni),
+      );
       const turbo = prestazioni.tur;
       const tenutaBielle = part('rin', salvataggio.mount.rin).bar + (cilindro.bar || 0) * 0.5;
       return turbo
@@ -1396,7 +1413,11 @@ const UI = {
             'centralina e compressione.</p>';
     }
 
-    const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    const prestazioni = calc(
+      Usura.monta(salvataggio.mount),
+      regolazioni,
+      percorsoDi(this.stradaRegolazioni),
+    );
     const riduzione = ([x, y]) => formatta(y / x);
     const tipoMotore = famiglia(salvataggio.mount.m);
     const velocitaA = riduzioneCambio =>
@@ -1501,7 +1522,7 @@ const UI = {
     const ctx = tela.getContext('2d');
     ctx.scale(densita, densita);
     const prestazioni = calc(
-      salvataggio.mount,
+      Usura.monta(salvataggio.mount),
       regolazioniDi(this.stradaRegolazioni),
       percorsoDi(this.stradaRegolazioni),
     );
@@ -1888,6 +1909,7 @@ const UI = {
     const costo = Math.min(salvataggio.money, costoGuasto(salvataggio.mount));
     salvataggio.money -= costo;
     delete salvataggio.mount.rotto;
+    Usura.dopoGuasto(salvataggio.mount, guasto);
     salva();
     return costo;
   },
@@ -1904,7 +1926,7 @@ const UI = {
         `<h3>${mecc()} dice</h3><ul>${
           rischi(
             calc(
-              salvataggio.mount,
+              Usura.monta(salvataggio.mount),
               regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
               percorsoDi(this.stradaRegolazioni || prossimaStrada()),
             ),
@@ -2002,7 +2024,7 @@ const UI = {
     Snd.tipo(voce());
     UI.bo = 0;
     const prestazioni = calc(
-      salvataggio.mount,
+      Usura.monta(salvataggio.mount),
       regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
       percorsoDi(this.stradaRegolazioni || prossimaStrada()),
     );
@@ -2136,7 +2158,7 @@ const AZIONI = {
 
     if (pagina === 'officina') {
       UI.zonaAperta = '';
-      UI.pezzoAperto = UI.cilindroInAttesa = null;
+      UI.pezzoAperto = UI.cilindroInAttesa = UI.schedaTecnica = null;
     }
 
     UI.ripresaDopoGuasto = null;
@@ -2146,8 +2168,8 @@ const AZIONI = {
 
   setupfor(strada) {
     UI.stradaRegolazioni = strada;
-    UI.zonaAperta = '';
-    UI.pezzoAperto = UI.cilindroInAttesa = null;
+    UI.zonaAperta = 'regolazioni';
+    UI.pezzoAperto = UI.cilindroInAttesa = UI.schedaTecnica = null;
     UI.go('officina');
   },
 

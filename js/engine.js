@@ -277,11 +277,13 @@ function consigliaZav(m, a, trk, c) {
   );
 }
 
+// Le prestazioni di uno scooter. Con il campo us (js/usura.js) conta anche il consumo dei pezzi
 function calc(mount, a, trk) {
-  if (is4(mount.m)) {
-    return calc4(mount, a, trk);
-  }
+  const c = is4(mount.m) ? calc4(mount, a, trk) : calc2(mount, a, trk);
+  return mount.us ? Usura.applica(c, mount.us) : c;
+}
 
+function calc2(mount, a, trk) {
   const MD = MODELLI[mount.m] || MODELLI.zip;
   const kc = CIRC / MD.ci;
   const lu = mount.lu || LU0;
@@ -978,6 +980,13 @@ function sforzo(P, c, dt, race) {
     }
   }
 
+  // i picchi della gara, per l'usura
+  u.max ||= {};
+
+  for (const k of ['cal', 'bat', 'gir', 'cin']) {
+    u.max[k] = Math.max(u.max[k] || 0, u[k]);
+  }
+
   P.duro = clamp(1 - Math.max(0, u.cal - 0.4) * 0.35, 0.7, 1);
 
   const t =
@@ -991,7 +1000,9 @@ function sforzo(P, c, dt, race) {
           ? 'pist'
           : u.cin > u.k
             ? 'cin'
-            : 0;
+            : P.cede && P.s > P.cede.s
+              ? P.cede.t
+              : 0;
 
   if (t) {
     P.rotto = t;

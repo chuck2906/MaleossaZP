@@ -366,10 +366,6 @@ class Regia {
     }
 
     if (c.k === 'via') {
-      if (!r.net) {
-        HUD.msg('Tieni freno e gas, lascia il freno al verde', '');
-      }
-
       this.chiudi();
     } else if (c.t > 0.6) {
       this.chiudi();

@@ -210,6 +210,7 @@ const Guardia = {
       }
     }
 
+    salvataggio.usura = Usura.correggi(salvataggio.usura);
     this.correggiRecord();
   },
 
@@ -534,6 +535,7 @@ const Guardia = {
       MONTAGGIO_INIZIALE,
       BUONI,
       GUASTI,
+      USURA,
     ].forEach(congela);
     Object.freeze(Guardia);
   },

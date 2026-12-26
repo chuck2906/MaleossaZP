@@ -169,7 +169,7 @@ function quota(sfidante, prestazioniMie) {
   const percorso = strada(UI.scelteGara.strada);
   const distanza = distPer(percorso, UI.scelteGara.distanza);
   const mioScooter =
-    prestazioniMie || calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    prestazioniMie || calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
   const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
   const tempoSuo =
     tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) + 0.27 + (1 - sfidante.k) * 2;
@@ -325,7 +325,7 @@ class Drag {
     };
 
     this.setup = regolazioniDi(D.id);
-    this.c = calc(salvataggio.mount, this.setup, D);
+    this.c = calc(Usura.monta(salvataggio.mount), this.setup, D);
     this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
     const P = (this.P = new Bike(
       { id: 'me', name: salvataggio.name, num: salvataggio.num },
@@ -422,6 +422,11 @@ class Drag {
       this.put(b);
     }
 
+    // le prove da soli non consumano i pezzi e non li rompono
+    if (this.riv.length) {
+      P.cede = Usura.cedimento(salvataggio.mount, this.dist);
+    }
+
     this.tmax = Math.max(60, 30 + this.dist / 8);
     this.t = this.net ? -(4.6 + (this.rid % 17) / 10) : -(4.4 + this.rnd() * 1.6);
     this.L = 0;
@@ -449,10 +454,6 @@ class Drag {
       }
 
       this.regia = new Regia(this);
-    }
-
-    if (!this.regia?.c || this.net) {
-      HUD.msg('Tieni freno e gas, lascia il freno al verde', '');
     }
   }
 
@@ -1632,6 +1633,17 @@ class Drag {
     };
   }
 
+  // consumo dei pezzi: una volta sola, anche se si abbandona a metà
+  consuma() {
+    if (this.consumato || !this.riv.length) {
+      return;
+    }
+
+    this.consumato = 1;
+    Usura.consuma(salvataggio.mount, Math.min(this.P.s, this.dist), this.P.usa);
+    salva();
+  }
+
   // tempo, record e punta: una volta sola, anche se si esce o parte il turno dopo prima dei
   // risultati
   segna() {
@@ -1681,6 +1693,7 @@ class Drag {
   finish() {
     const pilota = this.P;
     const nuovoRecord = this.segna();
+    this.consuma();
 
     for (const rivale of this.riv) {
       if (!rivale.done && !rivale.remote) {
@@ -1910,6 +1923,11 @@ class Drag {
     );
     scrivi('lst', pilota.split[150] ? fmt(pilota.split[150]) : '–');
     scrivi('bst', fmt(salvataggio.drag?.[this.key]));
+    // negli ultimi metri tempi e distacchi sfumano: si deve vedere solo il traguardo
+    document.body.classList.toggle(
+      'finale',
+      !pilota.done && this.dist - pilota.s < Math.max(60, pilota.v * 2.5),
+    );
     scrivi(
       'warn',
       this.wt
@@ -1917,7 +1935,7 @@ class Drag {
         : this.foul
           ? ''
           : this.t < -1.6
-            ? 'Freno e gas insieme'
+            ? 'Tieni freno e gas, al verde lascia il freno'
             : this.t < 0 && !this.foul
               ? 'Aspetta il verde…'
               : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3)
@@ -2051,13 +2069,15 @@ class Drag {
       this.segna();
     }
 
+    this.consuma();
+
     if (this.net && !this.ended) {
       this.gone = 1;
       this.why = this.why || 'Ritirato';
       Net.invia(this, 1e12);
     }
 
-    document.body.classList.remove('drag');
+    document.body.classList.remove('drag', 'finale');
     this.dt.forEach((e, i) => (e.textContent = this.dtx[i]));
     HUD.lh = null;
     Track.prototype.dispose.call({ group: this.g });
@@ -2390,7 +2410,7 @@ Object.assign(UI, {
     const puntata = this.puntataValida();
     const formatta = numero => numero.toFixed(2).replace('.', ',');
     const percorso = strada(this.scelteGara.strada);
-    const prestazioni = calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    const prestazioni = calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
     const quotaScelta = quota(SFIDANTI[scelto], prestazioni);
     return (
       `<h3>Con chi</h3><div class="sfide">` +
@@ -2625,6 +2645,19 @@ Object.assign(UI, {
     );
   },
 
+  // condizione dello scooter dopo la gara, con il costo del tagliando se serve
+  usuraGara() {
+    const L = Usura.tagliando(salvataggio.mount);
+    return (
+      `<p>Stato dello scooter: <b>${percento(Usura.generale(salvataggio.mount))}</b>. ` +
+      (L.length
+        ? `${L[0].v < SOGLIA_GUASTO ? USURA[L[0].k].n + ' a rischio di rottura: t' : 'T'}agliando ` +
+          `consigliato in Officina, <b>${euro(L.reduce((s, x) => s + x.costo, 0))}</b>.`
+        : 'Nessun intervento in scadenza.') +
+      `</p>`
+    );
+  },
+
   tabellaTempi(giocatore, rivali, distanza) {
     const rivale = rivali[0];
     const inTre = rivali.length > 1;
@@ -2670,7 +2703,7 @@ Object.assign(UI, {
               : '–',
           )
         : '') +
-      `</table>` +
+      `</table>${inTre || rivale ? this.usuraGara() : ''}` +
       (gara?.posto
         ? `<p>` +
           (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +

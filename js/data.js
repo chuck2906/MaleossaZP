@@ -1308,7 +1308,7 @@ const PARTS = {
     ],
   },
   mar: {
-    label: 'Marmitta',
+    label: 'Scarico',
     tab: 'motore',
     items: [
       { id: 'orig', name: 'Originale catalizzata', m: 0.72, rpm: 7600, price: 0 },

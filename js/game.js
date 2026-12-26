@@ -303,6 +303,13 @@ class Garage {
     const c = GFX.cam;
     const w = innerWidth;
     const h = innerHeight;
+    const finestra = document.querySelector('.finestra');
+
+    if (finestra) {
+      this.vetrina(finestra, dt, c, w, h);
+      return;
+    }
+
     const p = document.querySelector('.panel');
     const r = p && p.getBoundingClientRect();
     let ox = 0;
@@ -326,6 +333,38 @@ class Garage {
     c.lookAt(0, 0.58, 0);
     c.setViewOffset(w, h, ox, oy, w, h);
     c.updateProjectionMatrix();
+    GFX.disegna(this.scene, c);
+  }
+
+  // Ispezione in officina: scooter di fianco dentro il riquadro dato, con i punti da toccare
+  // agganciati ai pezzi veri
+  vetrina(finestra, dt, c, w, h) {
+    const r = finestra.getBoundingClientRect();
+    const { wb } = this.sc;
+    const verso = this.lato === 'sx' ? -Math.PI / 2 : Math.PI / 2;
+    const manca = Math.atan2(Math.sin(verso - this.a), Math.cos(verso - this.a));
+    this.a += matchMedia('(prefers-reduced-motion:reduce)').matches
+      ? manca
+      : manca * Math.min(1, dt * 7);
+    const D = 6;
+    const alto = r.height - 56; // sotto ci sono i due bottoni dei lati
+    const metriPerPunto = Math.max((wb + 0.8) / r.width, 1.45 / alto);
+    c.fov = (2 * Math.atan((h * metriPerPunto) / 2 / D) * 180) / Math.PI;
+    c.position.set(Math.cos(this.a) * D, 0.95, Math.sin(this.a) * D);
+    c.lookAt(0, 0.6, 0);
+    c.setViewOffset(w, h, w / 2 - r.left - r.width / 2, h / 2 - r.top - alto / 2, w, h);
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+
+    for (const punto of finestra.querySelectorAll('[data-x]')) {
+      const v = (this.vp ||= new THREE.Vector3())
+        .set(punto.dataset.x - wb / 2, punto.dataset.y, 0)
+        .project(c);
+      const x = ((v.x + 1) / 2) * w - r.left;
+      const y = ((1 - v.y) / 2) * h - r.top;
+      punto.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    }
+
     GFX.disegna(this.scene, c);
   }
 }
@@ -552,11 +591,12 @@ const HUD = {
     const m = this.el('msgs');
     m.append(d);
 
-    while (m.children.length > 2) {
+    // una scritta per volta: due insieme coprono la strada
+    while (m.children.length > 1) {
       m.firstChild.remove();
     }
 
-    setTimeout(() => d.remove(), 2600);
+    setTimeout(() => d.remove(), 2200);
   },
 };
 

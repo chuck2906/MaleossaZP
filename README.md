@@ -69,7 +69,9 @@ Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.co
 
 Librerie: [three.js](https://threejs.org) e [PeerJS](https://peerjs.com), entrambe con licenza MIT.
 
-Officina: `js/officina.js` mostra un riepilogo con i consigli, le zone dello scooter e una scheda per pezzo. L’effetto di ogni ricambio (`Stima`) è il tempo previsto sulla strada e sulla distanza scelte, con le regolazioni rifatte dal meccanico; sulle strade con curve vale il tratto più corto.
+Officina: `js/officina.js` ha quattro pagine. Ispezione mostra lo scooter di fianco con la condizione di ogni pezzo (`Garage.vetrina` in `js/game.js`, posizioni in `PUNTI`) e il tagliando con il suo costo. Componenti confronta il pezzo montato con i ricambi e apre la scheda tecnica (testi in `js/ricambi.js`). Poi Regolazioni ed Estetica. L’effetto di ogni ricambio (`Stima`) è il tempo previsto sulla strada e sulla distanza scelte, con le regolazioni rifatte dal meccanico; sulle strade con curve vale il tratto più corto.
+
+Usura: `js/usura.js`. La condizione di ogni pezzo sta in `salvataggio.usura` e cala a fine gara, solo contro avversari. Toglie potenza, rendimento, presa e tenuta dentro `calc`, tramite il campo `us` del montaggio. Regolazioni automatiche, limiti dell’antitrucco e dati mandati online usano invece lo scooter senza usura. Sotto il 75% il pezzo entra nel tagliando, sotto il 20% può cedere in gara. La lucidatura vale solo per i cilindri e riporta al 90%.
 
 Team corsa: `js/team.js` disegna stemmi, livree dello Zip e toppa del pilota, e dà il nome al meccanico. Il team viaggia nello stato della stanza (`te`), i punti squadra li tiene il direttore di gara (`tp`).
 
