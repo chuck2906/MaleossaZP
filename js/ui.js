@@ -1010,6 +1010,7 @@ const UI = {
 
   garage() {
     const modelloInUso = salvataggio.mount.m;
+    const percorso = percorsoDi(this.stradaRegolazioni || prossimaStrada());
     const q = (n, modello, x) => `<li><span>${n}</span>${modello}${x || ''}</li>`;
     return (
       `<section class="panel">` +
@@ -1018,12 +1019,14 @@ const UI = {
       salvataggio.garage
         .map((scooter, indice) => {
           const cilindro = part('cil', scooter.mount.cil);
+          const inUso = indice === salvataggio.sc;
+          // con le regolazioni di quello scooter, come in Officina e in gara
+          const { adj } = inUso ? salvataggio : scooter;
           const prestazioni = calc(
             Usura.monta(scooter.mount),
-            baseSetup(scooter.mount, DRAGDEF),
-            DRAGDEF,
+            adj?.[percorso.id] || autoSetup(scooter.mount, percorso),
+            percorso,
           );
-          const inUso = indice === salvataggio.sc;
           return (
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
             `${prestazioni.P.toFixed(1).replace('.', ',')} CV</em><small>` +
