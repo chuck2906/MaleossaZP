@@ -86,6 +86,8 @@ const SCENA = {
   lampada: { k: 'lampada' },
   variabile1: { k: 'variabile1' },
   variabile2: { k: 'variabile2' },
+  variabile3: { k: 'variabile3' },
+  roccia: { k: 'roccia', uv: 1.6 },
   montagne: { k: 'montagne', uv: 520 },
   terreno: { k: 'terreno', uv: 6 },
   terreno2: { k: 'terreno2', uv: 6 },
@@ -104,9 +106,10 @@ const SCENA = {
 };
 
 const PILOTA = {
-  tuta1: { k: 'tuta1' },
-  tuta2: { k: 'tuta2' },
-  tuta: { k: 'tuta' },
+  // grana e pieghe della pelle: una ripetizione ogni 62 centimetri
+  tuta1: { k: 'tuta1', uv: 0.62 },
+  tuta2: { k: 'tuta2', uv: 0.62 },
+  tuta: { k: 'tuta', uv: 0.62 },
   casco1: { k: 'casco1' },
   casco2: { k: 'casco2' },
   casco: { k: 'casco' },
@@ -123,8 +126,13 @@ const ACCESSORI = {
   zavorra: { k: 'zavorra' },
 };
 
-// nel garage ogni materiale resta come in Blender
-const NOMI_DI = { Pilota: PILOTA, Accessori: ACCESSORI, Garage: {} };
+// nel garage muri e pavimento prendono le foto del gioco, il resto rimane come in Blender
+const GARAGE = {
+  muro: { k: 'muro', uv: 1.6 },
+  pavimento: { k: 'pavimento', uv: 2.4 },
+  insegna: { k: 'insegna', uv: 1 },
+};
+const NOMI_DI = { Pilota: PILOTA, Accessori: ACCESSORI, Garage: GARAGE };
 
 // materiali con i colori dipinti sui vertici, e quanti numeri ne servono
 const DIPINTI = { foglie: 3, terreno: 4, terreno2: 4, montagne: 4 };
@@ -257,7 +265,8 @@ function prepara(nome) {
 
   // materiale inventato in Blender: si porta dietro il suo aspetto
   const libero = m => {
-    const { foto, fuori, ...resto } = m;
+    // il colore va sui pezzi: due materiali che cambiano solo in quello sono lo stesso
+    const { foto, fuori, nome: _nome, colore: _colore, ...resto } = m;
     const id = JSON.stringify(resto) + (foto ? foto.dati.toString('base64') : '');
 
     if (!conosciuti.has(id)) {

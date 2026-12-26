@@ -39,12 +39,12 @@ Object.assign(Drag.prototype, {
   // terreno: strisce parallele alla strada, poi una griglia. Con le curve strette le strisce si
   // accorciano, altrimenti all'interno si accavallano
   terrenoP(K, terreno) {
-    const { T, g, mesh, La, rnd, s0, s1 } = K;
+    const { T, g, mesh, rnd, s0, s1 } = K;
     const { base, chiaro, scuro, bordo } = Object.fromEntries(
       Object.entries(TERRE[terreno.tipo]).map(([k, v]) => [k, C3(v)]),
     );
     const boschi = K.di('bosco');
-    const gt = this.telaPrato(K);
+    K.tela = () => this.telaPrato(K);
     const cc = new THREE.Color();
 
     const col = (x, z, a) => {
@@ -90,7 +90,7 @@ Object.assign(Drag.prototype, {
       });
     }
 
-    const pieno = La('#fff', { map: gt, vertexColors: true, side: THREE.DoubleSide });
+    const pieno = this.terrenoK(K);
     const vicino = mesh(p, u, ix, pieno);
     vicino.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
     vicino.renderOrder = 0.5;
@@ -138,12 +138,7 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const lontano = mesh(
-      p2,
-      u2,
-      [...dentro, ...fuori],
-      La('#fff', { map: gt, vertexColors: true, transparent: true, side: THREE.DoubleSide }),
-    );
+    const lontano = mesh(p2, u2, [...dentro, ...fuori], this.terrenoK(K, { transparent: true }));
     lontano.renderOrder = -1;
     const G = lontano.geometry;
     G.setAttribute('color', new THREE.Float32BufferAttribute(c2, 4));
@@ -188,7 +183,8 @@ Object.assign(Drag.prototype, {
       );
     }
 
-    ciglio.mesh(K.La('#a39a84', { side: THREE.DoubleSide, map: K.con }), g);
+    const ghiaia = K.La('#a39a84', { side: THREE.DoubleSide, map: K.con });
+    ciglio.mesh(Foto.vesti(ghiaia, 'terra', 3), g);
 
     const { stendi, posa } = this.gomme(K);
     const fine = this.def.dist.at(-1);

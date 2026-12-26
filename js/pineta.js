@@ -7,7 +7,7 @@ Object.assign(Drag.prototype, {
     this.basi(K);
     K.posti = n => this.postiL(K, n);
     K.clsAt = this.classi(LINEA);
-    K.terra = this.telaPineta(K);
+    K.tela = () => this.telaPineta(K);
     K.zinco = K.sm({ color: '#aeb3b2', map: K.con, metalness: 0.5, roughness: 0.55 });
     K.mezza = K.T.hw;
     this.montagne(K, 'Linea');
@@ -131,7 +131,7 @@ Object.assign(Drag.prototype, {
       }),
       {
         colori: {
-          variabile1: () => C3(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]),
+          roccia: () => C3(['#e8d6b8', '#cdb595', '#f5e6cc', '#c49c78'][(rnd() * 4) | 0]),
         },
       },
     );

@@ -7999,10 +7999,10 @@ class Scooter {
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({
-        roughness: 0.3,
+        roughness: 0.36,
         metalness: 0,
-        clearcoat: 0.75,
-        clearcoatRoughness: 0.1,
+        clearcoat: 1,
+        clearcoatRoughness: 0.045,
         side: THREE.DoubleSide,
       });
 
@@ -8088,7 +8088,13 @@ class Scooter {
 
     const rim = (this.rimM =
       this.rimM ||
-      new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.45, side: THREE.DoubleSide }));
+      new THREE.MeshPhysicalMaterial({
+        roughness: 0.4,
+        metalness: 0.4,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.12,
+        side: THREE.DoubleSide,
+      }));
 
     rim.color.set(look.rim || (look.f === 2 ? '#e9e9e9' : '#17181a'));
 
@@ -10006,14 +10012,65 @@ function matF() {
     t.repeat.set(20, 1);
   }
 
+  // metallo usato: strisce di spazzolatura e aloni che cambiano quanto è lucido (canale verde)
+  const usura = cv(256, (x, n) => {
+    x.fillStyle = '#009000';
+    x.fillRect(0, 0, n, n);
+
+    for (let i = 0; i < 1500; i++) {
+      const v = (90 + R() * 130) | 0;
+      const y = R() * n;
+      const l = 20 + R() * 120;
+      const a = R() * n;
+      x.fillStyle = `rgba(0,${v},0,.16)`;
+
+      for (const dx of [-n, 0, n]) {
+        x.fillRect(a + dx, y, l, 0.6 + R());
+      }
+    }
+
+    for (let i = 0; i < 26; i++) {
+      const [a, b, r] = [R() * n, R() * n, 14 + R() * 34];
+      const v = R() < 0.6 ? 235 : 70;
+
+      for (const dx of [-n, 0, n]) {
+        for (const dy of [-n, 0, n]) {
+          const g = x.createRadialGradient(a + dx, b + dy, 0, a + dx, b + dy, r);
+          g.addColorStop(0, `rgba(0,${v},0,.32)`);
+          g.addColorStop(1, `rgba(0,${v},0,0)`);
+          x.fillStyle = g;
+          x.fillRect(a + dx - r, b + dy - r, r * 2, r * 2);
+        }
+      }
+    }
+  });
+
   const S = o =>
     new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+
+  const tuta = S({ roughness: 0.56, metalness: 0, bumpMap: pieghe, bumpScale: 2.2 });
+
+  // pelle vera al posto delle pieghe disegnate, appena arriva
+  if (GFX.q) {
+    Foto.una('pelle-rilievo').then(
+      t => {
+        Object.assign(tuta, { normalMap: t, bumpMap: null, needsUpdate: true });
+        tuta.normalScale.setScalar(0.6);
+      },
+      () => {},
+    );
+  }
 
   return (GF = {
     plast: S({ roughness: 0.62, metalness: 0, bumpMap: grana, bumpScale: 0.5 }),
     gomma: S({ roughness: 0.94, metalness: 0, bumpMap: grana, bumpScale: 0.8 }),
     sella: S({ roughness: 0.78, metalness: 0, bumpMap: pelle, bumpScale: 0.9 }),
-    metal: S({ roughness: 0.34, metalness: 0.82 }),
+    metal: S({
+      roughness: 0.6,
+      metalness: 0.9,
+      roughnessMap: usura,
+      envMapIntensity: 1.2,
+    }),
     gommaT: S({ roughness: 0.93, metalness: 0, map: tc, bumpMap: tb, bumpScale: 3 }),
     luce: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     lente: S({
@@ -10033,8 +10090,15 @@ function matF() {
       depthWrite: false,
     }),
     vetro: mats().vetro,
-    tuta: S({ roughness: 0.66, metalness: 0, bumpMap: pieghe, bumpScale: 2.2 }),
-    casco: S({ roughness: 0.2, metalness: 0.05 }),
+    tuta,
+    // vernice con il trasparente sopra
+    casco: new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      roughness: 0.36,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+    }),
   });
 }
 
@@ -10209,7 +10273,7 @@ function pilotaFine(sc, look) {
     const dalPerno = parte.matrix.clone().invert();
 
     for (const [k, forma] of Object.entries(Modelli.corpo(nome, opzioni))) {
-      let geo = forma.applyMatrix4(dalPerno);
+      const geo = forma.applyMatrix4(dalPerno);
       let mat = G.casco;
 
       if (k === 'toppa') {
@@ -10217,7 +10281,6 @@ function pilotaFine(sc, look) {
       } else if (k !== 'stoffa') {
         mat = Modelli.materiale('Pilota', k);
       } else if (n !== 'testa') {
-        geo = uvCassa(geo.toNonIndexed(), 3.2);
         mat = G.tuta;
       }
 
@@ -13269,22 +13332,23 @@ const GFX = {
 class Garage {
   constructor() {
     const s = (this.scene = new THREE.Scene());
-    s.background = C3('#8f9aa0');
-    s.fog = new THREE.Fog('#8f9aa0', 9, 20);
+    s.background = C3('#6f777c');
     this.a = 0.8;
     this.y = 1.2;
     this.dist = 3.5;
     this.auto = true;
-    s.add(new THREE.HemisphereLight('#ffffff', '#55606a', 1.7));
-    const d = new THREE.DirectionalLight('#fff6e6', 3.1);
-    d.position.set(3, 5, 3.5);
+    s.add(new THREE.HemisphereLight('#eef4fa', '#6b6258', 0.75));
+    // la luce dei neon viene dall'alto: ombre corte sotto i mobili
+    const d = new THREE.DirectionalLight('#fff4e2', 2.7);
+    d.position.set(2.6, 7, 3);
     d.castShadow = true;
-    d.shadow.mapSize.set(1024, 1024);
-    Object.assign(d.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 });
-    d.shadow.bias = -0.0006;
+    d.shadow.mapSize.set(...(GFX.q ? [2048, 2048] : [1024, 1024]));
+    Object.assign(d.shadow.camera, { left: -7.4, right: 7.4, top: 7.4, bottom: -7.4 });
+    d.shadow.radius = 3;
+    d.shadow.bias = -0.0004;
     d.shadow.normalBias = 0.02;
     s.add(d);
-    const b = new THREE.DirectionalLight('#cfe3ff', 1.5);
+    const b = new THREE.DirectionalLight('#cfe3ff', 1.1);
     b.position.set(-3, 2.5, -4);
     s.add(b);
 
@@ -13292,40 +13356,79 @@ class Garage {
     this.sc = new Scooter(aspettoPilota(), { tex: 2048 });
     this.sc.body.position.set(-this.sc.wb / 2, 0.06, 0);
     s.add(this.sc.root);
+    this.ombra();
+    // quello che si riflette su vernice e cromature: la stanza in penombra con le file di neon, le
+    // finestre e la saracinesca chiara. forza: più del bianco, come una lampada vera
     const env = new THREE.Scene();
-    env.add(new THREE.HemisphereLight('#fff', '#667', 3));
 
-    const bx = (c, x, y, z, sx, sy, sz) => {
+    const bx = (c, x, y, z, sx, sy, sz, forza = 1) => {
       const o = new THREE.Mesh(
         new THREE.BoxGeometry(sx, sy, sz),
-        new THREE.MeshBasicMaterial({ color: c }),
+        new THREE.MeshBasicMaterial({ color: C3(c).multiplyScalar(forza) }),
       );
 
       o.position.set(x, y, z);
       env.add(o);
     };
 
-    env.background = C3('#8a949b');
-    bx('#ffffff', 0, 6, 0, 6, 0.1, 2);
-    bx('#ffffff', 6, 3, 0, 0.1, 3, 4);
-    bx('#dfe9ff', -6, 3, 2, 0.1, 3, 4);
-    bx('#4a5258', 0, -3, 0, 20, 0.1, 20);
+    env.background = C3('#8b9296');
+    bx('#6d7478', 0, 3.7, 0, 13, 0.1, 13);
+    bx('#6b6a67', 0, -0.7, 0, 13, 0.1, 13);
+
+    for (const x of [-2.9, 0, 2.9]) {
+      for (const z of [-2.6, 2.6]) {
+        bx('#fff6e8', x, 3, z, 0.42, 0.06, 2.5, 11);
+      }
+    }
+
+    for (const x of [-1.6, 1.6, 4.4]) {
+      bx('#cfe4f7', x, 2.5, -6.4, 1.7, 0.8, 0.1, 3.4);
+    }
+
+    for (const z of [-2.6, 1.4]) {
+      bx('#cfe4f7', 6.4, 2.5, z, 0.1, 0.8, 1.7, 3.4);
+    }
+
+    for (const [x, z, l, p] of [
+      [0, -6.5, 13, 0.1],
+      [6.5, 0, 0.1, 13],
+      [-6.5, 0, 0.1, 13],
+      [0, 6.5, 13, 0.1],
+    ]) {
+      bx('#444b50', x, -0.05, z, l, 1.3, p);
+    }
+
+    bx('#c9d0d4', 0, 0.8, 6.4, 3.8, 3, 0.1, 1.2);
     const pm = new THREE.PMREMGenerator(GFX.r);
-    s.environment = this.env = pm.fromScene(env, 0.03).texture;
+    s.environment = this.env = pm.fromScene(env, 0.015).texture;
     pm.dispose();
   }
 
-  // pareti, banchi e cavalletto da parts/Garage, appena arrivano
+  // stanza e mobili da parts/Garage, appena arrivano. I pezzi dello stesso materiale si disegnano
+  // insieme
   arreda() {
-    Modelli.prendi('Garage')
+    Promise.all([Modelli.prendi('Garage'), Foto.prepara(['pavimento', 'intonaco'])])
       .then(() => {
-        for (const nome of Modelli.nomi('Garage')) {
-          for (const [k, geo] of Object.entries(Modelli.oggetto('Garage', nome))) {
-            const m = new THREE.Mesh(geo, Modelli.materiale('Garage', k));
-            m.castShadow = !/^(pavimento|righe)/.test(nome);
-            m.receiveShadow = true;
-            this.scene.add(m);
+        const file = Modelli.pronti.Garage;
+        const mucchi = {};
+
+        for (const { n, parti } of file.pezzi) {
+          const piatto = /^(pavimento|righe|pareti|soffitto|tappeto)/.test(n);
+
+          for (const q of parti) {
+            (mucchi[q.k + (piatto ? ' piatto' : '')] ||= []).push(q);
           }
+        }
+
+        for (const [nome, parti] of Object.entries(mucchi)) {
+          const [k, piatto] = nome.split(' ');
+          const m = new THREE.Mesh(
+            Modelli.unisci(file, parti),
+            Modelli.materiale('Garage', k) || this.materiale(k),
+          );
+          m.castShadow = !piatto;
+          m.receiveShadow = true;
+          this.scene.add(m);
         }
       })
       .catch(errore => {
@@ -13334,9 +13437,57 @@ class Garage {
       });
   }
 
+  // muri e pavimento con le foto, insegna disegnata qui
+  materiale(k) {
+    const std = o =>
+      new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+
+    if (k === 'pavimento') {
+      return Foto.vesti(std({ roughness: 0.52, envMapIntensity: 0.55 }), k, 2.4, { forza: 0.6 });
+    }
+
+    if (k === 'muro') {
+      const chiaro = C3('#fff').multiplyScalar(1.42);
+      return Foto.vesti(
+        std({ color: chiaro, roughness: 0.93, envMapIntensity: 0.7 }),
+        'intonaco',
+        1.6,
+        {
+          forza: 0.8,
+        },
+      );
+    }
+
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 205;
+    const x = c.getContext('2d');
+    x.fillStyle = '#15171a';
+    x.fillRect(0, 0, 1024, 205);
+    x.fillStyle = '#e0281e';
+    x.fillRect(0, 183, 1024, 22);
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = 'italic 800 158px ' + FONT;
+    x.fillStyle = '#fff';
+    x.fillText('MALEOSSA ZP', 512, 98);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return std({ map: t, roughness: 0.45 });
+  }
+
+  // penombra sotto lo scooter, larga quanto lui
+  ombra() {
+    this.sotto?.dispose();
+    this.sotto = contatto({ sc: this.sc, pitch: 0 });
+    this.sotto.agg();
+  }
+
   refresh() {
     this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
+    this.ombra();
   }
 
   frame(dt) {
@@ -23160,7 +23311,13 @@ class Drag {
       }
     });
 
-    const con = tex(256, 256, (x, w, h) => {
+    const con = tex(512, 512, (x, w, h) => {
+      if (Foto.fondo(x, 'intonaco', w, h, 1)) {
+        return;
+      }
+
+      x.scale(2, 2);
+      w = h = 256;
       x.fillStyle = '#b3aea2';
       x.fillRect(0, 0, w, h);
       noise(x, w, h, 4000, ['#8d887b', '#cfcabd', '#77736a'], 6);
@@ -25556,41 +25713,182 @@ Object.assign(AZIONI, {
 });
 
 ;
-// Foto vere dell'asfalto (cartella foto/): colore e rilievo, da Poly Haven, licenza CC0.
-// Si caricano solo quelle della strada scelta. Finché non arrivano, o se mancano, resta la grana
-// disegnata dal codice: la gara parte lo stesso.
-const LATO_FOTO = 2.1; // metri veri inquadrati da ogni foto
+// Foto vere delle superfici (cartella foto/): colore e rilievo, da Poly Haven, licenza CC0.
+// L'asfalto si carica solo per la strada scelta, le altre foto prima della gara. Se una manca
+// resta il disegno fatto dal codice: la gara parte lo stesso.
+const LATO_FOTO = 2.1; // metri veri inquadrati da ogni foto dell'asfalto
+
+// le altre superfici: metri coperti da ogni foto. Le tinte vengono dai modelli, quindi le foto hanno
+// già un colore neutro e la luminosità del disegno che sostituiscono
+const LATI_FOTO = {
+  intonaco: 1.6,
+  calcestruzzo: 2,
+  terra: 4,
+  erba: 2.4,
+  corteccia: 2,
+  pietra: 2,
+  tegole: 3.5,
+  pavimento: 2.4,
+};
+const FOTO_PISTA = ['intonaco', 'calcestruzzo', 'terra', 'erba', 'corteccia', 'pietra', 'tegole'];
+const ATTESA_FOTO = 8000; // millisecondi, poi si parte con quelle arrivate
 
 const Foto = {
   pronte: {},
+  superfici: {}, // { nome: { colore, rilievo } }, solo quelle già arrivate
+
+  una(file, colore) {
+    return new Promise((ok, no) =>
+      new THREE.TextureLoader().load(
+        `foto/${file}.jpg`,
+        t => {
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = 8;
+
+          if (colore) {
+            t.colorSpace = THREE.SRGBColorSpace;
+          }
+
+          ok(t);
+        },
+        undefined,
+        no,
+      ),
+    );
+  },
+
+  // Aspetta le foto chieste, ma non per sempre. Non dà mai errore
+  prepara(nomi) {
+    const arrivo = nomi.map(n => {
+      return (this.pronte['di ' + n] ||= Promise.all([
+        this.una(n, 1),
+        this.una(n + '-rilievo'),
+      ]).then(
+        ([colore, rilievo]) => (this.superfici[n] = { colore, rilievo }),
+        () => delete this.pronte['di ' + n],
+      ));
+    });
+    return Promise.race([Promise.all(arrivo), new Promise(ok => setTimeout(ok, ATTESA_FOTO))]);
+  },
+
+  // una copia con la sua misura: l'immagine nella scheda grafica resta una sola
+  copia(t, su, giu) {
+    const c = t.clone();
+    c.version = t.version;
+    c.repeat.set(su, giu);
+    return c;
+  },
+
+  // Stende una foto su un materiale che ha già la mappa UV. metri: quanto è lunga una ripetizione
+  // della mappa. solo: 'rilievo' per tenere il disegno e aggiungere la grana. Senza la foto il
+  // materiale resta com'è
+  vesti(mat, nome, metri, { forza = 1, solo = '' } = {}) {
+    const f = this.superfici[nome];
+
+    if (!f) {
+      return mat;
+    }
+
+    const [su, giu] = [].concat(metri, metri).map(m => m / LATI_FOTO[nome]);
+
+    if (!solo) {
+      mat.map = this.copia(f.colore, su, giu);
+    }
+
+    if (GFX.q) {
+      mat.normalMap = this.copia(f.rilievo, su, giu);
+      mat.normalScale.setScalar(forza);
+    }
+
+    return mat;
+  },
+
+  // Disegna la foto come fondo di una texture, ripetuta tante volte. chiaro: di quanto schiarirla.
+  // Rende falso se non c'è
+  fondo(x, nome, w, h, volte, righe = volte, chiaro = 1) {
+    const f = this.superfici[nome];
+
+    if (!f) {
+      return false;
+    }
+
+    for (let i = 0; i < volte; i++) {
+      for (let j = 0; j < righe; j++) {
+        x.drawImage(
+          f.colore.image,
+          (i * w) / volte,
+          (j * h) / righe,
+          w / volte + 0.5,
+          h / righe + 0.5,
+        );
+      }
+    }
+
+    if (chiaro > 1) {
+      const g = Math.round(255 * (1 - 1 / chiaro));
+      x.save();
+      x.globalCompositeOperation = 'color-dodge';
+      x.fillStyle = `rgb(${g},${g},${g})`;
+      x.fillRect(0, 0, w, h);
+      x.restore();
+    }
+
+    return true;
+  },
+
+  // Terreno: terra dove il colore dipinto tende al marrone, erba dove tende al verde. Un'altra
+  // lettura della foto, larga e sfocata, rompe la ripetizione e il confine
+  terreno(mat, metri) {
+    const { terra, erba } = this.superfici;
+
+    if (!terra || !erba) {
+      return mat;
+    }
+
+    this.vesti(mat, 'terra', metri, { forza: 1.3 });
+    const passo = LATI_FOTO.terra / LATI_FOTO.erba;
+    const U = {
+      erba: { value: erba.colore },
+      erbaR: { value: erba.rilievo },
+      passo: { value: passo },
+    };
+    const vicine =
+      'mix(texture2D(normalMap,vNormalMapUv),texture2D(erbaR,vNormalMapUv*passo),verde)';
+
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U);
+      s.fragmentShader =
+        'uniform sampler2D erba,erbaR;uniform float passo;float verde;\n' +
+        s.fragmentShader
+          .replace(
+            '#include <map_fragment>',
+            'vec3 terra=texture2D(map,vMapUv).rgb,' +
+              'largo=texture2D(map,mat2(.8,.6,-.6,.8)*vMapUv*.21+.37,2.5).rgb/.57;' +
+              'verde=smoothstep(-.16,.12,(vColor.g-vColor.r)/max(vColor.g,.01)+(largo.g-1.)*.55);' +
+              'diffuseColor.rgb*=mix(terra,texture2D(erba,vMapUv*passo).rgb,verde)' +
+              '*mix(vec3(1.),largo,.6);',
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            THREE.ShaderChunk.normal_fragment_maps.replace(
+              /texture2D\(\s*normalMap,\s*vNormalMapUv\s*\)/g,
+              vicine,
+            ),
+          );
+    };
+
+    return mat;
+  },
 
   // tipo: nuovo, vecchio o rovinato. Rende la stessa promessa a chi la chiede due volte
   prendi(tipo) {
-    const carica = (nome, colore) =>
-      new Promise((ok, no) =>
-        new THREE.TextureLoader().load(
-          `foto/asfalto-${nome}.jpg`,
-          t => {
-            t.wrapS = t.wrapT = THREE.RepeatWrapping;
-            t.anisotropy = 8;
-
-            if (colore) {
-              t.colorSpace = THREE.SRGBColorSpace;
-            }
-
-            ok(t);
-          },
-          undefined,
-          no,
-        ),
-      );
-
-    return (this.pronte[tipo] ||= Promise.all([carica(tipo, 1), carica(tipo + '-rilievo')]).catch(
-      () => {
-        delete this.pronte[tipo];
-        return null;
-      },
-    ));
+    return (this.pronte[tipo] ||= Promise.all([
+      this.una('asfalto-' + tipo, 1),
+      this.una(`asfalto-${tipo}-rilievo`),
+    ]).catch(() => {
+      delete this.pronte[tipo];
+      return null;
+    }));
   },
 
   // Aggiunge la foto a un materiale: il disegno grande (scie, crepe, bordi) resta quello della
@@ -25691,11 +25989,14 @@ const Modelli = {
   // non ne ha uno suo corre con uno Zip o, contro un maxi, con lo stesso modello
   perGara({ st, foe }) {
     const scooter = [].concat(foe || []).map(f => f.look?.m || f.m?.m || 'zip');
-    return this.tutti([
-      'Pilota',
-      'Accessori',
-      ...this.dellaStrada(st),
-      ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
+    return Promise.all([
+      this.tutti([
+        'Pilota',
+        'Accessori',
+        ...this.dellaStrada(st),
+        ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
+      ]),
+      Foto.prepara(FOTO_PISTA),
     ]);
   },
 
@@ -25891,8 +26192,9 @@ const Modelli = {
     for (const g in fuori) {
       for (const k in fuori[g]) {
         const G = this.unisci(file, fuori[g][k], { lo, sposta: perno[g] });
-        // grana di plastica, gomma e sella: in scala vera, qualunque sia la forma
-        const grana = { plast: 16, gomma: 16, sella: 13 }[k];
+        // grana di plastica, gomma, sella e metallo: in scala vera, qualunque sia la forma. Gli
+        // avversari si vedono da lontano: il loro metallo non ne ha bisogno
+        const grana = { plast: 16, gomma: 16, sella: 13, metal: lo ? 0 : 5 }[k];
         fuori[g][k] = grana ? uvCassa(G.toNonIndexed(), grana) : G;
       }
     }
@@ -25988,20 +26290,27 @@ Object.assign(Drag.prototype, {
     const buio = o => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o });
     const muro = map => La('#fff', { map, vertexColors: true, side: THREE.DoubleSide });
 
+    // con la foto se c'è, altrimenti con il disegno
+    const foto = (nome, metri, disegno, forza) =>
+      Foto.vesti(muro(Foto.superfici[nome] ? null : disegno()), nome, metri, { forza });
+
     const nuovi = {
       tinta: () => muro(null),
       variabile1: () => muro(null),
       variabile2: () => muro(null),
+      variabile3: () => muro(null),
+      roccia: () => foto('intonaco', 1.6, () => K.con, 2),
       scritta: () => muro(null),
       metal: () => std(0.55, 0.5),
       lucido: () => std(0.25, 0.38),
       lampada: () => new THREE.MeshBasicMaterial({ color: '#26282b' }),
-      intonaco: () => muro(K.con),
+      intonaco: () => Foto.vesti(muro(K.con), 'intonaco', 1.6, { solo: 'rilievo' }),
       zinco: () => K.zinco || K.sm({ map: K.con, metalness: 0.55, roughness: 0.5 }),
       foglie: () => VERDE.materiale(q),
-      pietra: () => muro(this.pietraK(K)),
-      facciata: () => muro(this.facciataK(K)),
-      tegole: () => muro(this.tegoleK(K)),
+      pietra: () => foto('pietra', 4, () => this.pietraK(K)),
+      facciata: () =>
+        Foto.vesti(muro(this.facciataK(K)), 'intonaco', [12.8, 6.4], { solo: 'rilievo' }),
+      tegole: () => foto('tegole', 1.9, () => this.tegoleK(K), 1.4),
       calcestruzzo: () => {
         const m = K.cls.clone();
         m.vertexColors = true;
@@ -26016,21 +26325,15 @@ Object.assign(Drag.prototype, {
           polygonOffsetUnits: -4,
         }),
       montagne: () => buio({ map: this.telaMonti(K), vertexColors: true }),
-      terreno: () => muro(K.terra),
-      terreno2: () =>
-        La('#fff', {
-          map: K.terra,
-          vertexColors: true,
-          transparent: true,
-          side: THREE.DoubleSide,
-        }),
+      terreno: () => this.terrenoK(K),
+      terreno2: () => this.terrenoK(K, { transparent: true }),
       asfalto: () => {
         const m = this.matAsfalto(K, K.mezza);
         m.vertexColors = true;
         return m;
       },
       asfalto2: () => K.sm({ map: K.asf.map, roughness: 0.92, vertexColors: true }),
-      strada: () => muro(K.con),
+      strada: () => foto('terra', 3, () => K.con),
       rappezzi: () => foglio(this.telaRappezzi(K), 1),
       righe: () => foglio(this.vernice(K), 2),
       zebratura: () => foglio(this.telaZebre(K), 2),
@@ -26061,8 +26364,9 @@ Object.assign(Drag.prototype, {
       return A;
     };
 
-    // Tante copie. posti: una matrice per copia; colori: { variabile1: copia => colore }
-    K.fila = (nome, posti, { mat = {}, colori = {}, ombra = q > 0 } = {}) => {
+    // Tante copie. posti: una matrice per copia; colori: { variabile1: copia => colore }; nascondi:
+    // non disegnarle quando sono tutte fuori dallo schermo
+    K.fila = (nome, posti, { mat = {}, colori = {}, ombra = q > 0, nascondi = false } = {}) => {
       if (!posti.length) {
         return;
       }
@@ -26075,7 +26379,7 @@ Object.assign(Drag.prototype, {
           posti.forEach((_, i) => im.setColorAt(i, colori[k](i)));
         }
 
-        im.frustumCulled = false;
+        im.frustumCulled = nascondi;
         im.castShadow = !!ombra;
         im.receiveShadow = true;
         g.add(im);
@@ -26224,7 +26528,7 @@ const VERDE = {
   // trasparenza pulita: sotto le zone trasparenti resta il colore delle foglie, altrimenti i bordi
   // da lontano diventano neri
   tela(q) {
-    const T = q ? 256 : 128;
+    const T = [128, 256, 512][q];
     const W = T * 4;
     const H = T * 2;
     const c = document.createElement('canvas');
@@ -26304,20 +26608,31 @@ const VERDE = {
 
     // 2: aghi di pino
     in_(2, () => {
-      for (let i = 0; i < 46; i++) {
-        const a = R(0, 6.3);
-        const d = Math.sqrt(r()) * 82;
-        const px = 128 + Math.cos(a) * d;
-        const py = 128 + Math.sin(a) * d;
-        const l = 26 + i * 0.7;
+      // rametti a raggiera, con gli aghi che guardano in fuori. I primi restano in ombra
+      const rami = 74;
 
-        for (let j = 0; j < 24; j++) {
-          const b = R(0, 6.3);
-          x.strokeStyle = verde(88, l * 0.92 + R(-6, 9), 22);
-          x.lineWidth = R(1.4, 2.4);
+      for (let i = 0; i < rami; i++) {
+        const f = i / rami;
+        const a = i * 2.39996 + R(-0.3, 0.3);
+        const lungo = R(58, 100) * (1 - f * 0.35);
+        const curva = R(-0.35, 0.35);
+        const px = 128 + Math.cos(a) * R(0, 14);
+        const py = 128 + Math.sin(a) * R(0, 14);
+        const h = R(74, 96);
+        const l = 17 + f * 23;
+
+        for (let j = 0; j < 46; j++) {
+          const t = j / 45;
+          const b = a + curva * t;
+          const e = b + (j % 2 ? 1 : -1) * R(0.25, 0.85) * (1.1 - t * 0.55);
+          const cx = px + Math.cos(b) * lungo * t;
+          const cy = py + Math.sin(b) * lungo * t;
+          const n = R(15, 25);
+          x.strokeStyle = verde(h, l * (0.75 + 0.45 * t) + R(-3, 5), 24);
+          x.lineWidth = R(0.9, 1.7);
           x.beginPath();
-          x.moveTo(px, py);
-          x.lineTo(px + Math.cos(b) * R(22, 40), py + Math.sin(b) * R(22, 40));
+          x.moveTo(cx, cy);
+          x.lineTo(cx + Math.cos(e) * n, cy + Math.sin(e) * n);
           x.stroke();
         }
       }
@@ -26424,10 +26739,19 @@ const VERDE = {
         foglia(px, py + 4, R(0.6, 2.4), R(12, 20), R(9, 14), verde(80, 22 + R(0, 24), 25));
       }
 
-      x.fillStyle = '#6d5a45';
-      x.fillRect(130, 0, 126, 256);
+      // corteccia: la foto scurita, o qualche striscia
+      const foto = Foto.superfici.corteccia?.colore.image;
 
-      for (let i = 0; i < 420; i++) {
+      if (foto) {
+        x.drawImage(foto, 0, 0, foto.width / 2, foto.height, 130, 0, 126, 256);
+        x.globalCompositeOperation = 'multiply';
+      }
+
+      x.fillStyle = foto ? '#b9b3a3' : '#6d5a45';
+      x.fillRect(130, 0, 126, 256);
+      x.globalCompositeOperation = 'source-over';
+
+      for (let i = 0; i < (foto ? 0 : 420); i++) {
         x.fillStyle = ['#55442f', '#84705a', '#443626', '#96826a'][(r() * 4) | 0];
         x.globalAlpha = R(0.25, 0.7);
         x.fillRect(R(130, 252), R(0, 250), R(1.5, 5), R(12, 46));
@@ -26599,12 +26923,18 @@ Object.assign(Drag.prototype, {
     };
     K.sm = o => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
     // calcestruzzo: segni delle casseforme, colature, macchie
+    const lato = Foto.superfici.calcestruzzo ? 1024 : 512;
     K.cls = K.La('#fff', {
       side: THREE.DoubleSide,
-      map: tex(512, 512, (x, w, h) => {
-        x.fillStyle = '#b4ada0';
-        x.fillRect(0, 0, w, h);
-        noise(x, w, h, 9000, ['#8f897c', '#cdc7b9', '#7f796d', '#a8a294'], 4);
+      map: tex(lato, lato, (x, w, h) => {
+        x.scale(w / 512, h / 512);
+        w = h = 512;
+
+        if (!Foto.fondo(x, 'calcestruzzo', w, h, 2)) {
+          x.fillStyle = '#b4ada0';
+          x.fillRect(0, 0, w, h);
+          noise(x, w, h, 9000, ['#8f897c', '#cdc7b9', '#7f796d', '#a8a294'], 4);
+        }
 
         for (let i = 0; i < 14; i++) {
           const px = rnd() * w;
@@ -26655,13 +26985,14 @@ Object.assign(Drag.prototype, {
         }
       }),
     });
+    Foto.vesti(K.cls, 'calcestruzzo', 4, { solo: 'rilievo', forza: 1.4 });
   },
 
   m_drag(K) {
     this.basi(K);
     K.posti = n => this.posti624(K, n);
     K.clsAt = this.classi(PIOPPO);
-    K.terra = this.telaPrato(K);
+    K.tela = () => this.telaPrato(K);
     K.zinco = this.zinco624(K);
     K.mezza = 6;
     this.montagne(K, 'PonteAPonte');
@@ -26743,6 +27074,18 @@ Object.assign(Drag.prototype, {
     this.farK = F;
   },
 
+  // materiale del terreno: le foto di terra ed erba, o il disegno della pista (K.tela)
+  terrenoK(K, opzioni) {
+    const pronto = Foto.superfici.terra && Foto.superfici.erba;
+    const mat = K.La('#fff', {
+      map: pronto ? null : (K.terra ||= K.tela()),
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      ...opzioni,
+    });
+    return Foto.terreno(mat, 6);
+  },
+
   // terra con erba corta, chiara: il colore lo dà ogni vertice
   telaPrato(K) {
     const { tex, noise, rnd, R } = K;
@@ -26770,12 +27113,30 @@ Object.assign(Drag.prototype, {
 
   telaMonti(K) {
     const { rnd } = K;
-    return K.tex(512, 512, (x, w, h) => {
-      x.fillStyle = '#f4f2ec';
+    // macchia mediterranea vista da lontano: chiazze larghe e tenui, poi tante chiome piccole
+    return K.tex(1024, 1024, (x, w, h) => {
+      x.fillStyle = '#eceadf';
       x.fillRect(0, 0, w, h);
 
-      for (let i = 0; i < 5200; i++) {
-        const r = K.R(1, 5.5);
+      for (let i = 0; i < 90; i++) {
+        const r = K.R(30, 110);
+        const px = rnd() * w;
+        const py = rnd() * h;
+        const scuro = rnd() < 0.55;
+
+        for (const dx of [-w, 0, w]) {
+          for (const dy of [-h, 0, h]) {
+            const l = x.createRadialGradient(px + dx, py + dy, 0, px + dx, py + dy, r);
+            l.addColorStop(0, scuro ? 'rgba(120,138,98,.4)' : 'rgba(236,224,196,.45)');
+            l.addColorStop(1, scuro ? 'rgba(120,138,98,0)' : 'rgba(236,224,196,0)');
+            x.fillStyle = l;
+            x.fillRect(px + dx - r, py + dy - r, r * 2, r * 2);
+          }
+        }
+      }
+
+      for (let i = 0; i < 26000; i++) {
+        const r = K.R(0.8, 2.9);
         x.fillStyle = ['#a9b494', '#c3c7ac', '#fff', '#d9cfba', '#8f9d7c'][(rnd() * 5) | 0];
         x.globalAlpha = K.R(0.2, 0.65);
         x.beginPath();
@@ -27297,10 +27658,15 @@ Object.assign(Drag.prototype, {
   facciataK({ q, tex, noise, R }) {
     // facciate: intonaco chiaro che prende il colore della casa. 0 liscio, 1 persiane verdi aperte,
     // 2 tapparella, 3 portafinestra, 4 portone, 5 garage, 6 finestrella, 7 persiane chiuse
-    const fa = tex(1024, 512, x => {
-      x.fillStyle = '#f6f3ec';
-      x.fillRect(0, 0, 1024, 512);
-      noise(x, 1024, 512, 9000, ['#fff', '#dcd6c8', '#cbc3b2'], 6);
+    const foto = Foto.superfici.intonaco;
+    const fa = tex(foto && q ? 2048 : 1024, foto && q ? 1024 : 512, (x, w) => {
+      x.scale(w / 1024, w / 1024);
+
+      if (!Foto.fondo(x, 'intonaco', 1024, 512, 8, 4, 1.36)) {
+        x.fillStyle = '#f6f3ec';
+        x.fillRect(0, 0, 1024, 512);
+        noise(x, 1024, 512, 9000, ['#fff', '#dcd6c8', '#cbc3b2'], 6);
+      }
 
       for (let i = 0; i < 60; i++) {
         const px = R(0, 1024);
@@ -28178,30 +28544,53 @@ Object.assign(Drag.prototype, {
       '#2f6b58',
     ];
 
-    const S = ['#fff', '#fff', '#e9c9a8', '#c9a184'];
+    const S = ['#fff', '#fff', '#e9c9a8', '#a87c62'];
+    const J = ['#fff', '#fff', '#5b5f6c', '#c9b48e', '#3a3a40', '#8c8a84'];
     const q = new THREE.Quaternion();
     const v = new THREE.Vector3();
     const s = new THREE.Vector3();
-    K.fila(
-      'spettatore',
-      P.map(([x, y, z, verso]) => {
-        const alto = R(0.93, 1.07);
-        const largo = R(0.92, 1.18);
-        return new THREE.Matrix4().compose(
-          v.set(x, y, z),
-          q.setFromAxisAngle(_up, verso),
-          s.set(largo, alto, largo),
-        );
-      }),
-      {
-        // vestiti e pelle
-        colori: {
-          variabile1: () => C3(C[(rnd() * C.length) | 0]),
-          variabile2: () => C3(S[(rnd() * 4) | 0]),
+    const uno = L => L[(rnd() * L.length) | 0];
+    // quattro persone su dieci braccia in giù, le altre esultano o filmano. A gruppi vicini, così
+    // quelli fuori dallo schermo non si disegnano
+    const pose = [
+      ['spettatore', 0.4],
+      ['spettatore-telefono', 0.72],
+      ['spettatore-esulta', 1],
+    ].filter(([nome]) => Modelli.nomi('Paesaggio').includes(nome));
+    const mucchi = {};
+    const perGruppo = GFX.q > 1 ? 160 : 400; // metri
+
+    for (const p of P) {
+      const r = rnd();
+      const [nome] = pose.find(([, f]) => r < f) || pose[0];
+      const k = [nome, Math.floor(p[0] / perGruppo), Math.floor(p[2] / perGruppo)].join();
+      (mucchi[k] ||= []).push(p);
+    }
+
+    for (const [k, posti] of Object.entries(mucchi)) {
+      K.fila(
+        k.split(',')[0],
+        posti.map(([x, y, z, verso]) => {
+          const alto = R(0.93, 1.07);
+          const largo = R(0.92, 1.18);
+          return new THREE.Matrix4().compose(
+            v.set(x, y, z),
+            q.setFromAxisAngle(_up, verso),
+            s.set(largo, alto, largo),
+          );
+        }),
+        {
+          // maglie, pelle e pantaloni
+          colori: {
+            variabile1: () => C3(uno(C)),
+            variabile2: () => C3(uno(S)),
+            variabile3: () => C3(uno(J)),
+          },
+          ombra: 1,
+          nascondi: true,
         },
-        ombra: 1,
-      },
-    );
+      );
+    }
   },
 });
 
@@ -28245,7 +28634,7 @@ Object.assign(Drag.prototype, {
     this.basi(K);
     K.posti = n => this.postiL(K, n);
     K.clsAt = this.classi(LINEA);
-    K.terra = this.telaPineta(K);
+    K.tela = () => this.telaPineta(K);
     K.zinco = K.sm({ color: '#aeb3b2', map: K.con, metalness: 0.5, roughness: 0.55 });
     K.mezza = K.T.hw;
     this.montagne(K, 'Linea');
@@ -28369,7 +28758,7 @@ Object.assign(Drag.prototype, {
       }),
       {
         colori: {
-          variabile1: () => C3(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]),
+          roccia: () => C3(['#e8d6b8', '#cdb595', '#f5e6cc', '#c49c78'][(rnd() * 4) | 0]),
         },
       },
     );
@@ -28796,12 +29185,12 @@ Object.assign(Drag.prototype, {
   // terreno: strisce parallele alla strada, poi una griglia. Con le curve strette le strisce si
   // accorciano, altrimenti all'interno si accavallano
   terrenoP(K, terreno) {
-    const { T, g, mesh, La, rnd, s0, s1 } = K;
+    const { T, g, mesh, rnd, s0, s1 } = K;
     const { base, chiaro, scuro, bordo } = Object.fromEntries(
       Object.entries(TERRE[terreno.tipo]).map(([k, v]) => [k, C3(v)]),
     );
     const boschi = K.di('bosco');
-    const gt = this.telaPrato(K);
+    K.tela = () => this.telaPrato(K);
     const cc = new THREE.Color();
 
     const col = (x, z, a) => {
@@ -28847,7 +29236,7 @@ Object.assign(Drag.prototype, {
       });
     }
 
-    const pieno = La('#fff', { map: gt, vertexColors: true, side: THREE.DoubleSide });
+    const pieno = this.terrenoK(K);
     const vicino = mesh(p, u, ix, pieno);
     vicino.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
     vicino.renderOrder = 0.5;
@@ -28895,12 +29284,7 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const lontano = mesh(
-      p2,
-      u2,
-      [...dentro, ...fuori],
-      La('#fff', { map: gt, vertexColors: true, transparent: true, side: THREE.DoubleSide }),
-    );
+    const lontano = mesh(p2, u2, [...dentro, ...fuori], this.terrenoK(K, { transparent: true }));
     lontano.renderOrder = -1;
     const G = lontano.geometry;
     G.setAttribute('color', new THREE.Float32BufferAttribute(c2, 4));
@@ -28945,7 +29329,8 @@ Object.assign(Drag.prototype, {
       );
     }
 
-    ciglio.mesh(K.La('#a39a84', { side: THREE.DoubleSide, map: K.con }), g);
+    const ghiaia = K.La('#a39a84', { side: THREE.DoubleSide, map: K.con });
+    ciglio.mesh(Foto.vesti(ghiaia, 'terra', 3), g);
 
     const { stendi, posa } = this.gomme(K);
     const fine = this.def.dist.at(-1);

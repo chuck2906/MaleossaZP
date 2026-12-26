@@ -63,11 +63,14 @@ const Modelli = {
   // non ne ha uno suo corre con uno Zip o, contro un maxi, con lo stesso modello
   perGara({ st, foe }) {
     const scooter = [].concat(foe || []).map(f => f.look?.m || f.m?.m || 'zip');
-    return this.tutti([
-      'Pilota',
-      'Accessori',
-      ...this.dellaStrada(st),
-      ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
+    return Promise.all([
+      this.tutti([
+        'Pilota',
+        'Accessori',
+        ...this.dellaStrada(st),
+        ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
+      ]),
+      Foto.prepara(FOTO_PISTA),
     ]);
   },
 
@@ -263,8 +266,9 @@ const Modelli = {
     for (const g in fuori) {
       for (const k in fuori[g]) {
         const G = this.unisci(file, fuori[g][k], { lo, sposta: perno[g] });
-        // grana di plastica, gomma e sella: in scala vera, qualunque sia la forma
-        const grana = { plast: 16, gomma: 16, sella: 13 }[k];
+        // grana di plastica, gomma, sella e metallo: in scala vera, qualunque sia la forma. Gli
+        // avversari si vedono da lontano: il loro metallo non ne ha bisogno
+        const grana = { plast: 16, gomma: 16, sella: 13, metal: lo ? 0 : 5 }[k];
         fuori[g][k] = grana ? uvCassa(G.toNonIndexed(), grana) : G;
       }
     }
@@ -360,20 +364,27 @@ Object.assign(Drag.prototype, {
     const buio = o => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o });
     const muro = map => La('#fff', { map, vertexColors: true, side: THREE.DoubleSide });
 
+    // con la foto se c'è, altrimenti con il disegno
+    const foto = (nome, metri, disegno, forza) =>
+      Foto.vesti(muro(Foto.superfici[nome] ? null : disegno()), nome, metri, { forza });
+
     const nuovi = {
       tinta: () => muro(null),
       variabile1: () => muro(null),
       variabile2: () => muro(null),
+      variabile3: () => muro(null),
+      roccia: () => foto('intonaco', 1.6, () => K.con, 2),
       scritta: () => muro(null),
       metal: () => std(0.55, 0.5),
       lucido: () => std(0.25, 0.38),
       lampada: () => new THREE.MeshBasicMaterial({ color: '#26282b' }),
-      intonaco: () => muro(K.con),
+      intonaco: () => Foto.vesti(muro(K.con), 'intonaco', 1.6, { solo: 'rilievo' }),
       zinco: () => K.zinco || K.sm({ map: K.con, metalness: 0.55, roughness: 0.5 }),
       foglie: () => VERDE.materiale(q),
-      pietra: () => muro(this.pietraK(K)),
-      facciata: () => muro(this.facciataK(K)),
-      tegole: () => muro(this.tegoleK(K)),
+      pietra: () => foto('pietra', 4, () => this.pietraK(K)),
+      facciata: () =>
+        Foto.vesti(muro(this.facciataK(K)), 'intonaco', [12.8, 6.4], { solo: 'rilievo' }),
+      tegole: () => foto('tegole', 1.9, () => this.tegoleK(K), 1.4),
       calcestruzzo: () => {
         const m = K.cls.clone();
         m.vertexColors = true;
@@ -388,21 +399,15 @@ Object.assign(Drag.prototype, {
           polygonOffsetUnits: -4,
         }),
       montagne: () => buio({ map: this.telaMonti(K), vertexColors: true }),
-      terreno: () => muro(K.terra),
-      terreno2: () =>
-        La('#fff', {
-          map: K.terra,
-          vertexColors: true,
-          transparent: true,
-          side: THREE.DoubleSide,
-        }),
+      terreno: () => this.terrenoK(K),
+      terreno2: () => this.terrenoK(K, { transparent: true }),
       asfalto: () => {
         const m = this.matAsfalto(K, K.mezza);
         m.vertexColors = true;
         return m;
       },
       asfalto2: () => K.sm({ map: K.asf.map, roughness: 0.92, vertexColors: true }),
-      strada: () => muro(K.con),
+      strada: () => foto('terra', 3, () => K.con),
       rappezzi: () => foglio(this.telaRappezzi(K), 1),
       righe: () => foglio(this.vernice(K), 2),
       zebratura: () => foglio(this.telaZebre(K), 2),
@@ -433,8 +438,9 @@ Object.assign(Drag.prototype, {
       return A;
     };
 
-    // Tante copie. posti: una matrice per copia; colori: { variabile1: copia => colore }
-    K.fila = (nome, posti, { mat = {}, colori = {}, ombra = q > 0 } = {}) => {
+    // Tante copie. posti: una matrice per copia; colori: { variabile1: copia => colore }; nascondi:
+    // non disegnarle quando sono tutte fuori dallo schermo
+    K.fila = (nome, posti, { mat = {}, colori = {}, ombra = q > 0, nascondi = false } = {}) => {
       if (!posti.length) {
         return;
       }
@@ -447,7 +453,7 @@ Object.assign(Drag.prototype, {
           posti.forEach((_, i) => im.setColorAt(i, colori[k](i)));
         }
 
-        im.frustumCulled = false;
+        im.frustumCulled = nascondi;
         im.castShadow = !!ombra;
         im.receiveShadow = true;
         g.add(im);

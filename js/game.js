@@ -164,22 +164,23 @@ const GFX = {
 class Garage {
   constructor() {
     const s = (this.scene = new THREE.Scene());
-    s.background = C3('#8f9aa0');
-    s.fog = new THREE.Fog('#8f9aa0', 9, 20);
+    s.background = C3('#6f777c');
     this.a = 0.8;
     this.y = 1.2;
     this.dist = 3.5;
     this.auto = true;
-    s.add(new THREE.HemisphereLight('#ffffff', '#55606a', 1.7));
-    const d = new THREE.DirectionalLight('#fff6e6', 3.1);
-    d.position.set(3, 5, 3.5);
+    s.add(new THREE.HemisphereLight('#eef4fa', '#6b6258', 0.75));
+    // la luce dei neon viene dall'alto: ombre corte sotto i mobili
+    const d = new THREE.DirectionalLight('#fff4e2', 2.7);
+    d.position.set(2.6, 7, 3);
     d.castShadow = true;
-    d.shadow.mapSize.set(1024, 1024);
-    Object.assign(d.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 });
-    d.shadow.bias = -0.0006;
+    d.shadow.mapSize.set(...(GFX.q ? [2048, 2048] : [1024, 1024]));
+    Object.assign(d.shadow.camera, { left: -7.4, right: 7.4, top: 7.4, bottom: -7.4 });
+    d.shadow.radius = 3;
+    d.shadow.bias = -0.0004;
     d.shadow.normalBias = 0.02;
     s.add(d);
-    const b = new THREE.DirectionalLight('#cfe3ff', 1.5);
+    const b = new THREE.DirectionalLight('#cfe3ff', 1.1);
     b.position.set(-3, 2.5, -4);
     s.add(b);
 
@@ -187,40 +188,79 @@ class Garage {
     this.sc = new Scooter(aspettoPilota(), { tex: 2048 });
     this.sc.body.position.set(-this.sc.wb / 2, 0.06, 0);
     s.add(this.sc.root);
+    this.ombra();
+    // quello che si riflette su vernice e cromature: la stanza in penombra con le file di neon, le
+    // finestre e la saracinesca chiara. forza: più del bianco, come una lampada vera
     const env = new THREE.Scene();
-    env.add(new THREE.HemisphereLight('#fff', '#667', 3));
 
-    const bx = (c, x, y, z, sx, sy, sz) => {
+    const bx = (c, x, y, z, sx, sy, sz, forza = 1) => {
       const o = new THREE.Mesh(
         new THREE.BoxGeometry(sx, sy, sz),
-        new THREE.MeshBasicMaterial({ color: c }),
+        new THREE.MeshBasicMaterial({ color: C3(c).multiplyScalar(forza) }),
       );
 
       o.position.set(x, y, z);
       env.add(o);
     };
 
-    env.background = C3('#8a949b');
-    bx('#ffffff', 0, 6, 0, 6, 0.1, 2);
-    bx('#ffffff', 6, 3, 0, 0.1, 3, 4);
-    bx('#dfe9ff', -6, 3, 2, 0.1, 3, 4);
-    bx('#4a5258', 0, -3, 0, 20, 0.1, 20);
+    env.background = C3('#8b9296');
+    bx('#6d7478', 0, 3.7, 0, 13, 0.1, 13);
+    bx('#6b6a67', 0, -0.7, 0, 13, 0.1, 13);
+
+    for (const x of [-2.9, 0, 2.9]) {
+      for (const z of [-2.6, 2.6]) {
+        bx('#fff6e8', x, 3, z, 0.42, 0.06, 2.5, 11);
+      }
+    }
+
+    for (const x of [-1.6, 1.6, 4.4]) {
+      bx('#cfe4f7', x, 2.5, -6.4, 1.7, 0.8, 0.1, 3.4);
+    }
+
+    for (const z of [-2.6, 1.4]) {
+      bx('#cfe4f7', 6.4, 2.5, z, 0.1, 0.8, 1.7, 3.4);
+    }
+
+    for (const [x, z, l, p] of [
+      [0, -6.5, 13, 0.1],
+      [6.5, 0, 0.1, 13],
+      [-6.5, 0, 0.1, 13],
+      [0, 6.5, 13, 0.1],
+    ]) {
+      bx('#444b50', x, -0.05, z, l, 1.3, p);
+    }
+
+    bx('#c9d0d4', 0, 0.8, 6.4, 3.8, 3, 0.1, 1.2);
     const pm = new THREE.PMREMGenerator(GFX.r);
-    s.environment = this.env = pm.fromScene(env, 0.03).texture;
+    s.environment = this.env = pm.fromScene(env, 0.015).texture;
     pm.dispose();
   }
 
-  // pareti, banchi e cavalletto da parts/Garage, appena arrivano
+  // stanza e mobili da parts/Garage, appena arrivano. I pezzi dello stesso materiale si disegnano
+  // insieme
   arreda() {
-    Modelli.prendi('Garage')
+    Promise.all([Modelli.prendi('Garage'), Foto.prepara(['pavimento', 'intonaco'])])
       .then(() => {
-        for (const nome of Modelli.nomi('Garage')) {
-          for (const [k, geo] of Object.entries(Modelli.oggetto('Garage', nome))) {
-            const m = new THREE.Mesh(geo, Modelli.materiale('Garage', k));
-            m.castShadow = !/^(pavimento|righe)/.test(nome);
-            m.receiveShadow = true;
-            this.scene.add(m);
+        const file = Modelli.pronti.Garage;
+        const mucchi = {};
+
+        for (const { n, parti } of file.pezzi) {
+          const piatto = /^(pavimento|righe|pareti|soffitto|tappeto)/.test(n);
+
+          for (const q of parti) {
+            (mucchi[q.k + (piatto ? ' piatto' : '')] ||= []).push(q);
           }
+        }
+
+        for (const [nome, parti] of Object.entries(mucchi)) {
+          const [k, piatto] = nome.split(' ');
+          const m = new THREE.Mesh(
+            Modelli.unisci(file, parti),
+            Modelli.materiale('Garage', k) || this.materiale(k),
+          );
+          m.castShadow = !piatto;
+          m.receiveShadow = true;
+          this.scene.add(m);
         }
       })
       .catch(errore => {
@@ -229,9 +269,57 @@ class Garage {
       });
   }
 
+  // muri e pavimento con le foto, insegna disegnata qui
+  materiale(k) {
+    const std = o =>
+      new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+
+    if (k === 'pavimento') {
+      return Foto.vesti(std({ roughness: 0.52, envMapIntensity: 0.55 }), k, 2.4, { forza: 0.6 });
+    }
+
+    if (k === 'muro') {
+      const chiaro = C3('#fff').multiplyScalar(1.42);
+      return Foto.vesti(
+        std({ color: chiaro, roughness: 0.93, envMapIntensity: 0.7 }),
+        'intonaco',
+        1.6,
+        {
+          forza: 0.8,
+        },
+      );
+    }
+
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 205;
+    const x = c.getContext('2d');
+    x.fillStyle = '#15171a';
+    x.fillRect(0, 0, 1024, 205);
+    x.fillStyle = '#e0281e';
+    x.fillRect(0, 183, 1024, 22);
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = 'italic 800 158px ' + FONT;
+    x.fillStyle = '#fff';
+    x.fillText('MALEOSSA ZP', 512, 98);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return std({ map: t, roughness: 0.45 });
+  }
+
+  // penombra sotto lo scooter, larga quanto lui
+  ombra() {
+    this.sotto?.dispose();
+    this.sotto = contatto({ sc: this.sc, pitch: 0 });
+    this.sotto.agg();
+  }
+
   refresh() {
     this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
+    this.ombra();
   }
 
   frame(dt) {

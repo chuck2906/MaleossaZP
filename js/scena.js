@@ -85,7 +85,7 @@ const VERDE = {
   // trasparenza pulita: sotto le zone trasparenti resta il colore delle foglie, altrimenti i bordi
   // da lontano diventano neri
   tela(q) {
-    const T = q ? 256 : 128;
+    const T = [128, 256, 512][q];
     const W = T * 4;
     const H = T * 2;
     const c = document.createElement('canvas');
@@ -165,20 +165,31 @@ const VERDE = {
 
     // 2: aghi di pino
     in_(2, () => {
-      for (let i = 0; i < 46; i++) {
-        const a = R(0, 6.3);
-        const d = Math.sqrt(r()) * 82;
-        const px = 128 + Math.cos(a) * d;
-        const py = 128 + Math.sin(a) * d;
-        const l = 26 + i * 0.7;
+      // rametti a raggiera, con gli aghi che guardano in fuori. I primi restano in ombra
+      const rami = 74;
 
-        for (let j = 0; j < 24; j++) {
-          const b = R(0, 6.3);
-          x.strokeStyle = verde(88, l * 0.92 + R(-6, 9), 22);
-          x.lineWidth = R(1.4, 2.4);
+      for (let i = 0; i < rami; i++) {
+        const f = i / rami;
+        const a = i * 2.39996 + R(-0.3, 0.3);
+        const lungo = R(58, 100) * (1 - f * 0.35);
+        const curva = R(-0.35, 0.35);
+        const px = 128 + Math.cos(a) * R(0, 14);
+        const py = 128 + Math.sin(a) * R(0, 14);
+        const h = R(74, 96);
+        const l = 17 + f * 23;
+
+        for (let j = 0; j < 46; j++) {
+          const t = j / 45;
+          const b = a + curva * t;
+          const e = b + (j % 2 ? 1 : -1) * R(0.25, 0.85) * (1.1 - t * 0.55);
+          const cx = px + Math.cos(b) * lungo * t;
+          const cy = py + Math.sin(b) * lungo * t;
+          const n = R(15, 25);
+          x.strokeStyle = verde(h, l * (0.75 + 0.45 * t) + R(-3, 5), 24);
+          x.lineWidth = R(0.9, 1.7);
           x.beginPath();
-          x.moveTo(px, py);
-          x.lineTo(px + Math.cos(b) * R(22, 40), py + Math.sin(b) * R(22, 40));
+          x.moveTo(cx, cy);
+          x.lineTo(cx + Math.cos(e) * n, cy + Math.sin(e) * n);
           x.stroke();
         }
       }
@@ -285,10 +296,19 @@ const VERDE = {
         foglia(px, py + 4, R(0.6, 2.4), R(12, 20), R(9, 14), verde(80, 22 + R(0, 24), 25));
       }
 
-      x.fillStyle = '#6d5a45';
-      x.fillRect(130, 0, 126, 256);
+      // corteccia: la foto scurita, o qualche striscia
+      const foto = Foto.superfici.corteccia?.colore.image;
 
-      for (let i = 0; i < 420; i++) {
+      if (foto) {
+        x.drawImage(foto, 0, 0, foto.width / 2, foto.height, 130, 0, 126, 256);
+        x.globalCompositeOperation = 'multiply';
+      }
+
+      x.fillStyle = foto ? '#b9b3a3' : '#6d5a45';
+      x.fillRect(130, 0, 126, 256);
+      x.globalCompositeOperation = 'source-over';
+
+      for (let i = 0; i < (foto ? 0 : 420); i++) {
         x.fillStyle = ['#55442f', '#84705a', '#443626', '#96826a'][(r() * 4) | 0];
         x.globalAlpha = R(0.25, 0.7);
         x.fillRect(R(130, 252), R(0, 250), R(1.5, 5), R(12, 46));
@@ -460,12 +480,18 @@ Object.assign(Drag.prototype, {
     };
     K.sm = o => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
     // calcestruzzo: segni delle casseforme, colature, macchie
+    const lato = Foto.superfici.calcestruzzo ? 1024 : 512;
     K.cls = K.La('#fff', {
       side: THREE.DoubleSide,
-      map: tex(512, 512, (x, w, h) => {
-        x.fillStyle = '#b4ada0';
-        x.fillRect(0, 0, w, h);
-        noise(x, w, h, 9000, ['#8f897c', '#cdc7b9', '#7f796d', '#a8a294'], 4);
+      map: tex(lato, lato, (x, w, h) => {
+        x.scale(w / 512, h / 512);
+        w = h = 512;
+
+        if (!Foto.fondo(x, 'calcestruzzo', w, h, 2)) {
+          x.fillStyle = '#b4ada0';
+          x.fillRect(0, 0, w, h);
+          noise(x, w, h, 9000, ['#8f897c', '#cdc7b9', '#7f796d', '#a8a294'], 4);
+        }
 
         for (let i = 0; i < 14; i++) {
           const px = rnd() * w;
@@ -516,13 +542,14 @@ Object.assign(Drag.prototype, {
         }
       }),
     });
+    Foto.vesti(K.cls, 'calcestruzzo', 4, { solo: 'rilievo', forza: 1.4 });
   },
 
   m_drag(K) {
     this.basi(K);
     K.posti = n => this.posti624(K, n);
     K.clsAt = this.classi(PIOPPO);
-    K.terra = this.telaPrato(K);
+    K.tela = () => this.telaPrato(K);
     K.zinco = this.zinco624(K);
     K.mezza = 6;
     this.montagne(K, 'PonteAPonte');
@@ -604,6 +631,18 @@ Object.assign(Drag.prototype, {
     this.farK = F;
   },
 
+  // materiale del terreno: le foto di terra ed erba, o il disegno della pista (K.tela)
+  terrenoK(K, opzioni) {
+    const pronto = Foto.superfici.terra && Foto.superfici.erba;
+    const mat = K.La('#fff', {
+      map: pronto ? null : (K.terra ||= K.tela()),
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      ...opzioni,
+    });
+    return Foto.terreno(mat, 6);
+  },
+
   // terra con erba corta, chiara: il colore lo dà ogni vertice
   telaPrato(K) {
     const { tex, noise, rnd, R } = K;
@@ -631,12 +670,30 @@ Object.assign(Drag.prototype, {
 
   telaMonti(K) {
     const { rnd } = K;
-    return K.tex(512, 512, (x, w, h) => {
-      x.fillStyle = '#f4f2ec';
+    // macchia mediterranea vista da lontano: chiazze larghe e tenui, poi tante chiome piccole
+    return K.tex(1024, 1024, (x, w, h) => {
+      x.fillStyle = '#eceadf';
       x.fillRect(0, 0, w, h);
 
-      for (let i = 0; i < 5200; i++) {
-        const r = K.R(1, 5.5);
+      for (let i = 0; i < 90; i++) {
+        const r = K.R(30, 110);
+        const px = rnd() * w;
+        const py = rnd() * h;
+        const scuro = rnd() < 0.55;
+
+        for (const dx of [-w, 0, w]) {
+          for (const dy of [-h, 0, h]) {
+            const l = x.createRadialGradient(px + dx, py + dy, 0, px + dx, py + dy, r);
+            l.addColorStop(0, scuro ? 'rgba(120,138,98,.4)' : 'rgba(236,224,196,.45)');
+            l.addColorStop(1, scuro ? 'rgba(120,138,98,0)' : 'rgba(236,224,196,0)');
+            x.fillStyle = l;
+            x.fillRect(px + dx - r, py + dy - r, r * 2, r * 2);
+          }
+        }
+      }
+
+      for (let i = 0; i < 26000; i++) {
+        const r = K.R(0.8, 2.9);
         x.fillStyle = ['#a9b494', '#c3c7ac', '#fff', '#d9cfba', '#8f9d7c'][(rnd() * 5) | 0];
         x.globalAlpha = K.R(0.2, 0.65);
         x.beginPath();
@@ -1158,10 +1215,15 @@ Object.assign(Drag.prototype, {
   facciataK({ q, tex, noise, R }) {
     // facciate: intonaco chiaro che prende il colore della casa. 0 liscio, 1 persiane verdi aperte,
     // 2 tapparella, 3 portafinestra, 4 portone, 5 garage, 6 finestrella, 7 persiane chiuse
-    const fa = tex(1024, 512, x => {
-      x.fillStyle = '#f6f3ec';
-      x.fillRect(0, 0, 1024, 512);
-      noise(x, 1024, 512, 9000, ['#fff', '#dcd6c8', '#cbc3b2'], 6);
+    const foto = Foto.superfici.intonaco;
+    const fa = tex(foto && q ? 2048 : 1024, foto && q ? 1024 : 512, (x, w) => {
+      x.scale(w / 1024, w / 1024);
+
+      if (!Foto.fondo(x, 'intonaco', 1024, 512, 8, 4, 1.36)) {
+        x.fillStyle = '#f6f3ec';
+        x.fillRect(0, 0, 1024, 512);
+        noise(x, 1024, 512, 9000, ['#fff', '#dcd6c8', '#cbc3b2'], 6);
+      }
 
       for (let i = 0; i < 60; i++) {
         const px = R(0, 1024);
@@ -2039,30 +2101,53 @@ Object.assign(Drag.prototype, {
       '#2f6b58',
     ];
 
-    const S = ['#fff', '#fff', '#e9c9a8', '#c9a184'];
+    const S = ['#fff', '#fff', '#e9c9a8', '#a87c62'];
+    const J = ['#fff', '#fff', '#5b5f6c', '#c9b48e', '#3a3a40', '#8c8a84'];
     const q = new THREE.Quaternion();
     const v = new THREE.Vector3();
     const s = new THREE.Vector3();
-    K.fila(
-      'spettatore',
-      P.map(([x, y, z, verso]) => {
-        const alto = R(0.93, 1.07);
-        const largo = R(0.92, 1.18);
-        return new THREE.Matrix4().compose(
-          v.set(x, y, z),
-          q.setFromAxisAngle(_up, verso),
-          s.set(largo, alto, largo),
-        );
-      }),
-      {
-        // vestiti e pelle
-        colori: {
-          variabile1: () => C3(C[(rnd() * C.length) | 0]),
-          variabile2: () => C3(S[(rnd() * 4) | 0]),
+    const uno = L => L[(rnd() * L.length) | 0];
+    // quattro persone su dieci braccia in giù, le altre esultano o filmano. A gruppi vicini, così
+    // quelli fuori dallo schermo non si disegnano
+    const pose = [
+      ['spettatore', 0.4],
+      ['spettatore-telefono', 0.72],
+      ['spettatore-esulta', 1],
+    ].filter(([nome]) => Modelli.nomi('Paesaggio').includes(nome));
+    const mucchi = {};
+    const perGruppo = GFX.q > 1 ? 160 : 400; // metri
+
+    for (const p of P) {
+      const r = rnd();
+      const [nome] = pose.find(([, f]) => r < f) || pose[0];
+      const k = [nome, Math.floor(p[0] / perGruppo), Math.floor(p[2] / perGruppo)].join();
+      (mucchi[k] ||= []).push(p);
+    }
+
+    for (const [k, posti] of Object.entries(mucchi)) {
+      K.fila(
+        k.split(',')[0],
+        posti.map(([x, y, z, verso]) => {
+          const alto = R(0.93, 1.07);
+          const largo = R(0.92, 1.18);
+          return new THREE.Matrix4().compose(
+            v.set(x, y, z),
+            q.setFromAxisAngle(_up, verso),
+            s.set(largo, alto, largo),
+          );
+        }),
+        {
+          // maglie, pelle e pantaloni
+          colori: {
+            variabile1: () => C3(uno(C)),
+            variabile2: () => C3(uno(S)),
+            variabile3: () => C3(uno(J)),
+          },
+          ombra: 1,
+          nascondi: true,
         },
-        ombra: 1,
-      },
-    );
+      );
+    }
   },
 });
 

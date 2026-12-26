@@ -479,7 +479,9 @@ const ASPETTO = {
   decalcomanie: [0, 0.3],
 };
 
-// Un pezzo: [{ nome del materiale, colore, forma, angolo }] in un file .glb
+// Un pezzo: [{ nome del materiale, colore, forma, angolo }] in un file .glb. Al posto della forma
+// può esserci pronta: { p, n, u, c, ix }, con normali e colori dei punti già decisi. Per i materiali
+// che non sono del gioco: aspetto [metallo, ruvidità] e luce, il colore che mandano
 function scrivi(file, parti) {
   const blocchi = [];
   let lungo = 0;
@@ -514,8 +516,9 @@ function scrivi(file, parti) {
 
   let triangoli = 0;
 
-  for (const { nome, colore = '#ffffff', forma: f, angolo = 34 } of parti) {
-    const q = rifinisci(unisci(f), angolo);
+  for (const parte of parti) {
+    const { nome, colore = '#ffffff', forma: f, angolo = 34, pronta, aspetto, luce } = parte;
+    const q = pronta || rifinisci(unisci(f), angolo);
 
     if (!q.ix.length) {
       continue;
@@ -524,10 +527,12 @@ function scrivi(file, parti) {
     triangoli += q.ix.length / 3;
     const min = [0, 1, 2].map(k => q.p.reduce((m, v, i) => (i % 3 === k && v < m ? v : m), 1e9));
     const max = [0, 1, 2].map(k => q.p.reduce((m, v, i) => (i % 3 === k && v > m ? v : m), -1e9));
-    const [metallicFactor, roughnessFactor] = ASPETTO[/^[a-z]+/.exec(nome)[0]] || [0, 0.5];
+    const [metallicFactor, roughnessFactor] = aspetto ||
+      ASPETTO[/^[a-z]+/.exec(nome)[0]] || [0, 0.5];
     g.materials.push({
       name: nome,
       doubleSided: true,
+      ...(luce && { emissiveFactor: tinta(luce) }),
       pbrMetallicRoughness: {
         baseColorFactor: [...tinta(colore), 1],
         metallicFactor,
@@ -542,6 +547,7 @@ function scrivi(file, parti) {
         }),
         NORMAL: metti(new Float32Array(q.n), 'VEC3', 5126, 34962),
         ...(q.u && { TEXCOORD_0: metti(new Float32Array(q.u), 'VEC2', 5126, 34962) }),
+        ...(q.c && { COLOR_0: metti(new Float32Array(q.c), 'VEC3', 5126, 34962) }),
       },
       indices: metti(new Uint32Array(q.ix), 'SCALAR', 5125, 34963),
       material: g.materials.length - 1,
@@ -564,13 +570,14 @@ function scrivi(file, parti) {
   return triangoli;
 }
 
-// Tutti i pezzi di uno scooter in parts/<cartella>. Quelli che non ci sono più si tolgono
-function salva(cartella, pezzi) {
+// Tutti i pezzi di una cartella di parts/. Quelli che non ci sono più si tolgono, tranne i nomi in
+// tieni, che non nascono da uno script
+function salva(cartella, pezzi, tieni = []) {
   const dir = path.join(__dirname, '..', 'parts', cartella);
   fs.mkdirSync(dir, { recursive: true });
 
   for (const f of fs.readdirSync(dir)) {
-    if (f.endsWith('.glb') && !pezzi[f.slice(0, -4)]) {
+    if (f.endsWith('.glb') && !pezzi[f.slice(0, -4)] && !tieni.includes(f.slice(0, -4))) {
       fs.unlinkSync(path.join(dir, f));
     }
   }
@@ -615,5 +622,6 @@ module.exports = {
   scatola,
   vite,
   molla,
+  scrivi,
   salva,
 };

@@ -45,7 +45,7 @@ Dati di Ponte a Ponte: quote AWS Terrain Tiles (Mapzen); alberi, case e tracciat
 
 Dati di Linea: tracciato, gallerie, case e strade © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via Overture Maps; quote AWS Terrain Tiles (Mapzen); vegetazione, casello e spiazzo ricavati da foto aeree Esri; larghezza dalla relazione della Città Metropolitana di Palermo. Sono stime: la salita media del 2,8%, l’altezza degli edifici, gli imbocchi delle gallerie, il guardrail e la riga in mezzo.
 
-Foto dell’asfalto: [Poly Haven](https://polyhaven.com) (`clean_asphalt`, `asphalt_01`, `road_damaged_clean`), licenza CC0, ridotte in `foto/`.
+Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte in `foto/`. Asfalto: `clean_asphalt`, `asphalt_01`, `road_damaged_clean`. Muri, terreno e alberi: `white_plaster_02`, `concrete_wall_007`, `dry_ground_rocks`, `forrest_ground_01`, `pine_bark`, `white_sandstone_bricks_03`, `ceramic_roof_01`. Garage e tuta: `garage_floor`, `leather_white`.
 
 ## Creare una pista
 
@@ -69,7 +69,7 @@ Scooter, pilota, garage, strade e paesaggio sono file `.glb` in `parts/`: una ca
 
 - `Pilota`: il corpo, diviso nelle 14 parti che si muovono.
 - `Accessori`: MyChron e zavorra.
-- `Garage`: pareti, banchi, armadi, gomme, cavalletto.
+- `Garage`: pareti, soffitto, pavimento, saracinesca, banco, armadio, scaffale, gomme, cavalletto e il resto dell’officina.
 - `PonteAPonte` e `Linea`: terreno, asfalto, righe, guardrail, montagne, case, cavalcavia, gallerie.
 - `Paesaggio`: quello che si ripete o si usa su tutte le strade, come alberi, spettatori, lampioni, semaforo, striscione, righe di partenza e traguardo, cielo.
 
@@ -109,7 +109,8 @@ La prima parola del nome del materiale dice quale materiale del gioco usare, il 
 - **Pilota**: `tuta1` e `casco1` prendono il primo colore del giocatore, `tuta2` e `casco2` il secondo, `toppa` lo stemma del team o dell’Ottica Vaccaro. `tuta` e `casco` tengono il colore di Blender.
 - **Accessori**: `corpo`, `tasti`, `staffa`, `schermo`, `marchio`, `led`, `zavorra`.
 - **Strade**: `terreno`, `terreno2` (sfuma ai bordi), `montagne`, `asfalto`, `asfalto2`, `strada`, `rappezzi`, `righe`, `zebratura`, `aghi`, `guardrail`, `buio` e `ombra` (gallerie). Terreno e montagne hanno i colori dipinti sui vertici.
-- **Paesaggio**: `scacchi`, `cielo`, `foglie`, `tinta`, `lucido`, `metallo`, `calcestruzzo`, `facciata`, `tegole`, `pietra`, `intonaco`, `zinco`, `giunto`, `scritta`, `lampada`. Il gioco colora a caso `variabile1` e `variabile2`, per esempio le maglie degli spettatori.
+- **Paesaggio**: `scacchi`, `cielo`, `foglie`, `tinta`, `lucido`, `metallo`, `calcestruzzo`, `facciata`, `tegole`, `pietra`, `intonaco`, `zinco`, `giunto`, `scritta`, `lampada`. `roccia` è la pietra dei sassi. Il gioco colora a caso `variabile1`, `variabile2` e `variabile3`: negli spettatori sono maglia, pelle e pantaloni.
+- **Garage**: `muro` e `pavimento` prendono le foto, `insegna` la scritta del gioco. Tutti gli altri tengono colore, metallo e ruvidità di Blender.
 - **Altri nomi**: il pezzo resta come in Blender, con colore, metallo, ruvidità, trasparenza, luce propria e immagine del colore.
 
 Le immagini in `parts/*/immagini/` sono anteprime per Blender: cambiarle non cambia il gioco. Unità in metri, origine a terra sotto il perno della ruota posteriore. Spostare una ruota non sposta il suo perno, che sta nelle misure `R`, `wb` e `fx` del codice.
@@ -119,6 +120,14 @@ Asfalto e terreno sono solo l’aspetto: dove passano gli scooter e quanto sale 
 Il codice crea ancora le forme delle piste fatte con l’editor, perché cambiano mentre si disegnano, e gli effetti come fumo, scintille e ombre. Livree, adesivi e scritte sono immagini, non forme. Le prestazioni non cambiano con la forma dei pezzi.
 
 I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) hanno un disegno originale e nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
+
+Nascono da uno script anche questi pezzi, e vale la stessa regola: `node strumenti/scenario.js` per alberi, sassi e spettatori (in tre pose: `spettatore`, `spettatore-esulta`, `spettatore-telefono`), `node strumenti/garage.js` per il garage, tranne il cavalletto, e `node strumenti/tuta.js` per busto, braccia e gambe del pilota.
+
+## Foto delle superfici
+
+Ogni superficie ha due file in `foto/`: `nome.jpg` è il colore, `nome-rilievo.jpg` il rilievo (normal map). Per cambiarne una si sostituiscono i due file con lo stesso nome, quadrati, con lato potenza di 2 e ripetibili senza bordi visibili, poi si rigenera il pacchetto. I nomi sono `intonaco`, `calcestruzzo`, `pietra`, `tegole`, `terra`, `erba`, `corteccia` e `pavimento`. La tuta usa solo `pelle-rilievo.jpg`, perché il colore lo sceglie il giocatore.
+
+Il gioco moltiplica la foto per il colore del pezzo: una foto chiara e poco satura tiene i colori giusti, una scura scurisce tutto. Quanti metri copre ogni foto è scritto in `js/modelli.js`. Con la grafica bassa i rilievi non si usano. Se una foto manca resta la superficie disegnata dal codice.
 
 ## Migliori tempi
 
@@ -146,7 +155,7 @@ In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le c
 
 Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`. Dopo ogni modifica va rigenerato con `node strumenti/pacchetto.js <versione>`, che aggiorna anche i `?v=` di `index.html`.
 
-Piste: `strumenti/piste.js` controlla i file di `piste/` e `strumenti/pacchetto.js` li mette in `gioco.js`, tranne le bozze. Se una pista ha errori il pacchetto non si genera. `js/libera.js` ricava il tracciato dai punti (lo usano gioco, editor e controlli), `js/paesaggio.js` costruisce la scena, `js/foto.js` carica le foto dell’asfalto. Se le foto mancano resta l’asfalto disegnato dal codice.
+Piste: `strumenti/piste.js` controlla i file di `piste/` e `strumenti/pacchetto.js` li mette in `gioco.js`, tranne le bozze. Se una pista ha errori il pacchetto non si genera. `js/libera.js` ricava il tracciato dai punti (lo usano gioco, editor e controlli), `js/paesaggio.js` costruisce la scena, `js/foto.js` carica le foto di asfalto e superfici.
 
 Aggiornamento: `js/aggiorna.js` ricarica da sola una pagina rimasta aperta quando è uscita una versione nuova. Controlla all’avvio, quando si torna sul gioco dopo mezzo minuto e prima di entrare in una stanza; mai durante una gara o dentro una stanza.
 

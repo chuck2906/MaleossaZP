@@ -1453,10 +1453,10 @@ class Scooter {
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({
-        roughness: 0.3,
+        roughness: 0.36,
         metalness: 0,
-        clearcoat: 0.75,
-        clearcoatRoughness: 0.1,
+        clearcoat: 1,
+        clearcoatRoughness: 0.045,
         side: THREE.DoubleSide,
       });
 
@@ -1542,7 +1542,13 @@ class Scooter {
 
     const rim = (this.rimM =
       this.rimM ||
-      new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.45, side: THREE.DoubleSide }));
+      new THREE.MeshPhysicalMaterial({
+        roughness: 0.4,
+        metalness: 0.4,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.12,
+        side: THREE.DoubleSide,
+      }));
 
     rim.color.set(look.rim || (look.f === 2 ? '#e9e9e9' : '#17181a'));
 
