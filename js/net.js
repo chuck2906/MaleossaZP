@@ -21,7 +21,7 @@ const dividiInBatterie = (piloti, perGara) => {
 //   k nome, lk aspetto (te team, zv zavorra), ho quando è nata la stanza, vg versione delle regole
 //   rid gara in corso, tk tipo, st strada, ds distanza, rd turno, nc piloti per gara, gr iscritti
 //   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
-//   bo Boss, bf firma del Boss, tp punti dei team, ch chat, cf scooter dichiarato
+//   tp punti dei team, ch chat, cf scooter dichiarato
 //   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
 // tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
@@ -98,8 +98,7 @@ const Net = {
     Chat.apri();
   },
 
-  // direttore è solo chi ha aperto la stanza: lo dice il collegamento, non il messaggio. Boss solo
-  // con la firma
+  // direttore è solo chi ha aperto la stanza: lo dice il collegamento, non il messaggio
   leggiPilota(voce) {
     const dati = voce.presence && typeof voce.presence === 'object' ? voce.presence : {};
     const aspetto = dati.lk || {};
@@ -109,13 +108,6 @@ const Net = {
       id: voce.peer,
       me: voce.sameTab,
       ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
-      boss:
-        dati.bo === 1 &&
-        Boss.firmaValida(voce.peer, dati.bf, () => {
-          if (this.ultimoStato) {
-            this.aggiorna(this.ultimoStato);
-          }
-        }),
       look: {
         cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(aspetto.cc) ? aspetto.cc : 70,
         m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',
@@ -140,7 +132,6 @@ const Net = {
   },
 
   aggiorna(stato) {
-    this.ultimoStato = stato;
     this.piloti = stato.peers
       .filter(voce => voce.kind === 'viewer')
       .map(voce => this.leggiPilota(voce));
@@ -150,23 +141,6 @@ const Net = {
     this.isHost = direttore ? direttore.me : false;
     this.direttore = direttore;
     Chat.leggi(this.piloti);
-
-    {
-      const io = this.piloti.find(pilota => pilota.me);
-
-      if (
-        io &&
-        salvataggio.boss &&
-        salvataggio.bossOn !== false &&
-        Boss.chiavePrivata &&
-        this.firmatoPer !== io.id
-      ) {
-        this.firmatoPer = io.id;
-        Boss.firma(io.id)
-          .then(firma => this.collegamento?.presence({ bo: 1, bf: firma }))
-          .catch(() => {});
-      }
-    }
 
     if (!direttore && this.rimborsaPosta()) {
       UI.toast('Direttore di gara uscito: posta restituita');
@@ -198,7 +172,6 @@ const Net = {
             ? {
                 id,
                 me: pilota.me,
-                boss: pilota.boss,
                 name: pilota.look.name,
                 cc: pilota.look.cc,
                 look: pilota.look,
@@ -329,7 +302,6 @@ const Net = {
     const dati = this.datiDi(pilota.id);
     return (
       !!dati &&
-      !pilota.boss &&
       dati.rr === this.tabellone.rid &&
       dati.f > 0 &&
       !Guardia.risultatoValido(dati, this.tabellone)
@@ -356,7 +328,7 @@ const Net = {
     }
 
     const strada = clamp(+dati.s || 0, 0, 4500) / 1e4;
-    return dati.f > 0 ? (pilota.boss ? 2000 : 1000) - dati.f : dati.f < 0 || force ? strada : null;
+    return dati.f > 0 ? 1000 - dati.f : dati.f < 0 || force ? strada : null;
   },
 
   sfide(forza) {
@@ -491,7 +463,6 @@ const Net = {
   },
 
   async esci() {
-    this.firmatoPer = this.ultimoStato = null;
     Chat.via();
 
     if (salvataggio.posta) {

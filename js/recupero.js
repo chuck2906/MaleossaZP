@@ -142,7 +142,7 @@ Object.assign(AZIONI, {
     }
 
     try {
-      const testo = JSON.stringify({ ...Recupero.unisci(), boss: eraBoss || salvataggio.boss });
+      const testo = JSON.stringify(Recupero.unisci());
       localStorage.setItem('zip27', sigillo(testo) + testo);
       location.reload();
     } catch (e) {

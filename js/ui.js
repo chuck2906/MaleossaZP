@@ -43,8 +43,6 @@ const nuovoSalvataggio = () => ({
   cheat: false,
   sfide: 0,
   posta: null,
-  boss: false,
-  bossOn: true,
   garage: null,
   sc: 0,
   vinti: [],
@@ -110,7 +108,6 @@ const leggiVecchio = () => {
 };
 
 let salvataggio = nuovoSalvataggio();
-let eraBoss = false;
 let ripreso = false;
 
 {
@@ -143,8 +140,17 @@ let ripreso = false;
     salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
-  eraBoss = !!salvataggio.boss;
-  salvataggio.boss = false;
+  // fino alla 61 c'era la modalità Boss: se ne cancellano i resti
+  if (salvataggio.boss && salvataggio.name === 'Boss') {
+    salvataggio.name = 'Pilota';
+  }
+
+  delete salvataggio.boss;
+  delete salvataggio.bossOn;
+
+  try {
+    localStorage.removeItem('zip27k');
+  } catch (e) {}
 }
 
 if (!salvataggio.owned.oil) {
@@ -1050,19 +1056,6 @@ const UI = {
             : '')
         : '') +
       `<div class="row">${pulsante('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
-      (salvataggio.boss
-        ? `<h3>Modalità Boss</h3>` +
-          scelte(
-            'boss',
-            [
-              [1, 'Accesa'],
-              [0, 'Spenta'],
-            ],
-            salvataggio.bossOn === false ? 0 : 1,
-          ) +
-          `<p class="fine">Nella drag vinci sempre. Online gli amici vedono la scritta Boss ` +
-          `accanto al tuo nome.</p>`
-        : '') +
       `\n      ` +
       `<h3>Comandi</h3><dl><dt>Tastiera</dt>` +
       `<dd>Frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa</dd>` +
@@ -1539,7 +1532,7 @@ const UI = {
                 ? ', ci sta'
                 : 'Ci sta'
               : '') +
-            `${pilota.boss ? ', Boss' : ''}</span></li>`,
+            `</span></li>`,
         )
         .join('') +
       `</ul>\n      ` +
@@ -2009,12 +2002,6 @@ const AZIONI = {
     UI.toast(modello.n + ' in garage, pronto da configurare');
   },
 
-  boss(acceso) {
-    salvataggio.bossOn = acceso === '1';
-    salva();
-    UI.ridisegna();
-  },
-
   go(pagina) {
     if (gara) {
       UI.chiudiGara();
@@ -2244,10 +2231,8 @@ const AZIONI = {
 
   reset() {
     UI.confermaReset = 0;
-    const boss = salvataggio.boss;
     const codici = salvataggio.codici;
     salvataggio = nuovoSalvataggio();
-    salvataggio.boss = boss;
     salvataggio.codici = codici || {};
     salvataggio.da26 = 1;
     sistemaGarage();
@@ -2679,34 +2664,12 @@ const CAMPI = {
       return;
     }
 
-    this.capo(campo.value);
     salvataggio.name = campo.value.trim().slice(0, 16) || 'Pilota';
     clearTimeout(timerColori);
     timerColori = setTimeout(() => {
       garage.refresh();
       salva();
     }, 300);
-  },
-
-  async capo(testo) {
-    testo = testo.trim().toLowerCase();
-
-    if (testo.length !== 11 || !window.crypto?.subtle) {
-      return;
-    }
-
-    try {
-      await Boss.apri(testo);
-    } catch (e) {
-      return;
-    }
-
-    salvataggio.boss = salvataggio.bossOn = true;
-    salvataggio.name = 'Boss';
-    salva();
-    UI.ridisegna();
-    UI.toast('Modalità Boss attiva');
-    return true;
   },
 
   num(campo) {

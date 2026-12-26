@@ -39,7 +39,7 @@ const adatto = (k, i, cil) => {
 const PIL0 = { cm: 175 };
 const PESO = 75;
 // peso del pilota fisso, altezza fissa di 175 cm per tutti
-const pesoPil = m => m.pil?.kg || (salvataggio.boss ? 60 : PESO);
+const pesoPil = m => m.pil?.kg || PESO;
 const LU0 = { sc: 0, la: 0, tr: 0, bo: 0 };
 
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
@@ -856,7 +856,7 @@ const GUASTI = {
 };
 
 function sforzo(P, c, dt, race) {
-  if (P.rotto || P.done || (race.boss && race.R)) {
+  if (P.rotto || P.done) {
     return;
   }
 

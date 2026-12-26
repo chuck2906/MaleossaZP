@@ -307,8 +307,6 @@ class Drag {
     this.rnd = mulberry((Math.random() * 1e9) | 0);
     const L = this.apriScena(D, q);
     const s = this.scene;
-    this.boss = !!salvataggio.boss && salvataggio.bossOn !== false;
-    this.mb = 1.2 + Math.random() * 5;
     this.met = this.net ? giornata(mulberry(this.rid), D) : UI.meteoDelGiorno();
     UI.scelteGara.meteo = null;
     this.world(s, q);
@@ -350,7 +348,7 @@ class Drag {
       if (this.net) {
         const p = foe;
         const b = new Bike({ id: p.id, name: p.look.name, num: p.look.num }, mk(p.look));
-        Object.assign(b, { peer: p.id, boss: !!p.boss, cc: p.look.cc, remote: 1, L: [] });
+        Object.assign(b, { peer: p.id, cc: p.look.cc, remote: 1, L: [] });
         this.riv.push(b);
       } else if (foe.m) {
         const r = foe;
@@ -407,7 +405,6 @@ class Drag {
     this.R = this.riv[0];
     this.riv.forEach((b, i) => {
       b.cs = i ? 0 : -this.cor;
-      b.mb = this.mb + i * 0.9;
 
       if (!this.net) {
         b.va = variazioneScooter(this.rnd);
@@ -1048,7 +1045,7 @@ class Drag {
     // curve vere: con tutti gli aiuti si chiude il gas da solo, altrimenti si avvisa per tempo
     this.cv = 0;
 
-    if (cu && !P.done && !this.boss && P.v > 12) {
+    if (cu && !P.done && P.v > 12) {
       const m = c.grip * 0.9 * this.met.grip * P.va.g * G * 0.95;
       const L = T.lim(m * (as === 0 ? 0.93 : 1), Math.min(c.brake * 9.6, m) * 0.7);
       const v = L(P.s);
@@ -1071,7 +1068,7 @@ class Drag {
     P.brk += clamp(brk - P.brk, -dt * 14, dt * 9);
     thr = P.thr;
     brk = P.brk;
-    const held = (brk > 0.45 && P.v < 0.4) || (this.boss && this.t < 0);
+    const held = brk > 0.45 && P.v < 0.4;
     const gr = T.grade(P.s);
     const mu = c.grip * 0.9 * this.met.grip * P.va.g;
     const su = P.pitch > 0.02;
@@ -1098,7 +1095,7 @@ class Drag {
       P.va.g,
     );
 
-    if (P.v > this.lm.v && !P.done && !P.lost && !this.boss) {
+    if (P.v > this.lm.v && !P.done && !P.lost) {
       P.lost = 1;
       P.v = 0;
       this.foul = 1;
@@ -1112,11 +1109,6 @@ class Drag {
     }
 
     P.mus = P.pitch > 0 ? 0 : clamp(-brk * 0.06 * Math.min(1, P.v / 4), -0.08, 0);
-
-    if (this.boss && P.pitch > 0.7) {
-      P.pitch = 0.7;
-      P.wv = Math.min(0, P.wv);
-    }
 
     if (P.pitch > 1.15) {
       if (!P.done) {
@@ -1135,18 +1127,18 @@ class Drag {
     // sulle curve vere, oltre il limite la gomma non gira più di così: si allarga e girare il
     // manubrio non serve
     const k = T.curv(P.s);
-    const fuo = cu && !this.boss && !P.done && P.v * P.v * Math.abs(k) > mu * G * 0.95;
+    const fuo = cu && !P.done && P.v * P.v * Math.abs(k) > mu * G * 0.95;
     const st = fuo && I.steer * k > 0 ? 0 : I.steer;
     P.psi +=
       (st * (su ? 0.16 : 0.55 / (1 + P.v * 0.035) + (cu ? Math.abs(k) * P.v * 1.1 : 0)) -
-        k * P.v * (as === 0 || this.boss ? 0 : as === 1 ? 0.35 : 1)) *
+        k * P.v * (as === 0 ? 0 : as === 1 ? 0.35 : 1)) *
       dt;
 
     {
       const ay = P.v * P.v * k;
       const lim = mu * G * 0.95;
 
-      if (Math.abs(ay) > lim && !this.boss && !(cu && P.done)) {
+      if (Math.abs(ay) > lim && !(cu && P.done)) {
         P.psi -= ((Math.sign(k) * (Math.abs(ay) - lim)) / P.v) * dt;
         P.slide = 0.12;
       } else {
@@ -1154,7 +1146,7 @@ class Drag {
       }
     }
 
-    if (as && P.v > 4 && !this.boss) {
+    if (as && P.v > 4) {
       P.psi +=
         this.met.tr *
         (as === 1 ? 0.35 : 0.6) *
@@ -1182,20 +1174,14 @@ class Drag {
     if (P.d > T.bor) {
       P.d = T.bor;
 
-      if (P.psi * P.v > 3.2 && !this.boss) {
+      if (P.psi * P.v > 3.2) {
         this.fall('Caduta!');
       } else {
         P.psi = -Math.abs(P.psi) * 0.35;
 
-        if (!this.boss) {
-          P.v *= 0.985;
-        }
-
+        P.v *= 0.985;
         this.fx.hit = 1;
       }
-    } else if (P.d < this.inv && this.boss && this.R) {
-      P.d = this.inv;
-      P.psi = Math.abs(P.psi) * 0.3;
     } else if (P.d < this.inv && !P.done && !P.lost && this.R) {
       P.lost = 1;
       this.why = 'Invasione di corsia';
@@ -1209,7 +1195,6 @@ class Drag {
 
     if (
       !P.inv &&
-      !this.boss &&
       this.riv.some(b => !b.remote && Math.abs(P.s - b.s) < 1.5 && Math.abs(P.d - b.d) < 0.65)
     ) {
       this.fall('Contatto!');
@@ -1239,7 +1224,7 @@ class Drag {
     if (!P.done) {
       this.mark(P, ps);
 
-      if (P.done && !this.boss && P.total < this.lm.t) {
+      if (P.done && P.total < this.lm.t) {
         P.lost = 1;
         this.foul = 1;
         this.why = 'Valori non validi';
@@ -1317,14 +1302,12 @@ class Drag {
     }
 
     rivale.ready = 1;
-    const limite = rivale.boss
-      ? null
-      : Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
+    const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
 
     const stato = {
       t: numero('t', -9, 900),
       s: numero('s', 0, 4500),
-      v: numero('v', 0, rivale.boss ? 110 : limite?.v || 0),
+      v: numero('v', 0, limite?.v || 0),
       d: numero('d', -6, 6),
       l: numero('l', -1, 1),
       q: numero('q', -0.2, 1.2),
@@ -1349,7 +1332,6 @@ class Drag {
     if (
       esito < 0 ||
       (esito > 0 &&
-        !rivale.boss &&
         !Guardia.risultatoValido(messaggio, { rid: this.rid, st: this.def.id, ds: this.dist }))
     ) {
       rivale.out = 1;
@@ -1470,31 +1452,13 @@ class Drag {
       rivale.thr = partito ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
     }
 
-    const velocitaPrima = rivale.v;
     this.corri(rivale, dt, !partito);
 
     if (rivale.s > this.dist + 30) {
       rivale.v = Math.max(0, rivale.v - (this.def.frena ? 7 : 3.4) * dt);
     }
 
-    if (this.boss && !pilota.done) {
-      const eccesso =
-        rivale.s - pilota.s - lerp(3, -rivale.mb, clamp(pilota.s / (this.dist * 0.75), 0, 1));
-
-      if (eccesso > -4) {
-        rivale.v = Math.max(
-          0,
-          Math.min(rivale.v, Math.max(pilota.v - eccesso * 0.6, velocitaPrima - 7 * dt)),
-        );
-      }
-    }
-
     rivale.s += rivale.v * dt;
-
-    if (this.boss && !pilota.done && rivale.s > this.dist - rivale.mb * 0.7) {
-      rivale.s = this.dist - rivale.mb * 0.7;
-      rivale.v = Math.min(rivale.v, pilota.v);
-    }
 
     rivale.tuck +=
       ((rivale.thr && rivale.v > 12 && rivale.pitch <= 0 ? 1 : 0) - rivale.tuck) *
@@ -1509,8 +1473,7 @@ class Drag {
 
   corri(b, dt, fermo = false) {
     let thr = b.thr;
-    const L =
-      this.def.curve && !this.boss && (b.lcu ||= limiteInCurva(this.T, b.c, this.met, b.va.g));
+    const L = this.def.curve && (b.lcu ||= limiteInCurva(this.T, b.c, this.met, b.va.g));
     const vl = L ? L(b.s) : 1e9;
 
     if (b.v > vl - 0.3) {
@@ -1640,15 +1603,8 @@ class Drag {
   davanti() {
     const pilota = this.P;
     return this.riv
-      .filter(
-        rivale =>
-          rivale.done &&
-          !(rivale.remote && rivale.boss !== this.boss ? this.boss : pilota.tot < rivale.tot),
-      )
-      .sort(
-        (primo, secondo) =>
-          (secondo.boss ? 1 : 0) - (primo.boss ? 1 : 0) || primo.tot - secondo.tot,
-      );
+      .filter(rivale => rivale.done && !(pilota.tot < rivale.tot))
+      .sort((primo, secondo) => primo.tot - secondo.tot);
   }
 
   auto() {
@@ -1964,7 +1920,7 @@ class Drag {
             ? 'Freno e gas insieme'
             : this.t < 0 && !this.foul
               ? 'Aspetta il verde…'
-              : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3) && !this.boss
+              : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3)
                 ? pilota.pitch > equilibrio(this.c, pilota.peso) - 0.09
                   ? 'Chiudi il gas e tocca il freno!'
                   : 'Si impenna: molla il gas!'
@@ -2820,8 +2776,7 @@ Object.assign(UI, {
               .map(
                 pilota =>
                   `<div class="${sfida.vincitore === pilota ? 'win' : sfida.conclusa ? 'out' : ''}"><b>${stemmaImg(pilota.look.te, 26)}` +
-                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.boss ? 'Boss, ' : ''}` +
-                  `${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
+                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
               )
               .join('') +
             `</li>`,
@@ -2840,9 +2795,6 @@ Object.assign(UI, {
           `</p>`
         : '') +
       `<p class="fine">Conta la somma di reazione e tempo` +
-      (tabellone.gr.some(pilota => pilota.boss)
-        ? '. Chi è in modalità Boss vince le sue sfide'
-        : '') +
       `.</p>`
     );
   },
@@ -2880,16 +2832,6 @@ Object.assign(UI, {
           euro(importo * accettano)
         : 'Il piatto va') +
       ` a chi vince il tabellone. ` +
-      (rete.piloti.some(pilota => pilota.boss)
-        ? '<b>Attenzione: ' +
-          esc(
-            rete.piloti
-              .filter(pilota => pilota.boss)
-              .map(pilota => pilota.look.name)
-              .join(', '),
-          ) +
-          ' in modalità Boss, vince sempre.</b> '
-        : '') +
       `Corre solo chi accetta. Hai ${euro(salvataggio.money)}.</p><div class="row">` +
       (accetto
         ? pulsante('ptira', 'Mi ritiro')

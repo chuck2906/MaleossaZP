@@ -108,11 +108,6 @@ Object.assign(AZIONI, {
       return;
     }
 
-    if (await CAMPI.capo(t)) {
-      di('Modalità Boss attiva.');
-      return;
-    }
-
     const h = await impronta(c);
 
     if (TRUCCHI[h]) {

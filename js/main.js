@@ -41,11 +41,11 @@
     }
 
     avviaCloud();
-    Boss.riprendi(eraBoss).then(() => {
-      if (ripreso) {
-        UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');
-      }
-    });
+
+    if (ripreso) {
+      UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');
+    }
+
     let last = performance.now();
 
     const loop = now => {
