@@ -5064,7 +5064,8 @@ function costanti(c) {
     rs,
     K: (c.mor * T) / (rs * rs - r0 * r0),
     Ie: c.t4 ? 0.0065 + 0.000022 * c.cc : 0.0012 + 0.00001 * c.cc,
-    Cf: c.t4 ? 1500 : 420,
+    // calore che la frizione assorbe: sopra i 20 CV è quella maggiorata, in proporzione alla potenza
+    Cf: c.t4 ? 1500 : 420 * Math.max(1, c.P / 20),
   };
   f.C = Array.from({ length: 401 }, (_, i) => coppia(c, i * 50));
   fisC.set(c.curve, f);
