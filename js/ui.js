@@ -40,7 +40,6 @@ const nuovoSalvataggio = () => ({
   titles: 0,
   diff: 'amatore',
   team: 0,
-  cheat: false,
   sfide: 0,
   posta: null,
   garage: null,
@@ -140,13 +139,21 @@ let ripreso = false;
     salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
-  // fino alla 61 c'era la modalità Boss: se ne cancellano i resti
+  // fino alla 61 c'erano la modalità Boss e i trucchi: se ne cancellano i segni, i ricambi e gli
+  // scooter restano
   if (salvataggio.boss && salvataggio.name === 'Boss') {
     salvataggio.name = 'Pilota';
   }
 
+  if (salvataggio.cheat) {
+    for (const tipo in PARTS) {
+      salvataggio.owned[tipo] = PARTS[tipo].items.map(pezzo => pezzo.id);
+    }
+  }
+
   delete salvataggio.boss;
   delete salvataggio.bossOn;
+  delete salvataggio.cheat;
 
   try {
     localStorage.removeItem('zip27k');
@@ -166,7 +173,7 @@ if (!salvataggio.owned.oil) {
   }
 } // chi giocava già riceve un olio adatto
 
-const posseduto = (tipo, id) => salvataggio.cheat || (salvataggio.owned[tipo] || []).includes(id);
+const posseduto = (tipo, id) => (salvataggio.owned[tipo] || []).includes(id);
 
 // Carter in garage da usare con un cilindro: prima il suo, poi il migliore che va bene. null se
 // manca
@@ -1805,60 +1812,6 @@ const UI = {
     }
   },
 
-  sbloccaScooter() {
-    let aggiunti = 0;
-
-    for (const modello in MODELLI) {
-      if (
-        MODELLI[modello].price &&
-        !salvataggio.garage.some(scooter => scooter.mount.m === modello && !scooter.tr)
-      ) {
-        nuovoScooter(modello);
-        aggiunti++;
-      }
-    }
-
-    for (const premio in TROFEI) {
-      if (!haTrofeo(premio)) {
-        assegnaTrofeo(premio);
-        aggiunti++;
-      }
-    }
-
-    salva();
-    Snd.init();
-    [440, 554, 659, 880].forEach((frequenza, indice) =>
-      setTimeout(() => Snd.beep(frequenza, 0.18), indice * 110),
-    );
-    this.toast(
-      aggiunti ? 'Garage al completo: tutti gli scooter sono tuoi' : 'Hai già tutti gli scooter',
-    );
-
-    if (!gara) {
-      this.go('garage');
-    }
-  },
-
-  sbloccaRicambi() {
-    salvataggio.cheat = true;
-    salvataggio.money = 99999;
-
-    for (const tipo in PARTS) {
-      salvataggio.owned[tipo] = PARTS[tipo].items.map(pezzo => pezzo.id);
-    }
-
-    salva();
-    Snd.init();
-    [660, 880, 1320].forEach((frequenza, pezzo) =>
-      setTimeout(() => Snd.beep(frequenza, 0.2), pezzo * 110),
-    );
-    this.toast('Trucco attivo: tutti i ricambi sbloccati');
-
-    if (!gara) {
-      this.ridisegna();
-    }
-  },
-
   toast(testo) {
     const riquadro = document.getElementById('toast');
     riquadro.textContent = testo;
@@ -2655,15 +2608,6 @@ const CAMPI = {
   },
 
   name(campo) {
-    const codiceSegreto = campo.value.replace(/\s/g, '').toLowerCase() === 'cinquantino';
-
-    if (codiceSegreto) {
-      campo.value = salvataggio.name = 'Pilota';
-      garage.refresh();
-      UI.sbloccaScooter();
-      return;
-    }
-
     salvataggio.name = campo.value.trim().slice(0, 16) || 'Pilota';
     clearTimeout(timerColori);
     timerColori = setTimeout(() => {

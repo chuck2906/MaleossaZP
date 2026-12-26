@@ -113,7 +113,6 @@ const Recupero = {
       vinti: unione(vecchio.vinti, ora.vinti),
       re: unione(vecchio.re, ora.re),
       premiOk: vecchio.premiOk,
-      cheat: !!(ora.cheat || vecchio.cheat),
       owned: Object.fromEntries(
         Object.keys(PARTS).map(tipo => [tipo, unione(posseduti[tipo], ora.owned[tipo])]),
       ),

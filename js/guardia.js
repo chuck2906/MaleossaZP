@@ -520,7 +520,6 @@ const Guardia = {
       LU0,
       MONTAGGIO_INIZIALE,
       BUONI,
-      TRUCCHI,
       GUASTI,
     ].forEach(congela);
     Object.freeze(Guardia);

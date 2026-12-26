@@ -1,4 +1,4 @@
-// Codici: trucchi e buoni da riscattare. Qui ci sono solo le impronte SHA-256: per un buono nuovo
+// Codici: buoni da riscattare. Qui ci sono solo le impronte SHA-256: per un buono nuovo
 // si aggiunge l'impronta del codice
 // scritto in maiuscolo, senza spazi né trattini. Ogni buono vale VOLTE volte per giocatore, il
 // gioco non ha un server che li conti.
@@ -28,11 +28,6 @@ const BUONI = {
   '5dc56b799b9c1e7fefa7fd0adb9442af1fd3a934fe03eca3896ece9ef81457cf': 5000,
 };
 
-const TRUCCHI = {
-  '9a731d510c2da6a23e0646a5a364b4215e6d7f80d144b0dfdf4d12f4835b5cb2': () => UI.sbloccaRicambi(),
-  'df3920d7bd677b638fc54a2c8bb53a26807289068bb72f490d116167be5638a0': () => UI.sbloccaScooter(),
-};
-
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -59,7 +54,7 @@ Object.assign(UI, {
     return (
       `<section class="panel">` +
       intestazione('Codici', `<span class="cash">${euro(salvataggio.money)}</span>`) +
-      `<div class="scroller"><p>Hai un buono o conosci un trucco? Scrivilo qui.</p>` +
+      `<div class="scroller"><p>Hai un buono? Scrivi qui il codice.</p>` +
       `<div class="row cod"><input id="cod" maxlength="24" autocapitalize="characters" ` +
       `autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" ` +
       `aria-label="Codice" placeholder="Il tuo codice">` +
@@ -109,12 +104,6 @@ Object.assign(AZIONI, {
     }
 
     const h = await impronta(c);
-
-    if (TRUCCHI[h]) {
-      UI.messaggioCodice = '';
-      TRUCCHI[h]();
-      return;
-    }
 
     const v = BUONI[h];
 
