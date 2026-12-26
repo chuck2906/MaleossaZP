@@ -515,10 +515,12 @@ class Regia {
 
         while (e.s > 1) {
           e.s--;
+          // con più cilindri fumano gli scarichi di tutti e due i lati
+          const lato = [160, 344].includes(b.sc.look.cc) && R() < 0.5 ? -0.21 : 0.17;
           pv.nasce(
-            px(-wb - 0.3, 0.17),
+            px(-wb - 0.3, lato),
             b.y + 0.3,
-            pz(-wb - 0.3, 0.17),
+            pz(-wb - 0.3, lato),
             -c * (1 + R()),
             0.25 + R() * 0.3,
             -s * (1 + R()),

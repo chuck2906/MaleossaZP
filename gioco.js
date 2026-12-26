@@ -5028,7 +5028,8 @@ function costanti(c) {
     rs,
     K: (c.mor * T) / (rs * rs - r0 * r0),
     Ie: c.t4 ? 0.0065 + 0.000022 * c.cc : 0.0012 + 0.00001 * c.cc,
-    Cf: c.t4 ? 1500 : 420,
+    // calore che la frizione assorbe: sopra i 20 CV è quella maggiorata, in proporzione alla potenza
+    Cf: c.t4 ? 1500 : 420 * Math.max(1, c.P / 20),
   };
   f.C = Array.from({ length: 401 }, (_, i) => coppia(c, i * 50));
   fisC.set(c.curve, f);
@@ -12911,23 +12912,34 @@ class Garage {
       ? manca
       : manca * Math.min(1, dt * 7);
     const D = 6;
-    const alto = r.height - 56; // sotto ci sono i due bottoni dei lati
-    const metriPerPunto = Math.max((wb + 0.8) / r.width, 1.45 / alto);
+    // maxi e Phantom hanno il cupolino più alto
+    const altezza = this.sc.mx === PHANTOM || !this.sc.mx.pic ? 1.62 : 1.4;
+    const centro = altezza / 2 - 0.1;
+    // sotto lo scooter ci sono le etichette e i due bottoni dei lati
+    const riga = finestra.querySelector('.etichette');
+    const alto = riga.offsetTop - 10;
+    const metriPerPunto = Math.max((wb + 0.8) / r.width, altezza / alto);
     c.fov = (2 * Math.atan((h * metriPerPunto) / 2 / D) * 180) / Math.PI;
-    c.position.set(Math.cos(this.a) * D, 0.95, Math.sin(this.a) * D);
-    c.lookAt(0, 0.6, 0);
+    c.position.set(Math.cos(this.a) * D, centro + 0.35, Math.sin(this.a) * D);
+    c.lookAt(0, centro, 0);
     c.setViewOffset(w, h, w / 2 - r.left - r.width / 2, h / 2 - r.top - alto / 2, w, h);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
 
-    for (const punto of finestra.querySelectorAll('[data-x]')) {
+    const fili = finestra.querySelectorAll('line');
+    finestra.querySelectorAll('[data-x]').forEach((punto, i) => {
       const v = (this.vp ||= new THREE.Vector3())
         .set(punto.dataset.x - wb / 2, punto.dataset.y, 0)
         .project(c);
       const x = ((v.x + 1) / 2) * w - r.left;
       const y = ((1 - v.y) / 2) * h - r.top;
       punto.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    }
+      const e = riga.children[i];
+      fili[i].setAttribute('x1', riga.offsetLeft + e.offsetLeft + e.offsetWidth / 2);
+      fili[i].setAttribute('y1', riga.offsetTop);
+      fili[i].setAttribute('x2', x.toFixed(1));
+      fili[i].setAttribute('y2', y.toFixed(1));
+    });
 
     GFX.disegna(this.scene, c);
   }
@@ -15953,7 +15965,8 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  if (garage && ['aer', 'tur', 'zav', 'cro'].includes(tipo)) {
+  // il cilindro cambia anche l'aspetto: il bicilindrico ha due espansioni, una per lato
+  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -18574,6 +18587,51 @@ Object.assign(UI, {
       .map(k => ({ k, lato: P[k][0], x: P[k][1], y: P[k][2], v: Usura.di(m, k) }));
   },
 
+  // Etichette sotto lo scooter nell'ordine in cui le linee verso i componenti non si incrociano
+  // e sono più corte
+  etichette(punti, lato, wb) {
+    const n = punti.length;
+    const P = punti.map(p => {
+      const x = (p.x === 1 ? wb : p.x) - wb / 2;
+      return { p, x: lato === 'sx' ? -x : x, y: p.y };
+    });
+    const sotto = i => ((i + 0.5) / n - 0.5) * 2.4;
+    // la linea parte da (a, -0.2) e arriva al componente b
+    const oltre = (a, b, c) => (c.x - a) * (b.y + 0.2) - (b.x - a) * (c.y + 0.2);
+    let migliore = null;
+    let costo = Infinity;
+
+    const prova = (fatti, resto, k) => {
+      if (k >= costo) {
+        return;
+      }
+
+      if (!resto.length) {
+        costo = k;
+        migliore = fatti;
+        return;
+      }
+
+      const i = fatti.length;
+
+      for (const b of resto) {
+        let c = k + Math.abs(b.x - sotto(i));
+        fatti.forEach((a, j) => {
+          const alto = a.y < b.y ? oltre(sotto(i), b, a) < 0 : oltre(sotto(j), a, b) > 0;
+          c += alto ? 0 : 100;
+        });
+        prova(
+          [...fatti, b],
+          resto.filter(q => q !== b),
+          c,
+        );
+      }
+    };
+
+    prova([], P, 0);
+    return migliore.map(q => q.p);
+  },
+
   ispezione() {
     const m = salvataggio.mount;
     const punti = this.punti();
@@ -18586,6 +18644,12 @@ Object.assign(UI, {
     const generale = Usura.generale(m);
     const wb = garage ? garage.sc.wb : 1.2;
 
+    const vista = this.etichette(
+      punti.filter(x => x.lato === p.lato),
+      p.lato,
+      wb,
+    );
+
     if (garage) {
       garage.lato = p.lato;
     }
@@ -18596,18 +18660,27 @@ Object.assign(UI, {
       `<b>Stato generale: ${m.rotto ? 'guasto' : giudizioGenerale(generale)}</b>` +
       `<span>${this.perdita()}</span></div></div>` +
       `<div class="finestra">` +
-      punti
-        .filter(x => x.lato === p.lato)
+      `<svg class="fili" aria-hidden="true">${vista.map(x => `<line class="${x.k === p.k ? 'su' : ''}"/>`).join('')}</svg>` +
+      vista
         .map(
           x =>
-            `<button class="punto ${tono(x.v)}" data-a="punto" data-v="${x.k}" ` +
-            `data-x="${x.x === 1 ? wb : x.x}" data-y="${x.y}" aria-pressed="${x.k === p.k}" ` +
-            `aria-label="${USURA[x.k].n}, ${percento(x.v)}">${percento(x.v)}</button>`,
+            `<i class="perno ${tono(x.v)}${x.k === p.k ? ' su' : ''}" ` +
+            `data-x="${x.x === 1 ? wb : x.x}" data-y="${x.y}"></i>`,
         )
         .join('') +
+      `<div class="etichette">` +
+      vista
+        .map(
+          x =>
+            `<button class="${tono(x.v)}" data-a="punto" data-v="${x.k}" ` +
+            `aria-pressed="${x.k === p.k}"><span>${x.k === 'alb' ? 'Albero' : USURA[x.k].n}</span>` +
+            `<b>${percento(x.v)}</b></button>`,
+        )
+        .join('') +
+      `</div>` +
       `<div class="lati">` +
       [
-        ['dx', 'Lato scarico'],
+        ['dx', (part('cil', m.cil).n || 1) > 1 && !is4(m.m) ? 'Lato destro' : 'Lato scarico'],
         ['sx', 'Lato trasmissione'],
       ]
         .map(
@@ -21178,10 +21251,12 @@ class Regia {
 
         while (e.s > 1) {
           e.s--;
+          // con più cilindri fumano gli scarichi di tutti e due i lati
+          const lato = [160, 344].includes(b.sc.look.cc) && R() < 0.5 ? -0.21 : 0.17;
           pv.nasce(
-            px(-wb - 0.3, 0.17),
+            px(-wb - 0.3, lato),
             b.y + 0.3,
-            pz(-wb - 0.3, 0.17),
+            pz(-wb - 0.3, lato),
             -c * (1 + R()),
             0.25 + R() * 0.3,
             -s * (1 + R()),

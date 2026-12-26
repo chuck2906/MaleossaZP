@@ -347,6 +347,51 @@ Object.assign(UI, {
       .map(k => ({ k, lato: P[k][0], x: P[k][1], y: P[k][2], v: Usura.di(m, k) }));
   },
 
+  // Etichette sotto lo scooter nell'ordine in cui le linee verso i componenti non si incrociano
+  // e sono più corte
+  etichette(punti, lato, wb) {
+    const n = punti.length;
+    const P = punti.map(p => {
+      const x = (p.x === 1 ? wb : p.x) - wb / 2;
+      return { p, x: lato === 'sx' ? -x : x, y: p.y };
+    });
+    const sotto = i => ((i + 0.5) / n - 0.5) * 2.4;
+    // la linea parte da (a, -0.2) e arriva al componente b
+    const oltre = (a, b, c) => (c.x - a) * (b.y + 0.2) - (b.x - a) * (c.y + 0.2);
+    let migliore = null;
+    let costo = Infinity;
+
+    const prova = (fatti, resto, k) => {
+      if (k >= costo) {
+        return;
+      }
+
+      if (!resto.length) {
+        costo = k;
+        migliore = fatti;
+        return;
+      }
+
+      const i = fatti.length;
+
+      for (const b of resto) {
+        let c = k + Math.abs(b.x - sotto(i));
+        fatti.forEach((a, j) => {
+          const alto = a.y < b.y ? oltre(sotto(i), b, a) < 0 : oltre(sotto(j), a, b) > 0;
+          c += alto ? 0 : 100;
+        });
+        prova(
+          [...fatti, b],
+          resto.filter(q => q !== b),
+          c,
+        );
+      }
+    };
+
+    prova([], P, 0);
+    return migliore.map(q => q.p);
+  },
+
   ispezione() {
     const m = salvataggio.mount;
     const punti = this.punti();
@@ -359,6 +404,12 @@ Object.assign(UI, {
     const generale = Usura.generale(m);
     const wb = garage ? garage.sc.wb : 1.2;
 
+    const vista = this.etichette(
+      punti.filter(x => x.lato === p.lato),
+      p.lato,
+      wb,
+    );
+
     if (garage) {
       garage.lato = p.lato;
     }
@@ -369,18 +420,27 @@ Object.assign(UI, {
       `<b>Stato generale: ${m.rotto ? 'guasto' : giudizioGenerale(generale)}</b>` +
       `<span>${this.perdita()}</span></div></div>` +
       `<div class="finestra">` +
-      punti
-        .filter(x => x.lato === p.lato)
+      `<svg class="fili" aria-hidden="true">${vista.map(x => `<line class="${x.k === p.k ? 'su' : ''}"/>`).join('')}</svg>` +
+      vista
         .map(
           x =>
-            `<button class="punto ${tono(x.v)}" data-a="punto" data-v="${x.k}" ` +
-            `data-x="${x.x === 1 ? wb : x.x}" data-y="${x.y}" aria-pressed="${x.k === p.k}" ` +
-            `aria-label="${USURA[x.k].n}, ${percento(x.v)}">${percento(x.v)}</button>`,
+            `<i class="perno ${tono(x.v)}${x.k === p.k ? ' su' : ''}" ` +
+            `data-x="${x.x === 1 ? wb : x.x}" data-y="${x.y}"></i>`,
         )
         .join('') +
+      `<div class="etichette">` +
+      vista
+        .map(
+          x =>
+            `<button class="${tono(x.v)}" data-a="punto" data-v="${x.k}" ` +
+            `aria-pressed="${x.k === p.k}"><span>${x.k === 'alb' ? 'Albero' : USURA[x.k].n}</span>` +
+            `<b>${percento(x.v)}</b></button>`,
+        )
+        .join('') +
+      `</div>` +
       `<div class="lati">` +
       [
-        ['dx', 'Lato scarico'],
+        ['dx', (part('cil', m.cil).n || 1) > 1 && !is4(m.m) ? 'Lato destro' : 'Lato scarico'],
         ['sx', 'Lato trasmissione'],
       ]
         .map(
