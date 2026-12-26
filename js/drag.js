@@ -719,7 +719,9 @@ class Drag {
       return C;
     };
 
-    return { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 };
+    const K = { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 };
+    this.pezziK(K);
+    return K;
   }
 
   // allestimento: linee, semaforo, distanze, pubblico
@@ -767,30 +769,17 @@ class Drag {
         }
       });
 
-      for (const e of [-1, 1]) {
-        const p = T.at(v, e * Cs);
+      const scritta = La('#fff', { map: S });
 
+      for (const e of [-1, 1]) {
         if (PI && v > 96 && v < 214 && e < 0) {
           continue;
         }
 
-        W(
-          new THREE.PlaneGeometry(1.7, 1.05),
-          La('#fff', { map: S }),
-          p.x,
-          p.y + 1.75,
-          p.z,
-          -p.h - Math.PI / 2,
-        );
-        W(
-          new THREE.PlaneGeometry(1.7, 1.05),
-          La('#8d9296'),
-          p.x,
-          p.y + 1.75,
-          p.z,
-          -p.h + Math.PI / 2,
-        );
-        W(box(0.07, 1.3, 0.07), gm, p.x, p.y + 0.6, p.z);
+        const p = T.at(v, e * Cs);
+        const A = K.metti('cartello-distanza', { mat: { scritta } });
+        A.position.set(p.x, p.y, p.z);
+        A.rotation.y = -p.h - Math.PI / 2;
       }
     };
 
@@ -804,6 +793,9 @@ class Drag {
       const p = T.at(v);
       const y = p.y;
       const A = new THREE.Group();
+      A.position.set(p.x, y, p.z);
+      A.rotation.y = -p.h;
+      g.add(A);
 
       const b = tex(1024, 96, x => {
         x.fillStyle = bg;
@@ -814,13 +806,10 @@ class Drag {
         x.fillText(t, 512, 74);
       });
 
-      const pm = La('#1b1b1b');
-
       for (const e of [-1, 1]) {
-        const m = new THREE.Mesh(box(0.35, 5, 0.35), pm);
-        m.position.set(0, 2.5, e * Pa);
-        m.castShadow = true;
-        A.add(m);
+        const palo = K.metti('traguardo-palo');
+        palo.position.z = e * Pa;
+        A.add(palo);
       }
 
       const m = new THREE.Mesh(
@@ -831,9 +820,6 @@ class Drag {
       m.position.y = 4.75;
       m.rotation.y = -Math.PI / 2;
       A.add(m);
-      A.position.set(p.x, y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
     };
 
     if (K.pas && this.dist === 605) {
@@ -864,96 +850,71 @@ class Drag {
 
     // in tre il semaforo sta su un portale, una fila di luci sopra ogni corsia, e le corsie sono
     // segnate in giallo
+    const A = new THREE.Group();
+    const sem = T.at(9);
+    A.position.set(sem.x, sem.y, sem.z);
+    A.rotation.y = -sem.h;
+    g.add(A);
+    const pezzo = (nome, z = 0) => {
+      const o = K.metti(nome, { ombra: 1 });
+      o.position.z = z;
+      A.add(o);
+      return o;
+    };
+    // i: quale luce (gialla, gialla, gialla, verde, rossa), e: lato che comanda
+    this.lamps = [];
+    const luce = (i, e, x, y, z, k = 1) => {
+      const m = new THREE.MeshBasicMaterial({ color: '#222' });
+      const o = K.metti('semaforo-lampada', { mat: { lampada: m }, ombra: 0 });
+      o.position.set(x, y, z);
+      o.scale.setScalar(k);
+      A.add(o);
+      this.lamps.push([m, i < 3 ? '#ffb000' : i === 3 ? '#20e060' : '#ff2010', i, e]);
+    };
+
     if (this.a3) {
-      const p = T.at(9);
-      const A = new THREE.Group();
-      const bk = La('#17181a');
-
-      const pz = (x, y, z, a, b, c) => {
-        const m = new THREE.Mesh(box(a, b, c), bk);
-        m.position.set(x, y, z);
-        m.castShadow = true;
-        A.add(m);
-      };
-
-      this.lamps = [];
-      const cl = ['#ffb000', '#ffb000', '#ffb000', '#20e060', '#ff2010'];
-
-      for (const e of [-1, 1]) {
-        pz(0, 1.8, e * Pa, 0.2, 3.6, 0.2);
-      }
-
-      pz(0, 3.55, 0, 0.2, 0.2, Pa * 2 + 0.2);
+      pezzo('portale-palo', -Pa);
+      pezzo('portale-palo', Pa);
+      pezzo('portale-traversa').scale.z = Pa * 2 + 0.2;
 
       for (const l of [-this.cor, 0, this.cor]) {
-        pz(-0.02, 3.2, l, 0.16, 0.36, 1.62);
+        pezzo('portale-pannello', l);
 
         for (let i = 0; i < 5; i++) {
-          const m = new THREE.Mesh(
-            new THREE.SphereGeometry(0.115, 12, 10),
-            new THREE.MeshBasicMaterial({ color: '#222' }),
-          );
-
-          m.position.set(-0.1, 3.2, l + (i - 2) * 0.31);
-          A.add(m);
-          this.lamps.push([m, cl[i], i, l > 0 ? 1 : -1]);
+          luce(i, l > 0 ? 1 : -1, -0.1, 3.2, l + (i - 2) * 0.31, 1.1);
         }
       }
 
-      A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
       const gi = La('#f2c21a', { side: THREE.DoubleSide });
 
       for (const l of [-this.inv, this.inv]) {
         strip(l - 0.05, l + 0.05, 0.018, gi, 1, 0, this.dist);
       }
     } else {
-      const p = T.at(9);
-      const A = new THREE.Group();
-      const bk = La('#17181a');
-      const po = new THREE.Mesh(box(0.12, 2.5, 0.12), bk);
-      po.position.y = 1.25;
-      A.add(po);
-      const bd = new THREE.Mesh(box(0.16, 1.75, 0.62), bk);
-      bd.position.y = 1.65;
-      A.add(bd);
-      this.lamps = [];
-      const cl = ['#ffb000', '#ffb000', '#ffb000', '#20e060', '#ff2010'];
+      pezzo('semaforo');
 
       for (let i = 0; i < 5; i++) {
         for (const e of [-1, 1]) {
-          const m = new THREE.Mesh(
-            new THREE.SphereGeometry(0.105, 12, 10),
-            new THREE.MeshBasicMaterial({ color: '#222' }),
-          );
-
-          m.position.set(-0.09, 2.33 - i * 0.34, e * 0.16);
-          A.add(m);
-          this.lamps.push([m, cl[i], i, e]);
+          luce(i, e, -0.09, 2.33 - i * 0.34, e * 0.16);
         }
       }
-
-      A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
     }
 
     this.gente(K, K.posti(q ? 260 : 120));
 
+    const fondo = [];
+
     for (const v of [-34, Math.min(this.dist + 330, this.def.fine || 1e9)]) {
       for (let d = -Ba; d < Ba + 0.4; d += 1.85) {
-        const p = T.at(v, d);
-        W(
-          box(0.3, 0.8, 1.6),
-          La(Math.round((d + Ba) / 1.85) % 2 ? '#d3151d' : '#f1f1ee'),
-          p.x,
-          p.y + 0.4,
-          p.z,
-          -p.h,
-        );
+        fondo.push([v, d, Math.round((d + Ba) / 1.85) % 2 ? '#d3151d' : '#f1f1ee']);
       }
     }
+
+    K.fila(
+      'barriera',
+      fondo.map(([v, d]) => K.posto(v, d)),
+      { colori: { variabile1: i => C3(fondo[i][2]) }, ombra: 1 },
+    );
   }
 
   light() {
@@ -968,10 +929,10 @@ class Drag {
 
     for (const [m, c, i, e] of this.lamps) {
       const o = e > 0 && this.foul ? i === 4 : e < 0 && this.foul ? i === 3 && t > -1.5 : on(i);
-      m.material.color.set(o ? c : '#26282b');
+      m.color.set(o ? c : '#26282b');
 
       if (o && this.eff) {
-        m.material.color.multiplyScalar(5);
+        m.color.multiplyScalar(5);
       }
     }
   }
@@ -3093,6 +3054,7 @@ Object.assign(AZIONI, {
 
   dst(idStrada) {
     Foto.prendi(strada(idStrada).asfalto);
+    Modelli.tutti(Modelli.dellaStrada(idStrada)).catch(() => {});
     UI.cambia(() => {
       UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
       UI.scelteGara.meteo = null;

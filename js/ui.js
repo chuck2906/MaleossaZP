@@ -1830,6 +1830,10 @@ const UI = {
     Chat.via();
 
     if (!gara) {
+      // la gara che si stava caricando non parte più
+      this.inArrivo = null;
+      document.getElementById('load').hidden = true;
+      app.hidden = false;
       this.go('online');
     } else if (gara.net) {
       gara.riv.forEach(rivale => (rivale.gone = true));
@@ -1955,15 +1959,40 @@ const UI = {
 
     Stats.gara(opzioni);
     app.hidden = true;
-    document.getElementById('load').hidden = false;
+    const attesa = document.getElementById('load');
+    const testo = document.getElementById('loadt');
+    testo.textContent = 'Scaldo il motore…';
+    attesa.hidden = false;
+    this.inArrivo = opzioni;
     Snd.init();
-    setTimeout(() => {
-      try {
-        gara = new Drag(opzioni);
-      } finally {
-        document.getElementById('load').hidden = true;
-      }
-    }, 40);
+
+    // la gara è già cominciata per le puntate e per la stanza: se manca la rete si riprova
+    const carica = () =>
+      Modelli.perGara(opzioni).then(
+        () => {
+          if (this.inArrivo !== opzioni) {
+            return;
+          }
+
+          this.inArrivo = null;
+
+          try {
+            gara = new Drag(opzioni);
+          } finally {
+            attesa.hidden = true;
+          }
+        },
+        errore => {
+          if (this.inArrivo === opzioni) {
+            console.warn(errore);
+            testo.textContent =
+              'Non riesco a caricare la pista. Controlla la connessione: riprovo…';
+            setTimeout(carica, 3000);
+          }
+        },
+      );
+
+    setTimeout(carica, 40);
   },
 
   mostraRisultato(titolo, contenuto, pulsanti) {

@@ -70,27 +70,6 @@ class Nastro {
   }
 }
 
-// scatola con la texture in scala vera (k metri per ripetizione)
-const boxT = (x, y, z, k = 4) => {
-  const g = box(x, y, z);
-  const u = g.attributes.uv;
-
-  const D = [
-    [z, y],
-    [z, y],
-    [x, z],
-    [x, z],
-    [x, y],
-    [x, y],
-  ];
-
-  for (let i = 0; i < 24; i++) {
-    u.setXY(i, (u.getX(i) * D[i >> 2][0]) / k, (u.getY(i) * D[i >> 2][1]) / k);
-  }
-
-  return g;
-};
-
 const morbido = t => {
   t = clamp(t, 0, 1);
   return t * t * (3 - 2 * t);
@@ -98,6 +77,10 @@ const morbido = t => {
 
 // --- Verde: un'unica texture con ciuffi di foglie, erba, chiome intere per gli alberi lontani e
 // corteccia
+// le ombreggiature delle foglie nei file 3D sono scurite di 1,3 volte, perché lì non si va oltre il
+// bianco: qui tornano alla luce giusta
+const FOGLIE = C3('#fff').multiplyScalar(1.3);
+
 const VERDE = {
   // trasparenza pulita: sotto le zone trasparenti resta il colore delle foglie, altrimenti i bordi
   // da lontano diventano neri
@@ -357,6 +340,7 @@ const VERDE = {
   // carta
   materiale(q) {
     const m = new THREE.MeshLambertMaterial({
+      color: FOGLIE,
       map: this.tela(q),
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -400,6 +384,7 @@ const VERDE = {
   // pixel
   leggero(q, map, D, sun) {
     const m = new THREE.MeshBasicMaterial({
+      color: FOGLIE,
       map,
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -456,160 +441,6 @@ const VERDE = {
     };
 
     return m;
-  },
-
-  uv(t) {
-    return [(t % 4) / 4 + 0.004, 1 - ((t >> 2) + 1) / 2 + 0.006, 0.242, 0.488];
-  },
-
-  // carta quadrata centrata in c, girata a caso
-  carta(G, c, dir, s, t, col, cen, r, al = 1) {
-    const n = new THREE.Vector3(...dir).normalize();
-    const a = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize();
-    const b = new THREE.Vector3().crossVectors(n, a);
-    const [u, v, w, h] = this.uv(t);
-
-    const P = [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, -1],
-      [1, 1],
-      [-1, 1],
-    ];
-
-    for (const [i, j] of P) {
-      const p = [0, 1, 2].map(
-        k => c[k] + ((a.getComponent(k) * i + b.getComponent(k) * j * al) * s) / 2,
-      );
-
-      const N = new THREE.Vector3(p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]).normalize();
-      N.y += 0.35;
-      N.normalize();
-      G.p.push(...p);
-      G.n.push(N.x, N.y, N.z);
-      G.u.push(u + ((i + 1) / 2) * w, v + ((j + 1) / 2) * h);
-      G.c.push(...col);
-    }
-  },
-
-  // carta verticale con la base a terra; n: quante, incrociate
-  croce(G, t, w, h, n, y0, col, cen) {
-    const [u, v, W, H] = this.uv(t);
-
-    for (let k = 0; k < n; k++) {
-      const a = (k * Math.PI) / n + 0.4;
-      const c = (Math.cos(a) * w) / 2;
-      const s = (Math.sin(a) * w) / 2;
-
-      for (const [i, j] of [
-        [-1, 0],
-        [1, 0],
-        [1, 1],
-        [-1, 0],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        const p = [c * i, y0 + j * h, s * i];
-        const N = new THREE.Vector3(p[0], (p[1] - cen) * 1.1 + 0.5, p[2]).normalize();
-        G.p.push(...p);
-        G.n.push(N.x, N.y, N.z);
-        G.u.push(u + ((i + 1) / 2) * W, v + j * H);
-        G.c.push(...col.map(x => x * (0.72 + 0.36 * j)));
-      }
-    }
-  },
-
-  solido(G, g, m, col, tronco) {
-    const i = G.p.length / 3;
-    G.add(g, '#fff', m);
-    const [u, v, w, h] = this.uv(7);
-
-    for (let k = i; k < G.p.length / 3; k++) {
-      G.u[k * 2] = u + w * (0.56 + 0.4 * (G.u[k * 2] % 1));
-      G.u[k * 2 + 1] = v + h * (0.05 + 0.9 * (G.u[k * 2 + 1] % 1));
-
-      for (let c = 0; c < 3; c++) {
-        G.c[k * 3 + c] = col[c];
-      }
-    }
-  },
-
-  // chioma: nocciolo scuro + carte sulla superficie. liv 0 vicino, 1 medio, 2 lontano
-  albero(tipo, liv, seme) {
-    const G = new Geo();
-    const r = mulberry(seme);
-    const R = (a, b) => a + r() * (b - a);
-    const O = tipo === 'ulivo';
-
-    const mas = (cx, cy, cz, rx, ry, n, s, t) => {
-      this.solido(
-        G,
-        new THREE.IcosahedronGeometry(1, 0),
-        M(cx, cy, cz, 0, r(), 0, rx * 0.6, ry * 0.55, rx * 0.6),
-        [0.4, 0.72, 0.36],
-      );
-
-      for (let i = 0; i < n; i++) {
-        const y = 1 - (2 * (i + 0.5)) / n;
-        const a = i * 2.4 + r();
-        const q = Math.sqrt(1 - y * y);
-        const d = [Math.cos(a) * q, y, Math.sin(a) * q];
-        const k = R(0.8, 1);
-        const l = 0.62 + (0.5 * (y + 1)) / 2 + R(-0.08, 0.08);
-        this.carta(
-          G,
-          [cx + d[0] * rx * k, cy + d[1] * ry * k, cz + d[2] * rx * k],
-          [d[0] + R(-0.5, 0.5), d[1] + R(-0.3, 0.6), d[2] + R(-0.5, 0.5)],
-          s * R(0.85, 1.15),
-          t === 2 ? 2 : r() < 0.5 ? 0 : 1,
-          [l, l * 1.02, l * 0.94],
-          [cx, cy - 0.3 * ry, cz],
-          r,
-        );
-      }
-    };
-
-    if (liv === 2) {
-      if (O) {
-        this.croce(G, 4, 4.4, 4.5, 2, 0, [1, 1, 1], 2.6);
-      } else {
-        this.croce(G, 5, 5.6, 8.4, 2, 0, [1, 1, 1], 5.6);
-      }
-
-      return G.build();
-    }
-
-    const br = [1.1, 0.95, 0.8];
-
-    if (O) {
-      this.solido(G, cyl(0.13, 0.24, 1.5, 6), M(0, 0.7, 0, 0, 0, 0.08), br);
-
-      if (!liv) {
-        this.solido(G, cyl(0.07, 0.12, 1.3, 5), M(0.38, 1.7, 0.1, 0, 0, -0.62), br);
-        this.solido(G, cyl(0.07, 0.12, 1.3, 5), M(-0.4, 1.7, -0.1, 0.2, 0, 0.6), br);
-      }
-
-      if (liv) {
-        mas(0, 2.5, 0, 1.7, 1.35, 15, 2.05);
-      } else {
-        mas(0, 2.6, 0, 1.4, 1.2, 20, 1.5);
-        mas(0.95, 2.2, 0.45, 1, 0.85, 13, 1.25);
-        mas(-0.9, 2.3, -0.5, 1.05, 0.9, 13, 1.25);
-      }
-    } else {
-      this.solido(G, cyl(0.13, 0.26, 5.6, 6), M(0, 2.7, 0, 0, 0, 0.03), [1.25, 0.95, 0.8]);
-
-      if (liv) {
-        mas(0, 6, 0, 2.4, 1.5, 15, 2.7, 2);
-      } else {
-        mas(0, 6.2, 0, 2, 1.25, 20, 2, 2);
-        mas(1.3, 5.4, 0.6, 1.3, 0.9, 12, 1.7, 2);
-        mas(-1.4, 5.6, -0.5, 1.3, 0.9, 12, 1.7, 2);
-      }
-    }
-
-    return G.build();
   },
 };
 
@@ -696,8 +527,7 @@ Object.assign(Drag.prototype, {
     this.guardrail624(K);
     this.cavalcavia624(K);
     this.trincea624(K);
-    this.viadotto624(K);
-    this.case624(K);
+    K.strutture('PonteAPonte');
     this.verde624(K);
   },
 
@@ -1484,9 +1314,6 @@ Object.assign(Drag.prototype, {
       { duro: 0, uv },
     );
     N.mesh(K.zinco, g, 1, q > 0);
-    const G = new Geo();
-    G.add(box(0.055, 0.98, 0.1), '#c9ced1', M(0, 0.28, 0));
-    G.add(box(0.1, 0.2, 0.1), '#aeb4b8', M(0, 0.6, -0.07));
     const P = [];
 
     for (let v = s0 + 2; v < s1; v += 4) {
@@ -1496,83 +1323,26 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(
-      G.build(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.5 }),
-      P.length,
+    K.fila(
+      'guardrail-montante',
+      P.map(([v, d, e]) => K.posto(v, d, e < 0 ? Math.PI : 0)),
     );
-
-    const m = new THREE.Matrix4();
-    const t = new THREE.Matrix4();
-    P.forEach(([v, d, e], i) => {
-      const p = T.at(v, d);
-      m.makeRotationY(-p.h + (e < 0 ? Math.PI : 0)).setPosition(p.x, p.y, p.z);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    im.castShadow = q > 0;
-    g.add(im);
     const C = P.filter((_, i) => i % 6 < 2);
-
-    const ca = new THREE.InstancedMesh(
-      box(0.02, 0.1, 0.09),
-      new THREE.MeshBasicMaterial({ color: '#fff' }),
-      C.length,
+    K.fila(
+      'catarifrangente',
+      C.map(([v, d, e]) => K.posto(v, d - e * 0.17, 0, 0.6)),
+      {
+        mat: { variabile1: new THREE.MeshBasicMaterial({ color: '#fff' }) },
+        colori: { variabile1: i => C3(C[i][2] > 0 ? '#ff3a22' : '#fff2c8') },
+        ombra: 0,
+      },
     );
-
-    const cc = new THREE.Color();
-    C.forEach(([v, d, e], i) => {
-      const p = T.at(v, d - e * 0.17);
-      m.makeRotationY(-p.h).setPosition(p.x, p.y + 0.6, p.z);
-      ca.setMatrixAt(i, m);
-      ca.setColorAt(i, cc.set(e > 0 ? '#ff3a22' : '#fff2c8'));
-    });
-    ca.frustumCulled = false;
-    g.add(ca);
-  },
-
-  // ringhiera: montanti ripetuti e tre tubi
-  ringhiera(K, F, o, y0, h = 1.05, passo = 2.2) {
-    const N = (K.rin ||= new Nastro());
-    const P = (K.rinP ||= []);
-
-    for (const y of [h * 0.36, h * 0.68, h]) {
-      N.add(
-        F,
-        [
-          [o - 0.02, y0 + y - 0.045],
-          [o - 0.02, y0 + y],
-          [o + 0.02, y0 + y],
-          [o + 0.02, y0 + y - 0.045],
-        ],
-        { duro: 0 },
-      );
-    }
-
-    let l = F[0].l;
-
-    for (let i = 1; i < F.length; i++) {
-      const a = F[i - 1];
-      const b = F[i];
-
-      while (l <= b.l) {
-        const t = (l - a.l) / (b.l - a.l || 1);
-        P.push([
-          lerp(a.x, b.x, t) - Math.sin(a.h) * o,
-          lerp(a.y, b.y, t) + y0,
-          lerp(a.z, b.z, t) + Math.cos(a.h) * o,
-          a.h,
-          h,
-        ]);
-        l += passo;
-      }
-    }
   },
 
   // --- PARTENZA: cavalcavia dello svincolo. Obliquo di 23°, largo 10,4 m, giunti e pile dove si
   // vedono dall'alto
   cavalcavia624(K) {
-    const { T, g, q, road, cls, La, rnd } = K;
+    const { T, g, road, La } = K;
     const D = PIOPPO;
     const p0 = T.at(0);
     const av = 9;
@@ -1628,162 +1398,6 @@ Object.assign(Drag.prototype, {
       return { x: c[0], z: c[1], h: c[2], l: c[3], y: c[4], d: u.d, s: u.s, k: ponte(u) };
     });
 
-    const B = F.filter(c => c.k);
-    const N = (K.st = new Nastro());
-    const Gc = (K.gc = new Geo());
-    // soletta con cordoli, cinque travi a doppia T
-    N.add(B, [
-      [-4.3, 0],
-      [-4.3, 0.17],
-      [-5.2, 0.17],
-      [-5.2, -0.34],
-      [5.2, -0.34],
-      [5.2, 0.17],
-      [4.3, 0.17],
-      [4.3, 0],
-    ]);
-
-    for (const o of [-4.1, -2.05, 0, 2.05, 4.1]) {
-      N.add(B, [
-        [o - 0.36, -0.34],
-        [o - 0.11, -0.52],
-        [o - 0.11, -1.18],
-        [o - 0.3, -1.32],
-        [o - 0.3, -1.56],
-        [o + 0.3, -1.56],
-        [o + 0.3, -1.32],
-        [o + 0.11, -1.18],
-        [o + 0.11, -0.52],
-        [o + 0.36, -0.34],
-      ]);
-    }
-
-    // parapetto pieno con copertina nella parte che scavalca la statale, guardrail e ringhiera sul
-    // resto
-    const pi = B.filter(c => c.d > -49 && c.d < 12);
-    const re = B.filter(c => c.d > 8);
-
-    for (const e of [-1, 1]) {
-      N.add(pi, [
-        [e * 4.92, 0.17],
-        [e * 4.92, 1.02],
-        [e * 4.84, 1.02],
-        [e * 4.84, 1.14],
-        [e * 5.26, 1.14],
-        [e * 5.26, 1.02],
-        [e * 5.18, 1.02],
-        [e * 5.18, -0.2],
-      ]);
-      this.ringhiera(K, re, e * 5.05, 0.17);
-      const gu = new Nastro();
-    }
-
-    const ra = new Nastro();
-
-    for (const e of [-1, 1]) {
-      for (const X of [
-        F.filter(c => c.l < re[0].l && !c.k && c.l < pi[0].l),
-        F.filter(c => c.l > pi.at(-1).l),
-        re,
-      ].filter(x => x.length > 1)) {
-        ra.add(
-          X,
-          [
-            [e * 4.2, 0.43],
-            [e * 4.13, 0.5],
-            [e * 4.18, 0.59],
-            [e * 4.13, 0.68],
-            [e * 4.2, 0.75],
-          ],
-          { duro: 0 },
-        );
-      }
-    }
-
-    ra.mesh(K.zinco, g, 1, 0);
-    // giunti, pulvini allineati alla statale e tre colonne tonde
-    const vic = d => B.reduce((a, c) => (Math.abs(c.d - d) < Math.abs(a.d - d) ? c : a));
-
-    const fra = d => {
-      let i = B.findIndex((c, k) => k && (c.d - d) * (B[k - 1].d - d) <= 0);
-
-      if (i < 1) {
-        return vic(d);
-      }
-
-      const a = B[i - 1];
-      const c = B[i];
-      const t = (d - a.d) / (c.d - a.d);
-      return { x: lerp(a.x, c.x, t), y: lerp(a.y, c.y, t), z: lerp(a.z, c.z, t), h: a.h, d };
-    };
-
-    K.giu = new Nastro();
-
-    for (const d of [-15, 8.6, 37, 66]) {
-      const c = fra(d);
-      const u = T.loc(c.x, c.z);
-      const h = T.at(u.s).h;
-
-      const m = (x, y, z) =>
-        new THREE.Matrix4()
-          .makeRotationY(-h)
-          .setPosition(
-            c.x + Math.cos(h) * x - Math.sin(h) * z,
-            y,
-            c.z + Math.sin(h) * x + Math.cos(h) * z,
-          );
-
-      const yt = c.y - 1.56;
-      const co = 2 * Math.cos(c.h - h);
-      Gc.add(boxT(11.8, 0.95, 1.5), '#fff', m(0, yt - 0.475, 0));
-
-      for (const o of [-4.2, 0, 4.2]) {
-        const gy = T.ground(c.x + Math.cos(h) * o, c.z + Math.sin(h) * o) - 1.2;
-        const H = yt - 0.95 - gy;
-        const cg = cyl(0.52, 0.52, H, q ? 18 : 10);
-
-        {
-          const v = cg.attributes.uv;
-
-          for (let i = 0; i < v.count; i++) {
-            v.setXY(i, v.getX(i) * 0.8, (v.getY(i) * H) / 4);
-          }
-        }
-
-        Gc.add(cg, '#f2efe8', m(o, gy + H / 2, 0));
-        Gc.add(boxT(1.7, 0.7, 1.7), '#ddd8cc', m(o, gy + 1.25, 0));
-      }
-
-      const n = C3('#1d1d20');
-      K.giu.add(
-        [-4.3, 4.3].map((o, i) => ({
-          x: c.x - Math.sin(c.h) * o - Math.cos(c.h) * o * Math.tan(c.h - h - Math.PI / 2) * 0,
-          z: c.z + Math.cos(c.h) * o,
-          h: c.h + Math.PI / 2,
-          y: c.y,
-          l: i * 8,
-        })),
-        [
-          [-0.16, 0.012],
-          [0.16, 0.012],
-        ],
-      );
-    }
-
-    // spalle
-    for (const c of [B[0], B.at(-1)]) {
-      const gy = T.ground(c.x, c.z) - 2;
-      const H = c.y - 0.3 - gy;
-
-      if (H > 0.5) {
-        Gc.add(
-          boxT(1.6, H, 11.2),
-          '#fff',
-          new THREE.Matrix4().makeRotationY(-c.h).setPosition(c.x, gy + H / 2, c.z),
-        );
-      }
-    }
-
     // terrapieni sotto le rampe
     const te = new Nastro();
 
@@ -1830,43 +1444,14 @@ Object.assign(Drag.prototype, {
     K.vie = [];
 
     const br = (P, Y) => {
-      K.vie.push(
-        P.map(([s, d]) => {
-          const p = T.at(s, d);
-          return [p.x, p.z];
-        }),
-      );
-
-      const c = road(
-        P.map(([s, d]) => {
-          const p = T.at(s, d);
-          return [p.x, p.z];
-        }),
-        4.6,
-        (c, f) => Math.max(Y(f), T.ground(c[0], c[1]) + 0.12),
-        K.asf2,
-      ).map(c => ({ x: c[0], z: c[1], h: c[2], l: c[3], y: c[4] }));
-
-      for (const e of [-1, 1]) {
-        te2.add(c, k => {
-          const S = [
-            [e * 2.3, 0],
-            [e * 2.3, 0.22],
-            [e * 2.6, 0.22],
-            [
-              e * 2.7,
-              T.ground(k.x - Math.sin(k.h) * 2.7 * e, k.z + Math.cos(k.h) * 2.7 * e) - 0.4 - k.y,
-            ],
-          ];
-
-          return e > 0 ? S.reverse() : S;
-        });
-      }
-
-      return c;
+      const L = P.map(([s, d]) => {
+        const p = T.at(s, d);
+        return [p.x, p.z];
+      });
+      K.vie.push(L);
+      road(L, 4.6, (c, f) => Math.max(Y(f), T.ground(c[0], c[1]) + 0.12), K.asf2);
     };
 
-    const te2 = N;
     br(
       [
         [25, -50],
@@ -1880,7 +1465,7 @@ Object.assign(Drag.prototype, {
       f => lerp(yc, T.Y(150) - 0.03, morbido(f * 1.02)),
     );
 
-    const ch = br(
+    br(
       [
         [-150, -13],
         [-110, -18],
@@ -1891,24 +1476,6 @@ Object.assign(Drag.prototype, {
       ],
       f => lerp(T.Y(-140), yc, Math.pow(f, 1.4)),
     );
-
-    {
-      const c = ch.at(-9);
-
-      for (let i = 0; i < 5; i++) {
-        Gc.add(
-          boxT(0.55, 0.85, 1.05),
-          i % 2 ? '#ffffff' : '#ff6a55',
-          new THREE.Matrix4()
-            .makeRotationY(-c.h)
-            .setPosition(
-              c.x - Math.sin(c.h) * (i - 2) * 1.12,
-              c.y + 0.42,
-              c.z + Math.cos(c.h) * (i - 2) * 1.12,
-            ),
-        );
-      }
-    }
 
     const vm = new THREE.MeshStandardMaterial({
       color: '#d9d3c6',
@@ -1935,68 +1502,8 @@ Object.assign(Drag.prototype, {
 
   // --- ARRIVO: la trincea con i muri e la passerella esattamente sul traguardo dei 605 m
   trincea624(K) {
-    const { T, g, q, cls, rnd, R, La } = K;
-    const N = K.st;
-    const Gc = K.gc;
-    const F = K.fr(534, 652, 4);
+    const { T, g, La } = K;
     const H = s => T.taglio(s);
-    const cr = new Nastro();
-
-    for (const e of [-1, 1]) {
-      (e > 0 ? cr : N).add(F, l => {
-        const h = H(l.s);
-        return [
-          [e * 7.2, -0.3],
-          [e * 7.28, h],
-          [e * 7.2, h],
-          [e * 7.2, h + 0.14],
-          [e * 7.62, h + 0.14],
-          [e * 7.62, h - 0.4],
-        ];
-      });
-      this.ringhiera(
-        K,
-        F.filter(l => H(l.s) > 1.3),
-        e * 7.42,
-        0,
-        1,
-      );
-
-      for (let i = K.rinP.length - 1; i >= 0 && !K.rinP[i].t; i--) {
-        const p = K.rinP[i];
-        const u = T.loc(p[0], p[2]);
-
-        if (u.s < 530 || u.s > 655) {
-          break;
-        }
-
-        p.t = 1;
-        p[1] += H(u.s) + 0.14;
-      }
-    }
-
-    // la ringhiera segue la cima del muro: i tubi si rifanno qui con l'altezza giusta
-    {
-      const n = K.rin;
-      const b = n.p.length / 3;
-
-      for (let i = 0; i < b; i++) {
-        const x = n.p[i * 3];
-        const z = n.p[i * 3 + 2];
-        const u = T.loc(x, z);
-
-        if (Math.abs(Math.abs(u.d) - 7.42) < 0.2 && u.s > 533 && u.s < 655) {
-          n.p[i * 3 + 1] += H(u.s) + 0.14;
-        }
-      }
-    }
-
-    {
-      const c = K.cls.clone();
-      c.color.set('#ffeccb');
-      cr.mesh(c, g, 1, 1);
-    }
-
     // stradina e piazzale in cima al muro di destra
     const up = new Nastro();
     up.add(K.fr(528, 642, 4), l => [
@@ -2047,245 +1554,17 @@ Object.assign(Drag.prototype, {
       );
     }
 
-    // passerella: soletta sottile, due parapetti pieni con la copertina chiara
+    // centro della passerella: ci salgono gli spettatori e porta lo striscione d'arrivo
     const p = T.at(605.7);
     const y = p.y + H(605.7) + 0.12;
-
-    const m = (x, yy, z) =>
-      new THREE.Matrix4()
-        .makeRotationY(-p.h)
-        .setPosition(
-          p.x + Math.cos(p.h) * x - Math.sin(p.h) * z,
-          yy,
-          p.z + Math.sin(p.h) * x + Math.cos(p.h) * z,
-        );
-
-    Gc.add(boxT(2.15, 0.36, 18.4), '#fff', m(0, y - 0.18, 0));
-
-    for (const e of [-1, 1]) {
-      Gc.add(boxT(0.3, 0.72, 15.2), '#efeade', m(e * 0.86, y - 0.5, 0));
-      Gc.add(boxT(0.16, 0.98, 18.4), '#fbf7ee', m(e * 1, y + 0.49, 0));
-      Gc.add(boxT(0.28, 0.09, 18.5), '#fff', m(e * 1, y + 1.02, 0));
-
-      for (const z of [-1, 1]) {
-        Gc.add(boxT(2.5, 0.5, 0.8), '#e4decf', m(0, y - 0.95, z * 7.5));
-      }
-    }
-
     K.pas = { y, p };
-  },
-
-  // --- VIADOTTO: tratti da 43,75 m centrati sulle pile, cassone più alto sulla pila e sottile ai
-  // giunti
-  viadotto624(K) {
-    const { T, g, q, rnd, La } = K;
-    const N = K.st;
-    const Gc = K.gc;
-    const A = 665;
-    const P = 43.75;
-    const pil = [];
-    const giu = [];
-
-    for (let v = A; v < K.s1; v += P) {
-      giu.push(v);
-
-      if (v + P / 2 < K.s1) {
-        pil.push(v + P / 2);
-      }
-    }
-
-    const hh = s => {
-      const t = ((((s - A) / P) % 1) + 1) % 1;
-      const u = 1 - Math.abs(2 * t - 1);
-      return 1.35 + 1.75 * Math.pow(u, 1.7);
-    };
-
-    const F = K.fr(A - 3, K.s1, 5, [...giu, ...pil]);
-    N.add(F, l => {
-      const h = hh(l.s);
-      return [
-        [-6.05, -0.02],
-        [-6.05, 0.17],
-        [-6.95, 0.17],
-        [-6.95, -0.3],
-        [-3.9, -0.58],
-        [-3.1, -h],
-        [3.1, -h],
-        [3.9, -0.58],
-        [6.95, -0.3],
-        [6.95, 0.17],
-        [6.05, 0.17],
-        [6.05, -0.02],
-      ];
-    });
-
-    for (const e of [-1, 1]) {
-      this.ringhiera(K, F, e * 6.78, 0.17, 1.1, 2.4);
-    }
-
-    const at = (v, x, yy, z) => {
-      const p = T.at(v);
-      return new THREE.Matrix4()
-        .makeRotationY(-p.h)
-        .setPosition(
-          p.x + Math.cos(p.h) * x - Math.sin(p.h) * z,
-          yy,
-          p.z + Math.sin(p.h) * x + Math.cos(p.h) * z,
-        );
-    };
-
-    for (const v of pil) {
-      const p = T.at(v);
-
-      const gy =
-        Math.min(
-          ...[-3, 0, 3].map(d => {
-            const a = T.at(v, d);
-            return T.ground(a.x, a.z);
-          }),
-        ) - 1.5;
-
-      const yt = p.y - hh(v);
-      const H = yt - gy;
-
-      if (H < 1) {
-        continue;
-      }
-
-      Gc.add(boxT(2.5, H, 5), '#fff', at(v, 0, gy + H / 2, 0));
-
-      for (const e of [-1, 1]) {
-        const c = cyl(1.25, 1.25, H, q ? 14 : 8);
-        const u = c.attributes.uv;
-
-        for (let i = 0; i < u.count; i++) {
-          u.setXY(i, u.getX(i) * 2, (u.getY(i) * H) / 4);
-        }
-
-        Gc.add(c, '#fff', at(v, 0, gy + H / 2, e * 2.5));
-      }
-
-      Gc.add(boxT(3.1, 0.7, 7.9), '#ece7db', at(v, 0, yt - 0.35, 0));
-      Gc.add(boxT(5, 1.4, 9), '#cfc9bb', at(v, 0, gy + 1.2, 0));
-    }
-
-    // spalla e muri d'ala, con la stradina che passa sotto la prima campata
-    {
-      const p = T.at(A - 3);
-      const gy = p.y - 10.5;
-      const H = p.y - 0.3 - gy;
-      Gc.add(boxT(2, H, 14), '#fff', at(A - 4, 0, gy + H / 2, 0));
-
-      for (const e of [-1, 1]) {
-        Gc.add(boxT(13, H - 1, 0.8), '#f3efe5', at(A - 10, 0, gy + (H - 1) / 2, e * 7.05));
-      }
-    }
-
-    // giunti di dilatazione: gomma scura e profili d'acciaio
-    for (const v of giu) {
-      if (v > A - 1) {
-        K.giu.add(K.fr(v - 0.24, v + 0.24, 99), [
-          [-6.05, 0.011],
-          [6.05, 0.011],
-        ]);
-      }
-    }
-
-    K.giu.mesh(
-      La('#232327', {
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -4,
-      }),
-      g,
-    );
-    const ac = new Nastro();
-
-    for (const v of giu) {
-      for (const e of [-0.28, 0.24]) {
-        ac.add(K.fr(v + e, v + e + 0.04, 99), [
-          [-6.05, 0.016],
-          [6.05, 0.016],
-        ]);
-      }
-    }
-
-    ac.mesh(K.zinco, g);
-    // tutto il calcestruzzo in due disegni, le ringhiere in due
-    N.mesh(K.cls, g, 1, 1);
-
-    {
-      const m = new THREE.Mesh(Gc.build(), K.cls.clone());
-      m.material.vertexColors = true;
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
-    }
-
-    K.rin.mesh(K.zinco, g, 1, 0);
-    const R = K.rinP;
-    const im = new THREE.InstancedMesh(box(0.05, 1, 0.05).translate(0, 0.5, 0), K.zinco, R.length);
-    const m = new THREE.Matrix4();
-    R.forEach((p, i) => {
-      m.makeRotationY(-p[3])
-        .scale(_v3s.set(1, p[4], 1))
-        .setPosition(p[0], p[1], p[2]);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    g.add(im);
   },
 });
 
-const _v3s = new THREE.Vector3();
 Object.assign(Drag.prototype, {
   // --- case: posizione e misura dalle foto. Facciate a moduli con persiane, balconi e portoni;
   // tetti in coppi
-  case624(K) {
-    const T = K.T;
-    const D = PIOPPO;
-    // elenco: le case riconosciute, meno i falsi positivi (terra nuda nell'ansa dello svincolo),
-    // più quelle vicine all'arrivo che mancavano
-    const H = [];
-
-    for (let i = 0; i < D.case.length; i += 5) {
-      const [x, z, l, w, a] = D.case.slice(i, i + 5);
-      const u = T.loc(x, z);
-
-      if (
-        (u.s > -112 && u.s < -48 && u.d > 18 && u.d < 62) ||
-        (u.s > 40 && u.s < 64 && u.d > 28 && u.d < 50)
-      ) {
-        continue;
-      }
-
-      H.push([x, z, l, w, -a / 100, u]);
-    }
-
-    for (const [s, d, l, w, an, h] of [
-      [548, -31, 14, 10, 0.55, 6.4],
-      [574, -52, 17, 12, 0.1, 7],
-      [586, -48, 12, 12, 0.2, 6.6],
-      [624, -23, 9, 6, 0.1, 3.4],
-      [590, 22, 7, 5, 0.3, 3],
-      [-32, -60, 20, 11, 0.6, 7],
-      [-14, -68, 16, 11, 0.6, 7],
-      [-48, -52, 18, 12, 0.6, 7],
-      [596, 60, 10, 7, 0.1, 5.5],
-    ]) {
-      const p = T.at(s, d);
-      H.push([p.x, p.z, l, w, -(p.h + an), { s, d }, h]);
-    }
-
-    this.caseSu(K, H);
-  },
-
-  // H: elenco di [x, z, lunghezza, larghezza, angolo, {s,d}, altezza facoltativa, colore del tetto
-  // piano facoltativo]
-  caseSu(K, H) {
-    const { T, g, q, tex, noise, rnd, R, La } = K;
-    const PI2 = Math.PI / 2;
-
+  facciataK({ q, tex, noise, R }) {
     // facciate: intonaco chiaro che prende il colore della casa. 0 liscio, 1 persiane verdi aperte,
     // 2 tapparella, 3 portafinestra, 4 portone, 5 garage, 6 finestrella, 7 persiane chiuse
     const fa = tex(1024, 512, x => {
@@ -2405,8 +1684,12 @@ Object.assign(Drag.prototype, {
     });
 
     fa.anisotropy = q ? 8 : 2;
+    return fa;
+  },
 
-    const co = tex(256, 256, x => {
+  // tetti in coppi
+  tegoleK({ tex, noise, R }) {
+    return tex(256, 256, x => {
       x.fillStyle = '#e8d9cc';
       x.fillRect(0, 0, 256, 256);
 
@@ -2430,6 +1713,13 @@ Object.assign(Drag.prototype, {
 
       noise(x, 256, 256, 1400, ['#7b705f', '#fff', '#5e5647'], 5);
     });
+  },
+
+  // H: elenco di [x, z, lunghezza, larghezza, angolo, {s,d}, altezza facoltativa, colore del tetto
+  // piano facoltativo]
+  caseSu(K, H) {
+    const { T, g, q, rnd } = K;
+    const PI2 = Math.PI / 2;
 
     const A = { p: [], n: [], u: [], c: [] };
     const G = new Geo();
@@ -2742,9 +2032,9 @@ Object.assign(Drag.prototype, {
       g.add(o);
     };
 
-    ag(wa, La('#fff', { map: fa, vertexColors: true, side: THREE.DoubleSide }));
-    ag(ro, La('#fff', { map: co, vertexColors: true, side: THREE.DoubleSide }));
-    ag(ex, La('#fff', { vertexColors: true }));
+    ag(wa, K.mat('facciata'));
+    ag(ro, K.mat('tegole'));
+    ag(ex, K.mat('tinta'));
   },
 
   // --- alberi, cespugli, erba, rampicanti. La camera resta sulla strada: il dettaglio dipende da
@@ -2760,11 +2050,13 @@ Object.assign(Drag.prototype, {
     const Po = new THREE.Vector3();
     const Sc = new THREE.Vector3();
 
-    const pianta = (geo, P, sc, colr, om = 1, ma = mat) => {
+    // tante copie di una pianta di parts/Paesaggio
+    const pianta = (nome, P, sc, colr, om = 1, foglie = mat) => {
       if (!P.length) {
-        return geo.dispose();
+        return;
       }
 
+      const { geo, mat: ma } = K.pianta(nome, foglie);
       const im = new THREE.InstancedMesh(geo, ma, P.length);
       P.forEach((p, i) => {
         const s = sc(p);
@@ -2788,8 +2080,8 @@ Object.assign(Drag.prototype, {
       // sempre quella leggera; davanti alla camera si accende una sola versione per fetta
       for (const tipo of ['ulivo', 'pino']) {
         const O = tipo === 'ulivo';
-        const ge = [0, 1, 2].map(l => VERDE.albero(tipo, l, O ? 11 + l : 14 + l));
-        const us = [0, 0, 0];
+        const nomi = ['vicino', 'medio', 'lontano'].map(l => tipo + '-' + l);
+        const ge = nomi.map((n, l) => K.pianta(n, l ? mal : mat));
         const Z = {};
         const lon = [];
 
@@ -2818,7 +2110,7 @@ Object.assign(Drag.prototype, {
 
         for (const P of Object.values(Z)) {
           const n = P.length;
-          const A = new THREE.InstancedMesh(ge[P.fa], P.fa ? mal : mat, n);
+          const A = new THREE.InstancedMesh(ge[P.fa].geo, ge[P.fa].mat, n);
           const ms = [P.fa ? null : A];
           P.forEach((p, i) => {
             const s = sc(p);
@@ -2837,7 +2129,7 @@ Object.assign(Drag.prototype, {
               continue;
             }
 
-            const B = new THREE.InstancedMesh(ge[l], mal, n);
+            const B = new THREE.InstancedMesh(ge[l].geo, ge[l].mat, n);
             B.instanceMatrix = A.instanceMatrix;
             B.instanceColor = A.instanceColor;
             ms.push(B);
@@ -2848,7 +2140,6 @@ Object.assign(Drag.prototype, {
               return;
             }
 
-            us[l] = 1;
             o.userData.fetta = 1;
             o.visible = false;
             o.castShadow = q > 0 && l < 2;
@@ -2860,11 +2151,8 @@ Object.assign(Drag.prototype, {
         }
 
         if (lon.length) {
-          us[2] = 1;
-          pianta(ge[2], lon, sc, tono, 0, mal).receiveShadow = false;
+          pianta(nomi[2], lon, sc, tono, 0, mal).receiveShadow = false;
         }
-
-        us.forEach((u, l) => u || ge[l].dispose());
       }
     };
 
@@ -2997,10 +2285,8 @@ Object.assign(Drag.prototype, {
       return [p.x, p.z, 0, 0, { s: v, d }];
     };
 
-    const ce = new Geo();
-    VERDE.croce(ce, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
     pianta(
-      ce.build(),
+      'cespuglio',
       Array.from({ length: [160, 420, 700][q] }, () => lat(-120, 980, 7.7, 15)),
       () => R(0.45, 1.35),
       c => c.setHSL(R(0.1, 0.2), R(0.08, 0.26), R(0.6, 0.92)),
@@ -3009,9 +2295,7 @@ Object.assign(Drag.prototype, {
 
     // macchia sulle scarpate, leggera: riempie il sottobosco come nella foto
     {
-      const mc = new Geo();
       const v = [];
-      VERDE.croce(mc, 6, 3.4, 2.1, 2, -0.2, [1, 1, 1], 0.5);
 
       for (let i = 0; i < [500, 1500, 2600][q]; i++) {
         const s = R(-140, 1000);
@@ -3027,7 +2311,7 @@ Object.assign(Drag.prototype, {
       }
 
       const im = pianta(
-        mc.build(),
+        'macchia',
         v,
         () => R(0.5, 1.25),
         c => c.setHSL(R(0.16, 0.27), R(0.1, 0.28), R(0.42, 0.78)),
@@ -3041,33 +2325,14 @@ Object.assign(Drag.prototype, {
     }
 
     // erba a bordo strada, fitta vicino al guardrail
-    const er = new Geo();
-    VERDE.croce(er, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      er.build(),
+      'erba',
       Array.from({ length: [700, 2600, 5200][q] }, () => lat(-70, 760, 6.65, 11)),
       () => R(0.5, 1.35),
       c => c.setHSL(R(0.09, 0.15), R(0.08, 0.3), R(0.62, 0.96)),
       0,
     );
     // rampicanti che scendono dai muri della trincea, di più a sinistra come nella realtà
-    const ri = new Geo();
-    const [u, v, w, h] = VERDE.uv(7);
-
-    for (const [i, j] of [
-      [-1, 0],
-      [1, 0],
-      [1, 1],
-      [-1, 0],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      ri.p.push(i * 0.9, -1.9 * (1 - j) + 0.22, -0.12 * (1 - j));
-      ri.n.push(0, 0.45, -0.9);
-      ri.u.push(u + w * (0.02 + (0.45 * (i + 1)) / 2), v + h * j);
-      ri.c.push(...[1, 1, 1].map(x => x * (0.72 + 0.3 * j)));
-    }
-
     const S = [];
 
     for (let s = 538; s < 642; s += R(0.7, 1.7)) {
@@ -3082,23 +2347,20 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(ri.build(), mat, S.length);
-    S.forEach(([s, e, H], i) => {
-      const p = T.at(s, e * 7.16);
-      const k = R(0.6, 1) * Math.min(1.7, H / 2.1);
-      m.compose(
-        Po.set(p.x, p.y + H + 0.1, p.z),
-        Qt.setFromAxisAngle(_up, -p.h + (e < 0 ? Math.PI : 0)),
-        Sc.set(R(0.8, 1.5), k, 1),
-      );
-      im.setMatrixAt(i, m);
-      im.setColorAt(i, cc.setHSL(R(0.16, 0.25), R(0.06, 0.2), R(0.62, 0.95)));
-    });
-    im.frustumCulled = false;
-    im.receiveShadow = true;
-    g.add(im);
-    const cp = new Geo();
-    VERDE.croce(cp, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
+    K.copie(
+      'rampicante',
+      S.map(([s, e, H]) => {
+        const p = T.at(s, e * 7.16);
+        const k = R(0.6, 1) * Math.min(1.7, H / 2.1);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + H + 0.1, p.z),
+          Qt.setFromAxisAngle(_up, -p.h + (e < 0 ? Math.PI : 0)),
+          Sc.set(R(0.8, 1.5), k, 1),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.16, 0.25), R(0.06, 0.2), R(0.62, 0.95)),
+    );
     const Z = [];
 
     for (let s = 536; s < 648; s += R(1.2, 3)) {
@@ -3109,21 +2371,20 @@ Object.assign(Drag.prototype, {
       Z.push([s, 1]);
     }
 
-    const ic = new THREE.InstancedMesh(cp.build(), mat, Z.length);
-    Z.forEach(([s, e], i) => {
-      const p = T.at(s, e * R(8, 10.5));
-      const k = Math.abs(s - 605.7) < 3 ? 0.01 : R(0.6, 1.3);
-      m.compose(
-        Po.set(p.x, p.y + T.taglio(s), p.z),
-        Qt.setFromAxisAngle(_up, rnd() * 6),
-        Sc.set(k, k, k),
-      );
-      ic.setMatrixAt(i, m);
-      ic.setColorAt(i, cc.setHSL(R(0.14, 0.24), R(0.06, 0.22), R(0.6, 0.9)));
-    });
-    ic.frustumCulled = false;
-    ic.receiveShadow = true;
-    g.add(ic);
+    K.copie(
+      'cespuglio',
+      Z.map(([s, e]) => {
+        const p = T.at(s, e * R(8, 10.5));
+        const k = Math.abs(s - 605.7) < 3 ? 0.01 : R(0.6, 1.3);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + T.taglio(s), p.z),
+          Qt.setFromAxisAngle(_up, rnd() * 6),
+          Sc.set(k, k, k),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.14, 0.24), R(0.06, 0.22), R(0.6, 0.9)),
+    );
   },
 
   // --- pubblico: persone vere e proprie, vestiti colorati a parte dal resto
@@ -3173,51 +2434,7 @@ Object.assign(Drag.prototype, {
       return;
     }
 
-    const { T, g, q, rnd, R } = K;
-    const ve = new Geo();
-    const re = new Geo();
-    const B = (G, o, c, ...a) => G.add(o, c, M(...a));
-    const cl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n, 1, true);
-    B(ve, cl(0.17, 0.145, 0.5, 7), '#fff', 0, 1.17, 0, 0, 0, 0, 1.15, 1, 0.72);
-    B(
-      ve,
-      new THREE.SphereGeometry(0.17, 7, 2, 0, 6.3, 0, 1.57),
-      '#fff',
-      0,
-      1.41,
-      0,
-      0,
-      0,
-      0,
-      1.2,
-      0.5,
-      0.75,
-    );
-
-    for (const e of [-1, 1]) {
-      B(ve, cl(0.052, 0.045, 0.34, 5), '#fff', e * 0.235, 1.27, 0.02, 0.12, 0, e * 0.16);
-      B(re, cl(0.036, 0.032, 0.3, 4), '#d9a582', e * 0.27, 0.99, 0.09, -0.5, 0, e * 0.05);
-      B(re, cl(0.078, 0.055, 0.82, 5), e < 0 ? '#2c3a52' : '#2a374d', e * 0.09, 0.5, 0);
-      B(re, box(0.1, 0.08, 0.26), '#e8e6e0', e * 0.09, 0.05, 0.05);
-    }
-
-    B(re, cl(0.045, 0.05, 0.1, 5), '#d9a582', 0, 1.52, 0);
-    B(re, new THREE.SphereGeometry(0.105, 7, 5), '#dfac8a', 0, 1.65, 0.01, 0, 0, 0, 0.92, 1.12, 1);
-    B(
-      re,
-      new THREE.SphereGeometry(0.113, 7, 3, 0, 6.3, 0, 1.62),
-      '#2b2019',
-      0,
-      1.685,
-      -0.022,
-      -0.42,
-      0,
-      0,
-      0.96,
-      1.05,
-      1,
-    );
-
+    const { rnd, R } = K;
     const C = [
       '#d3151d',
       '#e9c21a',
@@ -3232,29 +2449,29 @@ Object.assign(Drag.prototype, {
     ];
 
     const S = ['#fff', '#fff', '#e9c9a8', '#c9a184'];
-    const m = new THREE.Matrix4();
-    const q_ = new THREE.Quaternion();
-    const a = new THREE.InstancedMesh(ve.build(), K.La('#fff', { vertexColors: true }), P.length);
-    const b = new THREE.InstancedMesh(re.build(), K.La('#fff', { vertexColors: true }), P.length);
-    const c = new THREE.Color();
-    const v3 = new THREE.Vector3();
-    const s3 = new THREE.Vector3();
-    P.forEach((p, i) => {
-      const s = R(0.93, 1.07);
-      const w = R(0.92, 1.18);
-      m.compose(v3.set(p[0], p[1], p[2]), q_.setFromAxisAngle(_up, p[3]), s3.set(w, s, w));
-      a.setMatrixAt(i, m);
-      b.setMatrixAt(i, m);
-      a.setColorAt(i, c.set(C[(rnd() * C.length) | 0]));
-      b.setColorAt(i, c.set(S[(rnd() * 4) | 0]));
-    });
-
-    for (const o of [a, b]) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false;
-      g.add(o);
-    }
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const s = new THREE.Vector3();
+    K.fila(
+      'spettatore',
+      P.map(([x, y, z, verso]) => {
+        const alto = R(0.93, 1.07);
+        const largo = R(0.92, 1.18);
+        return new THREE.Matrix4().compose(
+          v.set(x, y, z),
+          q.setFromAxisAngle(_up, verso),
+          s.set(largo, alto, largo),
+        );
+      }),
+      {
+        // vestiti e pelle
+        colori: {
+          variabile1: () => C3(C[(rnd() * C.length) | 0]),
+          variabile2: () => C3(S[(rnd() * 4) | 0]),
+        },
+        ombra: 1,
+      },
+    );
   },
 });
 

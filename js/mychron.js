@@ -56,12 +56,8 @@ const MyChron = {
     z: [-0.32, 1.132, 0.75],
   },
   TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua
-  // Sugli scooter 50 sostituisce lo strumento originale: la base della sede entra nel coprimanubrio.
-  // Centro, quota, semilunghezza, semilarghezza e dislivello in metri
-  SEDI: {
-    phantom: [-0.394, 1.164, 0.027, 0.082, 0.039],
-    z: [-0.306, 1.078, 0.034, 0.068, 0],
-  },
+  // Sugli scooter 50 sostituisce lo strumento originale: la sua sede è il pezzo sterzo-sede-mychron
+  // di parts/, e segue il posto scritto qui sopra
   PUNTI: 40, // rilievi di una gara, per il distacco dal record
 
   montato: () => salvataggio.mount.cro === 'mc6',
@@ -231,38 +227,6 @@ const MyChron = {
 
   // incassato al posto dello strumento originale (sui maxi resta su staffa, il loro serve)
   incassato: modello => !MAXI[modello],
-
-  // sede raccordata: dal bordo attorno al corpo fino al coprimanubrio
-  sede(modello, N) {
-    const [cx, cy, T] = this.POSTI[modello] || this.POSTI.z;
-    const [bx, by, bl, bw, bh] = this.SEDI[modello] || this.SEDI.z;
-    // semilarghezza, semialtezza e profondità di ogni anello, in millimetri
-    const anelli = [
-      [75.5, 40, -12],
-      [77, 41.5, -5.5],
-      [80, 44.5, -4],
-      [83, 47.5, -6.5],
-      [84.5, 49, -12],
-      [85, 49.5, -20],
-    ];
-    const n = anelli.length - 1;
-    const giri = n + 6;
-    return surf(N(44), giri, (u, v) => {
-      const a = u * Math.PI * 2;
-      const sx = sp(Math.cos(a), 0.55);
-      const sy = sp(Math.sin(a), 0.55);
-      const i = Math.round(v * giri);
-      const [l, h, p] = anelli[Math.min(i, n)];
-      const su = [
-        cx + (Math.sin(T) * h * sy - Math.cos(T) * p) * 0.001,
-        cy + (Math.cos(T) * h * sy + Math.sin(T) * p) * 0.001,
-        l * sx * 0.001,
-      ];
-      const q = Math.max(0, i - n) / 6;
-      const k = q * q * (3 - 2 * q);
-      return [lerp(su[0], bx + bl * sy, k), lerp(su[1], by + bh * sy, q), lerp(su[2], bw * sx, k)];
-    });
-  },
 
   // geometrie e materiali, uno solo per tutti
   pronto() {

@@ -14,6 +14,13 @@
   const fuga = new THREE.Vector3();
   const io = new THREE.Vector3();
   let vista = null;
+  let richiesta = null;
+  const modelli = Modelli.tutti([
+    'Paesaggio',
+    'PonteAPonte',
+    'Linea',
+    Modelli.di(salvataggio.mount.m),
+  ]);
   let scooter = null;
 
   sistemaGarage();
@@ -154,14 +161,20 @@
     }
 
     if (data.tipo === 'pista') {
-      try {
-        apri(data.pista);
-        limita();
-        dici({ tipo: 'fatta' });
-      } catch (errore) {
-        console.error(errore);
-        dici({ tipo: 'errore', testo: errore.message });
-      }
+      // si disegna solo l'ultima richiesta, se ne arriva un'altra mentre si caricano i modelli
+      const questa = (richiesta = data.pista);
+      modelli
+        .then(() => {
+          if (questa === richiesta) {
+            apri(questa);
+            limita();
+            dici({ tipo: 'fatta' });
+          }
+        })
+        .catch(errore => {
+          console.error(errore);
+          dici({ tipo: 'errore', testo: errore.message });
+        });
     } else if (data.tipo === 'vai') {
       Object.assign(occhio, data.occhio);
       limita();

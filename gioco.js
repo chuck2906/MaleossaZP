@@ -4122,12 +4122,8 @@ const MyChron = {
     z: [-0.32, 1.132, 0.75],
   },
   TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua
-  // Sugli scooter 50 sostituisce lo strumento originale: la base della sede entra nel coprimanubrio.
-  // Centro, quota, semilunghezza, semilarghezza e dislivello in metri
-  SEDI: {
-    phantom: [-0.394, 1.164, 0.027, 0.082, 0.039],
-    z: [-0.306, 1.078, 0.034, 0.068, 0],
-  },
+  // Sugli scooter 50 sostituisce lo strumento originale: la sua sede è il pezzo sterzo-sede-mychron
+  // di parts/, e segue il posto scritto qui sopra
   PUNTI: 40, // rilievi di una gara, per il distacco dal record
 
   montato: () => salvataggio.mount.cro === 'mc6',
@@ -4297,38 +4293,6 @@ const MyChron = {
 
   // incassato al posto dello strumento originale (sui maxi resta su staffa, il loro serve)
   incassato: modello => !MAXI[modello],
-
-  // sede raccordata: dal bordo attorno al corpo fino al coprimanubrio
-  sede(modello, N) {
-    const [cx, cy, T] = this.POSTI[modello] || this.POSTI.z;
-    const [bx, by, bl, bw, bh] = this.SEDI[modello] || this.SEDI.z;
-    // semilarghezza, semialtezza e profondità di ogni anello, in millimetri
-    const anelli = [
-      [75.5, 40, -12],
-      [77, 41.5, -5.5],
-      [80, 44.5, -4],
-      [83, 47.5, -6.5],
-      [84.5, 49, -12],
-      [85, 49.5, -20],
-    ];
-    const n = anelli.length - 1;
-    const giri = n + 6;
-    return surf(N(44), giri, (u, v) => {
-      const a = u * Math.PI * 2;
-      const sx = sp(Math.cos(a), 0.55);
-      const sy = sp(Math.sin(a), 0.55);
-      const i = Math.round(v * giri);
-      const [l, h, p] = anelli[Math.min(i, n)];
-      const su = [
-        cx + (Math.sin(T) * h * sy - Math.cos(T) * p) * 0.001,
-        cy + (Math.cos(T) * h * sy + Math.sin(T) * p) * 0.001,
-        l * sx * 0.001,
-      ];
-      const q = Math.max(0, i - n) / 6;
-      const k = q * q * (3 - 2 * q);
-      return [lerp(su[0], bx + bl * sy, k), lerp(su[1], by + bh * sy, q), lerp(su[2], bw * sx, k)];
-    });
-  },
 
   // geometrie e materiali, uno solo per tutti
   pronto() {
@@ -6183,35 +6147,6 @@ function loft(S, n, seg = 20, nv = 24) {
   });
 }
 
-const pxS = a => a.map(s => [PX(s[0]), PY(s[1]), PY(s[2]), s[3]]);
-
-function tube(pts, seg = 10) {
-  // tubo a raggio variabile [x,y,z,r]
-  const T = pts.map((p, i) => [i, ...p]);
-  const L = pts.length - 1;
-  const V = (i, k) => tab(T, i, k);
-  return surf(seg, L * 5, (u, v) => {
-    const i = v * L;
-    const e = 0.02;
-
-    const d = new THREE.Vector3(
-      V(i + e, 1) - V(i - e, 1),
-      V(i + e, 2) - V(i - e, 2),
-      V(i + e, 3) - V(i - e, 3),
-    ).normalize();
-
-    const a = new THREE.Vector3(0, 0, 1).cross(d).normalize();
-    const b = d.clone().cross(a);
-    const r = V(i, 4);
-    const q = u * Math.PI * 2;
-    return [
-      V(i, 1) + (a.x * Math.cos(q) + b.x * Math.sin(q)) * r,
-      V(i, 2) + (a.y * Math.cos(q) + b.y * Math.sin(q)) * r,
-      V(i, 3) + (a.z * Math.cos(q) + b.z * Math.sin(q)) * r,
-    ];
-  });
-}
-
 const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
   new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
@@ -6274,8 +6209,6 @@ const SHIELD = {
     [634, 850, 842, 0.166, 770, 30],
   ],
 };
-
-const BULGE = { 1: 0.82, 2: 1.12 };
 
 // Atlante carrozzeria
 const AT = {
@@ -6371,44 +6304,13 @@ const BODY = {
   },
 };
 
-const SEAT = {
-  1: [
-    [255, 250, 264, 0.045],
-    [275, 234, 280, 0.1],
-    [310, 232, 300, 0.13],
-    [360, 240, 328, 0.142],
-    [420, 251, 345, 0.146],
-    [500, 272, 358, 0.15],
-    [560, 276, 356, 0.15],
-    [615, 273, 346, 0.142],
-    [646, 290, 338, 0.115],
-    [664, 314, 330, 0.055],
-  ],
-  2: [
-    [252, 262, 274, 0.045],
-    [275, 238, 284, 0.1],
-    [310, 232, 302, 0.13],
-    [370, 236, 326, 0.145],
-    [440, 250, 342, 0.15],
-    [495, 276, 352, 0.155],
-    [555, 280, 352, 0.155],
-    [612, 276, 344, 0.145],
-    [646, 292, 336, 0.115],
-    [664, 314, 328, 0.055],
-  ],
-};
-
 // Altri scooter: stessi profili in pixel dello Zip, ridisegnati a occhio sulle forme dei modelli
 // veri.
-// R raggio e largo mezza larghezza delle ruote, fx avanzamento della ruota anteriore, hb
-// coprimanubrio, fen parafango, tl fanale posteriore
+// R raggio delle ruote, fx avanzamento della ruota anteriore, hb coprimanubrio
 const FORME = {
   sfera: {
     R: [0.207, 0.211],
-    w: [0.05, 0.055],
     fx: 0,
-    raz: 3,
-    bul: 1.35,
     sh: [
       [206, 884, 866, 0.11, 822, 0],
       [255, 918, 874, 0.155, 826, 0],
@@ -6462,17 +6364,6 @@ const FORME = {
         [1, 652],
       ],
     },
-    se: [
-      [250, 262, 280, 0.05],
-      [272, 240, 296, 0.11],
-      [320, 238, 318, 0.14],
-      [380, 244, 334, 0.15],
-      [470, 264, 350, 0.155],
-      [560, 276, 352, 0.152],
-      [620, 280, 344, 0.14],
-      [648, 294, 336, 0.11],
-      [664, 314, 328, 0.05],
-    ],
     hb: [
       [108, 814, 854, 0.09],
       [118, 792, 872, 0.125],
@@ -6482,28 +6373,10 @@ const FORME = {
       [205, 815, 884, 0.07],
       [236, 824, 866, 0.058],
     ],
-    fen: [
-      [930, 560, 590, 0.05],
-      [948, 505, 570, 0.09],
-      [985, 478, 552, 0.108],
-      [1030, 470, 545, 0.11],
-      [1070, 484, 550, 0.1],
-      [1098, 512, 560, 0.075],
-      [1115, 545, 566, 0.02],
-    ],
-    tl: [
-      [212, 340, 392, 0.08],
-      [218, 330, 404, 0.112],
-      [246, 326, 410, 0.135],
-      [286, 336, 408, 0.15],
-    ],
   },
   free: {
     R: [0.242, 0.242],
-    w: [0.038, 0.042],
     fx: 0.05,
-    raz: 5,
-    bul: 1.1,
     sh: [
       [206, 872, 862, 0.1, 824, 0],
       [240, 888, 868, 0.14, 826, 0],
@@ -6553,15 +6426,6 @@ const FORME = {
         [1, 650],
       ],
     },
-    se: [
-      [285, 264, 300, 0.06],
-      [310, 248, 325, 0.12],
-      [380, 250, 338, 0.135],
-      [480, 268, 346, 0.14],
-      [580, 274, 346, 0.138],
-      [640, 290, 340, 0.11],
-      [660, 312, 332, 0.05],
-    ],
     hb: [
       [108, 812, 848, 0.075],
       [118, 798, 862, 0.105],
@@ -6571,28 +6435,10 @@ const FORME = {
       [205, 815, 866, 0.058],
       [236, 824, 858, 0.052],
     ],
-    fen: [
-      [925, 540, 575, 0.03],
-      [950, 502, 550, 0.058],
-      [990, 478, 536, 0.066],
-      [1035, 474, 534, 0.066],
-      [1070, 492, 540, 0.058],
-      [1092, 520, 550, 0.03],
-    ],
-    tl: [
-      [242, 342, 384, 0.05],
-      [249, 334, 392, 0.075],
-      [270, 332, 394, 0.09],
-      [290, 336, 394, 0.095],
-    ],
-    rack: [300, 216, 300, 0.075],
   },
   scarabeo: {
     R: [0.267, 0.267],
-    w: [0.038, 0.042],
     fx: 0.085,
-    raz: 6,
-    bul: 1.05,
     sh: [
       [206, 868, 858, 0.12, 826, 0],
       [240, 890, 866, 0.165, 830, 0],
@@ -6642,15 +6488,6 @@ const FORME = {
         [1, 652],
       ],
     },
-    se: [
-      [262, 270, 302, 0.06],
-      [290, 250, 324, 0.125],
-      [380, 250, 336, 0.147],
-      [480, 268, 344, 0.15],
-      [580, 276, 346, 0.148],
-      [640, 292, 340, 0.115],
-      [662, 314, 332, 0.05],
-    ],
     hb: [
       [108, 812, 846, 0.06],
       [118, 800, 858, 0.09],
@@ -6660,29 +6497,10 @@ const FORME = {
       [205, 815, 862, 0.055],
       [236, 824, 856, 0.05],
     ],
-    fen: [
-      [905, 590, 615, 0.04],
-      [925, 535, 585, 0.07],
-      [960, 494, 552, 0.08],
-      [1010, 474, 540, 0.083],
-      [1060, 480, 545, 0.08],
-      [1100, 508, 560, 0.065],
-      [1125, 545, 572, 0.03],
-    ],
-    tl: [
-      [222, 352, 384, 0.06],
-      [229, 344, 392, 0.08],
-      [250, 342, 394, 0.092],
-      [270, 344, 392, 0.1],
-    ],
-    rack: [292, 196, 300, 0.08],
   },
   runner: {
     R: [0.236, 0.243],
-    w: [0.06, 0.066],
     fx: 0.07,
-    raz: 3,
-    bul: 1.35,
     sh: [
       [206, 930, 888, 0.07, 846, 0],
       [235, 965, 900, 0.115, 848, 0],
@@ -6738,17 +6556,6 @@ const FORME = {
         [1, 650],
       ],
     },
-    se: [
-      [258, 240, 256, 0.04],
-      [285, 226, 272, 0.09],
-      [330, 226, 302, 0.12],
-      [400, 246, 326, 0.14],
-      [480, 276, 346, 0.15],
-      [560, 284, 350, 0.15],
-      [620, 280, 344, 0.14],
-      [650, 294, 336, 0.11],
-      [666, 314, 328, 0.05],
-    ],
     hb: [
       [108, 815, 840, 0.05],
       [118, 805, 850, 0.08],
@@ -6758,28 +6565,12 @@ const FORME = {
       [205, 815, 876, 0.06],
       [236, 824, 868, 0.05],
     ],
-    fen: [
-      [940, 540, 560, 0.05],
-      [958, 500, 540, 0.085],
-      [990, 480, 534, 0.1],
-      [1045, 470, 531, 0.1],
-      [1085, 488, 531, 0.085],
-      [1112, 522, 536, 0.04],
-    ],
-    tl: [
-      [206, 268, 312, 0.05],
-      [213, 262, 320, 0.075],
-      [240, 262, 326, 0.1],
-      [262, 270, 330, 0.11],
-    ],
   },
 };
 
 for (const k in FORME) {
   SHIELD[k] = FORME[k].sh;
-  BULGE[k] = FORME[k].bul;
   BODY[k] = FORME[k].bo;
-  SEAT[k] = FORME[k].se;
 }
 
 function pathText(x, t, px, py, h, col, o = {}) {
@@ -7599,8 +7390,6 @@ function drawAtlas(look, size) {
   return t;
 }
 
-const geoCache = {};
-const wheelG = {};
 let MAT;
 
 function mats() {
@@ -7656,28 +7445,34 @@ class Scooter {
   }
 
   buildFine(mx, mo, look) {
-    // geometrie in js/maxi3d.js: un materiale per tipo di superficie
+    this.wb = mx.wb;
+    this.look = look;
+    const cartella = Modelli.di(look);
+
+    // Prima volta che si vede questo modello: lo scooter di prima resta finché non è arrivato
+    if (!Modelli.pronti[cartella]) {
+      Modelli.prendi(cartella)
+        .then(() => this.look === look && this.buildFine(mx, mo, look))
+        .catch(() => UI.toast('Non riesco a caricare lo scooter: controlla la connessione'));
+      return;
+    }
+
+    // un materiale per tipo di superficie, geometrie da parts/
     const lo = !!this.o.lo;
     const m = matF();
     const P = !!mx.pic;
-    const ph = mx === PHANTOM;
-    const G = ph
-      ? geoPhantom(lo, !!look.mc)
-      : P
-        ? geoPic(look, lo, !!look.tb)
-        : geoFine(mo, lo, !!look.tb, !!look.np);
+    const G = Modelli.scooter(look, mx, lo);
     const C = look.c;
     this.R = mx.R;
-    this.wb = mx.wb;
     this.mx = mx;
-    this.look = look;
     this.steer.position.x = this.wb;
 
     if (this.tex) {
       this.tex.dispose();
     }
 
-    this.tex = (ph ? atlasPhantom : P ? atlasPic : atlasFine)(look, this.o.tex || 1024);
+    const atlante = mx === PHANTOM ? atlasPhantom : P ? atlasPic : atlasFine;
+    this.tex = atlante(look, this.o.tex || 1024);
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({
@@ -7738,7 +7533,7 @@ class Scooter {
 
     const add = (p, g, t, k) => {
       const x = new THREE.Mesh(g, t);
-      const tr = /dec|luce|lente|cristallo|vetro/.test(k || '');
+      const tr = /dec|luce|lente|cristallo|vetro/.test(k || '') || t.opacity < 1;
       x.castShadow = !tr;
       x.receiveShadow = !lo && !tr;
 
@@ -7746,7 +7541,7 @@ class Scooter {
         x.renderOrder = 1;
       }
 
-      if (/lente|cristallo|vetro/.test(k || '')) {
+      if (/lente|cristallo|vetro/.test(k || '') || t.opacity < 1) {
         x.renderOrder = 2;
       }
 
@@ -7754,15 +7549,14 @@ class Scooter {
       return x;
     };
 
-    for (const k in G.corpo) {
-      add(this.body, G.corpo[k], mt[k], k);
-    }
+    const monta = (dove, geo) => {
+      for (const k in geo) {
+        add(dove, geo[k], mt[k] || Modelli.materiale(cartella, k), k);
+      }
 
-    for (const k in G.sterzo) {
-      add(this.steer, G.sterzo[k], mt[k], k);
-    }
+      return dove;
+    };
 
-    this.body.add(this.steer);
     this.mychron = null;
 
     if (look.mc) {
@@ -7775,20 +7569,14 @@ class Scooter {
 
     rim.color.set(look.rim || (look.f === 2 ? '#e9e9e9' : '#17181a'));
 
-    const wh = fr => {
-      const w = new THREE.Group();
-      const g = ruotaFine(fr, lo, mo);
-      add(w, g.tyre, m.gommaT);
-      add(w, g.fianco, m.gomma);
-      add(w, g.rim, rim);
-      add(w, g.met, m.metal);
-      return w;
-    };
-
-    this.wf = wh(true);
+    mt.rim = rim;
+    monta(this.body, G.corpo);
+    monta(this.steer, G.sterzo);
+    this.body.add(this.steer);
+    this.wf = monta(new THREE.Group(), G.anteriore);
     this.wf.position.set(mx.pic ? mx.fx : 0, mx.R[0], 0);
     this.steer.add(this.wf);
-    this.wr = wh(false);
+    this.wr = monta(new THREE.Group(), G.posteriore);
     this.wr.position.y = mx.R[1];
     this.body.add(this.wr);
 
@@ -8368,21 +8156,16 @@ function fiancoTeam(X, reg, look) {
 }
 
 ;
-// SH 300, TMAX 500 e TMAX 560 in 3D. Misure in metri: x dal perno posteriore in avanti, y da terra.
-// SH e TMAX 560 ricalcati da foto laterali (Motorionline), il TMAX del 2001 ridisegnato a memoria
-// sulle stesse proporzioni.
-// Corpi: [x, sopra, sotto, mezza larghezza]. Scudi: [y, x al centro, x al bordo, mezza larghezza].
+// Livree degli scooter e pilota. Le forme degli scooter stanno nei file 3D di parts/: qui restano le
+// misure che servono a disegnare le texture e a mettere in sella il pilota.
+// Misure in metri: x dal perno posteriore in avanti, y da terra. R: raggio delle ruote.
+// Scudi: [y, x al centro, x al bordo, mezza larghezza].
 // pil: spostamento del pilota (anca x e y), manopola [x,y,z], piede [x,y,z]
 const MAXI = {
   sh300: {
     wb: 1.438,
     R: [0.28, 0.294],
-    w: [0.052, 0.064],
-    rr: 0.203,
-    raz: 6,
     fx: 0,
-    sc: '#8d9196',
-    nome: 'SH',
     marca: 'HONDA',
     pil: { h: [0.4, 0.9], g: [0.94, 1.045, 0.3], f: [0.86, 0.36, 0.15] },
     sh: [
@@ -8398,87 +8181,11 @@ const MAXI = {
       [0.88, 1.25, 1.06, 0.14],
       [0.95, 1.15, 1.07, 0.085],
     ],
-    corpi: [
-      // vernice
-      [
-        [-0.2, 0.865, 0.835, 0.04],
-        [-0.1, 0.855, 0.745, 0.085],
-        [0.05, 0.825, 0.7, 0.115],
-        [0.2, 0.8, 0.64, 0.138],
-        [0.35, 0.78, 0.57, 0.152],
-        [0.5, 0.745, 0.46, 0.158],
-        [0.6, 0.695, 0.38, 0.158],
-        [0.7, 0.63, 0.33, 0.15],
-        [0.79, 0.55, 0.31, 0.13],
-      ],
-      [
-        [0.44, 0.36, 0.25, 0.1],
-        [0.6, 0.33, 0.17, 0.15],
-        [0.8, 0.305, 0.14, 0.17],
-        [1, 0.3, 0.14, 0.165],
-        [1.13, 0.27, 0.155, 0.12],
-      ],
-    ],
-    scuri: [
-      [
-        [0.6, 0.69, 0.3, 0.1],
-        [0.7, 0.64, 0.3, 0.1],
-        [0.8, 0.56, 0.3, 0.09],
-        [0.84, 0.45, 0.3, 0.07],
-      ],
-      [
-        [-0.02, 0.72, 0.6, 0.06],
-        [0.12, 0.66, 0.5, 0.09],
-        [0.3, 0.6, 0.42, 0.1],
-        [0.5, 0.5, 0.3, 0.11],
-      ],
-    ],
-    sella: [
-      [-0.02, 0.9, 0.86, 0.06],
-      [0.08, 0.905, 0.83, 0.115],
-      [0.22, 0.88, 0.8, 0.138],
-      [0.34, 0.835, 0.78, 0.146],
-      [0.48, 0.79, 0.735, 0.146],
-      [0.6, 0.76, 0.7, 0.132],
-      [0.7, 0.71, 0.62, 0.11],
-      [0.79, 0.62, 0.52, 0.075],
-    ],
-    stop: [
-      [-0.215, 0.862, 0.838, 0.035],
-      [-0.17, 0.862, 0.8, 0.08],
-      [-0.09, 0.855, 0.742, 0.1],
-      [-0.04, 0.83, 0.725, 0.1],
-    ],
-    man: [
-      [0.97, 1.06, 1, 0.09],
-      [1.03, 1.12, 0.96, 0.13],
-      [1.1, 1.13, 0.955, 0.12],
-      [1.16, 1.1, 0.97, 0.095],
-      [1.2, 1.05, 0.995, 0.05],
-    ],
-    scr: null,
-    par: [0.32, 46, 128, 0.068],
-    mari: [
-      [0.46, 0.2, 0.05, 0.022],
-      [0.34, 0.18, 0.11, 0.024],
-      [0.24, 0.24, 0.155, 0.034],
-      [0.16, 0.3, 0.17, 0.056],
-      [0.02, 0.37, 0.178, 0.062],
-      [-0.12, 0.435, 0.18, 0.054],
-      [-0.145, 0.45, 0.18, 0.03],
-    ],
-    forc: [1.27, 0.66, 0.078, 0.019, '#3a3d42'],
-    disc: 1,
   },
   tmax500: {
     wb: 1.575,
     R: [0.262, 0.283],
-    w: [0.058, 0.075],
-    rr: 0.178,
-    raz: 5,
     fx: 0,
-    sc: '#c4c8cc',
-    nome: 'TMAX',
     marca: 'YAMAHA',
     pil: { h: [0.45, 0.92], g: [1.02, 1.07, 0.33], f: [0.98, 0.42, 0.2] },
     sh: [
@@ -8494,76 +8201,11 @@ const MAXI = {
       [1.01, 1.37, 1.13, 0.18],
       [1.06, 1.27, 1.14, 0.12],
     ],
-    corpi: [
-      [
-        [-0.24, 0.9, 0.86, 0.05],
-        [-0.14, 0.92, 0.78, 0.1],
-        [0.02, 0.915, 0.71, 0.135],
-        [0.18, 0.885, 0.64, 0.16],
-        [0.34, 0.82, 0.56, 0.175],
-        [0.5, 0.76, 0.48, 0.185],
-        [0.64, 0.73, 0.42, 0.188],
-        [0.78, 0.7, 0.4, 0.18],
-        [0.92, 0.67, 0.41, 0.165],
-        [1.04, 0.68, 0.42, 0.16],
-        [1.16, 0.76, 0.44, 0.17],
-      ],
-      [
-        [0.52, 0.42, 0.3, 0.12],
-        [0.7, 0.42, 0.23, 0.21],
-        [0.9, 0.41, 0.2, 0.235],
-        [1.1, 0.41, 0.19, 0.225],
-        [1.26, 0.4, 0.2, 0.14],
-      ],
-    ],
-    scuri: [
-      [
-        [0.05, 0.66, 0.52, 0.09],
-        [0.25, 0.58, 0.4, 0.12],
-        [0.45, 0.5, 0.3, 0.14],
-        [0.6, 0.45, 0.24, 0.15],
-      ],
-    ],
-    sella: [
-      [-0.02, 0.935, 0.9, 0.06],
-      [0.08, 0.945, 0.88, 0.12],
-      [0.24, 0.925, 0.84, 0.15],
-      [0.34, 0.88, 0.8, 0.158],
-      [0.42, 0.825, 0.765, 0.165],
-      [0.56, 0.8, 0.74, 0.168],
-      [0.7, 0.79, 0.72, 0.155],
-      [0.82, 0.76, 0.69, 0.13],
-      [0.92, 0.71, 0.66, 0.09],
-    ],
-    stop: [
-      [-0.255, 0.9, 0.86, 0.045],
-      [-0.21, 0.905, 0.815, 0.09],
-      [-0.14, 0.905, 0.785, 0.115],
-    ],
-    man: null,
-    scr: [1.4, 1.02, 1.16, 1.27, 0.18, 0.13],
-    par: [0.3, 38, 125, 0.075],
-    mari: [
-      [0.52, 0.24, 0.05, 0.024],
-      [0.42, 0.24, 0.13, 0.026],
-      [0.32, 0.28, 0.18, 0.045],
-      [0.2, 0.335, 0.2, 0.064],
-      [0.04, 0.4, 0.21, 0.068],
-      [-0.13, 0.465, 0.215, 0.064],
-      [-0.17, 0.48, 0.215, 0.034],
-    ],
-    forc: [1.41, 0.66, 0.09, 0.022, '#b9bdc1'],
-    disc: 1,
   },
   tmax560: {
     wb: 1.575,
     R: [0.274, 0.286],
-    w: [0.058, 0.08],
-    rr: 0.19,
-    raz: 7,
     fx: 0,
-    sc: '#2b2d30',
-    nome: 'TMAX',
     marca: 'YAMAHA',
     pil: { h: [0.47, 0.93], g: [1.02, 1.06, 0.34], f: [0.93, 0.494, 0.198] },
     sh: [
@@ -8581,71 +8223,6 @@ const MAXI = {
       [1.05, 1.33, 1.12, 0.155],
       [1.085, 1.23, 1.14, 0.09],
     ],
-    corpi: [
-      [
-        [-0.19, 0.93, 0.905, 0.03],
-        [-0.1, 0.945, 0.84, 0.07],
-        [0.04, 0.945, 0.775, 0.105],
-        [0.18, 0.935, 0.7, 0.128],
-        [0.3, 0.89, 0.655, 0.146],
-        [0.42, 0.81, 0.6, 0.158],
-        [0.54, 0.76, 0.55, 0.166],
-        [0.66, 0.745, 0.46, 0.165],
-        [0.78, 0.715, 0.42, 0.155],
-        [0.9, 0.68, 0.41, 0.145],
-        [1, 0.68, 0.41, 0.145],
-        [1.12, 0.76, 0.42, 0.155],
-        [1.2, 0.82, 0.44, 0.165],
-      ],
-      [
-        [0.54, 0.4, 0.3, 0.14],
-        [0.7, 0.41, 0.27, 0.225],
-        [0.88, 0.405, 0.235, 0.24],
-        [1.06, 0.4, 0.21, 0.225],
-        [1.24, 0.36, 0.205, 0.16],
-        [1.3, 0.32, 0.22, 0.1],
-      ],
-    ],
-    scuri: [
-      [
-        [0.2, 0.62, 0.5, 0.08],
-        [0.34, 0.6, 0.38, 0.12],
-        [0.5, 0.55, 0.3, 0.14],
-        [0.62, 0.46, 0.26, 0.13],
-      ],
-    ],
-    sella: [
-      [0.03, 0.962, 0.935, 0.05],
-      [0.12, 0.968, 0.92, 0.105],
-      [0.26, 0.945, 0.87, 0.135],
-      [0.35, 0.895, 0.83, 0.15],
-      [0.41, 0.838, 0.79, 0.158],
-      [0.52, 0.818, 0.755, 0.164],
-      [0.66, 0.822, 0.75, 0.155],
-      [0.76, 0.808, 0.73, 0.13],
-      [0.86, 0.76, 0.69, 0.105],
-      [0.95, 0.7, 0.665, 0.065],
-    ],
-    stop: [
-      [-0.195, 0.925, 0.905, 0.04],
-      [-0.15, 0.918, 0.86, 0.078],
-      [-0.1, 0.905, 0.832, 0.085],
-      [-0.07, 0.89, 0.835, 0.08],
-    ],
-    man: null,
-    scr: [1.4, 1.03, 1.17, 1.29, 0.17, 0.12],
-    par: [0.3, 46, 118, 0.07],
-    mari: [
-      [0.5, 0.33, 0.08, 0.024],
-      [0.38, 0.38, 0.14, 0.026],
-      [0.27, 0.45, 0.175, 0.042],
-      [0.17, 0.55, 0.19, 0.062],
-      [0.03, 0.67, 0.2, 0.066],
-      [-0.07, 0.755, 0.205, 0.05],
-      [-0.09, 0.77, 0.205, 0.03],
-    ],
-    forc: [1.4, 0.66, 0.088, 0.026, '#c9962c'],
-    disc: 2,
   },
 };
 
@@ -9212,152 +8789,6 @@ function atlasMaxi(look, size) {
   return t;
 }
 
-// ===================== Versione rifinita, a pannelli =====================
-// Ogni pannello è una pezza di superficie con bordo smussato,
-// spessore e fuga vera: sotto la fuga c'è una flangia scura, così non si vede mai attraverso.
-// misure della versione rifinita: coda (becco, fine becco, coperchio), linee del muso YL/YH/YS,
-// cima dello scudo, bocche, spostamenti dei gruppi, scarico
-MAXI.tmax560.f = {
-  cx: [-0.188, -0.064, 0.055],
-  se: [0.032, 0.385, 0.948],
-  YL: [
-    [0, 0.752],
-    [0.1, 0.752],
-    [0.256, 0.742],
-    [0.488, 0.79],
-    [0.7, 0.862],
-    [1, 0.9],
-  ],
-  YH: [
-    [0, 0.786],
-    [0.1, 0.794],
-    [0.17, 0.832],
-    [0.37, 0.886],
-    [0.7, 0.914],
-    [1, 0.93],
-  ],
-  YS: [
-    [0, 0.69],
-    [0.32, 0.668],
-    [0.7, 0.682],
-    [1, 0.705],
-  ],
-  y1: 1.07,
-  ba: 0.66,
-  bo: [0.2, 0.24, 0.492, 0.598],
-  ny: 0.9675,
-  drl: 1,
-  fi: 'v2',
-  su: 'v3',
-  sotto: 'v3',
-  ma: [0, 0],
-  pl: [0, 0],
-  lu: [0, 0, 1],
-  tg: [0, 0],
-  sc: '#2f3236',
-  cop: '#5d6267',
-  pz: '#b98a22',
-  st: [0.2, 0.73, 0.105],
-  col: ['#8f8a84', '#33363a'],
-  TB: [
-    [0.6, 0.33, 0.05, 0.021],
-    [0.5, 0.325, 0.115, 0.022],
-    [0.41, 0.35, 0.15, 0.024],
-    [0.325, 0.41, 0.166, 0.028],
-    [0.28, 0.455, 0.177, 0.036],
-  ],
-  SI: [
-    [0.292, 0.442, 0.174, 0.034],
-    [0.272, 0.462, 0.178, 0.05],
-    [0.245, 0.487, 0.182, 0.062],
-    [0.2, 0.527, 0.188, 0.066],
-    [0.11, 0.607, 0.197, 0.067],
-    [0.03, 0.677, 0.203, 0.066],
-    [-0.03, 0.727, 0.205, 0.062],
-    [-0.06, 0.751, 0.205, 0.052],
-  ],
-};
-
-MAXI.tmax500.f = {
-  cx: [-0.238, -0.137, -0.012],
-  se: [-0.012, 0.41, 0.912],
-  YL: [
-    [0, 0.69],
-    [0.08, 0.69],
-    [0.2, 0.692],
-    [0.45, 0.7],
-    [0.7, 0.752],
-    [1, 0.79],
-  ],
-  YH: [
-    [0, 0.735],
-    [0.08, 0.745],
-    [0.2, 0.805],
-    [0.4, 0.842],
-    [0.7, 0.838],
-    [1, 0.84],
-  ],
-  YS: [
-    [0, 0.605],
-    [0.32, 0.592],
-    [0.7, 0.602],
-    [1, 0.62],
-  ],
-  y1: 1.045,
-  ba: 0.63,
-  bo: [0.206, 0.235, 0.44, 0.525],
-  ny: 0.93,
-  fi: 'v1',
-  su: 'v1',
-  sotto: 'v1',
-  ma: [-0.03, -0.02],
-  pl: [-0.012, -0.022],
-  lu: [-0.056, -0.014, 1.15],
-  tg: [-0.075, -0.03],
-  sc: '#a3a7ab',
-  cop: '#8d9195',
-  pz: '#c0a040',
-  st: [0.16, 0.37, 0.145],
-  col: ['#9a958e', '#b4b8bc'],
-  TB: [
-    [0.6, 0.3, 0.05, 0.021],
-    [0.51, 0.262, 0.1, 0.022],
-    [0.43, 0.255, 0.14, 0.024],
-    [0.365, 0.268, 0.168, 0.028],
-    [0.325, 0.281, 0.178, 0.036],
-  ],
-  SI: [
-    [0.335, 0.278, 0.176, 0.034],
-    [0.312, 0.286, 0.184, 0.05],
-    [0.28, 0.298, 0.192, 0.062],
-    [0.21, 0.328, 0.204, 0.067],
-    [0.09, 0.38, 0.211, 0.068],
-    [-0.03, 0.428, 0.215, 0.067],
-    [-0.115, 0.462, 0.216, 0.061],
-    [-0.15, 0.476, 0.216, 0.051],
-  ],
-};
-
-function sposta(B, A, dx = 0, dy = 0, sz = 1) {
-  for (const k in B) {
-    const b = B[k];
-    const a = A[k];
-
-    for (let i = 0; i < b.p.length; i += 3) {
-      a.p.push(b.p[i] + dx, b.p[i + 1] + dy, b.p[i + 2] * sz);
-      a.n.push(b.n[i], b.n[i + 1], b.n[i + 2]);
-    }
-
-    for (const v of b.u) {
-      a.u.push(v);
-    }
-
-    for (const v of b.c) {
-      a.c.push(v);
-    }
-  }
-}
-
 MAXI.tmax560.sh = [
   [0.21, 1.26, 1.13, 0.15],
   [0.3, 1.29, 1.145, 0.19],
@@ -9636,7 +9067,6 @@ function uvCassa(g, k) {
   return g;
 }
 
-const _qa = new THREE.Quaternion();
 const _su = new THREE.Vector3(0, 1, 0);
 
 const verso = (p, d) =>
@@ -9652,23 +9082,6 @@ const tornio = (pr, s = 20) =>
     s,
   );
 
-const netta = g => {
-  g = g.index ? g.toNonIndexed() : g;
-  g.computeVertexNormals();
-  return g;
-}; // spigoli vivi
-
-const piatto = (o, a, b, w, h, x = {}) =>
-  pan((s, t) => U3.mad(U3.mad(o, a, (s - 0.5) * w), b, (t - 0.5) * h), {
-    nu: 2,
-    nv: 2,
-    g: 0,
-    b: 0.0015,
-    sp: 0.004,
-    nofl: 1,
-    ...x,
-  });
-
 const AD = {
   num: [0, 0, 0.25, 0.25],
   tmax: [0.25, 0, 0.5, 0.125],
@@ -9681,26 +9094,6 @@ const AD = {
   tar: [0, 0.375, 0.25, 0.25],
   nuf: [0.75, 0.125, 0.25, 0.25],
 };
-
-// scritta appoggiata su un pannello, w e h in metri; su/sv: verso di lettura
-function scritta(G, Q, s, t, w, h, reg, su, sv, lo) {
-  const ls = w / Q.Ls(t);
-  const lt = h / Q.Lt(s);
-  const r = AD[reg];
-  G.add(
-    surf(
-      lo ? 6 : 14,
-      lo ? 3 : 6,
-      (u, v) => {
-        const p = Q.Q(s + (u - 0.5) * ls, t + (v - 0.5) * lt, 0.0009);
-        p[3] = su > 0 ? u : 1 - u;
-        p[4] = sv > 0 ? v : 1 - v;
-        return p;
-      },
-      r,
-    ),
-  );
-}
 
 let GF;
 
@@ -9864,2673 +9257,6 @@ function matF() {
     tuta: S({ roughness: 0.66, metalness: 0, bumpMap: pieghe, bumpScale: 2.2 }),
     casco: S({ roughness: 0.2, metalness: 0.05 }),
   });
-}
-
-function gruppi() {
-  const G = {};
-
-  for (const k of [
-    'ver',
-    'v1',
-    'v2',
-    'v3',
-    'dec',
-    'plast',
-    'gomma',
-    'sella',
-    'metal',
-    'luce',
-    'lente',
-    'cristallo',
-    'vetro',
-  ]) {
-    G[k] = new Geo();
-  }
-
-  return G;
-}
-
-function chiudi(G) {
-  const o = {};
-
-  for (const k in G) {
-    if (G[k].p.length) {
-      const g = (o[k] = G[k].build());
-
-      if (k === 'plast' || k === 'gomma') {
-        uvCassa(g, 16);
-      }
-
-      if (k === 'sella') {
-        uvCassa(g, 13);
-      }
-    }
-  }
-
-  return o;
-}
-
-function pinzaF(N, lo, G, x, y, z, rot, col) {
-  G.metal.add(
-    loft(
-      [
-        [-0.044, 0.012, -0.012, 0.02],
-        [-0.036, 0.021, -0.021, 0.026],
-        [0.036, 0.023, -0.021, 0.026],
-        [0.046, 0.012, -0.012, 0.019],
-      ],
-      4.5,
-      N(16),
-      N(8),
-    ),
-    col,
-    M(x, y, z, 0, 0, rot),
-  );
-
-  if (!lo) {
-    for (const e of [-1, 1]) {
-      for (const w of [-1, 1]) {
-        G.metal.add(
-          tornio(
-            [
-              [0.013, 0],
-              [0.013, 0.003],
-              [0.0105, 0.004],
-              [0.009, 0.002],
-              [0, 0.002],
-            ],
-            14,
-          ),
-          '#2a2c2f',
-          M(x, y, z, 0, 0, rot).multiply(verso([e * 0.019, 0.001, w * 0.025], [0, 0, w])),
-        );
-        G.metal.add(
-          tornio(
-            [
-              [0.005, 0],
-              [0.005, 0.005],
-              [0, 0.005],
-            ],
-            8,
-          ),
-          '#c9ced2',
-          M(x, y, z, 0, 0, rot).multiply(verso([e * 0.038, 0.009, w * 0.02], [0, 0, w])),
-        );
-      }
-    }
-  }
-}
-
-function manubrio(Z, g, W, N, lo, sc, cop, blk = '#17181a', dk = '#232528') {
-  const [gx, gy, gz] = g;
-  const X = gx - W;
-  const k = gz / 0.34;
-  Z.metal.add(
-    tubo(
-      [
-        [X + (cop ? 0.045 : 0.095), gy + 0.012, -0.05, 0.0125],
-        [X + (cop ? 0.045 : 0.095), gy + 0.012, 0, 0.0125],
-        [X + (cop ? 0.045 : 0.095), gy + 0.012, 0.05, 0.0125],
-      ].map(p => p),
-      N(10),
-    ),
-    dk,
-  );
-
-  for (const s of [-1, 1]) {
-    Z.metal.add(
-      tubo(
-        [
-          [X + (cop ? 0.045 : 0.095), gy + 0.012, s * 0.04 * k, 0.0115],
-          [X + (cop ? 0.044 : 0.085), gy + 0.014, s * 0.1 * k, 0.0112],
-          [X + 0.04, gy + 0.008, s * 0.18 * k, 0.0112],
-          [X + 0.006, gy, s * (gz - 0.095), 0.0112],
-          [X, gy, s * (gz + 0.07), 0.0112],
-        ],
-        N(10),
-      ),
-      '#1d1f21',
-    );
-    Z.gomma.add(
-      tornio(
-        [
-          [0.0115, -0.066],
-          [0.0215, -0.064],
-          [0.0215, -0.058],
-          ...Array.from({ length: lo ? 2 : 8 }, (_, i) => [
-            [0.0165, -0.055 + i * (lo ? 0.05 : 0.0143)],
-            [0.0182, -0.0525 + i * (lo ? 0.05 : 0.0143)],
-            [0.0182, -0.049 + i * (lo ? 0.05 : 0.0143)],
-            [0.0165, -0.0465 + i * (lo ? 0.05 : 0.0143)],
-          ]).flat(),
-          [0.0172, 0.066],
-          [0.0115, 0.067],
-        ],
-        N(16),
-      ),
-      '#0f1011',
-      verso([X, gy, s * gz], [0, 0, s]),
-    );
-    Z.metal.add(
-      tornio(
-        [
-          [0.012, 0],
-          [0.0165, 0.003],
-          [0.0165, 0.018],
-          [0.013, 0.024],
-          [0, 0.024],
-        ],
-        N(14),
-      ),
-      '#7e8489',
-      verso([X, gy, s * (gz + 0.068)], [0, 0, s]),
-    );
-    Z.plast.add(
-      loft(
-        [
-          [-0.028, 0.017, -0.017, 0.022],
-          [-0.018, 0.021, -0.022, 0.027],
-          [0.022, 0.02, -0.022, 0.027],
-          [0.036, 0.012, -0.014, 0.02],
-        ],
-        4,
-        N(14),
-        N(8),
-      ),
-      blk,
-      M(X + 0.004, gy + 0.001, s * (gz - 0.092)),
-    );
-
-    if (!lo) {
-      for (const [dy, c] of [
-        [0.008, '#c8202a'],
-        [-0.006, '#d9dcde'],
-      ]) {
-        Z.plast.add(box(0.004, 0.007, 0.012), c, M(X - 0.026, gy + dy, s * (gz - 0.092)));
-      }
-    }
-
-    Z.metal.add(
-      loft(
-        [
-          [-0.012, 0.012, -0.012, 0.03],
-          [0, 0.016, -0.015, 0.034],
-          [0.022, 0.012, -0.012, 0.028],
-        ],
-        4,
-        N(12),
-        N(6),
-      ),
-      sc,
-      M(X + 0.035, gy + 0.004, s * (gz - 0.115)),
-    );
-    Z.plast.add(
-      tornio(
-        [
-          [0.0175, 0],
-          [0.0185, 0.018],
-          [0.0205, 0.02],
-          [0.0205, 0.026],
-          [0.017, 0.028],
-          [0, 0.028],
-        ],
-        N(16),
-      ),
-      '#1e2022',
-      verso([X + 0.04, gy + 0.014, s * (gz - 0.125)], [0.1, 1, 0]),
-    );
-    Z.metal.add(
-      tubo(
-        [
-          [X + 0.045, gy + 0.002, s * (gz - 0.1), 0.0068],
-          [X + 0.066, gy + 0.004, s * (gz - 0.07), 0.0056],
-          [X + 0.068, gy, s * (gz - 0.01), 0.005],
-          [X + 0.062, gy - 0.004, s * (gz + 0.045), 0.0046],
-          [X + 0.054, gy - 0.004, s * (gz + 0.068), 0.0052],
-          [X + 0.053, gy - 0.004, s * (gz + 0.074), 0.006],
-          [X + 0.053, gy - 0.004, s * (gz + 0.079), 0.002],
-        ],
-        N(8),
-      ),
-      '#9ba1a6',
-    );
-
-    if (!cop) {
-      Z.gomma.add(
-        tubo(
-          [
-            [X + 0.05, gy + 0.004, s * (gz - 0.14), 0.0036],
-            [X + 0.095, gy + 0.03, s * 0.15 * k, 0.0036],
-            [X + 0.13, gy + 0.02, s * 0.09, 0.0036],
-            [X + 0.17, gy - 0.03, s * 0.06, 0.0036],
-          ],
-          N(6),
-        ),
-        '#0b0b0c',
-      );
-    }
-  }
-}
-
-// chiusura piatta di un loft nella sua prima sezione
-function tappo(G, S, n, seg, col, dx = 0, k = 1) {
-  const [x, t, b, w] = S;
-  G.add(
-    surf(seg, 1, (u, v) => {
-      const a = u * Math.PI * 2;
-      return [
-        x + dx,
-        (t + b) / 2 + ((t - b) / 2) * k * sp(Math.cos(a), 2 / n) * v,
-        w * k * sp(Math.sin(a), 2 / n) * v,
-      ];
-    }),
-    col,
-  );
-}
-
-function geoFine(mo, lo, tb, np) {
-  const key = 'F' + mo + (lo ? 'l' : '') + (tb ? 't' : '') + (np ? 'n' : '');
-
-  if (geoCache[key]) {
-    return geoCache[key];
-  }
-
-  const O = MAXI[mo];
-  const A = gruppi();
-  const Z = gruppi();
-  const q = lo ? 0.36 : 0.68;
-  const N = n => Math.max(4, Math.round(n * q));
-  const blk = '#17181a';
-  const dk = '#232528';
-  const K = O.f;
-  const sc = K.sc;
-  const m5 = mo === 'tmax500';
-  const yb = O.sh[0][0] + 0.004;
-  const met = (P, o) => ({ ...o, nu: N(o.nu || 16), nv: N(o.nv || 10) });
-
-  const posa = (G, grp, P, o, col) => {
-    const p = pan(P, met(P, o));
-    G[grp].add(p.g, /^v[123]$/.test(grp) ? null : col || blk);
-
-    for (const f of p.fl) {
-      G.plast.add(f, '#060607');
-    }
-
-    return p;
-  };
-
-  const vite = (G, p, s, t, r = 0.0048) => {
-    if (lo) {
-      return;
-    }
-
-    const a = p.Q(s, t, 0.0002);
-    const n = p.n(s, t);
-    G.metal.add(
-      tornio(
-        [
-          [r, -0.001],
-          [r * 0.86, 0.0026],
-          [r * 0.5, 0.0026],
-          [0, 0.0002],
-        ],
-        8,
-      ),
-      '#a9aeb3',
-      verso(a, n),
-    );
-  };
-
-  // --- sezioni: spigoli arrotondati al posto delle curve gonfie
-  const sez = T => {
-    const f = v => {
-      let z = 0;
-      let y = 0;
-
-      for (let k = -2; k <= 2; k++) {
-        const w = clamp(v + k * 0.013, 0, 1);
-        z += lineare(
-          T.map(r => [r[0], r[1]]),
-          w,
-        );
-        y += lineare(
-          T.map(r => [r[0], r[2]]),
-          w,
-        );
-      }
-
-      return [z / 5, y / 5];
-    };
-
-    const n = 400;
-    const t = Array.from({ length: n + 2 }, (_, i) => f(Math.min(1, i / n)));
-
-    return v => {
-      const k = clamp(v, 0, 1) * n;
-      const i = k | 0;
-      const e = k - i;
-      const a = t[i];
-      const b = t[i + 1];
-      return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
-    };
-  };
-
-  const corpo = (S, sz) => (x, v, s) => {
-    const t = tab(S, x, 1);
-    const b = tab(S, x, 2);
-    const w = tab(S, x, 3);
-    const [a, c] = sz(v);
-    return [x, (t + b) / 2 + ((t - b) / 2) * c, s * w * a];
-  };
-
-  const s0 = sez([
-    [0, 0, 1],
-    [0.2, 0.5, 0.985],
-    [0.36, 0.86, 0.8],
-    [0.52, 1, 0.34],
-    [0.7, 0.94, -0.2],
-    [0.86, 0.78, -0.72],
-    [1, 0.6, -1],
-  ]);
-
-  const s1 = sez([
-    [0, 0, 1],
-    [0.24, 0.86, 1],
-    [0.36, 0.985, 0.8],
-    [0.52, 1, 0.28],
-    [0.7, 0.9, -0.32],
-    [0.86, 0.62, -0.88],
-    [1, 0.3, -1],
-  ]);
-
-  const C0 = corpo(O.corpi[0], s0);
-  const C1 = corpo(O.corpi[1], s1);
-  const T = O.sh;
-
-  const vz = k => {
-    let a = 0;
-    let b = 0.5;
-
-    for (let i = 0; i < 18; i++) {
-      const m = (a + b) / 2;
-
-      if (s0(m)[0] < k) {
-        a = m;
-      } else {
-        b = m;
-      }
-    }
-
-    return (a + b) / 2;
-  };
-
-  // --- muso: x lungo il lato con piani inclinati
-  const FQ = [
-    [0, 1],
-    [0.2, 0.985],
-    [0.6, 0.77],
-    [0.9, 0.4],
-    [1, 0],
-  ];
-
-  const Fq = x => {
-    let r = 0;
-
-    for (let k = -2; k <= 2; k++) {
-      r += lineare(FQ, Math.min(1, Math.abs(x + k * 0.017)));
-    }
-
-    return r / 5;
-  };
-
-  const Mu = (t, y) => {
-    const k = Math.sin((clamp(t, -1, 1) * Math.PI) / 2);
-    const cx = tab(T, y, 1);
-    const ex = tab(T, y, 2);
-    return [ex + (cx - ex) * Fq(k), y, tab(T, y, 3) * k];
-  };
-
-  const cM = p => [1.12, p[1] - 0.02, 0];
-
-  const xi = (y, z) => {
-    const w = tab(T, y, 3);
-    const k = Math.min(1, Math.abs(z) / w);
-    return tab(T, y, 2) - 0.012 - 0.034 * Math.sqrt(1 - k * k);
-  };
-
-  const fine = (x, v, s, C) => {
-    for (let i = 0; i < 3; i++) {
-      const p = C(x, v, s);
-      x = xi(p[1], p[2]) - 0.002;
-    }
-
-    return x;
-  }; // dove il corpo incontra il retroscudo
-
-  // ===== coda, fianchi, tunnel =====
-  const memo = f => {
-    const m = new Map();
-
-    return x => {
-      let y = m.get(x);
-
-      if (y === undefined) {
-        m.set(x, (y = f(x)));
-      }
-
-      return y;
-    };
-  };
-
-  const tabella = (f, a, b, n) => {
-    const t = Array.from({ length: n + 1 }, (_, i) => f(a + ((b - a) * i) / n));
-
-    return x => {
-      const k = clamp(((x - a) / (b - a)) * n, 0, n - 1e-6);
-      const i = k | 0;
-      return t[i] + (t[i + 1] - t[i]) * (k - i);
-    };
-  };
-
-  const sw = x => tab(O.sella, x, 3);
-
-  const v0 = tabella(
-    x =>
-      x < O.sella[0][0]
-        ? 0.25
-        : Math.max(0.25, vz(Math.min(0.9, (sw(x) + 0.004) / tab(O.corpi[0], x, 3)))),
-    -0.3,
-    0.7,
-    240,
-  );
-
-  const fA = v => 0.5 - 0.36 * v;
-
-  const VT = x =>
-    lineare(
-      [
-        [0.2, 0.24],
-        [0.6, 0.27],
-        [0.9, 0.37],
-        [1.2, 0.5],
-      ],
-      x,
-    );
-
-  const VB = x =>
-    lineare(
-      [
-        [0.2, 0.84],
-        [0.6, 0.8],
-        [0.8, 0.73],
-        [1.05, 0.74],
-        [1.2, 0.7],
-      ],
-      x,
-    );
-
-  const VL = 0.68;
-
-  for (const s of [1, -1]) {
-    // la giunzione codone-fianco è una curva sola, trovata per approssimazioni
-    const cuce = (va, vb, t) => {
-      let x = 0.34;
-      let v = 0.4;
-
-      for (let i = 0; i < 9; i++) {
-        v = mix(va(x), vb(x), t);
-        x = mix(x, fA(v), 0.7);
-      }
-
-      return x;
-    };
-
-    const cu1 = memo(t => cuce(v0, () => VL, t));
-    const cu2 = memo(t => cuce(VT, VB, t));
-    const fi1 = memo(v => fine(1.16, v, s, C0));
-
-    const cod = posa(
-      A,
-      'v1',
-      (a, t) => {
-        const x = mix(K.cx[1], cu1(t), a);
-        return C0(x, mix(v0(x), VL, t), s);
-      },
-      {
-        nu: 26,
-        nv: 14,
-        ht: [
-          [0, 0],
-          [0.2, 0.0055],
-          [0.27, -0.0005],
-          [1, 0],
-        ],
-        sfuma: 0.25,
-      },
-    );
-
-    posa(
-      A,
-      'plast',
-      (a, t) => {
-        const x = mix(K.cx[1], fA(mix(VL, 1, t)), a);
-        return C0(x, mix(VL, 1, t), s);
-      },
-      { nu: 20, nv: 6, giu: 0.002 },
-      dk,
-    );
-
-    const fi = posa(
-      A,
-      K.fi,
-      (a, t) => {
-        const vv = mix(0.3, 0.82, t);
-        const x0 = cu2(t);
-        const x = mix(x0, fi1(vv), a);
-        return C0(x, mix(VT(x), VB(x), t), s);
-      },
-      {
-        nu: 34,
-        nv: 16,
-        ht: [
-          [0, 0],
-          [0.4, 0.0085],
-          [0.45, 0.0005],
-          [0.78, 0.001],
-          [0.82, 0.005],
-          [1, 0.002],
-        ],
-        sfuma: 0.2,
-      },
-    );
-
-    posa(
-      A,
-      K.su,
-      (a, t) => {
-        const x0 = 0.36;
-        const x = mix(x0, fi1(mix(0, 0.45, t)), a);
-        return C0(x, mix(0.0, VT(x), t), s);
-      },
-      {
-        nu: 26,
-        nv: 8,
-        ht: [
-          [0, 0],
-          [0.6, 0.003],
-          [0.66, 0],
-          [1, 0],
-        ],
-        nofl: 0,
-      },
-    );
-    posa(
-      A,
-      K.sotto,
-      (a, t) => {
-        const x = mix(fA(mix(0.82, 1, t)), fi1(mix(0.72, 1, t)), a);
-        return C0(x, mix(VB(x), 1, t), s);
-      },
-      { nu: 28, nv: 6 },
-    );
-
-    if (m5) {
-      for (const [q, t0, t1] of [
-        [fi, 0.66, 0.84],
-        [cod, 0.8, 0.97],
-      ]) {
-        A.v2.add(
-          pan((u, w) => q.Q(mix(0.008, 0.992, u), mix(t0, t1, w), 0.0014), {
-            nu: N(34),
-            nv: 2,
-            g: 0,
-            b: 0.0008,
-            sp: 0.0008,
-            nofl: 1,
-          }).g,
-        );
-      }
-
-      scritta(A.dec, cod, 0.72, 0.42, 0.118, 0.098, 'num', s, 1, lo);
-      scritta(A.dec, fi, 0.42, 0.31, 0.33, 0.0825, 'tmax', s, 1, lo);
-      scritta(A.dec, fi, 0.72, 0.36, 0.12, 0.06, 'cc', s, 1, lo);
-    } else {
-      scritta(A.dec, cod, 0.46, 0.64, 0.21, 0.0525, 'tmax', s, 1, lo);
-      scritta(A.dec, fi, 0.24, 0.6, 0.128, 0.106, 'num', s, 1, lo);
-      scritta(A.dec, fi, 0.68, 0.62, 0.15, 0.075, 'cc', s, 1, lo);
-    }
-
-    vite(A, cod, 0.12, 0.86);
-    vite(A, cod, 0.9, 0.86);
-    vite(A, fi, 0.06, 0.86);
-    vite(A, fi, 0.965, 0.12);
-    vite(A, fi, 0.965, 0.86);
-    // ===== carena bassa: pedana, lama chiara, sottopancia =====
-    const xb = memo(v => Math.min(1.16, fine(1.14, v, s, C1)));
-
-    const LA = x =>
-      lineare(
-        [
-          [0.56, 0.3],
-          [0.7, 0.31],
-          [0.95, 0.44],
-          [1.16, 0.64],
-        ],
-        x,
-      );
-
-    const LB = x =>
-      lineare(
-        [
-          [0.56, 0.34],
-          [0.8, 0.62],
-          [1.05, 0.83],
-          [1.16, 0.88],
-        ],
-        x,
-      );
-
-    const pe = posa(
-      A,
-      'plast',
-      (a, t) => {
-        const v = mix(0.1, 0.3, t);
-        const x = mix(0.56, xb(v), a);
-        return C1(x, v, s);
-      },
-      { nu: 22, nv: 6 },
-      dk,
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 9; i++) {
-        const a = 0.34 + i * 0.066;
-        A.gomma.add(
-          pan((u, w) => pe.Q(a + u * 0.045 + (w - 0.5) * 0.03, mix(0.3, 0.86, w), 0.0016), {
-            nu: 2,
-            nv: 4,
-            g: 0,
-            b: 0.0012,
-            sp: 0.002,
-            nofl: 1,
-          }).g,
-          '#0e0f10',
-        );
-      }
-    }
-
-    const la = posa(
-      A,
-      'v1',
-      (a, t) => {
-        const x = mix(0.6, xb(0.7), a);
-        return C1(x, mix(LA(x), LB(x), t), s);
-      },
-      {
-        nu: 28,
-        nv: 8,
-        ht: [
-          [0, 0],
-          [0.17, 0.004],
-          [0.23, -0.0005],
-          [1, 0],
-        ],
-        sfuma: 0.3,
-      },
-    );
-
-    posa(
-      A,
-      'v3',
-      (a, t) => {
-        const x = mix(0.76, xb(0.45), a);
-        return C1(x, mix(0.3, LA(x), t), s);
-      },
-      { nu: 18, nv: 5 },
-    );
-    posa(
-      A,
-      'v3',
-      (a, t) => {
-        const x = mix(0.58, xb(0.9), a);
-        return C1(x, mix(LB(x), 1, t), s);
-      },
-      { nu: 24, nv: 8 },
-    );
-    scritta(A.dec, la, 0.56, 0.62, 0.17, 0.0425, 'mal', s, 1, lo);
-    vite(A, la, 0.05, 0.5, 0.004);
-    vite(A, la, 0.96, 0.5);
-  }
-
-  A.plast.add(
-    surf(N(24), 2, (u, v) => {
-      const x = mix(K.cx[1], 1.14, u);
-      const p = C0(x, 1, 1);
-      return [x, p[1] + 0.004, p[2] * (v * 2 - 1)];
-    }),
-    blk,
-  );
-  A.plast.add(
-    surf(N(14), 2, (u, v) => {
-      const x = mix(0.57, 1.15, u);
-      const p = C1(x, 1, 1);
-      return [x, p[1] + 0.004, p[2] * (v * 2 - 1)];
-    }),
-    blk,
-  );
-
-  for (const S of O.scuri) {
-    A.plast.add(loft(S, 3.4, N(18), N(14)), blk);
-    tappo(A.plast, S[0], 3.4, N(18), blk);
-  }
-
-  A.plast.add(
-    loft(
-      [
-        [0.55, 0.5, 0.27, 0.1],
-        [0.75, 0.47, 0.26, 0.13],
-        [1, 0.46, 0.25, 0.13],
-        [1.12, 0.5, 0.24, 0.12],
-      ],
-      4,
-      N(14),
-      N(10),
-    ),
-    blk,
-  );
-  // becco della coda e coperchio dietro la sella
-  posa(
-    A,
-    'v1',
-    (a, t) => {
-      const k = t * 2 - 1;
-      const x = mix(K.cx[0], K.cx[1], a);
-      return C0(x, Math.abs(k) * 0.66, Math.sign(k) || 1);
-    },
-    { nu: 8, nv: 20 },
-  );
-
-  const cop = posa(
-    A,
-    'plast',
-    (a, t) => {
-      const k = t * 2 - 1;
-      const x = mix(K.cx[1], K.cx[2], a);
-      return C0(x, Math.abs(k) * 0.25, Math.sign(k) || 1);
-    },
-    { nu: 6, nv: 8, giu: 0.002 },
-    dk,
-  );
-
-  A.plast.add(
-    surf(N(8), 2, (u, v) => {
-      const p = C0(mix(K.cx[0] + 0.002, K.cx[1] - 0.002, u), 0.66, 1);
-      return [p[0], p[1] - 0.001, p[2] * (v * 2 - 1)];
-    }),
-    blk,
-  );
-
-  // maniglie passeggero
-  {
-    const A0 = A;
-
-    {
-      const A = gruppi();
-
-      for (const s of [1, -1]) {
-        A.plast.add(
-          tubo(
-            [
-              [0.2, 0.93, s * 0.142, 0.009],
-              [0.12, 0.968, s * 0.15, 0.0105],
-              [0.02, 0.985, s * 0.138, 0.0105],
-              [-0.07, 0.985, s * 0.1, 0.01],
-              [-0.1, 0.965, s * 0.06, 0.009],
-              [-0.09, 0.944, s * 0.045, 0.008],
-            ],
-            N(12),
-          ),
-          blk,
-        );
-        A.plast.add(
-          tornio(
-            [
-              [0.016, -0.006],
-              [0.016, 0.004],
-              [0.012, 0.007],
-              [0, 0.007],
-            ],
-            N(12),
-          ),
-          dk,
-          verso([0.2, 0.925, s * 0.142], [0, 0.8, s * 0.6]),
-        );
-      }
-
-      sposta(A, A0, ...K.ma);
-    }
-  }
-
-  // ===== muso e scudo =====
-  const YL = t => lineare(K.YL, Math.abs(t));
-  const YH = t => lineare(K.YH, Math.abs(t));
-  const YS = t => lineare(K.YS, Math.abs(t));
-  const y1 = K.y1;
-
-  const cup = posa(
-    A,
-    'v1',
-    (s, t) => {
-      const k = s * 2 - 1;
-      return Mu(k, mix(YH(k), y1, t));
-    },
-    {
-      nu: 44,
-      nv: 18,
-      c: cM,
-      hs: [
-        [0, 0],
-        [0.12, 0],
-        [0.3, 0.001],
-        [0.335, 0.0065],
-        [0.5, 0.009],
-        [0.665, 0.0065],
-        [0.7, 0.001],
-        [0.88, 0],
-        [1, 0],
-      ],
-      sfuma: 0.34,
-    },
-  );
-
-  posa(
-    A,
-    'v1',
-    (s, t) => {
-      const k = mix(-0.1, 0.1, s);
-      return Mu(k, mix(YL(k), YH(k), t));
-    },
-    { nu: 6, nv: 4, c: cM },
-  );
-
-  const men = posa(
-    A,
-    'v1',
-    (s, t) => {
-      const k = s * 2 - 1;
-      return Mu(k, mix(YS(k), YL(k), t));
-    },
-    {
-      nu: 44,
-      nv: 9,
-      c: cM,
-      ht: [
-        [0, 0],
-        [0.4, 0.006],
-        [0.48, 0],
-        [1, 0],
-      ],
-      sfuma: 0.1,
-    },
-  );
-
-  A.dec.add(
-    surf(
-      lo ? 6 : 14,
-      lo ? 4 : 8,
-      (u, v) => {
-        const k = mix(-0.2, 0.2, u);
-        const y = mix(K.ny - 0.0425, K.ny + 0.0425, v);
-        const p = Mu(k, y);
-        const n = U3.uni([1, 0.75, p[2] * 1.2]);
-        const q = U3.mad(p, n, 0.0105);
-        q[3] = 1 - u;
-        q[4] = 1 - v;
-        return q;
-      },
-      AD.nuf,
-    ),
-  );
-
-  // filetto del colore 2 sopra i fari
-  for (const s of [1, -1]) {
-    A.v2.add(
-      surf(N(24), 1, (u, v) => {
-        const k = s * mix(0.13, 0.82, u);
-        const w = 0.0035 + 0.004 * Math.sin(u * Math.PI);
-        const p = Mu(k, YH(k) + 0.013 + v * w);
-        const n = U3.uni([p[0] - 1.12, 0.05, p[2]]);
-        return U3.mad(p, n, 0.0012);
-      }),
-    );
-  }
-
-  for (const s of [1, -1]) {
-    const F = (a, t) => {
-      const k = s * mix(0.1, 0.7, a);
-      return Mu(k, mix(YL(k), YH(k), t));
-    };
-
-    // faro: incavo, parabole, lampade, luce diurna, vetro
-    const va = pan(F, { nu: N(22), nv: N(8), c: cM, fondo: 0.044 });
-    A.plast.add(va.g, '#040506');
-
-    for (const [a, t, r] of [
-      [0.36, 0.53, 0.031],
-      [0.71, 0.5, 0.028],
-    ]) {
-      const n = va.n(a, t);
-      const ax = U3.uni([n[0] * 0.55 + 0.45, n[1] * 0.4, n[2] * 0.55]);
-      const p = va.Q(a, t, -0.0175);
-      A.metal.add(
-        tornio(
-          [
-            [r * 1.1, -0.012],
-            [r * 1.1, 0.001],
-            [r * 1.02, 0.003],
-            [r * 0.96, 0],
-          ],
-          N(30),
-        ),
-        '#f4f7f9',
-        verso(p, ax),
-      );
-
-      for (const [q0, q1, d0, d1, c] of [
-        [0.96, 0.8, 0, -0.012, '#9aa4ac'],
-        [0.8, 0.56, -0.012, -0.021, '#4c555c'],
-        [0.56, 0.3, -0.021, -0.0255, '#c9d2d8'],
-      ]) {
-        A.metal.add(
-          tornio(
-            [
-              [r * q0, d0],
-              [(r * (q0 + q1)) / 2, (d0 + d1) / 2 - 0.001],
-              [r * q1, d1],
-            ],
-            N(30),
-          ),
-          c,
-          verso(p, ax),
-        );
-      }
-
-      A.luce.add(
-        tornio(
-          [
-            [r * 0.3, -0.026],
-            [r * 0.29, -0.014],
-            [r * 0.17, -0.009],
-            [0, -0.008],
-          ],
-          N(16),
-        ),
-        '#ffffff',
-        verso(p, ax),
-      );
-    }
-
-    if (K.drl) {
-      A.luce.add(
-        tubo(
-          [0.05, 0.2, 0.4, 0.6, 0.8, 0.95].map(a => [...va.Q(a, 0.15, -0.006), 0.0036]),
-          N(6),
-        ),
-        '#f2f8ff',
-      );
-      A.luce.add(
-        tubo(
-          [0.9, 0.95, 0.965].map((a, i) => [...va.Q(a, 0.17 + i * 0.3, -0.006), 0.0034]),
-          N(6),
-        ),
-        '#f2f8ff',
-      );
-    } else {
-      A.luce.add(
-        tubo(
-          [0.1, 0.16, 0.22].map(a => [...va.Q(a, 0.45, -0.012), 0.006]),
-          N(6),
-        ),
-        '#fff3d8',
-      );
-    }
-
-    A.cristallo.add(
-      pan(F, { nu: N(18), nv: N(6), c: cM, g: 0.0012, b: 0.002, sp: 0.004, nofl: 1 }).g,
-    );
-
-    // freccia incassata nella guancia
-    const G = (a, t) => {
-      const k = s * mix(0.7, 0.8, a);
-      return Mu(k, mix(YL(k), YH(k), t));
-    };
-
-    const vf = pan(G, { nu: 4, nv: 4, c: cM, fondo: 0.012 });
-    A.plast.add(vf.g, '#0c0d0f');
-    A.luce.add(
-      tubo(
-        [0.15, 0.5, 0.85].map(t => [...vf.Q(0.5, t, -0.007), 0.004]),
-        N(6),
-      ),
-      '#d9780c',
-    );
-    A.lente.add(
-      pan(G, { nu: 4, nv: 4, c: cM, g: 0.0012, b: 0.002, sp: 0.004, nofl: 1 }).g,
-      '#ff8a14',
-    );
-
-    const gu = posa(
-      A,
-      'v1',
-      (a, t) => {
-        const k = s * mix(0.8, 1, a);
-        return Mu(k, mix(YL(k), YH(k), t));
-      },
-      { nu: 6, nv: 4, c: cM },
-    );
-
-    // ali dello scudo
-    const al = posa(
-      A,
-      'v3',
-      (a, t) => {
-        const k = s * mix(0.3, 1, a);
-        return Mu(k, mix(yb, YS(k), t));
-      },
-      {
-        nu: 18,
-        nv: 26,
-        c: cM,
-        hs: [
-          [0, 0],
-          [0.3, 0.001],
-          [0.36, 0.007],
-          [1, 0],
-        ],
-        sfuma: 0.16,
-      },
-    );
-
-    scritta(A.dec, al, 0.5, 0.42, 0.12, 0.03, 'mas', -s, -1, lo);
-    vite(A, al, 0.9, 0.06);
-    vite(A, al, 0.9, 0.55);
-    vite(A, men, 0.5 + s * 0.47, 0.5);
-    vite(A, cup, 0.5 + s * 0.44, 0.5);
-    // bordo in gomma che chiude scudo e retroscudo
-    A.gomma.add(
-      tubo(
-        [yb, ...T.map(r => r[0]).filter(y => y > yb + 0.02 && y < y1 - 0.01), y1].map(y => [
-          tab(T, y, 2) - 0.005,
-          y,
-          s * tab(T, y, 3) * 0.982,
-          0.0085,
-        ]),
-        N(8),
-      ),
-      '#0d0e0f',
-    );
-
-    // retroscudo: bauletti e parte bassa
-    const In = (k, y) => {
-      const z = tab(T, y, 3) * 0.975 * Math.sin((k * Math.PI) / 2);
-      return [xi(y, z), y, z];
-    };
-
-    const cI = p => [1.35, p[1], 0];
-
-    const bau = posa(
-      A,
-      'plast',
-      (a, t) => In(s * mix(0.32, 0.98, a), mix(K.ba, y1 - 0.085, t)),
-      {
-        nu: 8,
-        nv: 12,
-        c: cI,
-        b: 0.004,
-        ht: [
-          [0, 0],
-          [0.1, 0.006],
-          [0.9, 0.006],
-          [1, 0],
-        ],
-      },
-      dk,
-    );
-
-    posa(
-      A,
-      'plast',
-      (a, t) => In(s * mix(0.32, 0.98, a), mix(yb, K.ba, t)),
-      { nu: 8, nv: 14, c: cI },
-      blk,
-    );
-    posa(
-      A,
-      'plast',
-      (a, t) => In(s * mix(0.32, 0.98, a), mix(y1 - 0.085, y1 - 0.004, t)),
-      { nu: 8, nv: 3, c: cI },
-      blk,
-    );
-
-    if (!lo) {
-      const p = bau.Q(0.5, 0.86, 0.001);
-      A.metal.add(
-        tornio(
-          [
-            [0.011, -0.002],
-            [0.011, 0.003],
-            [0.009, 0.004],
-            [0, 0.004],
-          ],
-          14,
-        ),
-        '#8d9297',
-        verso(p, bau.n(0.5, 0.86)),
-      );
-    }
-  }
-
-  {
-    const cI = p => [1.35, p[1], 0];
-
-    const In = (k, y) => {
-      const z = tab(T, y, 3) * 0.975 * Math.sin((k * Math.PI) / 2);
-      return [xi(y, z), y, z];
-    };
-
-    posa(
-      A,
-      'plast',
-      (a, t) => In(mix(-0.32, 0.32, a), mix(yb, y1 - 0.004, t)),
-      { nu: 8, nv: 20, c: cI },
-      blk,
-    );
-
-    // bocca sotto il becco, fascia col nome, radiatore
-    const cen = (y0, y1f) => (a, t) => {
-      const k = mix(-0.3, 0.3, a);
-      return Mu(k, mix(y0, y1f(k), t));
-    };
-
-    const bo = pan(cen(K.bo[3], YS), { nu: N(10), nv: N(5), c: cM, fondo: 0.035 });
-    A.plast.add(bo.g, '#08090a');
-
-    for (const t of [0.3, 0.55, 0.8]) {
-      A.plast.add(
-        tubo(
-          [0.03, 0.25, 0.5, 0.75, 0.97].map(a => [...bo.Q(a, t, -0.012), 0.0042]),
-          N(6),
-        ),
-        dk,
-      );
-    }
-
-    const fa = posa(
-      A,
-      'v3',
-      cen(K.bo[2], () => K.bo[3]),
-      {
-        nu: 14,
-        nv: 7,
-        c: cM,
-        ht: [
-          [0, 0],
-          [0.5, 0.005],
-          [1, 0],
-        ],
-      },
-    );
-
-    if (m5) {
-      scritta(A.dec, men, 0.5, 0.32, 0.15, 0.0375, 'yam', -1, -1, lo);
-      A.v2.add(
-        pan((u, w) => men.Q(mix(0.006, 0.994, u), mix(0.76, 0.86, w), 0.0016), {
-          nu: N(60),
-          nv: 2,
-          g: 0,
-          b: 0.0008,
-          sp: 0.0008,
-          nofl: 1,
-          c: cM,
-        }).g,
-      );
-    } else {
-      scritta(A.dec, fa, 0.5, 0.5, 0.15, 0.0375, 'yam', -1, -1, lo);
-    }
-
-    const ra = pan(
-      cen(K.bo[1], () => K.bo[2]),
-      { nu: N(10), nv: N(10), c: cM, fondo: 0.03 },
-    );
-
-    A.plast.add(ra.g, '#0a0b0c');
-    A.metal.add(
-      pan((a, t) => ra.Q(mix(0.06, 0.94, a), mix(0.05, 0.95, t), -0.026), {
-        nu: 4,
-        nv: 4,
-        g: 0,
-        b: 0.001,
-        sp: 0.002,
-        nofl: 1,
-        c: cM,
-      }).g,
-      '#4a4f54',
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 13; i++) {
-        A.metal.add(
-          tubo(
-            [0.06, 0.5, 0.94].map(a => [...ra.Q(a, 0.08 + i * 0.07, -0.0235), 0.0016]),
-            4,
-          ),
-          '#7d8388',
-        );
-      }
-
-      for (const a of [0.27, 0.5, 0.73]) {
-        A.plast.add(
-          tubo(
-            [0.03, 0.5, 0.97].map(t => [...ra.Q(a, t, -0.008), 0.0035]),
-            6,
-          ),
-          dk,
-        );
-      }
-    }
-
-    posa(
-      A,
-      'v3',
-      cen(K.bo[0], () => K.bo[1]),
-      { nu: 12, nv: 3, c: cM },
-    );
-  }
-
-  // ===== plancia, strumenti, parabrezza =====
-  {
-    const r = T.at(-1);
-
-    {
-      const A0 = A;
-
-      {
-        const A = gruppi();
-        A.plast.add(
-          loft(
-            [
-              [1.075, 1.045, 1.02, 0.085],
-              [1.09, 1.076, 1.03, 0.118],
-              [1.16, 1.088, 1.03, 0.125],
-              [1.24, 1.086, 1.03, 0.085],
-              [1.292, 1.066, 1.035, 0.03],
-            ],
-            3.4,
-            N(18),
-            N(10),
-          ),
-          blk,
-        );
-        A.plast.add(
-          loft(
-            [
-              [1.1, 1.098, 1.07, 0.088],
-              [1.115, 1.13, 1.07, 0.098],
-              [1.165, 1.158, 1.07, 0.1],
-              [1.2, 1.15, 1.07, 0.09],
-              [1.23, 1.1, 1.07, 0.07],
-            ],
-            4,
-            N(20),
-            N(10),
-          ),
-          dk,
-        );
-        const n = U3.uni([-0.62, 0.78, 0]);
-        const e = U3.uni([0.78, 0.62, 0]);
-        const cp = [1.1175, 1.139, 0];
-        const sc1 = piatto(cp, [0, 0, 1], e, 0.168, 0.064, { c: () => [1.2, 1.05, 0] });
-        A.plast.add(sc1.g, '#08090a');
-        const rr = AD.cru;
-        A.dec.add(
-          surf(
-            2,
-            2,
-            (u, v) => {
-              const p = U3.mad(
-                U3.mad(U3.mad(cp, [0, 0, 1], (u - 0.5) * 0.158), e, (0.5 - v) * 0.056),
-                n,
-                0.0012,
-              );
-
-              p[3] = u;
-              p[4] = v;
-              return p;
-            },
-            rr,
-          ),
-        );
-        A.cristallo.add(
-          piatto(U3.mad(cp, n, 0.002), [0, 0, 1], e, 0.164, 0.06, { c: () => [1.2, 1.05, 0] }).g,
-        );
-        sposta(A, A0, ...K.pl);
-      }
-    }
-
-    const [xb, yb, xt, yt, wb, wt] = O.scr;
-
-    const W = (s, t) => {
-      const a = s * 2 - 1;
-      const w = wb + (wt - wb) * t * t;
-      const k = Math.abs(a);
-      return [
-        xb + (xt - xb) * t - 0.1 * a * a * (1 - 0.3 * t),
-        yb +
-          (yt - yb) * Math.pow(t, 0.9) -
-          0.05 * a * a * t +
-          0.012 * Math.max(0, 0.35 - k) * t * -1,
-        w * a,
-      ];
-    };
-
-    const cW = p => [p[0] - 0.3, p[1] - 0.3, 0];
-
-    const ws = pan(W, {
-      nu: N(24),
-      nv: N(12),
-      c: cW,
-      g: 0,
-      b: 0.0012,
-      sp: 0.0032,
-      nofl: 1,
-      hs: [
-        [0, 0],
-        [0.22, 0],
-        [0.26, 0.004],
-        [0.5, 0.005],
-        [0.74, 0.004],
-        [0.78, 0],
-        [1, 0],
-      ],
-      sfuma: 0.3,
-    });
-
-    A.vetro.add(ws.g);
-    A.gomma.add(
-      tubo(
-        [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1].map(a => [...ws.Q(a, 0.012, -0.001), 0.0045]),
-        N(8),
-      ),
-      blk,
-    );
-    A.plast.add(
-      surf(N(20), 2, (u, v) => {
-        const p = W(u, 0);
-        const m = Mu((u * 2 - 1) * 0.86, y1 - 0.025);
-        return [mix(p[0], m[0], v), mix(p[1] + 0.004, m[1] + 0.002, v), mix(p[2], m[2], v)];
-      }),
-      blk,
-    );
-
-    for (const a of [0.12, 0.36, 0.64, 0.88]) {
-      vite(A, ws, a, 0.07, 0.0065);
-    }
-  }
-
-  // ===== sella a sei pezze con cuciture =====
-  const SE = (x, v) => {
-    const t = tab(O.sella, x, 1);
-    const b = tab(O.sella, x, 2);
-    const w = tab(O.sella, x, 3);
-    const a = v * 1.85;
-    return [x, (t + b) / 2 + ((t - b) / 2) * sp(Math.cos(a), 0.72), w * sp(Math.sin(a), 0.72)];
-  };
-
-  const cS = p => [p[0], p[1] - 0.08, 0];
-  const BR = k => K.se[1] - 0.03 * k * k;
-
-  for (const [i, x0, x1] of [
-    [0, () => K.se[0], BR],
-    [1, BR, () => K.se[2]],
-  ]) {
-    for (const [a, b] of [
-      [-1, -0.42],
-      [-0.42, 0.42],
-      [0.42, 1],
-    ]) {
-      const m = a === -0.42;
-
-      const P = (s, t) => {
-        const k = mix(a, b, t);
-        return SE(mix(x0(k), x1(k), s), k);
-      };
-
-      const p = pan(P, {
-        nu: N(i ? 24 : 18),
-        nv: N(m ? 12 : 7),
-        c: cS,
-        g: 0.0006,
-        b: 0.0045,
-        sp: 0.009,
-      });
-
-      A.sella.add(p.g, m ? '#26272b' : '#16171a');
-
-      for (const f of p.fl) {
-        A.sella.add(f, '#050506');
-      }
-
-      if (m && !lo) {
-        for (const t of [0, 1]) {
-          const L = p.Ls(t);
-          const k = Math.floor(L / 0.0115);
-          const d = 0.0065 / p.Lt(0.5);
-
-          for (let j = 1; j < k; j++) {
-            const s = j / k;
-            const A1 = p.Q(s - 0.0033 / L, t ? 1 - d : d, 0.0006);
-            const B1 = p.Q(s + 0.0033 / L, t ? 1 - d : d, 0.0006);
-            A.sella.add(
-              griglia([
-                [A1, B1],
-                [
-                  [A1[0], A1[1], A1[2] + 0.002],
-                  [B1[0], B1[1], B1[2] + 0.002],
-                ],
-              ]),
-              '#a3a8ad',
-            );
-          }
-        }
-      }
-    }
-  }
-
-  A.plast.add(
-    loft(
-      O.sella.map(r => [
-        r[0],
-        mix(r[2], r[1], 0.55),
-        Math.min(r[2] - 0.012, tab(O.corpi[0], r[0], 1) - 0.035),
-        r[3] * 0.93,
-      ]),
-      4.5,
-      N(22),
-      N(20),
-    ),
-    blk,
-  );
-  // ===== fanale posteriore, portatarga =====
-  A.plast.add(
-    loft(
-      O.stop.map(r => [r[0] + 0.006, r[1] - 0.008, r[2] + 0.008, r[3] * 0.84]),
-      3.4,
-      N(18),
-      N(6),
-    ),
-    '#4d060b',
-  );
-  A.lente.add(loft(O.stop, 3.4, N(26), N(10)), '#d4101a');
-  tappo(A.plast, O.stop[0], 3.4, N(18), '#4d060b', 0.012, 0.84);
-
-  {
-    const A0 = A;
-
-    {
-      const A = gruppi();
-
-      for (const s of [1, -1]) {
-        A.luce.add(
-          tubo(
-            [
-              [-0.186, 0.915, s * 0.018, 0.003],
-              [-0.166, 0.912, s * 0.05, 0.0042],
-              [-0.13, 0.902, s * 0.074, 0.0045],
-              [-0.088, 0.888, s * 0.079, 0.004],
-            ],
-            N(6),
-          ),
-          '#ff4534',
-        );
-        A.luce.add(
-          tubo(
-            [
-              [-0.165, 0.884, s * 0.012, 0.003],
-              [-0.152, 0.876, s * 0.048, 0.004],
-              [-0.115, 0.862, s * 0.074, 0.004],
-            ],
-            N(6),
-          ),
-          '#ff3323',
-        );
-      }
-
-      sposta(A, A0, ...K.lu);
-    }
-  }
-
-  if (!np) {
-    const A0 = A;
-
-    {
-      const A = gruppi();
-      const ang = Math.atan2(-0.27, -0.2);
-      const pt = [-0.075, 0.805];
-      A.plast.add(
-        loft(
-          [
-            [-0.02, 0.02, -0.02, 0.05],
-            [0.1, 0.016, -0.012, 0.034],
-            [0.22, 0.013, -0.01, 0.03],
-            [0.33, 0.014, -0.008, 0.062],
-            [0.36, 0.004, -0.006, 0.055],
-          ],
-          4,
-          N(16),
-          N(8),
-        ),
-        blk,
-        M(pt[0], pt[1], 0, 0, 0, ang),
-      );
-      const e = U3.uni([-0.34, -0.9, 0]);
-      const n = U3.uni([-0.9, 0.34, 0]);
-      const c = [-0.292, 0.55, 0];
-      const bk = () => [0, 0.6, 0];
-      A.plast.add(piatto(c, [0, 0, 1], e, 0.19, 0.19, { c: bk, b: 0.003, sp: 0.006 }).g, blk);
-
-      const tg = piatto(U3.mad(c, n, 0.003), [0, 0, 1], e, 0.172, 0.172, {
-        c: bk,
-        b: 0.0012,
-        sp: 0.002,
-      });
-
-      A.metal.add(tg.g, '#eceeea');
-      A.dec.add(
-        surf(
-          2,
-          2,
-          (u, v) => {
-            const p = U3.mad(
-              U3.mad(U3.mad(c, [0, 0, 1], (u - 0.5) * 0.164), e, (v - 0.5) * 0.164),
-              n,
-              0.0042,
-            );
-
-            p[3] = u;
-            p[4] = v;
-            return p;
-          },
-          AD.tar,
-        ),
-      );
-
-      for (const s of [1, -1]) {
-        vite(A, tg, 0.5 + s * 0.36, 0.1, 0.005);
-        const ax = [-0.245, 0.64, s * 0.035];
-        A.plast.add(
-          tubo(
-            [
-              [...ax, 0.008],
-              [-0.25, 0.645, s * 0.075, 0.006],
-              [-0.255, 0.648, s * 0.1, 0.009],
-            ],
-            N(8),
-          ),
-          blk,
-        );
-
-        const FR = (u, v) => {
-          const a = u * Math.PI * 2;
-          const k = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 2.4)), 0.45);
-          return [
-            -0.26 + Math.cos(a) * 0.015 * k,
-            0.648 + Math.sin(a) * 0.0115 * k,
-            s * (0.09 + v * 0.066),
-          ];
-        };
-
-        A.lente.add(surf(N(14), N(10), FR), '#ff8a14');
-        A.luce.add(
-          tubo(
-            [
-              [-0.26, 0.648, s * 0.105, 0.003],
-              [-0.26, 0.648, s * 0.142, 0.003],
-            ],
-            6,
-          ),
-          '#c96a08',
-        );
-      }
-
-      A.lente.add(piatto([-0.262, 0.655, 0], [0, 0, 1], e, 0.05, 0.02, { c: bk }).g, '#c01018');
-      sposta(A, A0, ...K.tg);
-    }
-  }
-
-  // ===== meccanica =====
-  for (const s of [-1, 1]) {
-    A.metal.add(
-      loft(
-        [
-          [-0.05, 0.31, 0.255, 0.016],
-          [-0.02, 0.33, 0.24, 0.021],
-          [0.06, 0.345, 0.262, 0.019],
-          [0.26, 0.4, 0.318, 0.02],
-          [0.42, 0.43, 0.335, 0.024],
-          [0.5, 0.425, 0.34, 0.022],
-        ],
-        4.5,
-        N(16),
-        N(12),
-      ),
-      sc,
-      M(0, 0, s * 0.125),
-    );
-    A.metal.add(
-      tornio(
-        [
-          [0.026, -0.004],
-          [0.026, 0.006],
-          [0.022, 0.01],
-          [0.014, 0.01],
-          [0.012, 0.004],
-          [0, 0.004],
-        ],
-        N(18),
-      ),
-      '#b9bec2',
-      verso([0, O.R[1], s * 0.146], [0, 0, s]),
-    );
-    A.metal.add(
-      tornio(
-        [
-          [0.092, -0.03],
-          [0.092, 0.004],
-          [0.086, 0.012],
-          [0.07, 0.014],
-          [0.064, 0.006],
-          [0.034, 0.006],
-          [0.03, 0.013],
-          [0, 0.014],
-        ],
-        N(34),
-      ),
-      K.cop,
-      verso([0.545, 0.425, s * 0.176], [0, 0, s]),
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.047 + 0.3;
-        A.metal.add(
-          tornio(
-            [
-              [0.006, -0.002],
-              [0.006, 0.004],
-              [0.0035, 0.004],
-              [0.0035, 0.001],
-              [0, 0.001],
-            ],
-            8,
-          ),
-          '#b4b9bd',
-          verso([0.545 + Math.cos(a) * 0.078, 0.425 + Math.sin(a) * 0.078, s * 0.19], [0, 0, s]),
-        );
-      }
-
-      for (let i = 0; i < 3; i++) {
-        const a = i * 2.094 + 0.5;
-        A.metal.add(
-          pan(
-            (u, v) => [
-              0.545 +
-                Math.cos(a) * mix(0.02, 0.07, u) -
-                Math.sin(a) * (v - 0.5) * mix(0.017, 0.024, u),
-              0.425 +
-                Math.sin(a) * mix(0.02, 0.07, u) +
-                Math.cos(a) * (v - 0.5) * mix(0.017, 0.024, u),
-              s * 0.193,
-            ],
-            { nu: 2, nv: 2, g: 0, b: 0.002, sp: 0.012, nofl: 1, c: () => [0.545, 0.425, 0] },
-          ).g,
-          '#8d9297',
-        );
-      }
-    }
-  }
-
-  A.metal.add(
-    loft(
-      [
-        [0.38, 0.4, 0.27, 0.1],
-        [0.42, 0.42, 0.24, 0.125],
-        [0.6, 0.42, 0.235, 0.13],
-        [0.74, 0.4, 0.25, 0.12],
-        [0.78, 0.37, 0.28, 0.09],
-      ],
-      5,
-      N(18),
-      N(12),
-    ),
-    '#7a7f84',
-  );
-  A.metal.add(
-    tornio(
-      [
-        [0.05, -0.1],
-        [0.058, -0.09],
-        [0.058, 0.09],
-        [0.05, 0.1],
-        [0, 0.1],
-      ],
-      N(18),
-    ),
-    '#8d9296',
-    verso([0.78, 0.32, 0], [0.99, 0.12, 0]),
-  );
-  A.metal.add(
-    tornio(
-      [
-        [0.075, -0.012],
-        [0.1, -0.012],
-        [0.104, 0],
-        [0.1, 0.012],
-        [0.075, 0.012],
-      ],
-      N(36),
-    ),
-    '#3a3d41',
-    verso([0, O.R[1], -0.096], [0, 0, 1]),
-  ); // corona della cinghia
-  A.gomma.add(
-    surf(N(40), 3, (u, v) => {
-      const a = -1.66 + u * 3.32 + Math.PI;
-      const cx = 0.0;
-      return [Math.cos(a) * 0.108, O.R[1] + Math.sin(a) * 0.108, -0.096 + (v - 0.5) * 0.022];
-    }),
-    '#101112',
-  );
-
-  for (const y of [1, -1]) {
-    A.gomma.add(
-      surf(6, 2, (u, v) => [
-        mix(-0.01, 0.5, u),
-        mix(O.R[1] + y * 0.108, 0.4 + y * 0.045, u),
-        -0.096 + (v - 0.5) * 0.022,
-      ]),
-      '#101112',
-    );
-  }
-
-  A.metal.add(
-    tubo(
-      [
-        [0.5, 0.27, -0.08, 0.011],
-        [0.47, 0.16, -0.13, 0.0105],
-        [0.44, 0.05, -0.19, 0.011],
-      ],
-      N(10),
-    ),
-    dk,
-  );
-  A.metal.add(
-    tornio(
-      [
-        [0.018, -0.004],
-        [0.02, 0],
-        [0.018, 0.004],
-        [0, 0.004],
-      ],
-      N(12),
-    ),
-    dk,
-    verso([0.44, 0.047, -0.19], [0, 1, -0.15]),
-  );
-  // pinza posteriore
-  const pinza = (...a) => pinzaF(N, lo, ...a);
-  pinza(A, 0.1, O.R[1] + 0.045, 0.064, -1.1, K.pz);
-
-  // ===== scarico: collettore, fascette, corpo, paracalore, staffa, uscita cava =====
-  const canna = P => {
-    const L = P.length - 1;
-    const tt = P.map((p, i) => [i, ...p]);
-    const V = (v, k) => tab(tt, v * L, k);
-
-    return (v, a, dr = 0) => {
-      const e = 0.004;
-
-      const d = new THREE.Vector3(
-        V(v + e, 1) - V(v - e, 1),
-        V(v + e, 2) - V(v - e, 2),
-        V(v + e, 3) - V(v - e, 3),
-      ).normalize();
-
-      const A1 = new THREE.Vector3(0, 0, 1).cross(d).normalize();
-      const B1 = d.clone().cross(A1);
-      const r = V(v, 4) + dr;
-      return [
-        V(v, 1) + (A1.x * Math.cos(a) + B1.x * Math.sin(a)) * r,
-        V(v, 2) + (A1.y * Math.cos(a) + B1.y * Math.sin(a)) * r,
-        V(v, 3) + (A1.z * Math.cos(a) + B1.z * Math.sin(a)) * r,
-      ];
-    };
-  };
-
-  {
-    const TB = K.TB;
-    const SI = K.SI;
-    const F1 = canna(TB);
-    const F2 = canna(SI);
-
-    const giro = (F, n, v0, v1, m, dr = 0) =>
-      surf(N(n), N(m), (u, v) => F(mix(v0, v1, v), u * Math.PI * 2, dr));
-
-    A.metal.add(giro(F1, 18, 0, 1, 22), K.col[0]);
-    A.metal.add(giro(F2, 28, 0, 1, 26), K.col[1]);
-
-    const fasc = (F, v, w, col = '#b7bcc0') => {
-      A.metal.add(
-        griglia(
-          [
-            [-w, 0.0002],
-            [-w, 0.0028],
-            [w, 0.0028],
-            [w, 0.0002],
-          ].map(([d, r]) =>
-            Array.from({ length: N(28) + 1 }, (_, i) => F(v + d, (i / N(28)) * Math.PI * 2, r)),
-          ),
-        ),
-        col,
-      );
-
-      if (!lo) {
-        const p = F(v, 2.2, 0.008);
-        const q1 = F(v, 2.2, 0.02);
-        A.metal.add(
-          tornio(
-            [
-              [0.005, -0.012],
-              [0.005, 0.012],
-              [0.0032, 0.012],
-              [0.003, 0.009],
-              [0, 0.009],
-            ],
-            8,
-          ),
-          '#d4d8db',
-          verso(
-            p,
-            U3.cr(U3.uni(U3.sub(q1, p)), U3.uni(U3.sub(F(v + 0.02, 2.2), F(v - 0.02, 2.2)))),
-          ),
-        );
-      }
-    };
-
-    fasc(F1, 0.9, 0.022);
-    fasc(F2, 0.3, 0.011);
-    fasc(F2, 0.86, 0.011);
-
-    const par = pan((s, t) => F2(mix(0.36, 0.8, s), mix(0.95, 2.95, t), 0.007), {
-      nu: N(16),
-      nv: N(10),
-      c: p => [p[0], p[1], 0.12],
-      b: 0.002,
-      g: 0,
-      sp: 0.005,
-      nofl: 1,
-      ht: [
-        [0, 0],
-        [0.3, 0],
-        [0.34, 0.003],
-        [0.66, 0.003],
-        [0.7, 0],
-        [1, 0],
-      ],
-    });
-
-    A.plast.add(par.g, '#101113');
-
-    if (!lo) {
-      for (let i = 0; i < 4; i++) {
-        A.metal.add(
-          pan(
-            (s, t) =>
-              par.Q(0.2 + i * 0.17 + s * 0.05 + (t - 0.5) * 0.06, mix(0.42, 0.58, t), 0.0008),
-            { nu: 2, nv: 3, g: 0, b: 0.0008, sp: 0.001, nofl: 1 },
-          ).g,
-          '#8b9095',
-        );
-      }
-    }
-
-    for (const a of [0.05, 0.95]) {
-      for (const t of [0.12, 0.88]) {
-        vite(A, par, a, t, 0.0045);
-      }
-    }
-
-    scritta(A.dec, par, 0.52, 0.2, 0.0, 0.0, 'mal', 1, 1, 1);
-    // uscita cava
-    const a = SI.at(-2);
-    const b = SI.at(-1);
-    const d = U3.uni([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-    A.metal.add(
-      tornio(
-        [
-          [0.052, 0],
-          [0.05, 0.008],
-          [0.04, 0.013],
-          [0.034, 0.013],
-          [0.034, 0.038],
-          [0.0325, 0.041],
-          [0.0295, 0.041],
-          [0.0285, 0.037],
-          [0.0285, -0.018],
-        ],
-        lo ? 12 : 26,
-      ),
-      '#c3c8cc',
-      verso(b.slice(0, 3), d),
-    );
-    A.plast.add(
-      tornio(
-        [
-          [0.0272, 0.034],
-          [0.026, -0.02],
-          [0, -0.02],
-        ],
-        lo ? 12 : 26,
-      ),
-      '#040404',
-      verso(b.slice(0, 3), d),
-    );
-    // staffa verso il telaio
-    const p0 = F2(0.55, -0.9, 0);
-
-    const st = pan(
-      (s, t) => [
-        mix(p0[0] - 0.005, K.st[0], s) + (t - 0.5) * mix(0.03, 0.05, s),
-        mix(p0[1] + 0.0, K.st[1], s) + (t - 0.5) * 0.012,
-        mix(p0[2], K.st[2], s),
-      ],
-      { nu: 4, nv: 2, g: 0, b: 0.0015, sp: 0.006, nofl: 1, c: () => [0.2, 0.3, 0.2] },
-    );
-
-    A.metal.add(st.g, '#2a2d30');
-    vite(A, st, 0.12, 0.5, 0.006);
-  }
-
-  if (tb) {
-    geoTurbo(A.metal, O, 0.72, 0.27, O.mari[0], lo, N);
-  }
-
-  // ===== sterzo: origine a terra sotto il perno anteriore =====
-  const W = O.wb;
-  const R0 = O.R[0];
-  const [pr, a0, a1, pw] = O.par;
-  const cR = p => [0, R0, 0];
-
-  const pf = posa(
-    Z,
-    'v1',
-    (s, t) => {
-      const th = (mix(a0, a1, s) * Math.PI) / 180;
-      const a = ((t * 2 - 1) * Math.PI) / 2;
-      const k = Math.sin(Math.PI * Math.min(1, 0.18 + s * 0.9));
-      const r = pr + 0.02 * k - 0.045 * Math.pow(Math.abs(Math.sin(a)), 3);
-      return [
-        Math.cos(th) * r,
-        R0 + Math.sin(th) * r,
-        pw * (0.72 + 0.28 * k) * sp(Math.sin(a), 0.8),
-      ];
-    },
-    {
-      nu: 26,
-      nv: 18,
-      c: cR,
-      sp: 0.004,
-      g: 0,
-      b: 0.0018,
-      nofl: 1,
-      ht: [
-        [0, 0],
-        [0.3, 0],
-        [0.34, 0.0045],
-        [0.66, 0.0045],
-        [0.7, 0],
-        [1, 0],
-      ],
-      sfuma: 0.3,
-    },
-  );
-
-  Z.plast.add(
-    surf(N(20), N(10), (u, v) => pf.Q(mix(0.03, 0.97, u), mix(0.03, 0.97, v), -0.0045)),
-    '#0a0b0c',
-  );
-
-  for (const s of [1, -1]) {
-    scritta(Z.dec, pf, 0.5, 0.5 + s * 0.3, 0.15, 0.0375, 'yaf', -s, s, lo);
-  }
-
-  const [fx, fy, fz] = O.forc;
-
-  for (const s of [-1, 1]) {
-    const P0 = [-0.012, R0, s * fz];
-    const P1 = [fx - W, fy, s * fz];
-    const d = U3.uni(U3.sub(P1, P0));
-    const l = U3.len(U3.sub(P1, P0));
-    const V = verso(P0, d);
-
-    if (m5) {
-      Z.metal.add(
-        tornio(
-          [
-            [0.019, 0.0],
-            [0.0265, 0.02],
-            [0.0265, l * 0.3],
-            [0.0285, l * 0.31],
-            [0.0285, l * 0.43],
-            [0.025, l * 0.44],
-            [0.018, l * 0.445],
-          ],
-          N(20),
-        ),
-        '#a4a8ac',
-        V,
-      );
-      Z.metal.add(
-        tornio(
-          [
-            [0.0185, l * 0.43],
-            [0.0185, l * 0.98],
-          ],
-          N(16),
-        ),
-        '#d9dcdf',
-        V,
-      );
-      Z.gomma.add(
-        tornio(
-          [
-            [0.0185, l * 0.437],
-            [0.024, l * 0.44],
-            [0.0225, l * 0.465],
-            [0.0187, l * 0.47],
-          ],
-          N(14),
-        ),
-        '#0d0e0f',
-        V,
-      );
-    } else {
-      Z.metal.add(
-        tornio(
-          [
-            [0.0165, 0.02],
-            [0.0165, l * 0.5],
-          ],
-          N(16),
-        ),
-        '#d9dcdf',
-        V,
-      );
-      Z.metal.add(
-        tornio(
-          [
-            [0.018, l * 0.44],
-            [0.0265, l * 0.445],
-            [0.0275, l * 0.46],
-            [0.0275, l * 0.485],
-            [0.025, l * 0.49],
-            [0.0255, l * 0.62],
-            [0.0265, l * 0.63],
-            [0.0265, l * 0.97],
-            [0.022, l],
-          ],
-          N(20),
-        ),
-        O.forc[4],
-        V,
-      );
-      Z.gomma.add(
-        tornio(
-          [
-            [0.0168, l * 0.425],
-            [0.021, l * 0.428],
-            [0.022, l * 0.442],
-            [0.018, l * 0.445],
-          ],
-          N(14),
-        ),
-        '#0d0e0f',
-        V,
-      );
-    }
-
-    Z.metal.add(
-      loft(
-        [
-          [-0.03, 0.02, -0.02, 0.018],
-          [-0.01, 0.03, -0.026, 0.023],
-          [0.05, 0.026, -0.024, 0.022],
-          [0.075, 0.017, -0.017, 0.018],
-        ],
-        3.5,
-        N(14),
-        N(8),
-      ),
-      '#34373b',
-      V.clone().multiply(M(0, 0, 0, 0, 0, Math.PI / 2)),
-    );
-    Z.metal.add(
-      tornio(
-        [
-          [0.013, 0],
-          [0.013, 0.008],
-          [0.01, 0.01],
-          [0.007, 0.01],
-          [0.006, 0.005],
-          [0, 0.005],
-        ],
-        N(12),
-      ),
-      '#c9ced2',
-      verso([-0.005, R0, s * (fz + 0.02)], [0, 0, s]),
-    );
-
-    if (O.disc < 2 && s > 0) {
-      Z.metal.add(
-        tubo(
-          [
-            [-0.03, R0 + 0.045, s * (fz - 0.002), 0.009],
-            [-0.05, R0 + 0.052, s * 0.08, 0.008],
-          ],
-          6,
-        ),
-        sc,
-      );
-    } else {
-      pinza(Z, -0.088, R0 + 0.078, s * 0.064, 0.98, K.pz);
-      Z.metal.add(
-        tubo(
-          [
-            [-0.03, R0 + 0.045, s * (fz - 0.002), 0.009],
-            [-0.06, R0 + 0.06, s * 0.078, 0.008],
-          ],
-          N(8),
-        ),
-        '#34373b',
-      );
-    }
-
-    const q0 = pf.Q(0.62, 0.5 + s * 0.36, -0.004);
-    const q1 = [P0[0] + d[0] * l * 0.47 + 0.02, P0[1] + d[1] * l * 0.47, s * fz];
-    Z.plast.add(
-      pan(
-        (a, t) => [
-          mix(q0[0], q1[0], a) + (t - 0.5) * d[0] * mix(0.016, 0.034, a),
-          mix(q0[1], q1[1], a) + (t - 0.5) * d[1] * mix(0.016, 0.034, a),
-          mix(q0[2], q1[2], a),
-        ],
-        { nu: 3, nv: 2, g: 0, b: 0.0015, sp: 0.005, nofl: 1, c: () => [0, 0.6, 0] },
-      ).g,
-      blk,
-    );
-
-    if (O.disc < 2 && s > 0) {
-      continue;
-    }
-
-    // tubo freno: dalla pinza alla forcella, poi dentro il muso
-    Z.gomma.add(
-      tubo(
-        [
-          [-0.105, R0 + 0.105, s * 0.07, 0.0036],
-          [-0.135, R0 + 0.17, s * 0.078, 0.0036],
-          [P0[0] + d[0] * l * 0.55 - 0.026, P0[1] + d[1] * l * 0.55, s * (fz + 0.012), 0.0036],
-          [P0[0] + d[0] * l * 0.95 - 0.03, P0[1] + d[1] * l * 0.95, s * fz * 0.9, 0.0036],
-        ],
-        N(6),
-      ),
-      '#0b0b0c',
-    );
-
-    if (!lo) {
-      Z.metal.add(
-        tornio(
-          [
-            [0.0065, -0.004],
-            [0.0065, 0.004],
-            [0, 0.004],
-          ],
-          8,
-        ),
-        '#c9a23a',
-        verso([-0.105, R0 + 0.108, s * 0.07], [0, 1, 0]),
-      );
-    }
-  }
-
-  Z.metal.add(
-    tornio(
-      [
-        [0.0105, -fz - 0.02],
-        [0.0105, fz + 0.02],
-      ],
-      N(12),
-    ),
-    '#cfd3d6',
-    verso([0, R0, 0], [0, 0, 1]),
-  );
-  Z.metal.add(
-    loft(
-      [
-        [-0.035, 0.018, -0.018, fz + 0.03],
-        [0, 0.024, -0.024, fz + 0.034],
-        [0.03, 0.016, -0.016, fz + 0.028],
-      ],
-      5,
-      N(16),
-      N(6),
-    ),
-    sc,
-    M(fx - W, fy - 0.01, 0),
-  );
-  // manubrio, manopole, leve, pompe
-  manubrio(Z, O.pil.g, W, N, lo, sc);
-  return (geoCache[key] = { corpo: chiudi(A), sterzo: chiudi(Z) });
-}
-
-function geoTurbo(G, O, X, Y, S0, lo, N) {
-  const Z = 0.25;
-  G.add(
-    tornio(
-      [
-        [0.026, -0.03],
-        [0.034, -0.026],
-        [0.034, 0.0],
-        [0.03, 0.012],
-        [0.034, 0.028],
-        [0.031, 0.034],
-        [0.025, 0.028],
-        [0.02, -0.01],
-        [0, -0.012],
-      ],
-      N(24),
-    ),
-    '#d9dde0',
-    verso([X, Y, Z + 0.012], [0, 0, 1]),
-  );
-
-  const chi = (z, r, c) =>
-    G.add(
-      surf(N(30), N(12), (u, v) => {
-        const a = u * Math.PI * 2;
-        const b = v * Math.PI * 2;
-        const k = 0.62 + 0.38 * u;
-        const q = r * k;
-        return [
-          X + Math.cos(a) * (0.05 + Math.cos(b) * q),
-          Y + Math.sin(a) * (0.05 + Math.cos(b) * q),
-          z + Math.sin(b) * q,
-        ];
-      }),
-      c,
-    );
-
-  chi(Z, 0.03, '#c4c8cc');
-  chi(Z - 0.075, 0.028, '#7a5a42');
-  G.add(
-    tornio(
-      [
-        [0.03, -0.03],
-        [0.026, 0],
-        [0.03, 0.03],
-      ],
-      N(16),
-    ),
-    '#6d7276',
-    verso([X, Y, Z - 0.037], [0, 0, 1]),
-  );
-  const fx = O.sh[1][1];
-  G.add(
-    tubo(
-      [
-        [X, Y + 0.055, Z - 0.01, 0.021],
-        [X + 0.14, Y + 0.05, Z + 0.005, 0.021],
-        [X + 0.32, Y + 0.02, 0.21, 0.021],
-        [fx - 0.02, 0.3, 0.1, 0.021],
-      ],
-      N(12),
-    ),
-    '#b9bec3',
-  );
-  G.add(
-    tubo(
-      [
-        [S0[0], S0[1] - 0.03, S0[2], 0.022],
-        [X - 0.08, Y - 0.02, 0.16, 0.022],
-        [X, Y - 0.03, Z - 0.08, 0.024],
-      ],
-      N(12),
-    ),
-    '#8a6a50',
-  );
-
-  if (!lo) {
-    for (const [x, y, z] of [
-      [X + 0.03, Y + 0.056, Z - 0.008],
-      [X + 0.27, Y + 0.029, 0.222],
-    ]) {
-      G.add(
-        tornio(
-          [
-            [0.0212, -0.006],
-            [0.0235, -0.006],
-            [0.0235, 0.006],
-            [0.0212, 0.006],
-          ],
-          18,
-        ),
-        '#e2e5e7',
-        verso([x, y, z], [1, -0.15, -0.1]),
-      );
-    }
-  }
-
-  const c = [fx + 0.03, 0.355, 0];
-  G.add(
-    piatto(c, [0, 0, 1], [-0.08, 1, 0], 0.24, 0.17, { c: () => [1, 0.35, 0], b: 0.003, sp: 0.03 })
-      .g,
-    '#aeb4b9',
-  );
-
-  if (!lo) {
-    for (let i = 0; i < 10; i++) {
-      G.add(box(0.004, 0.003, 0.225), '#6d7378', M(c[0] + 0.002, 0.283 + i * 0.016, 0));
-    }
-  }
-
-  for (const s of [1, -1]) {
-    G.add(
-      tornio(
-        [
-          [0.018, -0.075],
-          [0.022, -0.07],
-          [0.022, 0.07],
-          [0.018, 0.075],
-          [0, 0.075],
-        ],
-        N(12),
-      ),
-      '#9aa0a5',
-      verso([c[0] - 0.015, 0.355, s * 0.122], [-0.08, 1, 0]),
-    );
-  }
-}
-
-// ruote rifinite: gomma con battistrada, canale, razze smussate, dischi forati
-function ruotaFine(fr, lo, mo) {
-  const key = 'F' + fr + lo + mo;
-
-  if (wheelG[key]) {
-    return wheelG[key];
-  }
-
-  const MO = mo === 'phantom' ? PHANTOM : MAXI[mo] || PIC[mo];
-  const R = MO.R[fr ? 0 : 1];
-  const w = MO.w[fr ? 0 : 1];
-  const rr = MO.rr;
-  const n = lo ? 24 : 44;
-  const T = new Geo();
-  const C = new Geo();
-  const B = new Geo();
-  const asse = M(0, 0, 0, Math.PI / 2);
-  const lat = (pr, s = n) => tornio(pr, s);
-  const pt = [];
-
-  for (let i = 0; i <= 10; i++) {
-    const a = ((i / 10) * 2 - 1) * 1.18;
-    pt.push([
-      R - 0.052 + 0.052 * Math.pow(Math.cos(a * 0.98), 0.62),
-      ((w * Math.sin(a)) / Math.sin(1.18)) * 0.985,
-    ]);
-  }
-
-  T.add(lat(pt), '#1b1c1d', asse);
-
-  for (const s of [1, -1]) {
-    const a = pt.at(s > 0 ? -1 : 0);
-    B.add(
-      lat([
-        [a[0], s * w * 0.985],
-        [a[0] - 0.008, s * w * 1.0],
-        [mix(rr, a[0], 0.62), s * w * 0.985],
-        [mix(rr, a[0], 0.55), s * w * 0.998],
-        [mix(rr, a[0], 0.3), s * w * 0.93],
-        [rr + 0.004, s * w * 0.8],
-        [rr - 0.004, s * w * 0.76],
-      ]),
-      '#17181a',
-      asse,
-    );
-  }
-
-  C.add(
-    lat([
-      [rr + 0.003, -w * 0.8],
-      [rr + 0.004, -w * 0.74],
-      [rr - 0.006, -w * 0.7],
-      [rr - 0.012, -w * 0.5],
-      [rr - 0.02, -w * 0.3],
-      [rr - 0.022, 0],
-      [rr - 0.02, w * 0.3],
-      [rr - 0.012, w * 0.5],
-      [rr - 0.006, w * 0.7],
-      [rr + 0.004, w * 0.74],
-      [rr + 0.003, w * 0.8],
-    ]),
-    null,
-    asse,
-  );
-  const rz = MO.rz || 1;
-  const cu = MO.cu ?? 0.35;
-
-  const sez =
-    rr > 0.17
-      ? [
-          [0.024, 0.026, 0.031],
-          [0.055, 0.0175, 0.024],
-          [0.11, 0.0125, 0.0165],
-          [rr - 0.045, 0.014, 0.0165],
-          [rr - 0.017, 0.023, 0.024],
-        ]
-      : [
-          [0.024, 0.024, 0.028],
-          [rr * 0.36, 0.017 * rz, 0.022],
-          [rr * 0.6, 0.0135 * rz, 0.0165],
-          [rr * 0.8, 0.0145 * rz, 0.0165],
-          [rr - 0.014, 0.022 * rz, 0.024],
-        ];
-
-  for (let i = 0; i < MO.raz; i++) {
-    const a0 = (i * Math.PI * 2) / MO.raz;
-
-    const R1 = sez.map(([r, h, t]) => {
-      const a = a0 + cu * (r / rr) * (r / rr);
-      const c = Math.cos(a);
-      const d = Math.sin(a);
-      return [
-        [h, t * 0.4],
-        [h * 0.5, t],
-        [-h * 0.5, t],
-        [-h, t * 0.4],
-        [-h, -t * 0.4],
-        [-h * 0.5, -t],
-        [h * 0.5, -t],
-        [h, -t * 0.4],
-        [h, t * 0.4],
-      ].map(([y, z]) => [c * r - d * y, d * r + c * y, z]);
-    });
-
-    C.add(netta(griglia(R1)));
-  }
-
-  C.add(
-    lat(
-      [
-        [0.0, 0.036],
-        [0.026, 0.036],
-        [0.031, 0.032],
-        [0.034, 0.02],
-        [0.034, -0.02],
-        [0.031, -0.032],
-        [0.026, -0.036],
-        [0, -0.036],
-      ],
-      lo ? 16 : 28,
-    ),
-    null,
-    asse,
-  );
-
-  if (!lo) {
-    C.add(
-      tornio(
-        [
-          [0.0035, 0],
-          [0.0045, 0.012],
-          [0.003, 0.022],
-          [0, 0.022],
-        ],
-        8,
-      ),
-      null,
-      verso(
-        [(rr - 0.02) * Math.cos(0.42), (rr - 0.02) * Math.sin(0.42), 0.012],
-        [-Math.cos(0.42), -Math.sin(0.42), 0.5],
-      ),
-    );
-  }
-
-  const met = new Geo();
-  const ro = MO.dr || (fr ? MO.df || 0.134 : 0.12);
-  const ri = ro - 0.044;
-  const dz = MO.dz || 0.064;
-  const lati = fr ? (MO.disc < 2 ? [-1] : [-1, 1]) : MO.dr ? [] : [1];
-
-  if (!fr && MO.dr) {
-    met.add(
-      tornio(
-        [
-          [0.03, -0.034],
-          [0.078, -0.034],
-          [0.084, -0.028],
-          [0.084, -0.012],
-          [0.05, -0.004],
-          [0.03, -0.004],
-        ],
-        lo ? 16 : 30,
-      ),
-      '#8b9095',
-      asse,
-    );
-  }
-
-  for (const s of lati) {
-    const z = s * dz - 0.002;
-
-    if (lo) {
-      met.add(new THREE.RingGeometry(ri, ro, 36, 1), '#c3c8cc', M(0, 0, z + 0.002));
-    } else {
-      const sh = new THREE.Shape();
-
-      const giro = (p, q, n) =>
-        p.setFromPoints(
-          Array.from(
-            { length: n },
-            (_, i) =>
-              new THREE.Vector2(Math.cos((i / n) * 6.28319) * q, Math.sin((i / n) * 6.28319) * q),
-          ),
-        );
-
-      giro(sh, ro, 44);
-      const h0 = new THREE.Path();
-      giro(h0, ri, 30);
-      sh.holes.push(h0);
-
-      for (let r = 0; r < 3; r++) {
-        for (let i = 0; i < 13; i++) {
-          const a = (i / 13) * Math.PI * 2 + r * 0.16;
-          const h = new THREE.Path();
-          h.absarc(
-            Math.cos(a) * (ri + 0.011 + r * 0.011),
-            Math.sin(a) * (ri + 0.011 + r * 0.011),
-            0.0031,
-            0,
-            Math.PI * 2,
-            true,
-          );
-          sh.holes.push(h);
-        }
-      }
-
-      met.add(
-        new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false, curveSegments: 3 }),
-        '#c3c8cc',
-        M(0, 0, z),
-      );
-    }
-
-    for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 0.4 + 0.2;
-      const c = Math.cos(a);
-      const d = Math.sin(a);
-      met.add(
-        netta(
-          griglia(
-            [
-              [0.03, 0.013, 0.006],
-              [ri * 0.6, 0.007, 0.004],
-              [ri + 0.006, 0.011, 0.0045],
-            ].map(([r, h, t]) =>
-              [
-                [h, t],
-                [-h, t],
-                [-h, -t],
-                [h, -t],
-                [h, t],
-              ].map(([y, k]) => [c * r - d * y, d * r + c * y, z + 0.002 + k]),
-            ),
-          ),
-        ),
-        '#2c2f33',
-      );
-      met.add(
-        tornio(
-          [
-            [0.0065, -0.007],
-            [0.0065, 0.007],
-            [0.004, 0.0085],
-            [0, 0.0085],
-          ],
-          lo ? 6 : 10,
-        ),
-        '#b98a22',
-        verso([c * (ri + 0.003), d * (ri + 0.003), z + 0.002], [0, 0, s]),
-      );
-    }
-  }
-
-  // gomme da pista: niente disegno
-  if (MO.liscia) {
-    T.u.fill(0);
-  }
-
-  const bd = B.build();
-  uvCassa(bd, 16);
-  return (wheelG[key] = { tyre: T.build(), fianco: bd, rim: C.build(), met: met.build() });
 }
 
 function atlasFine(look, size) {
@@ -13274,39 +10000,20 @@ function posaFine(sc, tuck, lean, steer, peso = 0) {
 }
 
 // ===================== SH 300 e scooter piccoli, versione rifinita =====================
-// Pannelli ritagliati dalle superfici originali con le stesse coordinate di texture: colori, numeri
-// e sponsor non cambiano.
-// Fari, frecce e griglie sono fori veri: la sagoma in FORI toglie la vernice dalla texture e guida
-// l'incavo in 3D.
+// Fari, frecce e griglie sono fori veri nei file 3D: la sagoma in FORI toglie la vernice dalla
+// texture nello stesso punto.
 const PIC = {};
 
 {
   const pil = { h: [0.22, 0.955], g: [PX(812), PY(142), 0.285], f: [0.6, 0.42, 0.135] };
-  const b = { wb: WB, pic: 1, disc: 1, dr: 0.1, dz: 0.045, fx: 0, pil };
-  PIC.zip = { ...b, R: [0.207, 0.211], w: [0.05, 0.06], rr: 0.127, raz: 5, rz: 1.35, cu: 0.9 };
+  PIC.zip = { wb: WB, pic: 1, fx: 0, pil, R: [0.207, 0.211] };
 
-  const X = {
-    sfera: { rz: 2.6, cu: 0 },
-    free: { rz: 0.95, cu: 0.1 },
-    scarabeo: { rz: 0.95, cu: 0 },
-    runner: { rz: 1.7, cu: 0.35 },
-  };
-
-  for (const k in X) {
-    const F = FORME[k];
-    PIC[k] = {
-      ...b,
-      R: F.R,
-      w: F.w,
-      fx: F.fx,
-      raz: F.raz,
-      rr: F.R[0] - (k === 'runner' ? 0.083 : k === 'sfera' ? 0.08 : 0.062),
-      ...X[k],
-    };
+  for (const k in FORME) {
+    PIC[k] = { ...PIC.zip, R: FORME[k].R, fx: FORME[k].fx };
   }
 }
 
-Object.assign(MAXI.sh300, { pic: 1, cu: 0.12 });
+MAXI.sh300.pic = 1;
 MAXI.sh300.pil.f = [0.84, 0.405, 0.14];
 
 // sagome [z,quota] nelle stesse unità delle livree (pixel per i piccoli, metri per l'SH). t: tipo,
@@ -13605,8 +10312,6 @@ function atlasPic(look, size) {
   return t;
 }
 
-const DP = { tar: [0, 0, 0.5, 1], cru: [0.5, 0, 0.5, 0.5] };
-
 function atlasTarga(look) {
   const cv = document.createElement('canvas');
   cv.width = 512;
@@ -13662,2399 +10367,20 @@ function atlasTarga(look) {
   return t;
 }
 
-// molla elicoidale tra due punti
-function molla(G, a, b, R, r, giri, col, lo) {
-  const A = new THREE.Vector3(...a);
-  const B = new THREE.Vector3(...b);
-  const d = B.clone().sub(A);
-  const L = d.length();
-  d.normalize();
-  const X = new THREE.Vector3(0, 0, 1).cross(d).normalize();
-  const Y = d.clone().cross(X);
-  const n = lo ? Math.ceil(giri * 0.6) : giri;
-  G.add(
-    surf(lo ? 3 : 5, n * (lo ? 7 : 11), (u, v) => {
-      const q = v * n * 6.28319;
-      const e = u * 6.28319;
-      const ra = R + Math.cos(e) * r;
-      const h = v * L + Math.sin(e) * r;
-      return [0, 1, 2].map(
-        k =>
-          A.getComponent(k) +
-          d.getComponent(k) * h +
-          (X.getComponent(k) * Math.cos(q) + Y.getComponent(k) * Math.sin(q)) * ra,
-      );
-    }),
-    col,
-  );
-}
-
-function geoPic(look, lo, tb) {
-  const mo = look.f;
-  const sh = mo === 'sh300';
-  const zip = !FORME[mo] && !sh;
-  // il bicilindrico Cristofolini si riconosce dalla cilindrata
-  const cil = zip && look.cc === 160 ? 2 : 1;
-  // con il MyChron lo strumento di serie non c'è: al suo posto la sede
-  const mc = look.mc && !sh;
-  const f = mo;
-  const ro = look.r;
-
-  const key =
-    'P' +
-    f +
-    '_' +
-    ro +
-    (lo ? 'l' : '') +
-    (sh && tb ? 't' : '') +
-    (look.np && !zip ? 'n' : '') +
-    (cil > 1 ? 'c' + cil : '') +
-    (mc ? 'm' : '');
-
-  if (geoCache[key]) {
-    return geoCache[key];
-  }
-
-  const O = sh ? MAXI.sh300 : PIC[zip ? 'zip' : mo];
-  const MO = FORME[f];
-  const A = gruppi();
-  const Z = gruppi();
-  const q = lo ? 0.42 : 0.86;
-  const N = n => Math.max(4, Math.round(n * q));
-  const blk = '#17181a';
-  const dk = '#232528';
-  const W = O.wb;
-  const run = mo === 'runner';
-
-  const posa = (G, grp, P, o = {}, col) => {
-    const p = pan(P, { ...o, nu: N(o.nu || 16), nv: N(o.nv || 10) });
-    G[grp].add(p.g, grp === 'ver' ? null : col || blk);
-
-    for (const e of p.fl) {
-      G.plast.add(e, '#060607');
-    }
-
-    return p;
-  };
-
-  const vite = (G, p, s, t, r = 0.0046) => {
-    if (lo) {
-      return;
-    }
-
-    G.metal.add(
-      tornio(
-        [
-          [r, -0.001],
-          [r * 0.86, 0.0026],
-          [r * 0.5, 0.0026],
-          [0, 0.0002],
-        ],
-        8,
-      ),
-      '#a9aeb3',
-      verso(p.Q(s, t, 0.0002), p.n(s, t)),
-    );
-  };
-
-  // ===== superfici di partenza =====
-  const T = sh ? O.sh : SHIELD[f];
-  const y0 = T[0][0];
-  const y1 = T.at(-1)[0];
-  const BU = sh ? 0.9 : BULGE[f];
-  const yv = v => (sh ? y1 + (y0 - y1) * v : 206 + 428 * v);
-  const vy = y => (sh ? (y1 - y) / (y1 - y0) : (y - 206) / 428);
-  const rib = t => 0.0048 * (1 - liscia(0.5, 0.6, Math.abs(t)));
-
-  const Sc = (t, v) => {
-    const y = yv(v);
-    const w = tab(T, y, 3);
-    const a = (t * Math.PI) / 2;
-    const z = w * Math.sin(a);
-    const cx = tab(T, y, 1);
-    const ex = tab(T, y, 2);
-    const c = Math.pow(Math.max(0, Math.cos(a)), BU);
-    const e = rib(t) * liscia(0, 0.12, v) * liscia(0, 0.12, 1 - v);
-    return sh
-      ? [ex + (cx - ex) * c + e, y, z, (1 - t) / 2, v]
-      : [
-          PX(ex + (cx - ex) * c - tab(T, y, 5) * Math.exp(-Math.pow(z / 0.095, 4))) + e,
-          PY(y),
-          z,
-          (1 - t) / 2,
-          v,
-        ];
-  };
-
-  const Si = (t, v) => {
-    const y = yv(v);
-    const w = tab(T, y, 3) * 0.975;
-    const a = (t * Math.PI) / 2;
-    const ex = tab(T, y, 2);
-    return sh
-      ? [ex - 0.012 - 0.03 * Math.cos(a), y, w * Math.sin(a)]
-      : [
-          PX(ex - (ex - tab(T, y, 4)) * Math.pow(Math.max(0, Math.cos(a)), 0.35) - 1),
-          PY(y),
-          w * Math.sin(a),
-        ];
-  };
-
-  const FS = (z, y) => Sc((Math.asin(clamp(z / tab(T, y, 3), -0.999, 0.999)) * 2) / Math.PI, vy(y));
-  const D = sh ? null : BODY[ro];
-
-  const fl = pxS([
-    [612, 574, 614, 0.166],
-    [660, 577, 622, 0.172],
-    [720, 582, 627, 0.174],
-    [790, 590, 631, 0.172],
-    [846, 600, 634, 0.165],
-  ]).map((s, i) => [i, ...s]);
-
-  const mezzo = (S, n) => {
-    const T = S.map((r, i) => [i, ...r]);
-    const L = S.length - 1;
-
-    return (k, v, s) => {
-      const i = k * L;
-      const a = v * Math.PI;
-      const x = tab(T, i, 1);
-      const t = tab(T, i, 2);
-      const b = tab(T, i, 3);
-      const w = Math.max(0.002, tab(T, i, 4));
-      const y = (t + b) / 2 + ((t - b) / 2) * sp(Math.cos(a), 2 / n);
-      const u = clamp((x - LATO[0]) / (LATO[1] - LATO[0]), 0.002, 0.998);
-      return [
-        x,
-        y,
-        s * w * sp(Math.sin(a), 2 / n),
-        s > 0 ? u : 1 - u,
-        clamp(1 - (y - LATO[2]) / (LATO[3] - LATO[2]), 0.002, 0.998),
-      ];
-    };
-  };
-
-  const Bo = sh
-    ? mezzo(O.corpi[0], 2.6)
-    : (s, v, g) => {
-        const tp = tab(D.top, s, 1);
-        const bt = tab(D.bot, s, 1);
-        const w = tab(D.w, s, 1) * (1 - 0.34 * Math.pow(s, 4) * (1 - v));
-        const xr = tab(D.rear, v, 1);
-        const xf = tab(D.front, v, 1);
-        const a = v * Math.PI;
-        const n = 2 / 3.2;
-        return [
-          PX(xr + (xf - xr) * s),
-          PY((tp + bt) / 2 - ((bt - tp) / 2) * sp(Math.cos(a), n)),
-          g * w * sp(Math.sin(a), n),
-          g > 0 ? s : 1 - s,
-          v,
-        ];
-      };
-
-  const Pe = sh
-    ? mezzo(O.corpi[1], 3)
-    : (u, v, g) => {
-        const i = u * 4;
-        const a = v * Math.PI;
-        const t = tab(fl, i, 2);
-        const b = tab(fl, i, 3);
-        const w = tab(fl, i, 4);
-        return [
-          tab(fl, i, 1),
-          (t + b) / 2 + ((t - b) / 2) * sp(Math.cos(a), 0.5),
-          g * w * sp(Math.sin(a), 0.5),
-          g > 0 ? u : 1 - u,
-          v,
-        ];
-      };
-
-  const lat = g => (g > 0 ? 'br' : 'bl');
-  const cS = p => [p[0] - 0.4, p[1], 0];
-  const cP = p => [p[0], p[1] - 0.02, 0];
-
-  // ===== incavi: cornice, parete, fondo, parabole, vetro =====
-  const incavo = (G, F, f, P, o = {}) => {
-    const n = contorno(P, lo ? 16 : f.l ? 36 : 26);
-    const c = [0, 1].map(d => n.slice(1).reduce((s, p) => s + p[d], 0) / (n.length - 1));
-    const ey = sh ? 0.004 : 2.4;
-
-    const nor = (z, y) => {
-      const v = U3.uni(
-        U3.cr(
-          U3.sub(F(z + 0.004, y), F(z - 0.004, y)).slice(0, 3),
-          U3.sub(F(z, y + ey), F(z, y - ey)).slice(0, 3),
-        ),
-      );
-
-      return v[0] < 0 ? v.map(e => -e) : v;
-    };
-
-    const pt = (z, y, d) => U3.mad(F(z, y), nor(z, y), d);
-
-    const an = R =>
-      griglia(
-        R.map(([k, d]) =>
-          n.map(p => {
-            const z = c[0] + (p[0] - c[0]) * k;
-            const y = c[1] + (p[1] - c[1]) * k;
-            return pt(z, y, d);
-          }),
-        ),
-      );
-
-    const H = f.t === 'freccia' ? 0.011 : f.t === 'rete' ? 0.02 : 0.03;
-    G.plast.add(
-      an([
-        [1.07, -0.0015],
-        [1.055, 0.0024],
-        [1.02, 0.0028],
-        [0.985, 0.0012],
-        [0.97, -H * 0.5],
-        [0.955, -H],
-      ]),
-      f.t === 'faro' && !f.scuro ? '#2a2d31' : '#101113',
-    );
-    G.plast.add(
-      an([
-        [0.96, -H],
-        [0.6, -H * 1.04],
-        [0.3, -H * 1.06],
-        [0.001, -H * 1.06],
-      ]),
-      f.t === 'rete' ? '#050506' : '#07080a',
-    );
-
-    if (f.t === 'rete') {
-      const st = sh ? 0.026 : lo ? 13 : 7;
-      const ys = n.map(p => p[1]);
-      const a = Math.min(...ys);
-      const b = Math.max(...ys);
-
-      for (let y = a + st * 0.7; y < b - st * 0.3; y += st) {
-        const zs = [];
-
-        for (let i = 0; i < n.length - 1; i++) {
-          const [p, q] = [n[i], n[i + 1]];
-
-          if ((p[1] - y) * (q[1] - y) < 0) {
-            zs.push(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]));
-          }
-        }
-
-        if (zs.length < 2) {
-          continue;
-        }
-
-        const l = Math.min(...zs);
-        const m = Math.max(...zs);
-
-        if (m - l < 0.008) {
-          continue;
-        }
-
-        G.metal.add(
-          tubo(
-            [0.02, 0.35, 0.65, 0.98].map(e => [
-              ...pt(mix(l, m, e), y, -0.006),
-              sh ? 0.0032 : 0.0018,
-            ]),
-            4,
-          ),
-          sh ? '#3a3e43' : '#4a4f55',
-        );
-      }
-
-      return;
-    }
-
-    if (f.t === 'freccia') {
-      G.luce.add(
-        tubo(
-          [0.25, 0.5, 0.75].map(e => [
-            ...pt(
-              c[0] + (P[2][0] - c[0]) * (e * 1.6 - 0.8),
-              c[1] + (P[2][1] - c[1]) * (e * 1.6 - 0.8),
-              -0.006,
-            ),
-            0.0042,
-          ]),
-          N(6),
-        ),
-        '#e07d0c',
-      );
-      G.lente.add(
-        an([
-          [1.0, -0.003],
-          [0.985, 0.002],
-          [0.8, 0.0045],
-          [0.4, 0.006],
-          [0.001, 0.006],
-        ]),
-        '#ff8a14',
-      );
-      return;
-    }
-
-    for (const [z0, y, rr] of f.l) {
-      const z = z0 * Math.sign(o.s || 1);
-      const nn = nor(z, y);
-      const ax = U3.uni([nn[0] * 0.5 + 0.5, nn[1] * 0.35, nn[2] * 0.5]);
-      const p = pt(z, y, -0.013);
-      const M1 = verso(p, ax);
-
-      if (f.lar) {
-        G.metal.add(
-          an([
-            [0.93, -0.004],
-            [0.8, -0.017],
-            [0.55, -0.024],
-            [0.4, -0.026],
-          ]),
-          '#c3ccd2',
-        );
-      }
-
-      G.metal.add(
-        tornio(
-          [
-            [rr * 1.1, -0.012],
-            [rr * 1.1, 0.001],
-            [rr * 1.02, 0.003],
-            [rr * 0.96, 0],
-          ],
-          N(26),
-        ),
-        f.scuro ? '#3b4046' : '#f4f7f9',
-        M1,
-      );
-
-      for (const [q0, q1, d0, d1, c] of [
-        [0.96, 0.8, 0, -0.4, '#9aa4ac'],
-        [0.8, 0.56, -0.4, -0.7, '#4c555c'],
-        [0.56, 0.3, -0.7, -0.85, '#c9d2d8'],
-      ]) {
-        G.metal.add(
-          tornio(
-            [
-              [rr * q0, d0 * rr],
-              [(rr * (q0 + q1)) / 2, ((d0 + d1) / 2) * rr - 0.001],
-              [rr * q1, d1 * rr],
-            ],
-            N(26),
-          ),
-          f.scuro ? '#2c3035' : c,
-          M1,
-        );
-      }
-
-      G.luce.add(
-        tornio(
-          [
-            [rr * 0.3, -rr * 0.86],
-            [rr * 0.29, -rr * 0.46],
-            [rr * 0.17, -rr * 0.3],
-            [0, -rr * 0.27],
-          ],
-          N(12),
-        ),
-        f.scuro ? '#8d949a' : '#ffffff',
-        M1,
-      );
-    }
-
-    if (f.fr) {
-      const z = f.fr[0] * Math.sign(o.s || 1);
-      G.luce.add(
-        tornio(
-          [
-            [0.0095, -0.004],
-            [0.0085, 0.003],
-            [0.005, 0.007],
-            [0, 0.008],
-          ],
-          N(12),
-        ),
-        '#ff8a14',
-        verso(pt(z, f.fr[1], -0.013), nor(z, f.fr[1])),
-      );
-    }
-
-    G[f.scuro ? 'vetro' : 'cristallo'].add(
-      an([
-        [1.0, -0.002],
-        [0.985, 0.002],
-        [0.8, 0.004],
-        [0.4, 0.0055],
-        [0.001, 0.0055],
-      ]),
-      f.scuro ? '#39434b' : null,
-    );
-  };
-
-  // ===== scudo =====
-  const taglio = {
-    1: [0, 0.115, 0.6, 1],
-    2: [0, 0.158, 0.515, 1],
-    runner: [0, 0.215, 0.622, 1],
-    scarabeo: [0, 0.64, 1],
-    sfera: [0, 0.66, 1],
-    free: [0, 0.575, 1],
-    sh300: [0, 0.4, 0.625, 1],
-  }[mo];
-
-  const cM = p => [p[0] - 0.6, p[1] - 0.05, 0];
-  taglio.slice(1).forEach((b, i) => {
-    const a = taglio[i];
-
-    const p = posa(A, 'ver', (s, t) => Sc(s * 2 - 1, mix(a, b, t)), {
-      nu: 44,
-      nv: Math.max(8, 40 * (b - a)),
-      reg: 'sh',
-      c: cM,
-      sp: 0.007,
-    });
-
-    for (const s of [0.035, 0.965]) {
-      vite(A, p, s, 0.12);
-
-      if (b - a > 0.3) {
-        vite(A, p, s, 0.85);
-      }
-    }
-  });
-
-  for (const e of FORI[mo] || []) {
-    if (e.r) {
-      continue;
-    }
-
-    incavo(A, FS, e, e.P, { s: 1 });
-
-    if (e.mir) {
-      incavo(A, FS, e, specP(e.P), { s: -1 });
-    }
-  }
-
-  if (sh) {
-    const L = t =>
-      lineare(
-        [
-          [0, 0.712],
-          [0.05, 0.737],
-          [0.12, 0.792],
-          [0.15, 0.858],
-        ],
-        Math.abs(t),
-      );
-
-    const U = t =>
-      lineare(
-        [
-          [0, 0.752],
-          [0.03, 0.763],
-          [0.09, 0.818],
-          [0.138, 0.868],
-        ],
-        Math.abs(t),
-      );
-
-    const Fa = (s, t) => {
-      const z = mix(-0.143, 0.143, s);
-      return FS(z, mix(L(z), U(z), t));
-    };
-
-    A.cristallo.add(
-      pan(Fa, { nu: N(36), nv: 3, c: cM, g: 0, b: 0.003, sp: 0.004, nofl: 1, giu: -0.006 }).g,
-    );
-    A.luce.add(
-      tubo(
-        [0.04, 0.18, 0.34, 0.5, 0.66, 0.82, 0.96].map(s => [
-          ...U3.mad(Fa(s, 0.5), [1, 0.1, 0], 0.0015).slice(0, 3),
-          0.0042,
-        ]),
-        N(6),
-      ),
-      '#f6fbff',
-    );
-  }
-
-  // bordo in gomma e retroscudo
-  for (const s of [1, -1]) {
-    A.gomma.add(
-      tubo(
-        [0.01, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 0.99].map(v => {
-          const a = Sc(s, v);
-          const b = Si(s, v);
-          return [(a[0] + b[0]) / 2, a[1], a[2] * 0.99, 0.0068];
-        }),
-        N(8),
-      ),
-      '#0d0e0f',
-    );
-    posa(
-      A,
-      'plast',
-      (a, t) => Si(s * mix(0.36, 0.985, a), mix(0.02, 0.55, t)),
-      {
-        nu: 8,
-        nv: 12,
-        c: p => [p[0] + 0.5, p[1], 0],
-        b: 0.004,
-        ht: [
-          [0, 0],
-          [0.1, 0.004],
-          [0.9, 0.004],
-          [1, 0],
-        ],
-      },
-      dk,
-    );
-    posa(A, 'plast', (a, t) => Si(s * mix(0.36, 0.985, a), mix(0.55, 0.985, t)), {
-      nu: 8,
-      nv: 12,
-      c: p => [p[0] + 0.5, p[1], 0],
-    });
-  }
-
-  const po = posa(
-    A,
-    'plast',
-    (a, t) => Si(mix(-0.36, 0.36, a), mix(0.02, 0.4, t)),
-    { nu: 10, nv: 8, c: p => [p[0] + 0.5, p[1], 0], b: 0.004 },
-    dk,
-  );
-
-  posa(A, 'plast', (a, t) => Si(mix(-0.36, 0.36, a), mix(0.4, 0.985, t)), {
-    nu: 10,
-    nv: 12,
-    c: p => [p[0] + 0.5, p[1], 0],
-  });
-
-  if (!lo) {
-    const p = po.Q(0.5, 0.3, 0.001);
-    A.metal.add(
-      tornio(
-        [
-          [0.011, -0.002],
-          [0.011, 0.004],
-          [0.009, 0.005],
-          [0, 0.005],
-        ],
-        14,
-      ),
-      '#8d9297',
-      verso(p, po.n(0.5, 0.3)),
-    );
-    A.metal.add(
-      tubo(
-        [
-          [0, 0],
-          [-0.02, -0.004],
-          [-0.026, -0.02],
-          [-0.012, -0.03],
-        ].map(([x, y]) => {
-          const p = po.Q(0.5, 0.72);
-          return [p[0] + x, p[1] + y, p[2], 0.004];
-        }),
-        6,
-      ),
-      '#9aa0a5',
-    );
-  }
-
-  if (sh) {
-    const r = T.at(-1);
-    A.plast.add(
-      loft(
-        [
-          [r[2] - 0.05, y1 - 0.05, y1 - 0.09, r[3]],
-          [r[2], y1 + 0.012, y1 - 0.06, r[3] * 1.1],
-          [r[1] - 0.03, y1 + 0.012, y1 - 0.05, r[3] * 0.75],
-          [r[1] + 0.005, y1 - 0.01, y1 - 0.03, 0.02],
-        ],
-        3,
-        N(18),
-        N(8),
-      ),
-      blk,
-    );
-  } else {
-    A.plast.add(
-      loft(
-        pxS([
-          [822, 212, 240, 0.05],
-          [850, 204, 232, 0.09],
-          [880, 205, 226, 0.1],
-          [894, 208, 214, 0.05],
-        ]),
-        2.8,
-        N(18),
-        N(10),
-      ),
-      blk,
-    );
-  }
-
-  // ===== fiancate =====
-  const sm = sh ? 0.56 : 0.6;
-
-  for (const g of [1, -1]) {
-    const fa = v => 0.43 - 0.2 * v;
-    const R = lat(g);
-    const k = sh ? -0.0022 : -0.0009;
-
-    const a1 = posa(
-      A,
-      'ver',
-      (s, t) => {
-        const v = mix(k, sm, t);
-        return Bo(mix(0, fa(v), s), v, g);
-      },
-      {
-        nu: 18,
-        nv: 14,
-        reg: R,
-        c: cP,
-        ht: [
-          [0, 0],
-          [0.6, 0.0035],
-          [0.66, 0],
-          [1, 0],
-        ],
-        sfuma: 0.3,
-      },
-    );
-
-    const a2 = posa(
-      A,
-      'ver',
-      (s, t) => {
-        const v = mix(k, sm, t);
-        return Bo(mix(fa(v), 1, s), v, g);
-      },
-      {
-        nu: 20,
-        nv: 14,
-        reg: R,
-        c: cP,
-        ht: [
-          [0, 0],
-          [0.6, 0.0035],
-          [0.66, 0],
-          [1, 0],
-        ],
-        sfuma: 0.3,
-      },
-    );
-
-    const a3 = posa(A, 'ver', (s, t) => Bo(mix(0, 1, s), mix(sm, 1 - k, t), g), {
-      nu: 30,
-      nv: 9,
-      reg: R,
-      c: cP,
-    });
-
-    vite(A, a1, 0.12, 0.9);
-    vite(A, a1, 0.92, 0.9);
-    vite(A, a2, 0.95, 0.5);
-    vite(A, a2, 0.95, 0.92);
-    vite(A, a3, 0.97, 0.3);
-    vite(A, a3, 0.3, 0.25);
-    posa(A, 'ver', (s, t) => Pe(s, t, g), {
-      nu: 20,
-      nv: 20,
-      reg: sh ? R : 'fl',
-      c: cP,
-      g: 0.0004,
-      b: 0.0015,
-      nofl: 1,
-    });
-  }
-
-  for (const e of [0, 1]) {
-    A.ver.add(
-      surf(
-        N(26),
-        4,
-        (u, v) => {
-          const k = (v * 2 - 1) * (sh ? 0.05 : 0.03);
-          const p = Bo(u, e ? 1 - Math.abs(k) : Math.abs(k), k < 0 ? -1 : 1);
-          p[1] += e ? -0.0006 : 0.0006;
-          const a = AT[k < 0 ? 'bl' : 'br'];
-          p[3] = a[0] + a[2] * p[3];
-          p[4] = a[1] + a[3] * p[4];
-          return p;
-        },
-        [0, 0, 1, 1],
-      ),
-    );
-  }
-
-  // chiusure: sotto sella con sportellino, coda
-  const cap = (s, e, col) => {
-    const P = (a, t) => {
-      const p = Bo(s, t, 1);
-      return [p[0] + e, p[1], p[2] * (a * 2 - 1)];
-    };
-
-    A.plast.add(surf(N(8), N(20), P), col);
-    return P;
-  };
-
-  if (!sh) {
-    cap(0, 0.001, blk);
-    cap(1, -0.001, blk);
-
-    const sp1 = posa(
-      A,
-      'plast',
-      (a, t) => {
-        const p = Bo(1, mix(0.2, 0.72, t), 1);
-        return [p[0] + 0.004, p[1], p[2] * mix(-0.72, 0.72, a)];
-      },
-      { nu: 8, nv: 10, c: p => [p[0] - 0.4, p[1], 0], b: 0.003, nofl: 1 },
-      dk,
-    );
-
-    if (!lo) {
-      const p = sp1.Q(0.5, 0.14, 0.001);
-      A.metal.add(
-        tornio(
-          [
-            [0.009, -0.002],
-            [0.009, 0.003],
-            [0, 0.0035],
-          ],
-          12,
-        ),
-        '#8d9297',
-        verso(p, [1, 0, 0]),
-      );
-    }
-
-    for (const [a, t] of [
-      [0.08, 0.08],
-      [0.92, 0.08],
-      [0.08, 0.92],
-      [0.92, 0.92],
-    ]) {
-      vite(A, sp1, a, t);
-    }
-  }
-
-  // tappeto in gomma della pedana
-  {
-    const [xa, xb] = sh ? [0.62, 0.99] : [PX(640), PX(816)];
-
-    const top = x => {
-      let u = (x - (sh ? 0.44 : fl[0][1])) / (sh ? 0.69 : fl[4][1] - fl[0][1]);
-
-      for (let i = 0; i < 4; i++) {
-        u += (x - Pe(clamp(u, 0, 1), 0, 1)[0]) / (sh ? 0.69 : 0.38);
-      }
-
-      return Pe(clamp(u, 0, 1), 0, 1)[1];
-    };
-
-    const w = 0.134;
-
-    const m = posa(
-      A,
-      'gomma',
-      (a, t) => {
-        const x = mix(xa, xb, a);
-        return [x, top(x) + 0.005, mix(-w, w, t)];
-      },
-      { nu: 8, nv: 3, c: p => [p[0], p[1] - 1, 0], g: 0, b: 0.003, sp: 0.006, nofl: 1 },
-      '#131415',
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 10; i++) {
-        A.gomma.add(
-          pan((a, t) => m.Q(0.07 + i * 0.095 + a * 0.045, mix(0.05, 0.95, t), 0.002), {
-            nu: 2,
-            nv: 2,
-            g: 0,
-            b: 0.0012,
-            sp: 0.003,
-            nofl: 1,
-            c: p => [p[0], p[1] - 1, 0],
-          }).g,
-          '#202224',
-        );
-      }
-    }
-  }
-
-  if (run) {
-    const TU = [
-      [0, 628, 350, 600, 0.095],
-      [1, 680, 428, 602, 0.09],
-      [2, 745, 452, 604, 0.085],
-      [3, 805, 436, 604, 0.09],
-      [4, 868, 380, 600, 0.1],
-    ];
-
-    const tu = (s, t) => {
-      const i = s * 4;
-      const a = ((t * 2 - 1) * Math.PI) / 2;
-      const tt = tab(TU, i, 2);
-      const b = tab(TU, i, 3);
-      return [
-        PX(tab(TU, i, 1)),
-        PY(b) + (PY(tt) - PY(b)) * Math.pow(Math.max(0, Math.cos(a)), 0.45),
-        tab(TU, i, 4) * sp(Math.sin(a), 0.7),
-        0.04,
-        0.08,
-      ];
-    };
-
-    const p = posa(A, 'ver', tu, {
-      nu: 20,
-      nv: 22,
-      reg: 'fl',
-      c: p => [p[0], p[1] - 0.1, 0],
-      nofl: 1,
-      g: 0,
-      ht: [
-        [0, 0],
-        [0.3, 0],
-        [0.34, 0.004],
-        [0.66, 0.004],
-        [0.7, 0],
-        [1, 0],
-      ],
-      sfuma: 0.2,
-    });
-
-    A.gomma.add(
-      pan((a, t) => p.Q(mix(0.22, 0.8, a), mix(0.4, 0.6, t), 0.0012), {
-        nu: N(12),
-        nv: N(5),
-        g: 0,
-        b: 0.0015,
-        sp: 0.002,
-        nofl: 1,
-        c: p => [p[0], p[1] - 0.1, 0],
-      }).g,
-      '#17181a',
-    );
-
-    for (const e of [0.08, 0.92]) {
-      for (const t of [0.2, 0.8]) {
-        vite(A, p, e, t);
-      }
-    }
-
-    A.vetro.add(
-      pan(
-        (s, t) => {
-          const a = s * 2 - 1;
-          const w = 0.088 - 0.026 * t * t;
-          return [PX(922 - 62 * t) - 0.05 * a * a, PY(214 - 58 * t) - 0.006 * a * a * t, w * a];
-        },
-        {
-          nu: N(16),
-          nv: N(8),
-          g: 0,
-          b: 0.0012,
-          sp: 0.003,
-          nofl: 1,
-          c: p => [p[0] - 0.3, p[1] - 0.2, 0],
-        },
-      ).g,
-    );
-  }
-
-  // ===== sella =====
-  {
-    const S0 = sh ? O.sella : pxS(SEAT[ro]);
-    const a = S0[0];
-    const b = S0.at(-1);
-    const md = r => (r[1] + r[2]) / 2;
-
-    const S = [
-      [a[0] - 0.014, md(a) + 0.004, md(a) - 0.004, a[3] * 0.55],
-      ...S0,
-      [b[0] + 0.012, md(b) + 0.006, md(b) - 0.006, b[3] * 0.6],
-    ];
-
-    const x0 = S[0][0];
-    const x1 = S.at(-1)[0];
-    const xm = mix(x0, x1, 0.46);
-
-    const SE = (x, v) => {
-      const t = tab(S, x, 1);
-      const c = tab(S, x, 2);
-      const w = tab(S, x, 3);
-      const g = v * 1.9;
-      return [x, (t + c) / 2 + ((t - c) / 2) * sp(Math.cos(g), 0.74), w * sp(Math.sin(g), 0.74)];
-    };
-
-    const cL = p => [p[0], p[1] - 0.08, 0];
-    const BR = k => xm - 0.028 * k * k;
-
-    for (const [i, e0, e1] of [
-      [0, () => x0, BR],
-      [1, BR, () => x1],
-    ]) {
-      for (const [u, v] of [
-        [-1, -0.42],
-        [-0.42, 0.42],
-        [0.42, 1],
-      ]) {
-        const m = u === -0.42;
-
-        const p = pan(
-          (s, t) => {
-            const k = mix(u, v, t);
-            return SE(mix(e0(k), e1(k), s), k);
-          },
-          { nu: N(18), nv: N(m ? 12 : 7), c: cL, g: 0.0006, b: 0.0045, sp: 0.009 },
-        );
-
-        A.sella.add(p.g, m ? '#26272b' : '#16171a');
-
-        for (const f of p.fl) {
-          A.sella.add(f, '#050506');
-        }
-
-        if (m && !lo) {
-          for (const t of [0, 1]) {
-            const L = p.Ls(t);
-            const k = Math.floor(L / 0.0115);
-            const d = 0.0065 / p.Lt(0.5);
-
-            for (let j = 1; j < k; j++) {
-              const s = j / k;
-              const A1 = p.Q(s - 0.0033 / L, t ? 1 - d : d, 0.0006);
-              const B1 = p.Q(s + 0.0033 / L, t ? 1 - d : d, 0.0006);
-              A.sella.add(
-                griglia([
-                  [A1, B1],
-                  [
-                    [A1[0], A1[1], A1[2] + 0.002],
-                    [B1[0], B1[1], B1[2] + 0.002],
-                  ],
-                ]),
-                '#a3a8ad',
-              );
-            }
-          }
-        }
-      }
-    }
-
-    A.plast.add(
-      loft(
-        S.map(r => [r[0], mix(r[2], r[1], 0.5), r[2] - 0.012, r[3] * 0.94]),
-        3.6,
-        N(20),
-        N(18),
-      ),
-      blk,
-    );
-  }
-
-  // ===== fanale posteriore =====
-  const TL = sh
-    ? O.stop
-    : pxS(
-        MO
-          ? MO.tl
-          : ro === 1
-            ? [
-                [217, 352, 396, 0.085],
-                [221, 340, 404, 0.112],
-                [250, 336, 407, 0.128],
-                [292, 350, 407, 0.14],
-              ]
-            : [
-                [226, 306, 350, 0.075],
-                [231, 298, 356, 0.1],
-                [262, 296, 352, 0.122],
-                [288, 308, 346, 0.132],
-              ],
-      );
-
-  const L0 = TL[0];
-  const L1 = TL[1];
-  const tc = zip ? '#141518' : '#3d0509';
-  const ym = (L0[1] + L0[2]) / 2;
-  const hh = (L0[1] - L0[2]) / 2;
-  A.plast.add(
-    loft(
-      TL.map(r => [r[0] + 0.007, r[1] - 0.007, r[2] + 0.007, r[3] * 0.9]),
-      3.2,
-      N(20),
-      N(8),
-    ),
-    tc,
-  );
-  tappo(A.plast, L0, 3.2, N(20), tc, 0.007, 0.86);
-  A.lente.add(
-    loft(
-      TL.map(r => [r[0], r[1] + 0.004, r[2] - 0.004, r[3] + 0.0045]),
-      3.2,
-      N(26),
-      N(10),
-    ),
-    zip ? '#33090c' : '#d4101a',
-  );
-  tappo(
-    A.lente,
-    [L0[0], L0[1] + 0.004, L0[2] - 0.004, L0[3] + 0.0045],
-    3.2,
-    N(26),
-    zip ? '#33090c' : '#d4101a',
-    0,
-    1,
-  );
-
-  for (const e of [-0.45, 0.45]) {
-    A.luce.add(
-      tubo(
-        [-0.8, -0.35, 0.35, 0.8].map(k => [
-          L0[0] + 0.004 + 0.004 * Math.abs(k),
-          ym + hh * e,
-          L0[3] * k,
-          Math.min(0.0045, hh * 0.2),
-        ]),
-        N(6),
-      ),
-      zip ? '#a3202a' : '#ff4030',
-    );
-  }
-
-  // portapacchi e maniglie
-  if (MO?.rack) {
-    const [a, b, y, w] = MO.rack;
-    const yr = PY(y);
-
-    for (const s of [-1, 1]) {
-      A.metal.add(
-        tubo(
-          [
-            [PX(a), yr, s * w, 0.0085],
-            [PX((a + b) / 2), yr + 0.003, s * w, 0.0085],
-            [PX(b + 12), yr, s * w, 0.0085],
-            [PX(b), yr, s * w * 0.7, 0.0085],
-            [PX(b), yr, 0, 0.0085],
-          ],
-          N(10),
-        ),
-        '#c9cdd1',
-      );
-    }
-
-    for (const e of [0.3, 0.65]) {
-      A.metal.add(
-        tubo(
-          [
-            [PX(a + (b - a) * e), yr, -w, 0.006],
-            [PX(a + (b - a) * e), yr, 0, 0.006],
-            [PX(a + (b - a) * e), yr, w, 0.006],
-          ],
-          N(8),
-        ),
-        '#c9cdd1',
-      );
-    }
-
-    for (const s of [-1, 1]) {
-      rod(
-        A.metal,
-        [PX(b + 24), yr, s * w],
-        [PX(b + 44), PY(y + 46), s * w * 0.7],
-        0.008,
-        '#c9cdd1',
-        N(8),
-      );
-    }
-  } else if (sh) {
-    const y = O.sella[1][1];
-
-    for (const s of [-1, 1]) {
-      A.metal.add(
-        tubo(
-          [
-            [0.06, y - 0.045, s * 0.13, 0.0105],
-            [-0.03, y + 0.002, s * 0.128, 0.0105],
-            [-0.1, y + 0.018, s * 0.112, 0.0105],
-            [-0.128, y + 0.022, s * 0.07, 0.0105],
-            [-0.13, y + 0.022, 0, 0.0105],
-          ],
-          N(10),
-        ),
-        '#c9cdd1',
-      );
-    }
-  }
-
-  // portatarga con frecce (lo Zip da pista resta senza; np: aerodinamica senza portatarga)
-  if (!zip && !look.np) {
-    const x = L1[0] + 0.03;
-    const y = L1[2] + 0.02;
-
-    const ds = U3.uni(
-      { sh300: [-0.36, -0.93, 0], runner: [-0.35, -0.94, 0], sfera: [-0.55, -0.84, 0] }[mo] || [
-        -0.8, -0.6, 0,
-      ],
-    );
-
-    const l = sh ? 0.33 : 0.2;
-    const n = U3.uni([ds[1], -ds[0], 0]);
-    const pt = (a, b, z) => [x + ds[0] * a + n[0] * b, y + ds[1] * a + n[1] * b, z];
-    const w = sh ? 0.17 : 0.145;
-    const c = pt(l - 0.03, 0.012, 0);
-    const bk = () => [x + 1, y, 0];
-    A.plast.add(
-      pan((s, t) => pt(mix(-0.02, l + 0.02, s), 0.004, mix(-1, 1, t) * mix(0.05, 0.032, s)), {
-        nu: N(6),
-        nv: 3,
-        g: 0,
-        b: 0.003,
-        sp: 0.016,
-        nofl: 1,
-        c: bk,
-      }).g,
-      blk,
-    );
-    A.plast.add(
-      piatto(c, [0, 0, 1], ds, w + 0.018, w + 0.018, { c: bk, b: 0.003, sp: 0.006 }).g,
-      blk,
-    );
-    const tg = piatto(U3.mad(c, n, 0.003), [0, 0, 1], ds, w, w, { c: bk, b: 0.0012, sp: 0.002 });
-    A.metal.add(tg.g, '#eceeea');
-    A.dec.add(
-      surf(
-        2,
-        2,
-        (u, v) => {
-          const p = U3.mad(
-            U3.mad(U3.mad(c, [0, 0, 1], (u - 0.5) * w * 0.96), ds, (v - 0.5) * w * 0.96),
-            n,
-            0.0044,
-          );
-
-          p[3] = u;
-          p[4] = v;
-          return p;
-        },
-        DP.tar,
-      ),
-    );
-    const e = U3.mad(c, ds, -w / 2 - 0.03);
-
-    for (const s of [1, -1]) {
-      vite(A, tg, 0.5 + s * 0.36, 0.1, 0.005);
-      A.plast.add(
-        tubo(
-          [
-            [...U3.mad(e, [0, 0, s], 0.03), 0.007],
-            [...U3.mad(e, [0, 0, s], 0.06), 0.0058],
-            [...U3.mad(e, [0, 0, s], 0.085), 0.008],
-          ],
-          N(8),
-        ),
-        blk,
-      );
-
-      const FR = (u, v) => {
-        const a = u * Math.PI * 2;
-        const k = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v * 2 - 1), 2.4)), 0.45);
-        return [
-          e[0] + Math.cos(a) * 0.014 * k,
-          e[1] + Math.sin(a) * 0.0115 * k,
-          s * (0.075 + v * 0.055),
-        ];
-      };
-
-      A.lente.add(surf(N(14), N(8), FR), '#ff8a14');
-      A.luce.add(
-        tubo(
-          [
-            [e[0], e[1], s * 0.09, 0.003],
-            [e[0], e[1], s * 0.118, 0.003],
-          ],
-          6,
-        ),
-        '#c96a08',
-      );
-    }
-
-    A.lente.add(
-      piatto(U3.mad(U3.mad(c, ds, -w / 2 - 0.018), n, 0.006), [0, 0, 1], ds, 0.05, 0.018, { c: bk })
-        .g,
-      '#c01018',
-    );
-  }
-
-  // ===== motore, ammortizzatore, scarico =====
-  const co = (x, y, z, s, r, col) => {
-    A.metal.add(
-      tornio(
-        [
-          [r, -0.02],
-          [r, 0.004],
-          [r * 0.94, 0.011],
-          [r * 0.74, 0.013],
-          [r * 0.68, 0.006],
-          [r * 0.34, 0.006],
-          [r * 0.3, 0.012],
-          [0, 0.013],
-        ],
-        N(28),
-      ),
-      col,
-      verso([x, y, z], [0, 0, s]),
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.047 + 0.3;
-        A.metal.add(
-          tornio(
-            [
-              [0.0052, -0.002],
-              [0.0052, 0.0035],
-              [0.003, 0.0035],
-              [0, 0.001],
-            ],
-            8,
-          ),
-          '#b4b9bd',
-          verso([x + Math.cos(a) * r * 0.84, y + Math.sin(a) * r * 0.84, z + s * 0.012], [0, 0, s]),
-        );
-      }
-    }
-  };
-
-  let giri;
-
-  if (sh) {
-    const sc = O.sc;
-    A.metal.add(
-      loft(
-        [
-          [-0.07, 0.36, 0.26, 0.03],
-          [-0.05, 0.39, 0.235, 0.04],
-          [0.02, 0.4, 0.21, 0.045],
-          [0.2, 0.4, 0.205, 0.05],
-          [0.36, 0.385, 0.215, 0.05],
-          [0.5, 0.37, 0.235, 0.035],
-        ],
-        4,
-        N(20),
-        N(16),
-      ),
-      sc,
-      M(0, 0, -0.135),
-    );
-    co(0.42, 0.3, -0.19, -1, 0.07, '#4a4e53');
-    co(0.06, 0.3, -0.186, -1, 0.088, '#a4a8ac');
-    A.plast.add(
-      loft(
-        [
-          [0.03, 0.53, 0.44, 0.03],
-          [0.12, 0.565, 0.42, 0.045],
-          [0.28, 0.56, 0.415, 0.045],
-          [0.42, 0.51, 0.41, 0.03],
-        ],
-        4,
-        N(16),
-        N(10),
-      ),
-      dk,
-      M(0, 0, -0.12),
-    );
-    co(0.4, 0.3, 0.13, 1, 0.085, '#85898e');
-    A.metal.add(
-      loft(
-        [
-          [0.36, 0.39, 0.23, 0.06],
-          [0.42, 0.4, 0.22, 0.085],
-          [0.58, 0.385, 0.24, 0.085],
-          [0.64, 0.37, 0.27, 0.06],
-        ],
-        5,
-        N(16),
-        N(8),
-      ),
-      '#8f9398',
-    );
-    A.metal.add(
-      loft(
-        [
-          [-0.03, 0.33, 0.27, 0.015],
-          [0.04, 0.345, 0.26, 0.018],
-          [0.3, 0.37, 0.28, 0.02],
-          [0.4, 0.36, 0.29, 0.02],
-        ],
-        4.5,
-        N(14),
-        N(8),
-      ),
-      sc,
-      M(0, 0, 0.13),
-    );
-
-    for (const s of [-1, 1]) {
-      A.metal.add(
-        tornio(
-          [
-            [0.012, 0],
-            [0.012, 0.17],
-            [0.017, 0.172],
-            [0.017, 0.345],
-            [0.012, 0.35],
-          ],
-          N(12),
-        ),
-        '#4a4e53',
-        verso([-0.05, 0.325, s * 0.135], [0.11, 0.35, 0]),
-      );
-      molla(
-        A.metal,
-        [-0.036, 0.37, s * 0.135],
-        [0.04, 0.61, s * 0.135],
-        0.0255,
-        0.0052,
-        8,
-        '#2a2c30',
-        lo,
-      );
-    }
-
-    for (const S of O.scuri) {
-      A.plast.add(loft(S, 3.2, N(18), N(14)), blk);
-      tappo(A.plast, S[0], 3.2, N(18), blk);
-      tappo(A.plast, S.at(-1), 3.2, N(18), blk);
-    }
-
-    giri = O.mari;
-  } else {
-    A.metal.add(
-      loft(
-        pxS([
-          [290, 625, 680, 0.02],
-          [305, 608, 683, 0.028],
-          [330, 600, 684, 0.032],
-          [420, 585, 678, 0.036],
-          [520, 592, 662, 0.036],
-          [566, 606, 650, 0.02],
-        ]),
-        4,
-        N(20),
-        N(16),
-      ),
-      '#42464b',
-      M(0, 0, -0.115),
-    );
-    co(PX(526), PY(628), -0.152, -1, 0.06, '#5a5e64');
-    co(PX(330), PY(645), -0.148, -1, 0.047, '#5a5e64');
-    A.plast.add(
-      tornio(
-        [
-          [0.03, -0.05],
-          [0.075, -0.045],
-          [0.078, 0.03],
-          [0.07, 0.042],
-          [0.04, 0.044],
-          [0, 0.044],
-        ],
-        N(28),
-      ),
-      '#1c1e21',
-      verso([PX(455), PY(600), 0.09], [0, 0, 1]),
-    );
-
-    if (!lo) {
-      for (let i = 0; i < 9; i++) {
-        const a = i * 0.698;
-        A.metal.add(
-          box(0.034, 0.004, 0.003),
-          '#6b7076',
-          M(PX(455) + Math.cos(a) * 0.038, PY(600) + Math.sin(a) * 0.038, 0.135, 0, 0, a + 0.4),
-        );
-      }
-    }
-
-    A.metal.add(
-      loft(
-        [
-          [PX(415), PY(580), PY(640), 0.05],
-          [PX(430), PY(576), PY(644), 0.065],
-          [PX(505), PY(578), PY(642), 0.065],
-          [PX(520), PY(584), PY(636), 0.05],
-        ],
-        5,
-        N(14),
-        N(6),
-      ),
-      '#8d9196',
-    );
-    A.metal.add(
-      tornio(
-        [
-          [0.05, -0.05],
-          [0.052, -0.045],
-          [0.052, 0.045],
-          [0.046, 0.055],
-          [0, 0.055],
-        ],
-        N(16),
-      ),
-      '#a3a7ab',
-      verso([PX(545), PY(607), 0], [1, -0.15, 0]),
-    );
-
-    for (let i = 0; i < (lo ? 2 : 5); i++) {
-      A.metal.add(
-        box(0.0035, 0.122, 0.122),
-        '#b8bcc0',
-        M(PX(520 + i * 11), PY(606), 0, 0, 0, 0.15),
-      );
-    }
-
-    for (const s of [-1, 1]) {
-      A.plast.add(
-        tubo(
-          [
-            [PX(330), PY(440), s * 0.05, 0.0155],
-            [PX(445), PY(522), s * 0.05, 0.0155],
-            [PX(560), PY(600), s * 0.05, 0.0155],
-          ],
-          N(10),
-        ),
-        dk,
-      );
-    }
-
-    A.metal.add(
-      tornio(
-        [
-          [0.03, -0.04],
-          [0.032, -0.034],
-          [0.032, 0.034],
-          [0.026, 0.045],
-          [0, 0.045],
-        ],
-        N(16),
-      ),
-      '#c4122a',
-      verso([PX(385), PY(520), 0.03], [-0.84, 0.54, 0]),
-    );
-    A.metal.add(
-      loft(
-        [
-          [-0.02, 0.235, 0.185, 0.02],
-          [0.06, 0.232, 0.17, 0.026],
-          [PX(420), PY(612), PY(650), 0.03],
-        ],
-        4,
-        N(12),
-        N(6),
-      ),
-      '#42464b',
-      M(0, 0, -0.02),
-    );
-    A.metal.add(
-      tornio(
-        [
-          [0.011, 0],
-          [0.011, 0.11],
-          [0.0165, 0.112],
-          [0.0165, 0.3],
-          [0.011, 0.302],
-        ],
-        N(12),
-      ),
-      '#d5d8db',
-      verso([PX(300), PY(600), -0.1], [PX(322) - PX(300), PY(462) - PY(600), 0]),
-    );
-    molla(
-      A.metal,
-      [PX(302.5), PY(585), -0.1],
-      [PX(320), PY(474), -0.1],
-      0.0245,
-      0.005,
-      8,
-      '#f2f2f2',
-      lo,
-    );
-    A.metal.add(
-      tornio(
-        [
-          [0.013, 0],
-          [0.015, 0.004],
-          [0.015, 0.1],
-          [0.013, 0.106],
-          [0, 0.106],
-        ],
-        N(12),
-      ),
-      '#b48a3c',
-      verso([PX(320), PY(545), -0.135], [0.1, 1, 0]),
-    );
-    giri = [
-      [PX(556), PY(630), 0.03, 0.013],
-      [PX(557), PY(665), 0.075, 0.013],
-      [PX(520), PY(696), 0.115, 0.015],
-      [PX(465), PY(690), 0.135, 0.023],
-      [PX(405), PY(668), 0.145, 0.039],
-      [PX(345), PY(642), 0.15, 0.046],
-      [PX(290), PY(618), 0.152, 0.044],
-      [PX(240), PY(603), 0.152, 0.026],
-      [PX(205), PY(594), 0.152, 0.012],
-      [PX(184), PY(568), 0.155, 0.011],
-      [PX(192), PY(540), 0.16, 0.011],
-      [PX(216), PY(530), 0.165, 0.011],
-      [PX(236), PY(540), 0.168, 0.012],
-    ];
-  }
-
-  {
-    const canna = (a, b, pr, col, o = {}) => {
-      const d = U3.sub(b, a);
-      const l = U3.len(d);
-      A.metal.add(
-        tornio(
-          pr.map(([r, h]) => [r, h * l]),
-          N(24),
-        ),
-        col,
-        verso(a, d),
-      );
-    };
-
-    const tubF = (a, b, r) => {
-      const d = U3.sub(b, a);
-      const l = U3.len(d);
-      const V = verso(a, d);
-      A.metal.add(
-        tornio(
-          [
-            [r, 0],
-            [r, l],
-            [r * 0.9, l + 0.002],
-            [r * 0.78, l],
-            [r * 0.76, l * 0.3],
-          ],
-          N(16),
-        ),
-        '#c9cdd1',
-        V,
-      );
-      A.plast.add(
-        tornio(
-          [
-            [r * 0.75, l * 0.8],
-            [0, l * 0.8],
-          ],
-          N(12),
-        ),
-        '#040404',
-        V,
-      );
-    };
-
-    const fascia = (p, d, r) => {
-      A.metal.add(
-        tornio(
-          [
-            [r, -0.007],
-            [r + 0.003, -0.007],
-            [r + 0.003, 0.007],
-            [r, 0.007],
-          ],
-          N(24),
-        ),
-        '#c9ced2',
-        verso(p, d),
-      );
-
-      if (!lo) {
-        const w = U3.uni(U3.cr(d, [0, 0, 1]));
-        A.metal.add(
-          tornio(
-            [
-              [0.0045, -0.011],
-              [0.0045, 0.011],
-              [0, 0.011],
-            ],
-            8,
-          ),
-          '#d9dcdf',
-          verso(U3.mad(p, w, r + 0.006), [0, 0, 1]),
-        );
-      }
-    };
-
-    if (sh) {
-      A.metal.add(tubo(giri, N(22)), '#3c3f43');
-      const e = giri.at(-2);
-      const l = giri.at(-1);
-      const d = U3.uni(U3.sub(l, e).slice(0, 3));
-      const m = giri[4];
-      const n = giri[3];
-      const dm = U3.uni(U3.sub(giri[5], m).slice(0, 3));
-      tappo(A.metal, [0, 0, 0, 0], 2, 4, '#111');
-      tubF(l.slice(0, 3), U3.mad(l, d, 0.045), 0.02);
-      A.metal.add(
-        tornio(
-          [
-            [0.03, -0.001],
-            [0.026, 0.006],
-            [0.02, 0.007],
-          ],
-          N(20),
-        ),
-        '#3c3f43',
-        verso(l.slice(0, 3), d),
-      );
-      fascia(U3.mad(m, dm, 0.06), dm, 0.0605);
-      fascia(n.slice(0, 3), U3.uni(U3.sub(m, n).slice(0, 3)), 0.0565);
-      const c0 = U3.mad(m, dm, -0.045);
-      const c1 = U3.mad(m, dm, 0.045);
-      const up = U3.uni(U3.cr([0, 0, 1], dm));
-
-      const pr = pan(
-        (s, t) => {
-          const a = mix(-0.95, 1.05, t);
-          return U3.mad(
-            U3.mad(U3.mad(m, dm, mix(-0.12, 0.045, s)), [0, 0, 1], Math.cos(a) * 0.068),
-            up,
-            Math.sin(a) * 0.068,
-          );
-        },
-        { nu: N(8), nv: N(10), g: 0, b: 0.002, sp: 0.005, nofl: 1, c: () => m },
-      );
-
-      A.metal.add(pr.g, '#c9cdd1');
-
-      for (const s of [0.08, 0.92]) {
-        for (const t of [0.12, 0.88]) {
-          vite(A, pr, s, t);
-        }
-      }
-    } else {
-      // espansioni: una di serie, una per lato con il bicilindrico Cristofolini
-      const tinta = cil > 1 ? '#a9a39a' : '#8a8078';
-
-      for (const s of [1, -1].slice(0, cil)) {
-        // sul lato sinistro sta più in fuori: dentro c'è la trasmissione
-        const largo = s < 0 ? 0.052 : 0;
-        const Q = ([x, y, z, ...resto]) => [
-          x,
-          y,
-          s * (z + largo * clamp((z - 0.03) / 0.09, 0, 1)),
-          ...resto,
-        ];
-        const G = giri.map(Q);
-        A.metal.add(tubo(G, N(18)), tinta);
-        const a = Q([PX(232), PY(539.5), 0.168]);
-        const b = Q([PX(395), PY(597), 0.168]);
-        const d = U3.uni(U3.sub(b, a));
-        canna(
-          a,
-          b,
-          [
-            [0.012, -0.03],
-            [0.0225, 0],
-            [0.0245, 0.03],
-            [0.0245, 0.95],
-            [0.021, 1],
-            [0.009, 1.01],
-          ],
-          '#c9cdd1',
-        );
-        fascia(U3.mad(a, d, 0.03), d, 0.0245);
-        fascia(U3.mad(b, d, -0.03), d, 0.0245);
-        tubF(b, Q([PX(424), PY(622), 0.168]), 0.0095);
-        const g = G[2];
-        const k = G[3];
-        const v = U3.sub(k, g).slice(0, 3);
-        fascia(U3.mad(g, v, 0.35), U3.uni(v), 0.0185);
-        A.metal.add(
-          tubo(
-            [
-              [PX(400), PY(560), 0.13, 0.006],
-              [PX(385), PY(580), 0.155, 0.006],
-              [PX(372), PY(589), 0.166, 0.007],
-            ].map(Q),
-            N(8),
-          ),
-          '#34373b',
-        );
-        A.metal.add(
-          tubo(
-            [
-              [PX(540), PY(640), 0.03, 0.0025],
-              [PX(552), PY(648), 0.05, 0.0025],
-              [PX(546), PY(672), 0.085, 0.0025],
-            ].map(Q),
-            6,
-          ),
-          '#d4d8db',
-        );
-      }
-
-      // più cilindri: canne con testa in ergal e candela, e i carburatori con il loro cornetto
-      for (let i = 0; cil > 1 && i < cil; i++) {
-        const s = i % 2 ? -1 : 1;
-        const o = [PX(500), PY(615), s * 0.075];
-        const d = U3.uni([1, 0.12, s * 0.1]);
-        A.metal.add(
-          tornio(
-            [
-              [0.036, 0],
-              [0.038, 0.006],
-              [0.038, 0.062],
-              [0.034, 0.066],
-              [0.034, 0.07],
-              [0.04, 0.072],
-              [0.04, 0.09],
-              [0.03, 0.098],
-              [0.009, 0.1],
-              [0.007, 0.122],
-              [0, 0.123],
-            ],
-            N(20),
-          ),
-          '#b9bec2',
-          verso(o, d),
-        );
-        const c = [PX(405), PY(585), s * 0.085];
-        const e = U3.uni([-0.55, 0.75, s * 0.35]);
-        A.metal.add(
-          tornio(
-            [
-              [0.015, -0.03],
-              [0.017, 0],
-              [0.022, 0.004],
-              [0.022, 0.036],
-              [0.017, 0.04],
-              [0.018, 0.052],
-              [0.026, 0.064],
-              [0.024, 0.064],
-              [0.014, 0.05],
-              [0, 0.05],
-            ],
-            N(16),
-          ),
-          i % 2 ? '#c8a24a' : '#cfd3d6',
-          verso(c, e),
-        );
-      }
-    }
-  }
-
-  if (sh && tb) {
-    geoTurbo(A.metal, O, 0.62, 0.24, O.mari[0], lo, N);
-  }
-
-  // ===== sterzo =====
-  const F0 = gruppi();
-
-  if (sh) {
-    const R0 = O.R[0];
-    const [pr, a0, a1, pw] = O.par;
-    const [fx, fy, fz] = O.forc;
-
-    for (const e of [0, 1]) {
-      const p = posa(
-        Z,
-        'ver',
-        (s, t0) => {
-          const v = (t0 + e) / 2;
-          const th = (mix(a0, a1, s) * Math.PI) / 180;
-          const a = ((v * 2 - 1) * Math.PI) / 2;
-          const k = Math.sin(Math.PI * Math.min(1, 0.18 + s * 0.9));
-          const r = pr + 0.028 * k - 0.045 * Math.pow(Math.abs(Math.sin(a)), 3);
-          return [
-            Math.cos(th) * r,
-            R0 + Math.sin(th) * r,
-            pw * (0.72 + 0.28 * k) * sp(Math.sin(a), 0.8),
-            e ? 1 - s : s,
-            v,
-          ];
-        },
-        { nu: 24, nv: 9, reg: 'ff', c: () => [0, R0, 0], sp: 0.004, g: 0.0003, b: 0.0012, nofl: 1 },
-      );
-    }
-
-    for (const s of [-1, 1]) {
-      const P0 = [-0.012, R0, s * fz];
-      const P1 = [fx - W, fy, s * fz];
-      const d = U3.uni(U3.sub(P1, P0));
-      const l = U3.len(U3.sub(P1, P0));
-      const V = verso(P0, d);
-      Z.metal.add(
-        tornio(
-          [
-            [0.014, -0.015],
-            [0.0215, 0.0],
-            [0.022, l * 0.3],
-            [0.024, l * 0.31],
-            [0.024, l * 0.44],
-            [0.017, l * 0.455],
-          ],
-          N(18),
-        ),
-        '#2c2e32',
-        V,
-      );
-      Z.metal.add(
-        tornio(
-          [
-            [0.0145, l * 0.44],
-            [0.0145, l],
-          ],
-          N(14),
-        ),
-        '#c3c7cb',
-        V,
-      );
-      Z.gomma.add(
-        tornio(
-          [
-            [0.0145, l * 0.45],
-            [0.0205, l * 0.455],
-            [0.018, l * 0.485],
-            [0.0147, l * 0.49],
-          ],
-          N(12),
-        ),
-        '#0d0e0f',
-        V,
-      );
-      rod(
-        Z.plast,
-        [-0.02, R0 + 0.06, s * fz],
-        [Math.cos(1.6) * pr, R0 + Math.sin(1.6) * (pr - 0.02), s * pw * 0.8],
-        0.008,
-        blk,
-        N(8),
-      );
-      Z.metal.add(
-        tornio(
-          [
-            [0.012, 0],
-            [0.012, 0.008],
-            [0.008, 0.01],
-            [0, 0.006],
-          ],
-          N(12),
-        ),
-        '#c9ced2',
-        verso([-0.005, R0, s * (fz + 0.018)], [0, 0, s]),
-      );
-    }
-
-    pinzaF(N, lo, Z, -0.088, R0 + 0.078, -0.064, 0.98, '#c0a040');
-    Z.metal.add(
-      tornio(
-        [
-          [0.0105, -fz - 0.02],
-          [0.0105, fz + 0.02],
-        ],
-        N(12),
-      ),
-      '#cfd3d6',
-      verso([0, R0, 0], [0, 0, 1]),
-    );
-    Z.gomma.add(
-      tubo(
-        [
-          [-0.105, R0 + 0.105, -0.07, 0.0034],
-          [-0.135, R0 + 0.17, -0.078, 0.0034],
-          [-0.12, R0 + 0.28, -fz - 0.012, 0.0034],
-          [fx - W - 0.03, fy, -fz * 0.8, 0.0034],
-        ],
-        N(6),
-      ),
-      '#0b0b0c',
-    );
-  } else {
-    const fT = MO
-      ? MO.fen
-      : f === 1
-        ? [
-            [958, 512, 532, 0.06],
-            [972, 496, 532, 0.1],
-            [1010, 482, 532, 0.115],
-            [1050, 470, 531, 0.115],
-            [1085, 488, 531, 0.1],
-            [1104, 512, 531, 0.07],
-            [1115, 528, 532, 0.015],
-          ]
-        : [
-            [925, 500, 548, 0.05],
-            [945, 480, 540, 0.1],
-            [985, 468, 534, 0.118],
-            [1040, 466, 530, 0.12],
-            [1080, 482, 530, 0.105],
-            [1102, 506, 531, 0.075],
-            [1114, 526, 532, 0.015],
-          ];
-
-    const FF = pxS(fT).map((s, i) => [i, ...s]);
-    const dx = -WB + O.fx;
-    const dy = O.R[0] - 0.207;
-
-    const Fe = (u, v) => {
-      const i = v * (fT.length - 1);
-      const a = (u * 2 - 1) * Math.PI * 0.56;
-      const t = tab(FF, i, 2);
-      const b = tab(FF, i, 3);
-      const w = tab(FF, i, 4);
-      return [
-        tab(FF, i, 1) + dx,
-        b + (t - b) * Math.max(-0.35, sp(Math.cos(a), 0.75)) + dy,
-        w * sp(Math.sin(a), 0.75),
-        1 - u,
-        v,
-      ];
-    };
-
-    const cF = p => [p[0], O.R[0], 0];
-
-    const pf = posa(Z, 'ver', Fe, {
-      nu: 26,
-      nv: 24,
-      reg: 'ff',
-      c: cF,
-      sp: 0.004,
-      g: 0,
-      b: 0.0018,
-      nofl: 1,
-    });
-
-    Z.plast.add(
-      surf(N(18), N(14), (u, v) => pf.Q(mix(0.02, 0.98, u), mix(0.02, 0.98, v), -0.0045)),
-      '#0a0b0c',
-    );
-
-    for (const e of [0.16, 0.84]) {
-      vite(Z, pf, e, 0.5);
-    }
-
-    // forcella monobraccio a sinistra: braccio, molla, idraulico, pinza
-    const g = F0;
-    g.metal.add(
-      tubo(
-        [
-          [PX(940) - WB, PY(470), -0.03, 0.021],
-          [-0.068, 0.33, -0.062, 0.021],
-          [-0.08, 0.29, -0.077, 0.022],
-          [-0.085, 0.25, -0.08, 0.022],
-        ],
-        N(12),
-      ),
-      blk,
-    );
-    g.metal.add(
-      loft(
-        [
-          [-0.105, 0.024, -0.02, 0.013],
-          [-0.09, 0.028, -0.024, 0.016],
-          [-0.045, 0.02, -0.018, 0.013],
-          [0.0, 0.024, -0.024, 0.015],
-          [0.018, 0.014, -0.014, 0.012],
-        ],
-        4,
-        N(14),
-        N(10),
-      ),
-      '#aeb3b8',
-      M(0, 0.215, -0.095, 0, 0, -0.42),
-    );
-    g.metal.add(
-      tornio(
-        [
-          [0.022, -0.004],
-          [0.022, 0.006],
-          [0.017, 0.01],
-          [0.01, 0.01],
-          [0.008, 0.004],
-          [0, 0.004],
-        ],
-        N(14),
-      ),
-      '#c9ced2',
-      verso([0, 0.207, -0.112], [0, 0, -1]),
-    );
-    const hi = [-0.045, PY(470) - 0.01, -0.088];
-    const lw = [-0.02, 0.22, -0.108];
-    const dd = U3.uni(U3.sub(hi, lw));
-    const ll = U3.len(U3.sub(hi, lw));
-    g.metal.add(
-      tornio(
-        [
-          [0.0095, 0],
-          [0.0095, ll * 0.5],
-          [0.0145, ll * 0.5],
-          [0.0145, ll],
-        ],
-        N(12),
-      ),
-      '#c9ccd0',
-      verso(lw, dd),
-    );
-    molla(
-      g.metal,
-      U3.mad(lw, dd, 0.045),
-      U3.mad(lw, dd, ll * 0.86),
-      0.0245,
-      0.005,
-      8,
-      '#f4f4f4',
-      lo,
-    );
-    g.metal.add(
-      tornio(
-        [
-          [0.012, 0],
-          [0.015, 0.004],
-          [0.015, 0.11],
-          [0.013, 0.118],
-          [0, 0.118],
-        ],
-        N(14),
-      ),
-      f === 1 ? '#8a3fb0' : '#b48a3c',
-      verso([0.03, 0.2, -0.118], [-0.1, 1, 0]),
-    );
-    pinzaF(N, lo, g, -0.07, 0.262, -0.047, 0.9, '#caa23a');
-    g.metal.add(
-      tornio(
-        [
-          [0.0105, -0.09],
-          [0.0105, 0.05],
-        ],
-        N(10),
-      ),
-      '#cfd3d6',
-      verso([0, 0.207, 0], [0, 0, 1]),
-    );
-    g.gomma.add(
-      tubo(
-        [
-          [-0.09, 0.285, -0.055, 0.0032],
-          [-0.12, 0.34, -0.06, 0.0032],
-          [-0.115, 0.42, -0.05, 0.0032],
-          [PX(930) - WB, PY(455), -0.03, 0.0032],
-        ],
-        N(6),
-      ),
-      '#0b0b0c',
-    );
-
-    if (MO) {
-      const k = (0.5 - O.R[0]) / 0.293;
-
-      for (const G of Object.values(F0)) {
-        for (let i = 0; i < G.p.length; i += 3) {
-          const h = G.p[i + 1] - 0.207;
-          G.p[i] += O.fx * clamp(1 - h / 0.293, 0, 1);
-          G.p[i + 1] = h * (h > 0 ? k : 1) + O.R[0];
-        }
-      }
-    }
-
-    sposta(F0, Z);
-  }
-
-  // coprimanubrio
-  const HB = MO
-    ? MO.hb
-    : [
-        [108, 815, 850, 0.085],
-        [118, 792, 860, 0.112],
-        [135, 784, 872, 0.116],
-        [160, 798, 884, 0.1],
-        [185, 808, 894, 0.078],
-        [205, 815, 890, 0.064],
-        [236, 824, 868, 0.058],
-      ];
-
-  const [gx, gy, gz] = O.pil.g;
-  const X = gx - W;
-
-  if (sh) {
-    const Ma = mezzo(O.man, 2.4);
-
-    for (const s of [1, -1]) {
-      posa(
-        Z,
-        'ver',
-        (u, t) => {
-          const p = Ma(u, mix(-0.0018, 1.0018, t), s);
-          return [p[0] - W, p[1], p[2], 0.3, 0.3];
-        },
-        { nu: 16, nv: 16, reg: 'hb', c: () => [1.08 - W, 1.04, 0], g: 0.0006, b: 0.002 },
-      );
-    }
-
-    const F = (z, y) => [1.203 - W - 0.9 * z * z - 0.6 * (y - 1.04) * (y - 1.04), y, z];
-    const e = { t: 'faro', l: [[0, 1.041, 0.027]], lar: 1 };
-
-    const P = [
-      [0, 1.082],
-      [0.052, 1.082],
-      [0.07, 1.07],
-      [0.066, 1.012],
-      [0.05, 1.0],
-      [0, 1.0],
-      [-0.05, 1.0],
-      [-0.066, 1.012],
-      [-0.07, 1.07],
-      [-0.052, 1.082],
-    ];
-
-    const n = contorno(P, 30);
-    Z.plast.add(
-      griglia(
-        [
-          [1.12, -0.05],
-          [1.09, -0.008],
-          [1.06, 0],
-        ].map(([k, d]) =>
-          n.map(p => {
-            const q = F(p[0] * k, 1.041 + (p[1] - 1.041) * k);
-            return [q[0] + d, q[1], q[2]];
-          }),
-        ),
-      ),
-      '#1a1b1e',
-    );
-    incavo(Z, F, e, P);
-    Z.plast.add(
-      loft(
-        [
-          [0.96 - W, 1.09, 1.05, 0.07],
-          [1.02 - W, 1.138, 1.06, 0.1],
-          [1.09 - W, 1.145, 1.085, 0.08],
-          [1.11 - W, 1.13, 1.09, 0.05],
-        ],
-        3.4,
-        N(18),
-        N(10),
-      ),
-      blk,
-    );
-  } else {
-    const Ma = (a, py) => {
-      const xb = tab(HB, py, 1);
-      const xf = tab(HB, py, 2);
-      const w = tab(HB, py, 3);
-      return [
-        PX((xb + xf) / 2 + ((xf - xb) / 2) * sp(Math.cos(a), 0.8)) - W,
-        PY(py),
-        w * sp(Math.sin(a), 0.8),
-        clamp(0.5 - a / Math.PI, 0.02, 0.98),
-        (py - 108) / 128,
-      ];
-    };
-
-    const cH = p => [PX(838) - W, p[1], 0];
-    posa(Z, 'ver', (s, t) => Ma((s - 0.5) * Math.PI, 108 + 128 * t), {
-      nu: 24,
-      nv: 18,
-      reg: 'hb',
-      c: cH,
-      g: 0.0008,
-    });
-    posa(
-      Z,
-      'ver',
-      (s, t) => {
-        const p = Ma((s + 0.5) * Math.PI, 108 + 128 * t);
-        p[3] = 0.02;
-        return p;
-      },
-      { nu: 20, nv: 14, reg: 'hb', c: cH, g: 0.0008 },
-    );
-    const FH = (z, y) => Ma(Math.asin(clamp(sp(z / tab(HB, y, 3), 1.25), -0.999, 0.999)), y);
-
-    for (const e of FORI[mo] || []) {
-      if (e.r) {
-        incavo(Z, FH, e, e.P);
-      }
-    }
-
-    if (mc) {
-      Z.plast.add(MyChron.sede(mo, N), blk);
-    } else {
-      Z.plast.add(
-        loft(
-          [
-            [PX(796) - W, PY(110), PY(114), 0.05],
-            [PX(806) - W, PY(104), PY(114), 0.075],
-            [PX(830) - W, PY(101), PY(114), 0.092],
-            [PX(850) - W, PY(106), PY(114), 0.06],
-          ],
-          3,
-          N(18),
-          N(8),
-        ),
-        blk,
-      );
-
-      if (f === 2) {
-        Z.plast.add(
-          surf(N(22), N(8), (u, v) => {
-            const a = u * Math.PI * 2;
-            const b = (v * Math.PI) / 2;
-            const c = Math.cos(0.35);
-            const d = Math.sin(-0.35);
-            const x = Math.cos(a) * Math.sin(b) * 0.06;
-            const y = Math.cos(b) * 0.03;
-            return [
-              PX(828) - W + x * c - y * d,
-              PY(107) + x * d + y * c,
-              Math.sin(a) * Math.sin(b) * 0.087,
-            ];
-          }),
-          '#2a2e33',
-        );
-      }
-    }
-
-    for (const s of [-1, 1]) {
-      Z.ver.add(
-        surf(
-          N(18),
-          N(10),
-          (u, v) => {
-            const z = 0.08 + 0.155 * v;
-            const r = 0.043 * (1 - 0.25 * v) * (1 - 0.35 * liscia(0.86, 1, v));
-            const a = u * Math.PI * 2;
-            return [
-              PX(824 + v * -10) - W + Math.cos(a) * r * 1.05,
-              PY(146) + Math.sin(a) * r + 0.012 * v,
-              s * z,
-              0.06,
-              0.9,
-            ];
-          },
-          AT.hb,
-        ),
-      );
-      Z.plast.add(
-        tornio(
-          [
-            [0.031, -0.006],
-            [0.031, 0.004],
-            [0.022, 0.009],
-            [0.014, 0.01],
-          ],
-          N(16),
-        ),
-        blk,
-        verso([PX(814) - W, PY(142), s * 0.234], [0, 0, s]),
-      );
-    }
-
-    if (mo === 'scarabeo') {
-      const F = (z, y) => [
-        PX(866) - W + 0.056 - 1.2 * z * z - 1.2 * Math.pow(PY(y) - PY(152), 2),
-        PY(y),
-        z,
-      ];
-
-      const c = n =>
-        Array.from({ length: n }, (_, i) => [
-          Math.sin((i / n) * 6.28319) * 0.064,
-          152 + (Math.cos((i / n) * 6.28319) * 0.064) / 0.001644,
-        ]);
-
-      Z.metal.add(
-        tornio(
-          [
-            [0, -0.07],
-            [0.03, -0.062],
-            [0.054, -0.036],
-            [0.066, -0.004],
-            [0.068, 0.006],
-            [0.064, 0.01],
-            [0.058, 0.006],
-          ],
-          N(30),
-        ),
-        '#c9ced2',
-        verso([PX(866) - W + 0.045, PY(152), 0], [1, 0, 0]),
-      );
-      incavo(Z, F, { t: 'faro', l: [[0, 152, 0.036]] }, c(12));
-    }
-  }
-
-  if (!mc) {
-    const n = U3.uni([-0.55, 0.83, 0]);
-    const e = U3.uni([0.83, 0.55, 0]);
-    const c = sh ? [0.985 - W, 1.128, 0] : [PX(806) - W, PY(102) + 0.004, 0];
-    const w = sh ? 0.15 : 0.105;
-    const h = w * 0.5;
-    const bk = () => [c[0] + 0.1, c[1] - 0.2, 0];
-    Z.plast.add(
-      piatto(U3.mad(c, n, 0.006), [0, 0, 1], e, w + 0.014, h + 0.014, {
-        c: bk,
-        b: 0.003,
-        sp: 0.022,
-      }).g,
-      blk,
-    );
-    Z.dec.add(
-      surf(
-        2,
-        2,
-        (u, v) => {
-          const p = U3.mad(
-            U3.mad(U3.mad(c, [0, 0, 1], (u - 0.5) * w), e, (0.5 - v) * h),
-            n,
-            0.0072,
-          );
-
-          p[3] = u;
-          p[4] = v;
-          return p;
-        },
-        DP.cru,
-      ),
-    );
-    Z.cristallo.add(piatto(U3.mad(c, n, 0.0088), [0, 0, 1], e, w + 0.004, h + 0.004, { c: bk }).g);
-  }
-
-  manubrio(Z, O.pil.g, W, N, lo, sh ? '#2c2e32' : '#6d7277', 1);
-  return (geoCache[key] = { corpo: chiudi(A), sterzo: chiudi(Z) });
-}
-
 ;
 // Malaguti Phantom F12 "4 cilindri" del Team Cristofolini Racing, esemplare unico del 2006.
 // Ricalcato dalla foto della fiancata sinistra (Scooter Magazine): i punti sono in pixel di quella
 // foto, anche per la livrea, che è dipinta sulla stessa proiezione.
+// La forma è in parts/MalagutiPhantom, qui restano le misure e la livrea.
 const PHANTOM = {
   wb: 1.27,
   R: [0.238, 0.24],
-  w: [0.056, 0.072],
-  rr: 0.165,
-  raz: 5,
-  rz: 1.75,
-  cu: 0.35,
-  disc: 1,
-  df: 0.15,
   fx: 0,
   pic: 1,
-  liscia: 1,
   pil: { h: [0.27, 0.905], g: [0.835, 1.075, 0.3], f: [0.72, 0.425, 0.13] },
 };
 
 // da pixel della foto a metri: 457 pixel per metro, il terreno sale di 30 pixel tra le due ruote
-const FX = px => (775 - px) / 457;
 const FY = (px, py) => (636 - (px - 195) * 0.0517 - py) / 457;
 
 // dalla foto alla texture: metà alta fianco sinistro, metà bassa fianco destro, specchiato
@@ -16302,894 +10628,6 @@ function atlasPhantom(look, size) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
-}
-
-function geoPhantom(lo, mc) {
-  const key = 'phantom' + (lo ? 'l' : '') + (mc ? 'm' : '');
-
-  if (geoCache[key]) {
-    return geoCache[key];
-  }
-
-  const A = gruppi();
-  const Z = gruppi();
-  const W = PHANTOM.wb;
-  const N = n => Math.max(4, Math.round(n * (lo ? 0.45 : 1)));
-  const INTERO = [0, 0, 1, 1];
-  const nero = '#17181a';
-  const scuro = '#232528';
-  const grezzo = '#a7acb1';
-  // punto della foto, a distanza z dal centro, sul lato s
-  const F = (px, py, z = 0) => [FX(px), FY(px, py), z];
-  const V = (px, py, z, s) => [FX(px), FY(px, py), z * s, ...tinta(px, py, s)];
-  const D = new THREE.Matrix4().makeTranslation(-W, 0, 0);
-
-  const vernice = (G, nu, nv, f, m) => {
-    for (const s of [-1, 1]) {
-      G.ver.add(
-        surf(N(nu), N(nv), (u, v) => f(u, v, s), INTERO),
-        null,
-        m,
-      );
-    }
-  };
-
-  // cilindro tornito tra due punti: pr in [raggio, quota da 0 a 1]
-  const canna = (G, a, b, pr, col, n = 18, m) => {
-    const d = U3.sub(b, a);
-    const l = U3.len(d);
-    const V4 = verso(a, d);
-    G.add(
-      tornio(
-        pr.map(([r, h]) => [r, h * l]),
-        N(n),
-      ),
-      col,
-      m ? m.clone().multiply(V4) : V4,
-    );
-  };
-
-  const asta = (G, a, b, r, col, m) =>
-    canna(
-      G,
-      a,
-      b,
-      [
-        [0, 0],
-        [r, 0],
-        [r, 1],
-        [0, 1],
-      ],
-      col,
-      12,
-      m,
-    );
-
-  // ===== scudo =====
-  // [pixel in alto, bordo davanti al centro, bordo dietro, mezza larghezza]
-  const maschera = [
-    [168, 292, 322, 0.07],
-    [186, 262, 350, 0.135],
-    [212, 236, 349, 0.165],
-    [240, 219, 344, 0.18],
-    [270, 203, 333, 0.188],
-    [305, 188, 322, 0.19],
-    [330, 176, 290, 0.186],
-    [352, 162, 263, 0.176],
-    [368, 152, 243, 0.162],
-    [378, 156, 230, 0.15],
-  ];
-  const T = maschera.map((r, i) => [i, ...r]);
-
-  vernice(A, 18, 26, (u, v, s) => {
-    const i = v * (T.length - 1);
-    const a = (u * Math.PI) / 2;
-    const px = mix(tab(T, i, 2), tab(T, i, 3), Math.pow(1 - Math.cos(a), 0.85));
-    return V(px, tab(T, i, 1), tab(T, i, 4) * Math.pow(Math.sin(a), 0.8), s);
-  });
-  // sotto il becco
-  A.plast.add(
-    surf(N(14), 3, (u, v) => {
-      const a = (u - 0.5) * Math.PI;
-      const px = mix(156, 230, 1 - Math.cos(a));
-      return F(mix(px, 262, v), mix(377, 352, v), Math.sin(a) * mix(0.148, 0.1, v));
-    }),
-    nero,
-  );
-
-  // interno dello scudo, dalla parte del pilota
-  const interno = [
-    [168, 322, 0.07],
-    [186, 350, 0.135],
-    [212, 349, 0.165],
-    [240, 344, 0.18],
-    [270, 333, 0.188],
-    [305, 324, 0.19],
-    [350, 336, 0.186],
-    [400, 354, 0.18],
-    [440, 380, 0.176],
-    [462, 402, 0.17],
-  ].map((r, i) => [i, ...r]);
-
-  A.ver.add(
-    surf(
-      N(16),
-      N(22),
-      (u, v) => {
-        const i = v * (interno.length - 1);
-        const z = u * 2 - 1;
-        const px = tab(interno, i, 2) - 26 * (1 - Math.pow(Math.abs(z), 3)) * Math.min(1, i);
-        return [...F(px, tab(interno, i, 1), z * tab(interno, i, 3)), v, u];
-      },
-      RETRO,
-    ),
-    null,
-  );
-
-  // ===== fianchi, dal becco alla coda del puntale =====
-  // [px, py del bordo basso, px, py del bordo alto, z basso, z alto]
-  const fianco = [
-    [222, 387, 322, 303, 0.158, 0.19],
-    [230, 415, 326, 340, 0.164, 0.19],
-    [250, 447, 336, 384, 0.168, 0.187],
-    [284, 482, 352, 424, 0.168, 0.184],
-    [310, 528, 384, 456, 0.158, 0.181],
-    [318, 577, 424, 462, 0.13, 0.18],
-    [440, 557, 484, 455, 0.128, 0.178],
-    [558, 535, 548, 437, 0.122, 0.17],
-    [600, 474, 602, 426, 0.128, 0.158],
-    [650, 420, 654, 412, 0.128, 0.138],
-  ].map((r, i) => [i, ...r]);
-
-  const pelle = (i, v, dentro = 0) => {
-    const k = n => tab(fianco, i, n);
-    return [
-      mix(k(1), k(3), v),
-      mix(k(2), k(4), v),
-      mix(k(5), k(6), v) + 0.012 * Math.sin(Math.PI * v) - dentro,
-    ];
-  };
-
-  vernice(A, 9, 44, (u, v, s) => V(...pelle(v * 9, u), s));
-
-  for (const s of [-1, 1]) {
-    A.plast.add(
-      surf(3, N(24), (u, v) => {
-        const [px, py, z] = pelle(v * 9, u, 0.007);
-        return F(px, py, z * s);
-      }),
-      nero,
-    );
-  }
-
-  // fondo del puntale
-  A.plast.add(
-    surf(2, N(8), (u, v) => {
-      const [px, py, z] = pelle(mix(5, 8, v), 0);
-      return F(px, py, (u * 2 - 1) * z);
-    }),
-    nero,
-  );
-
-  // pedana e tunnel
-  A.v1.add(
-    surf(2, N(6), (u, v) => {
-      const px = mix(384, 566, v);
-      return F(px, mix(462, 438, v * v), (u * 2 - 1) * 0.178);
-    }),
-    '#ffffff',
-  );
-
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < (lo ? 2 : 4); i++) {
-      A.plast.add(
-        box(0.2, 0.004, 0.009),
-        nero,
-        M(FX(452), FY(452, 456) + 0.004, s * (0.098 + i * (lo ? 0.04 : 0.018)), 0, 0, -0.04),
-      );
-    }
-  }
-
-  const tunnel = [
-    [366, 452, 470, 0.06],
-    [400, 436, 470, 0.07],
-    [450, 414, 470, 0.072],
-    [505, 398, 468, 0.075],
-    [545, 396, 462, 0.072],
-    [560, 412, 455, 0.05],
-  ].map((r, i) => [i, ...r]);
-
-  vernice(A, 9, 16, (u, v, s) => {
-    const i = v * 5;
-    const a = u * Math.PI * 0.62;
-    const t = tab(tunnel, i, 2);
-    const b = tab(tunnel, i, 3);
-    return V(
-      tab(tunnel, i, 1),
-      mix(t, b, (1 - sp(Math.cos(a), 0.7)) / 1.35),
-      tab(tunnel, i, 4) * sp(Math.sin(a), 0.7),
-      s,
-    );
-  });
-
-  // ===== coda da Honda GP 125 =====
-  const coda = [
-    [512, 258, 314, 0.075],
-    [530, 249, 314, 0.1],
-    [570, 243, 296, 0.122],
-    [625, 238, 280, 0.13],
-    [680, 230, 268, 0.126],
-    [696, 196, 264, 0.12],
-    [708, 160, 260, 0.114],
-    [740, 153, 250, 0.1],
-    [790, 160, 230, 0.076],
-    [835, 169, 206, 0.046],
-    [864, 177, 186, 0.016],
-    [868, 180, 183, 0.004],
-  ].map((r, i) => [i, ...r]);
-
-  vernice(A, 14, 46, (u, v, s) => {
-    const i = v * (coda.length - 1);
-    const a = u * Math.PI;
-    const t = tab(coda, i, 2);
-    const b = tab(coda, i, 3);
-    return V(
-      tab(coda, i, 1),
-      (t + b) / 2 - ((b - t) / 2) * sp(Math.cos(a), 0.75),
-      tab(coda, i, 4) * sp(Math.sin(a), 0.75),
-      s,
-    );
-  });
-
-  // cuscino piatto e imbottitura contro il codone
-  const morbido = [
-    [548, 246, 0.02],
-    [556, 239, 0.085],
-    [600, 235, 0.102],
-    [650, 231, 0.104],
-    [678, 225, 0.1],
-    [688, 200, 0.092],
-    [698, 168, 0.078],
-    [708, 152, 0.05],
-    [712, 151, 0.004],
-  ].map((r, i) => [i, ...r]);
-
-  A.sella.add(
-    surf(N(14), N(30), (u, v) => {
-      const i = v * 8;
-      const z = u * 2 - 1;
-      const px = tab(morbido, i, 1);
-      const py = tab(morbido, i, 2) + 9 * Math.pow(Math.abs(z), 5);
-      return F(px - (i > 4 ? 4 : 0), py - 3, z * tab(morbido, i, 3));
-    }),
-    '#1b1c1f',
-  );
-  asta(A.metal, F(737, 152), F(737, 136), 0.008, '#1f7fb8');
-  // batteria davanti alla sella
-  A.plast.add(box(0.07, 0.125, 0.12), '#101113', M(FX(521), FY(521, 281), 0, 0, 0, -0.2));
-
-  for (const h of lo ? [] : [-0.03, 0.005, 0.04]) {
-    A.plast.add(
-      box(0.074, 0.004, 0.124),
-      '#2e3136',
-      M(FX(521) - h * 0.2, FY(521, 281) + h, 0, 0, 0, -0.2),
-    );
-  }
-
-  // ===== telaio =====
-  for (const s of [-1, 1]) {
-    asta(A.metal, F(553, 306, s * 0.075), F(538, 405, s * 0.085), 0.012, '#c5cacf');
-    asta(A.metal, F(560, 330, s * 0.08), F(574, 432, s * 0.09), 0.01, '#c5cacf');
-    asta(A.metal, F(538, 405, s * 0.085), F(470, 462, s * 0.09), 0.012, '#c5cacf');
-    asta(A.metal, F(553, 306, s * 0.075), F(640, 268, s * 0.07), 0.01, '#c5cacf');
-    asta(A.metal, F(640, 268, s * 0.07), F(752, 262, s * 0.03), 0.01, '#c5cacf');
-    asta(A.metal, F(600, 300, s * 0.07), F(752, 266, s * 0.03), 0.009, '#c5cacf');
-  }
-
-  // ===== motore: blocco dal pieno, due cilindri in alto e due in basso davanti =====
-  A.metal.add(
-    netta(
-      griglia(
-        [
-          [604, 372, 452],
-          [626, 362, 474],
-          [664, 360, 480],
-          [706, 366, 470],
-          [716, 384, 448],
-        ].map(([px, a, b], i) => {
-          const z = i % 4 ? 0.112 : 0.098;
-          return [
-            [a, z],
-            [a, -z],
-            [b, -z],
-            [b, z],
-            [a, z],
-          ].map(([py, q]) => F(px, py, q));
-        }),
-      ),
-    ),
-    '#9ba1a6',
-  );
-  for (const s of [-1, 1]) {
-    A.metal.add(
-      box(0.24, 0.018, 0.006),
-      '#868c92',
-      M(FX(660), FY(660, 418), s * 0.114, 0, 0, 0.02),
-    );
-  }
-
-  const gruppo = (a, b, s) => {
-    const o = [...a.slice(0, 2), s * 0.056];
-    const e = [...b.slice(0, 2), s * 0.056];
-    canna(
-      A.metal,
-      o,
-      e,
-      [
-        [0.047, 0],
-        [0.047, 0.1],
-        [0.041, 0.12],
-        [0.041, 0.2],
-        [0.046, 0.24],
-        [0.046, 0.74],
-        [0.05, 0.76],
-      ],
-      '#8f959a',
-      26,
-    );
-    // testa color oro, alettata sul bordo
-    canna(
-      A.metal,
-      o,
-      e,
-      [
-        [0.05, 0.76],
-        [0.052, 0.79],
-        [0.047, 0.81],
-        [0.052, 0.83],
-        [0.047, 0.85],
-        [0.052, 0.87],
-        [0.05, 0.93],
-        [0.034, 1],
-        [0.01, 1],
-      ],
-      '#c79a2e',
-      26,
-    );
-    const d = U3.uni(U3.sub(e, o));
-    asta(A.metal, e, U3.mad(e, d, 0.026), 0.006, '#e6e4de');
-    canna(
-      A.gomma,
-      U3.mad(e, d, 0.02),
-      U3.mad(e, d, 0.058),
-      [
-        [0, 0],
-        [0.009, 0],
-        [0.01, 0.8],
-        [0, 1],
-      ],
-      nero,
-      10,
-    );
-  };
-
-  for (const s of [-1, 1]) {
-    gruppo(F(670, 366), F(666, 318), s);
-    gruppo(F(626, 446), F(584, 488), s);
-  }
-
-  // carburatori: due dietro con il cornetto blu, due davanti nascosti sotto il telaio
-  const carburatore = (a, d, blu) => {
-    const b = U3.mad(a, d, 0.075);
-    canna(
-      A.metal,
-      a,
-      b,
-      [
-        [0.016, 0],
-        [0.018, 0.2],
-        [0.024, 0.22],
-        [0.024, 0.75],
-        [0.018, 0.78],
-        [0.018, 1],
-      ],
-      '#c3c7ca',
-    );
-    asta(
-      A.metal,
-      U3.mad(a, d, 0.036),
-      U3.mad(U3.mad(a, d, 0.036), [0, 1, 0], 0.052),
-      0.013,
-      grezzo,
-    );
-    asta(
-      A.metal,
-      U3.mad(a, d, 0.036),
-      U3.mad(U3.mad(a, d, 0.036), [0, 1, 0], -0.04),
-      0.018,
-      grezzo,
-    );
-    canna(
-      A.metal,
-      b,
-      U3.mad(b, d, 0.03),
-      [
-        [0.016, 0],
-        [0.017, 0.4],
-        [0.022, 0.75],
-        [0.03, 1],
-        [0.028, 1],
-        [0.015, 0.4],
-        [0, 0.35],
-      ],
-      blu ? '#1d62b4' : '#8d949b',
-      22,
-    );
-  };
-
-  for (const s of [-1, 1]) {
-    carburatore(F(706, 382, s * 0.056), U3.uni([-0.93, 0.3, s * 0.22]), 1);
-    carburatore(F(616, 398, s * 0.056), U3.uni([0.8, 0.45, s * 0.2]), 0);
-    // cavi delle candele e tubi dell'acqua
-    A.gomma.add(
-      tubo(
-        [
-          [...F(668, 306, s * 0.056), 0.0035],
-          [...F(690, 300, s * 0.085), 0.0035],
-          [...F(706, 340, s * 0.1), 0.0035],
-          [...F(690, 384, s * 0.1), 0.0035],
-        ],
-        6,
-      ),
-      '#d0368c',
-    );
-    A.gomma.add(
-      tubo(
-        [
-          [...F(640, 330, s * 0.1), 0.011],
-          [...F(612, 345, s * 0.11), 0.011],
-          [...F(600, 385, s * 0.11), 0.011],
-          [...F(620, 420, s * 0.1), 0.011],
-          [...F(596, 462, s * 0.09), 0.011],
-        ],
-        N(8),
-      ),
-      nero,
-    );
-  }
-
-  A.plast.add(box(0.07, 0.07, 0.13), '#131416', M(FX(526), FY(526, 366), 0));
-
-  // lato destro: le due pulegge dentate, il tenditore e la cinghia che unisce gli alberi
-  const puleggia = (px, py, r, z = 0.122) => {
-    const c = F(px, py, z);
-    A.metal.add(
-      tornio(
-        [
-          [r, 0],
-          [r, 0.022],
-          [r * 0.86, 0.024],
-          [r * 0.8, 0.014],
-          [r * 0.36, 0.014],
-          [r * 0.32, 0.026],
-          [0, 0.026],
-        ],
-        N(30),
-      ),
-      '#b9bec3',
-      verso(c, [0, 0, 1]),
-    );
-
-    for (let i = 0; i < (lo ? 0 : 5); i++) {
-      const a = i * 1.2566;
-      A.metal.add(
-        cyl(r * 0.1, r * 0.1, 0.004, 8),
-        '#33373b',
-        M(c[0] + Math.cos(a) * r * 0.58, c[1] + Math.sin(a) * r * 0.58, z + 0.015, Math.PI / 2),
-      );
-    }
-
-    return c;
-  };
-
-  const p1 = puleggia(662, 398, 0.05);
-  const p2 = puleggia(634, 446, 0.05);
-  puleggia(680, 438, 0.021);
-  {
-    const d = U3.uni(U3.sub(p2, p1));
-    const n = [-d[1], d[0], 0];
-    const giro = [];
-
-    for (const [c, a0] of [
-      [p1, 0],
-      [p2, Math.PI],
-    ]) {
-      for (let i = 0; i <= 6; i++) {
-        const a = a0 + (i / 6) * Math.PI;
-        giro.push([...U3.mad(U3.mad(c, n, Math.cos(a) * 0.052), d, -Math.sin(a) * 0.052), 0]);
-      }
-    }
-
-    giro.push(giro[0]);
-    A.gomma.add(
-      surf(1, giro.length - 1, (u, v) => {
-        const [x, y] = giro[Math.round(v * (giro.length - 1))];
-        return [x, y, 0.123 + u * 0.02];
-      }),
-      '#121315',
-    );
-  }
-
-  // lato sinistro: carter della trasmissione con la scritta
-  const lunga = [
-    [612, 424, 474, 0.02],
-    [622, 416, 482, 0.034],
-    [660, 416, 486, 0.038],
-    [700, 442, 508, 0.034],
-    [752, 468, 540, 0.034],
-    [796, 478, 552, 0.034],
-    [818, 492, 540, 0.022],
-  ];
-  A.metal.add(
-    loft(
-      lunga.map(([px, a, b, w]) => [FX(px), FY(px, a), FY(px, b), w]),
-      5,
-      N(22),
-      N(22),
-    ),
-    '#c4c8cb',
-    M(0, 0, -0.142),
-  );
-
-  const coperchio = (px, py, r, col, z = -0.176) =>
-    A.metal.add(
-      tornio(
-        [
-          [r, -0.006],
-          [r, 0.006],
-          [r * 0.94, 0.01],
-          [r * 0.8, 0.011],
-          [r * 0.76, 0.007],
-          [r * 0.3, 0.008],
-          [0, 0.009],
-        ],
-        N(30),
-      ),
-      col,
-      verso(F(px, py, z), [0, 0, -1]),
-    );
-
-  coperchio(655, 448, 0.046, '#d2d6d9');
-  coperchio(782, 515, 0.062, '#d2d6d9');
-  coperchio(624, 461, 0.02, '#26292d');
-  coperchio(690, 465, 0.016, '#2a2d31');
-
-  for (const [px, py] of [
-    [640, 424],
-    [684, 440],
-    [660, 484],
-    [636, 478],
-  ]) {
-    coperchio(px, py, 0.006, '#1f8fc4', -0.18);
-  }
-
-  {
-    const c = F(727, 469, -0.1815);
-    // verso la ruota la scritta scende con il carter
-    const lungo = [-Math.cos(0.42), -Math.sin(0.42), 0];
-    const alto = [-Math.sin(0.42), Math.cos(0.42), 0];
-    A.ver.add(
-      surf(
-        1,
-        1,
-        (u, v) => [...U3.mad(U3.mad(c, lungo, (u - 0.5) * 0.2), alto, (0.5 - v) * 0.05), u, v],
-        CARTER,
-      ),
-      null,
-    );
-  }
-
-  // forcellone, puntoni e braccetto dietro la gomma
-  asta(A.metal, F(640, 492, -0.09), F(786, 560, -0.09), 0.011, nero);
-  asta(A.metal, F(640, 480, 0.095), F(775, 500, 0.1), 0.014, '#8b9197');
-  A.metal.add(
-    tubo(
-      [
-        [...F(798, 472, -0.1), 0.012],
-        [...F(799, 400, -0.1), 0.012],
-        [...F(792, 374, -0.07), 0.012],
-        [...F(790, 370, 0), 0.012],
-        [...F(792, 374, 0.07), 0.012],
-        [...F(799, 400, 0.1), 0.012],
-        [...F(790, 490, 0.1), 0.012],
-      ],
-      N(9),
-    ),
-    '#1d1f22',
-  );
-
-  // ammortizzatore con molla bianca e serbatoio
-  asta(A.metal, F(752, 280), F(792, 372), 0.011, '#c9ced2');
-  asta(A.metal, F(776, 335), F(792, 372), 0.021, '#5b3c94');
-  molla(A.metal, F(754, 290), F(777, 340), 0.027, 0.0058, 5, '#f0f0ee', lo);
-  asta(A.metal, F(787, 300, 0.03), F(804, 344, 0.03), 0.019, '#c4c8cb');
-  A.metal.add(box(0.05, 0.026, 0.045), '#5b3c94', M(FX(794), FY(794, 348), 0.015, 0, 0, -0.5));
-
-  // ===== quattro espansioni a spicchi saldati =====
-  const TINTE = ['#8f8272', '#a59784', '#7f7468', '#99907f', '#74695e'];
-
-  const espansione = (P, sil) => {
-    const Tp = P.map((p, i) => [i, ...p]);
-    const L = P.length - 1;
-    const n = lo ? 10 : 20;
-    const a = i => [1, 2, 3, 4].map(k => tab(Tp, i, k));
-
-    for (let i = 0; i < n; i++) {
-      const q = [0, 0.5, 1].map(k => a(((i + k) / n) * L));
-      A.metal.add(tubo(q, N(16)), TINTE[(i * 2) % 5]);
-
-      if (!lo && i) {
-        const d = U3.uni(U3.sub(q[1].slice(0, 3), q[0].slice(0, 3)));
-        const r = q[0][3];
-        A.metal.add(
-          tornio(
-            [
-              [r, -0.0022],
-              [r + 0.0016, 0],
-              [r, 0.0022],
-            ],
-            N(16),
-          ),
-          '#5d554d',
-          verso(q[0].slice(0, 3), d),
-        );
-      }
-    }
-
-    const [e, f] = sil;
-    canna(
-      A.metal,
-      e,
-      f,
-      [
-        [0.011, -0.06],
-        [0.017, -0.05],
-        [0.034, 0],
-        [0.036, 0.02],
-        [0.036, 0.94],
-        [0.033, 0.98],
-        [0.014, 1],
-        [0.013, 1.12],
-        [0.0155, 1.13],
-        [0.0155, 1.16],
-        [0.011, 1.16],
-        [0.01, 1],
-        [0, 1],
-      ],
-      '#b4b8bb',
-      24,
-    );
-  };
-
-  // le due alte, una per lato, sotto la coda
-  for (const s of [-1, 1]) {
-    espansione(
-      [
-        [...F(646, 346, s * 0.056), 0.018],
-        [...F(618, 362, s * 0.06), 0.019],
-        [...F(590, 372, s * 0.076), 0.024],
-        [...F(574, 352, s * 0.088), 0.032],
-        [...F(580, 322, s * 0.094), 0.038],
-        [...F(608, 306, s * 0.096), 0.043],
-        [...F(650, 305, s * 0.094), 0.048],
-        [...F(694, 302, s * 0.088), 0.047],
-        [...F(728, 290, s * 0.076), 0.03],
-        [...F(756, 274, s * 0.064), 0.015],
-        [...F(776, 263, s * 0.058), 0.011],
-      ],
-      [F(782, 260, s * 0.056), F(864, 219, s * 0.05)],
-    );
-  }
-
-  // le due basse, sovrapposte sul lato destro
-  espansione(
-    [
-      [0.42, 0.29, 0.056, 0.018],
-      [0.44, 0.22, 0.09, 0.019],
-      [0.41, 0.18, 0.13, 0.024],
-      [0.36, 0.19, 0.162, 0.031],
-      [0.32, 0.25, 0.172, 0.037],
-      [0.28, 0.305, 0.176, 0.043],
-      [0.2, 0.352, 0.178, 0.049],
-      [0.12, 0.392, 0.176, 0.047],
-      [0.05, 0.428, 0.172, 0.029],
-      [-0.01, 0.456, 0.168, 0.014],
-      [-0.05, 0.474, 0.166, 0.011],
-    ],
-    [
-      [-0.06, 0.478, 0.166],
-      [-0.245, 0.556, 0.16],
-    ],
-  );
-  espansione(
-    [
-      [0.4, 0.27, -0.056, 0.018],
-      [0.43, 0.17, -0.03, 0.019],
-      [0.42, 0.115, 0.04, 0.022],
-      [0.39, 0.1, 0.11, 0.027],
-      [0.345, 0.115, 0.16, 0.034],
-      [0.29, 0.155, 0.184, 0.042],
-      [0.21, 0.212, 0.192, 0.048],
-      [0.13, 0.263, 0.194, 0.047],
-      [0.055, 0.31, 0.19, 0.03],
-      [-0.01, 0.346, 0.186, 0.014],
-      [-0.05, 0.366, 0.184, 0.011],
-    ],
-    [
-      [-0.06, 0.371, 0.184],
-      [-0.245, 0.45, 0.178],
-    ],
-  );
-
-  // ===== avantreno, tutto nel gruppo dello sterzo =====
-  const SF = (px, py, z) => {
-    const p = F(px, py, z);
-    return [p[0] - W, p[1], p[2]];
-  };
-
-  for (const s of [-1, 1]) {
-    asta(Z.metal, SF(262, 330, s * 0.086), SF(222, 440, s * 0.086), 0.021, '#c9ced2');
-    asta(Z.metal, SF(230, 420, s * 0.086), SF(207, 490, s * 0.086), 0.0235, '#1f6fa8');
-    asta(Z.metal, SF(209, 484, s * 0.086), SF(196, 530, s * 0.086), 0.026, '#c9ced2');
-    asta(Z.metal, SF(196, 530, s * 0.06), SF(196, 530, s * 0.116), 0.014, '#dfe3e6');
-    // fiancata bianca del parafango, con i fori
-    Z.v2.add(
-      surf(2, N(6), (u, v) => {
-        const px = mix(mix(170, 234, u), mix(180, 192, u), v);
-        return SF(px, mix(mix(426, 406, u), 500, v), s * mix(0.07, 0.116, Math.min(1, v * 1.6)));
-      }),
-      '#ffffff',
-    );
-
-    for (const [px, py] of lo
-      ? []
-      : [
-          [206, 424],
-          [219, 421],
-          [211, 438],
-          [201, 440],
-          [204, 454],
-          [195, 455],
-          [196, 470],
-        ]) {
-      const z = 0.0705 + 0.046 * Math.min(1, ((py - 414) / 90) * 1.6);
-      Z.plast.add(cyl(0.0085, 0.0085, 0.003, 12), '#23303c', M(...SF(px, py, s * z), Math.PI / 2));
-    }
-  }
-
-  asta(Z.metal, SF(270, 300, -0.1), SF(270, 300, 0.1), 0.022, scuro);
-  pinzaF(N, lo, Z, ...SF(248, 484, -0.062), 1.2, '#c4121f');
-
-  // parafango
-  const inv = (x, y) => {
-    const px = 775 - x * 457;
-    return [px, 636 - (px - 195) * 0.0517 - y * 457];
-  };
-  vernice(
-    Z,
-    8,
-    18,
-    (u, v, s) => {
-      const a = mix(0.82, 2.12, v);
-      const w = 0.07 * Math.min(1, 0.35 + v * 4);
-      const r = 0.264 - 0.024 * Math.pow(u, 4);
-      const p = inv(W + Math.cos(a) * r, PHANTOM.R[0] + Math.sin(a) * r);
-      return V(p[0], p[1], w * Math.sin((u * Math.PI) / 2), s);
-    },
-    D,
-  );
-
-  // coprimanubrio con i tre strumenti
-  const testa = [
-    [186, 318, 346, 0.035],
-    [174, 303, 354, 0.072],
-    [158, 297, 368, 0.108],
-    [136, 306, 386, 0.138],
-    [116, 321, 396, 0.14],
-    [96, 337, 400, 0.128],
-    [80, 351, 397, 0.108],
-    [73, 360, 388, 0.08],
-    [71, 366, 380, 0.01],
-  ].map((r, i) => [i, ...r]);
-  vernice(
-    Z,
-    14,
-    20,
-    (u, v, s) => {
-      const i = v * 8;
-      const a = u * Math.PI;
-      const f = tab(testa, i, 2);
-      const r = tab(testa, i, 3);
-      return V(
-        (f + r) / 2 - ((r - f) / 2) * sp(Math.cos(a), 1.15),
-        tab(testa, i, 1),
-        tab(testa, i, 4) * sp(Math.sin(a), 0.62),
-        s,
-      );
-    },
-    D,
-  );
-
-  // con il MyChron i tre strumenti lasciano il posto alla sua sede
-  const strumenti = [
-    [0, 0.042, 398, 92],
-    [-0.066, 0.027, 396, 108],
-    [0.066, 0.027, 396, 108],
-  ];
-
-  if (mc) {
-    Z.plast.add(MyChron.sede('phantom', N), nero);
-  }
-
-  for (const [z, r, px, py] of mc ? [] : strumenti) {
-    const o = SF(px, py, z);
-    const d = U3.uni([-0.72, 0.7, 0]);
-    Z.plast.add(
-      tornio(
-        [
-          [r, -0.02],
-          [r, 0.012],
-          [r * 0.88, 0.014],
-          [r * 0.85, 0.009],
-          [0, 0.009],
-        ],
-        N(22),
-      ),
-      '#0f1012',
-      verso(o, d),
-    );
-    Z.luce.add(
-      box(r * 1.1, 0.0015, 0.003),
-      '#e8482a',
-      verso(U3.mad(o, d, 0.0105), d).multiply(M(0, 0, 0, 0, 0.7, 0)),
-    );
-  }
-
-  const [gx, gy, gz] = PHANTOM.pil.g;
-
-  for (const s of [-1, 1]) {
-    asta(Z.metal, [gx - W + 0.03, gy, s * 0.06], [gx - W, gy, s * (gz + 0.06)], 0.011, '#3b3f44');
-    canna(
-      Z.gomma,
-      [gx - W, gy, s * (gz - 0.055)],
-      [gx - W, gy, s * (gz + 0.065)],
-      [
-        [0.021, 0],
-        [0.021, 0.05],
-        [0.0165, 0.08],
-        [0.0165, 0.95],
-        [0.02, 1],
-        [0, 1],
-      ],
-      nero,
-      14,
-    );
-    asta(Z.metal, [gx - W, gy, s * (gz + 0.065)], [gx - W, gy, s * (gz + 0.085)], 0.013, '#1f8fc4');
-    // leve
-    Z.metal.add(
-      tubo(
-        [
-          [gx - W + 0.035, gy - 0.004, s * (gz - 0.07), 0.007],
-          [gx - W + 0.062, gy - 0.014, s * (gz - 0.01), 0.0055],
-          [gx - W + 0.052, gy - 0.02, s * (gz + 0.055), 0.0055],
-        ],
-        N(8),
-      ),
-      '#c9ced2',
-    );
-  }
-
-  return (geoCache[key] = { corpo: chiudi(A), sterzo: chiudi(Z) });
 }
 
 ;
@@ -20784,6 +14222,8 @@ const Net = {
     const direttore = this.piloti
       .filter(pilota => pilota.ho)
       .sort((primo, secondo) => primo.ho - secondo.ho)[0];
+    // gli scooter degli altri arrivano mentre si aspetta la partenza
+    Modelli.tutti(this.piloti.map(pilota => Modelli.di(pilota.look))).catch(() => {});
     this.isHost = direttore ? direttore.me : false;
     this.direttore = direttore;
     Chat.leggi(this.piloti);
@@ -23701,6 +17141,10 @@ const UI = {
     Chat.via();
 
     if (!gara) {
+      // la gara che si stava caricando non parte più
+      this.inArrivo = null;
+      document.getElementById('load').hidden = true;
+      app.hidden = false;
       this.go('online');
     } else if (gara.net) {
       gara.riv.forEach(rivale => (rivale.gone = true));
@@ -23826,15 +17270,40 @@ const UI = {
 
     Stats.gara(opzioni);
     app.hidden = true;
-    document.getElementById('load').hidden = false;
+    const attesa = document.getElementById('load');
+    const testo = document.getElementById('loadt');
+    testo.textContent = 'Scaldo il motore…';
+    attesa.hidden = false;
+    this.inArrivo = opzioni;
     Snd.init();
-    setTimeout(() => {
-      try {
-        gara = new Drag(opzioni);
-      } finally {
-        document.getElementById('load').hidden = true;
-      }
-    }, 40);
+
+    // la gara è già cominciata per le puntate e per la stanza: se manca la rete si riprova
+    const carica = () =>
+      Modelli.perGara(opzioni).then(
+        () => {
+          if (this.inArrivo !== opzioni) {
+            return;
+          }
+
+          this.inArrivo = null;
+
+          try {
+            gara = new Drag(opzioni);
+          } finally {
+            attesa.hidden = true;
+          }
+        },
+        errore => {
+          if (this.inArrivo === opzioni) {
+            console.warn(errore);
+            testo.textContent =
+              'Non riesco a caricare la pista. Controlla la connessione: riprovo…';
+            setTimeout(carica, 3000);
+          }
+        },
+      );
+
+    setTimeout(carica, 40);
   },
 
   mostraRisultato(titolo, contenuto, pulsanti) {
@@ -28947,7 +22416,9 @@ class Drag {
       return C;
     };
 
-    return { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 };
+    const K = { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 };
+    this.pezziK(K);
+    return K;
   }
 
   // allestimento: linee, semaforo, distanze, pubblico
@@ -28995,30 +22466,17 @@ class Drag {
         }
       });
 
-      for (const e of [-1, 1]) {
-        const p = T.at(v, e * Cs);
+      const scritta = La('#fff', { map: S });
 
+      for (const e of [-1, 1]) {
         if (PI && v > 96 && v < 214 && e < 0) {
           continue;
         }
 
-        W(
-          new THREE.PlaneGeometry(1.7, 1.05),
-          La('#fff', { map: S }),
-          p.x,
-          p.y + 1.75,
-          p.z,
-          -p.h - Math.PI / 2,
-        );
-        W(
-          new THREE.PlaneGeometry(1.7, 1.05),
-          La('#8d9296'),
-          p.x,
-          p.y + 1.75,
-          p.z,
-          -p.h + Math.PI / 2,
-        );
-        W(box(0.07, 1.3, 0.07), gm, p.x, p.y + 0.6, p.z);
+        const p = T.at(v, e * Cs);
+        const A = K.metti('cartello-distanza', { mat: { scritta } });
+        A.position.set(p.x, p.y, p.z);
+        A.rotation.y = -p.h - Math.PI / 2;
       }
     };
 
@@ -29032,6 +22490,9 @@ class Drag {
       const p = T.at(v);
       const y = p.y;
       const A = new THREE.Group();
+      A.position.set(p.x, y, p.z);
+      A.rotation.y = -p.h;
+      g.add(A);
 
       const b = tex(1024, 96, x => {
         x.fillStyle = bg;
@@ -29042,13 +22503,10 @@ class Drag {
         x.fillText(t, 512, 74);
       });
 
-      const pm = La('#1b1b1b');
-
       for (const e of [-1, 1]) {
-        const m = new THREE.Mesh(box(0.35, 5, 0.35), pm);
-        m.position.set(0, 2.5, e * Pa);
-        m.castShadow = true;
-        A.add(m);
+        const palo = K.metti('traguardo-palo');
+        palo.position.z = e * Pa;
+        A.add(palo);
       }
 
       const m = new THREE.Mesh(
@@ -29059,9 +22517,6 @@ class Drag {
       m.position.y = 4.75;
       m.rotation.y = -Math.PI / 2;
       A.add(m);
-      A.position.set(p.x, y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
     };
 
     if (K.pas && this.dist === 605) {
@@ -29092,96 +22547,71 @@ class Drag {
 
     // in tre il semaforo sta su un portale, una fila di luci sopra ogni corsia, e le corsie sono
     // segnate in giallo
+    const A = new THREE.Group();
+    const sem = T.at(9);
+    A.position.set(sem.x, sem.y, sem.z);
+    A.rotation.y = -sem.h;
+    g.add(A);
+    const pezzo = (nome, z = 0) => {
+      const o = K.metti(nome, { ombra: 1 });
+      o.position.z = z;
+      A.add(o);
+      return o;
+    };
+    // i: quale luce (gialla, gialla, gialla, verde, rossa), e: lato che comanda
+    this.lamps = [];
+    const luce = (i, e, x, y, z, k = 1) => {
+      const m = new THREE.MeshBasicMaterial({ color: '#222' });
+      const o = K.metti('semaforo-lampada', { mat: { lampada: m }, ombra: 0 });
+      o.position.set(x, y, z);
+      o.scale.setScalar(k);
+      A.add(o);
+      this.lamps.push([m, i < 3 ? '#ffb000' : i === 3 ? '#20e060' : '#ff2010', i, e]);
+    };
+
     if (this.a3) {
-      const p = T.at(9);
-      const A = new THREE.Group();
-      const bk = La('#17181a');
-
-      const pz = (x, y, z, a, b, c) => {
-        const m = new THREE.Mesh(box(a, b, c), bk);
-        m.position.set(x, y, z);
-        m.castShadow = true;
-        A.add(m);
-      };
-
-      this.lamps = [];
-      const cl = ['#ffb000', '#ffb000', '#ffb000', '#20e060', '#ff2010'];
-
-      for (const e of [-1, 1]) {
-        pz(0, 1.8, e * Pa, 0.2, 3.6, 0.2);
-      }
-
-      pz(0, 3.55, 0, 0.2, 0.2, Pa * 2 + 0.2);
+      pezzo('portale-palo', -Pa);
+      pezzo('portale-palo', Pa);
+      pezzo('portale-traversa').scale.z = Pa * 2 + 0.2;
 
       for (const l of [-this.cor, 0, this.cor]) {
-        pz(-0.02, 3.2, l, 0.16, 0.36, 1.62);
+        pezzo('portale-pannello', l);
 
         for (let i = 0; i < 5; i++) {
-          const m = new THREE.Mesh(
-            new THREE.SphereGeometry(0.115, 12, 10),
-            new THREE.MeshBasicMaterial({ color: '#222' }),
-          );
-
-          m.position.set(-0.1, 3.2, l + (i - 2) * 0.31);
-          A.add(m);
-          this.lamps.push([m, cl[i], i, l > 0 ? 1 : -1]);
+          luce(i, l > 0 ? 1 : -1, -0.1, 3.2, l + (i - 2) * 0.31, 1.1);
         }
       }
 
-      A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
       const gi = La('#f2c21a', { side: THREE.DoubleSide });
 
       for (const l of [-this.inv, this.inv]) {
         strip(l - 0.05, l + 0.05, 0.018, gi, 1, 0, this.dist);
       }
     } else {
-      const p = T.at(9);
-      const A = new THREE.Group();
-      const bk = La('#17181a');
-      const po = new THREE.Mesh(box(0.12, 2.5, 0.12), bk);
-      po.position.y = 1.25;
-      A.add(po);
-      const bd = new THREE.Mesh(box(0.16, 1.75, 0.62), bk);
-      bd.position.y = 1.65;
-      A.add(bd);
-      this.lamps = [];
-      const cl = ['#ffb000', '#ffb000', '#ffb000', '#20e060', '#ff2010'];
+      pezzo('semaforo');
 
       for (let i = 0; i < 5; i++) {
         for (const e of [-1, 1]) {
-          const m = new THREE.Mesh(
-            new THREE.SphereGeometry(0.105, 12, 10),
-            new THREE.MeshBasicMaterial({ color: '#222' }),
-          );
-
-          m.position.set(-0.09, 2.33 - i * 0.34, e * 0.16);
-          A.add(m);
-          this.lamps.push([m, cl[i], i, e]);
+          luce(i, e, -0.09, 2.33 - i * 0.34, e * 0.16);
         }
       }
-
-      A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h;
-      g.add(A);
     }
 
     this.gente(K, K.posti(q ? 260 : 120));
 
+    const fondo = [];
+
     for (const v of [-34, Math.min(this.dist + 330, this.def.fine || 1e9)]) {
       for (let d = -Ba; d < Ba + 0.4; d += 1.85) {
-        const p = T.at(v, d);
-        W(
-          box(0.3, 0.8, 1.6),
-          La(Math.round((d + Ba) / 1.85) % 2 ? '#d3151d' : '#f1f1ee'),
-          p.x,
-          p.y + 0.4,
-          p.z,
-          -p.h,
-        );
+        fondo.push([v, d, Math.round((d + Ba) / 1.85) % 2 ? '#d3151d' : '#f1f1ee']);
       }
     }
+
+    K.fila(
+      'barriera',
+      fondo.map(([v, d]) => K.posto(v, d)),
+      { colori: { variabile1: i => C3(fondo[i][2]) }, ombra: 1 },
+    );
   }
 
   light() {
@@ -29196,10 +22626,10 @@ class Drag {
 
     for (const [m, c, i, e] of this.lamps) {
       const o = e > 0 && this.foul ? i === 4 : e < 0 && this.foul ? i === 3 && t > -1.5 : on(i);
-      m.material.color.set(o ? c : '#26282b');
+      m.color.set(o ? c : '#26282b');
 
       if (o && this.eff) {
-        m.material.color.multiplyScalar(5);
+        m.color.multiplyScalar(5);
       }
     }
   }
@@ -31321,6 +24751,7 @@ Object.assign(AZIONI, {
 
   dst(idStrada) {
     Foto.prendi(strada(idStrada).asfalto);
+    Modelli.tutti(Modelli.dellaStrada(idStrada)).catch(() => {});
     UI.cambia(() => {
       UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
       UI.scelteGara.meteo = null;
@@ -31428,6 +24859,390 @@ const Foto = {
 };
 
 ;
+// Modelli 3D di scooter e paesaggio. Nascono dai file .glb di parts/, che si modificano con Blender:
+// strumenti/modelli.js li prepara in modelli/<Cartella>.bin e qui si leggono, una cartella alla volta
+// e solo quando serve. I nomi dei file e dei materiali sono spiegati in README.md.
+const CARTELLA_3D = {
+  zip: 'PiaggioZip',
+  free: 'PiaggioFree',
+  scarabeo: 'ApriliaScarabeo',
+  sfera: 'PiaggioSfera',
+  runner: 'GileraRunner',
+  runner125: 'GileraRunner',
+  sh300: 'HondaSH300',
+  tmax500: 'YamahaTMAX500',
+  tmax560: 'YamahaTMAX560',
+  phantom: 'MalagutiPhantom',
+};
+
+const Modelli = {
+  pronti: {},
+  attese: {},
+  fatti: {},
+
+  // quello che serve per una gara: paesaggio, strada, il mio scooter e quelli degli avversari. Chi
+  // non ne ha uno suo corre con uno Zip o, contro un maxi, con lo stesso modello
+  perGara({ st, foe }) {
+    const scooter = [].concat(foe || []).map(f => f.look?.m || f.m?.m || 'zip');
+    return this.tutti([
+      ...this.dellaStrada(st),
+      ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
+    ]);
+  },
+
+  dellaStrada: st => ['Paesaggio', { drag: 'PonteAPonte', linea: 'Linea' }[st]].filter(Boolean),
+
+  // cartella dello scooter, da un aspetto o dalla sigla del modello
+  di: m => CARTELLA_3D[m?.m ?? m] || CARTELLA_3D.zip,
+
+  // rende la stessa promessa a chi la chiede due volte; dopo un errore si può riprovare
+  prendi(cartella) {
+    return (this.attese[cartella] ||= this.carica(cartella).catch(errore => {
+      delete this.attese[cartella];
+      throw errore;
+    }));
+  },
+
+  tutti(cartelle) {
+    return Promise.all([...new Set(cartelle)].map(c => this.prendi(c)));
+  },
+
+  async carica(cartella) {
+    const risposta = await fetch(`modelli/${cartella}.bin?v=${VERSIONE_GIOCO}`);
+
+    if (!risposta.ok) {
+      throw Error(`Modelli 3D ${cartella}: errore ${risposta.status}`);
+    }
+
+    const dati = await risposta.arrayBuffer();
+    const vista = new DataView(dati);
+
+    if (dati.byteLength < 8 || vista.getUint32(0) !== 0x4d5a5031) {
+      throw Error(`Modelli 3D ${cartella}: file rovinato`);
+    }
+
+    const lungo = vista.getUint32(4, true);
+    const testo = new TextDecoder().decode(new Uint8Array(dati, 8, lungo));
+    const file = { ...JSON.parse(testo), dati, base: 8 + lungo };
+    file.materiali = await Promise.all(file.materiali.map(m => this.libero(file, m)));
+    return (this.pronti[cartella] = file);
+  },
+
+  // materiale inventato in Blender, con la sua foto se ce l'ha
+  async libero(file, m) {
+    const [r, g, b] = m.luce;
+    const aspetto = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      roughness: m.ruvido,
+      metalness: m.metallo,
+      opacity: m.opaco,
+      transparent: m.opaco < 1,
+      depthWrite: m.opaco >= 1,
+      alphaTest: m.buchi,
+    });
+    aspetto.emissive.setRGB(r, g, b);
+
+    if (m.foto) {
+      const [type, da, n] = m.foto;
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(file.dati, file.base + da, n)], { type }),
+      );
+      const t = await new THREE.TextureLoader().loadAsync(url);
+      URL.revokeObjectURL(url);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      aspetto.map = t;
+      aspetto.transparent ||= m.opaco < 1;
+    }
+
+    return aspetto;
+  },
+
+  // Più parti in una sola geometria. lo: versione leggera; sposta: origine da togliere
+  unisci(file, parti, { lo = false, sposta = [0, 0, 0] } = {}) {
+    const { dati, base } = file;
+    const quale = lo ? 'nl' : 'ni';
+    const V = parti.reduce((s, q) => s + q.nv, 0);
+    const pos = new Float32Array(V * 3);
+    const nor = new Float32Array(V * 3);
+    const uv = new Float32Array(V * 2);
+    const col = new Float32Array(V * 3);
+    const ix = new Uint32Array(parti.reduce((s, q) => s + q[quale], 0));
+    let v = 0;
+    let x = 0;
+
+    for (const q of parti) {
+      const P = new Uint16Array(dati, base + q.p, q.nv * 3);
+      const N = new Int16Array(dati, base + q.n, q.nv * 2);
+      const U = q.us && new Uint16Array(dati, base + q.u, q.nv * 2);
+      const C = q.c !== undefined && new Uint8Array(dati, base + q.c, q.nv * 3);
+      const I = new Uint16Array(dati, base + (lo ? q.l : q.i), q[quale]);
+      const T = new Float32Array(dati, base + q.t[0], q.t[1] * 9);
+      let a = 0;
+      let i = 0;
+
+      for (let t = 0; t < T.length; t += 9) {
+        const [nv, ni, nl, cr, cg, cb] = T.subarray(t, t + 6);
+
+        for (const fine = a + nv, da = v - a; a < fine; a++) {
+          const o = da + a;
+
+          for (let k = 0; k < 3; k++) {
+            pos[o * 3 + k] = T[t + 6 + k] + P[a * 3 + k] * q.s - sposta[k];
+          }
+
+          // normale scritta in due numeri: si riapre l'ottaedro
+          let nx = N[a * 2] / 32767;
+          let ny = N[a * 2 + 1] / 32767;
+          const nz = 1 - Math.abs(nx) - Math.abs(ny);
+
+          if (nz < 0) {
+            const d = nx;
+            nx = (1 - Math.abs(ny)) * (nx < 0 ? -1 : 1);
+            ny = (1 - Math.abs(d)) * (ny < 0 ? -1 : 1);
+          }
+
+          const l = Math.hypot(nx, ny, nz) || 1;
+          nor[o * 3] = nx / l;
+          nor[o * 3 + 1] = ny / l;
+          nor[o * 3 + 2] = nz / l;
+
+          if (U) {
+            uv[o * 2] = q.us[0] + U[a * 2] * q.us[2];
+            uv[o * 2 + 1] = q.us[1] + U[a * 2 + 1] * q.us[3];
+          }
+
+          col[o * 3] = cr * (C ? C[a * 3] / 255 : 1);
+          col[o * 3 + 1] = cg * (C ? C[a * 3 + 1] / 255 : 1);
+          col[o * 3 + 2] = cb * (C ? C[a * 3 + 2] / 255 : 1);
+        }
+
+        for (const fine = i + (lo ? nl : ni); i < fine; i++) {
+          ix[x++] = v + I[i];
+        }
+
+        v += nv;
+      }
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    return g;
+  },
+
+  // Uno scooter pronto da montare: { corpo, sterzo, anteriore, posteriore }, ognuno con una
+  // geometria per materiale. Sterzo e ruote hanno l'origine sul loro perno
+  scooter(look, mx, lo) {
+    const cartella = this.di(look);
+    const casi = [
+      'davanti' + (look.f === 2 ? 2 : 1),
+      'dietro' + (look.r === 2 ? 2 : 1),
+      look.tb ? 'turbo' : 'senza-turbo',
+      look.np ? 'senza-targa' : 'targa',
+      look.mc ? 'mychron' : 'senza-mychron',
+      // il bicilindrico Cristofolini si riconosce dalla cilindrata
+      look.cc === 160 ? 'bicilindrico' : 'monocilindrico',
+    ];
+    const chiave = [cartella, ...casi, lo ? 'lo' : ''].join();
+
+    if (this.fatti[chiave]) {
+      return this.fatti[chiave];
+    }
+
+    const file = this.pronti[cartella];
+    const perno = {
+      corpo: [0, 0, 0],
+      sterzo: [mx.wb, 0, 0],
+      anteriore: [mx.wb + (mx.pic ? mx.fx : 0), mx.R[0], 0],
+      posteriore: [0, mx.R[1], 0],
+    };
+    const fuori = { corpo: {}, sterzo: {}, anteriore: {}, posteriore: {} };
+
+    for (const p of file.pezzi) {
+      if ((p.se || []).every(c => casi.includes(c))) {
+        for (const q of p.parti) {
+          (fuori[p.g][q.k] ||= []).push(q);
+        }
+      }
+    }
+
+    for (const g in fuori) {
+      for (const k in fuori[g]) {
+        const G = this.unisci(file, fuori[g][k], { lo, sposta: perno[g] });
+        // grana di plastica, gomma e sella: in scala vera, qualunque sia la forma
+        const grana = { plast: 16, gomma: 16, sella: 13 }[k];
+        fuori[g][k] = grana ? uvCassa(G.toNonIndexed(), grana) : G;
+      }
+    }
+
+    return (this.fatti[chiave] = fuori);
+  },
+
+  // Un oggetto del paesaggio: { materiale: geometria }. Se il file non c'è più, l'oggetto sparisce
+  oggetto(cartella, nome) {
+    const file = this.pronti[cartella];
+    const fuori = {};
+
+    for (const p of file.pezzi.filter(x => x.n === nome)) {
+      for (const q of p.parti) {
+        (fuori[q.k] ||= []).push(q);
+      }
+    }
+
+    for (const k in fuori) {
+      fuori[k] = this.unisci(file, fuori[k]);
+    }
+
+    return fuori;
+  },
+
+  // lo stesso, in una geometria sola con un gruppo per materiale
+  insieme(cartella, nome) {
+    const file = this.pronti[cartella];
+    const parti = file.pezzi.filter(x => x.n === nome).flatMap(p => p.parti);
+    const geo = this.unisci(file, parti);
+    let da = 0;
+    parti.forEach((q, i) => {
+      geo.addGroup(da, q.ni, i);
+      da += q.ni;
+    });
+    return { geo, chiavi: parti.map(q => q.k) };
+  },
+
+  materiale(cartella, k) {
+    return /^x\d+$/.test(k) ? this.pronti[cartella].materiali[+k.slice(1)] : null;
+  },
+};
+
+// Attrezzi della scena per mettere gli oggetti di parts/: aggiunti a K in Drag.attrezzi
+Object.assign(Drag.prototype, {
+  pezziK(K) {
+    const { g, q, La } = K;
+    const noti = {};
+    const std = (metalness, roughness) =>
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        metalness,
+        roughness,
+      });
+    const muro = map => La('#fff', { map, vertexColors: true, side: THREE.DoubleSide });
+
+    const nuovi = {
+      tinta: () => muro(null),
+      variabile1: () => muro(null),
+      variabile2: () => muro(null),
+      scritta: () => muro(null),
+      metal: () => std(0.55, 0.5),
+      lucido: () => std(0.25, 0.38),
+      lampada: () => new THREE.MeshBasicMaterial({ color: '#26282b' }),
+      intonaco: () => muro(K.con),
+      zinco: () => K.zinco || K.sm({ map: K.con, metalness: 0.55, roughness: 0.5 }),
+      foglie: () => VERDE.materiale(q),
+      pietra: () => muro(this.pietraK(K)),
+      facciata: () => muro(this.facciataK(K)),
+      tegole: () => muro(this.tegoleK(K)),
+      calcestruzzo: () => {
+        const m = K.cls.clone();
+        m.vertexColors = true;
+        return m;
+      },
+      // gomma dei giunti, appena sopra l'asfalto
+      giunto: () =>
+        La('#232327', {
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -4,
+        }),
+    };
+
+    K.mat = (k, cartella = 'Paesaggio') =>
+      Modelli.materiale(cartella, k) || (noti[k] ||= nuovi[k]());
+
+    // un oggetto solo. mat: materiali da usare al posto di quelli soliti
+    K.metti = (nome, { cartella, mat = {}, ombra = q > 0 } = {}) => {
+      const A = new THREE.Group();
+
+      for (const [k, geo] of Object.entries(Modelli.oggetto(cartella || 'Paesaggio', nome))) {
+        const m = new THREE.Mesh(geo, mat[k] || K.mat(k, cartella));
+        m.castShadow = !!ombra && !/giunto|zinco/.test(k);
+        m.receiveShadow = true;
+        A.add(m);
+      }
+
+      g.add(A);
+      return A;
+    };
+
+    // Tante copie. posti: una matrice per copia; colori: { variabile1: copia => colore }
+    K.fila = (nome, posti, { mat = {}, colori = {}, ombra = q > 0 } = {}) => {
+      if (!posti.length) {
+        return;
+      }
+
+      for (const [k, geo] of Object.entries(Modelli.oggetto('Paesaggio', nome))) {
+        const im = new THREE.InstancedMesh(geo, mat[k] || K.mat(k), posti.length);
+        posti.forEach((m, i) => im.setMatrixAt(i, m));
+
+        if (colori[k]) {
+          posti.forEach((_, i) => im.setColorAt(i, colori[k](i)));
+        }
+
+        im.frustumCulled = false;
+        im.castShadow = !!ombra;
+        im.receiveShadow = true;
+        g.add(im);
+      }
+    };
+
+    // dove sta un oggetto: metri dalla partenza, distanza dal centro, giro, altezza dal suolo
+    K.posto = (s, d, giro = 0, y = 0) => {
+      const p = K.T.at(s, d);
+      return new THREE.Matrix4().makeRotationY(-p.h + giro).setPosition(p.x, p.y + y, p.z);
+    };
+
+    // costruzioni fatte su misura per una strada, già al loro posto
+    K.strutture = (cartella, tranne = []) => {
+      for (const nome of new Set(Modelli.pronti[cartella].pezzi.map(p => p.n))) {
+        if (!tranne.includes(nome)) {
+          K.metti(nome, { cartella, ombra: 1 });
+        }
+      }
+    };
+
+    // una pianta: geometria e materiali, con le foglie nella versione chiesta
+    K.pianta = (nome, foglie) => {
+      const { geo, chiavi } = Modelli.insieme('Paesaggio', nome);
+      return { geo, mat: chiavi.map(k => (k === 'foglie' ? foglie : K.mat(k))) };
+    };
+
+    // piante messe una per una: una matrice e un colore per copia
+    K.copie = (nome, posti, foglie, colore) => {
+      if (!posti.length) {
+        return;
+      }
+
+      const { geo, mat } = K.pianta(nome, foglie);
+      const im = new THREE.InstancedMesh(geo, mat, posti.length);
+      posti.forEach((m, i) => {
+        im.setMatrixAt(i, m);
+        im.setColorAt(i, colore());
+      });
+      im.frustumCulled = false;
+      im.receiveShadow = true;
+      g.add(im);
+    };
+  },
+});
+
+;
 // SS624 a Pioppo: scenario della gara. Misure prese sulle foto aeree raddrizzate lungo la strada.
 // Partenza sotto il cavalcavia obliquo dello svincolo, arrivo sotto la passerella tra i due muri,
 // poi il viadotto a campate da 43,75 m.
@@ -31500,27 +25315,6 @@ class Nastro {
   }
 }
 
-// scatola con la texture in scala vera (k metri per ripetizione)
-const boxT = (x, y, z, k = 4) => {
-  const g = box(x, y, z);
-  const u = g.attributes.uv;
-
-  const D = [
-    [z, y],
-    [z, y],
-    [x, z],
-    [x, z],
-    [x, y],
-    [x, y],
-  ];
-
-  for (let i = 0; i < 24; i++) {
-    u.setXY(i, (u.getX(i) * D[i >> 2][0]) / k, (u.getY(i) * D[i >> 2][1]) / k);
-  }
-
-  return g;
-};
-
 const morbido = t => {
   t = clamp(t, 0, 1);
   return t * t * (3 - 2 * t);
@@ -31528,6 +25322,10 @@ const morbido = t => {
 
 // --- Verde: un'unica texture con ciuffi di foglie, erba, chiome intere per gli alberi lontani e
 // corteccia
+// le ombreggiature delle foglie nei file 3D sono scurite di 1,3 volte, perché lì non si va oltre il
+// bianco: qui tornano alla luce giusta
+const FOGLIE = C3('#fff').multiplyScalar(1.3);
+
 const VERDE = {
   // trasparenza pulita: sotto le zone trasparenti resta il colore delle foglie, altrimenti i bordi
   // da lontano diventano neri
@@ -31787,6 +25585,7 @@ const VERDE = {
   // carta
   materiale(q) {
     const m = new THREE.MeshLambertMaterial({
+      color: FOGLIE,
       map: this.tela(q),
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -31830,6 +25629,7 @@ const VERDE = {
   // pixel
   leggero(q, map, D, sun) {
     const m = new THREE.MeshBasicMaterial({
+      color: FOGLIE,
       map,
       vertexColors: true,
       side: THREE.DoubleSide,
@@ -31886,160 +25686,6 @@ const VERDE = {
     };
 
     return m;
-  },
-
-  uv(t) {
-    return [(t % 4) / 4 + 0.004, 1 - ((t >> 2) + 1) / 2 + 0.006, 0.242, 0.488];
-  },
-
-  // carta quadrata centrata in c, girata a caso
-  carta(G, c, dir, s, t, col, cen, r, al = 1) {
-    const n = new THREE.Vector3(...dir).normalize();
-    const a = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize();
-    const b = new THREE.Vector3().crossVectors(n, a);
-    const [u, v, w, h] = this.uv(t);
-
-    const P = [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, -1],
-      [1, 1],
-      [-1, 1],
-    ];
-
-    for (const [i, j] of P) {
-      const p = [0, 1, 2].map(
-        k => c[k] + ((a.getComponent(k) * i + b.getComponent(k) * j * al) * s) / 2,
-      );
-
-      const N = new THREE.Vector3(p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]).normalize();
-      N.y += 0.35;
-      N.normalize();
-      G.p.push(...p);
-      G.n.push(N.x, N.y, N.z);
-      G.u.push(u + ((i + 1) / 2) * w, v + ((j + 1) / 2) * h);
-      G.c.push(...col);
-    }
-  },
-
-  // carta verticale con la base a terra; n: quante, incrociate
-  croce(G, t, w, h, n, y0, col, cen) {
-    const [u, v, W, H] = this.uv(t);
-
-    for (let k = 0; k < n; k++) {
-      const a = (k * Math.PI) / n + 0.4;
-      const c = (Math.cos(a) * w) / 2;
-      const s = (Math.sin(a) * w) / 2;
-
-      for (const [i, j] of [
-        [-1, 0],
-        [1, 0],
-        [1, 1],
-        [-1, 0],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        const p = [c * i, y0 + j * h, s * i];
-        const N = new THREE.Vector3(p[0], (p[1] - cen) * 1.1 + 0.5, p[2]).normalize();
-        G.p.push(...p);
-        G.n.push(N.x, N.y, N.z);
-        G.u.push(u + ((i + 1) / 2) * W, v + j * H);
-        G.c.push(...col.map(x => x * (0.72 + 0.36 * j)));
-      }
-    }
-  },
-
-  solido(G, g, m, col, tronco) {
-    const i = G.p.length / 3;
-    G.add(g, '#fff', m);
-    const [u, v, w, h] = this.uv(7);
-
-    for (let k = i; k < G.p.length / 3; k++) {
-      G.u[k * 2] = u + w * (0.56 + 0.4 * (G.u[k * 2] % 1));
-      G.u[k * 2 + 1] = v + h * (0.05 + 0.9 * (G.u[k * 2 + 1] % 1));
-
-      for (let c = 0; c < 3; c++) {
-        G.c[k * 3 + c] = col[c];
-      }
-    }
-  },
-
-  // chioma: nocciolo scuro + carte sulla superficie. liv 0 vicino, 1 medio, 2 lontano
-  albero(tipo, liv, seme) {
-    const G = new Geo();
-    const r = mulberry(seme);
-    const R = (a, b) => a + r() * (b - a);
-    const O = tipo === 'ulivo';
-
-    const mas = (cx, cy, cz, rx, ry, n, s, t) => {
-      this.solido(
-        G,
-        new THREE.IcosahedronGeometry(1, 0),
-        M(cx, cy, cz, 0, r(), 0, rx * 0.6, ry * 0.55, rx * 0.6),
-        [0.4, 0.72, 0.36],
-      );
-
-      for (let i = 0; i < n; i++) {
-        const y = 1 - (2 * (i + 0.5)) / n;
-        const a = i * 2.4 + r();
-        const q = Math.sqrt(1 - y * y);
-        const d = [Math.cos(a) * q, y, Math.sin(a) * q];
-        const k = R(0.8, 1);
-        const l = 0.62 + (0.5 * (y + 1)) / 2 + R(-0.08, 0.08);
-        this.carta(
-          G,
-          [cx + d[0] * rx * k, cy + d[1] * ry * k, cz + d[2] * rx * k],
-          [d[0] + R(-0.5, 0.5), d[1] + R(-0.3, 0.6), d[2] + R(-0.5, 0.5)],
-          s * R(0.85, 1.15),
-          t === 2 ? 2 : r() < 0.5 ? 0 : 1,
-          [l, l * 1.02, l * 0.94],
-          [cx, cy - 0.3 * ry, cz],
-          r,
-        );
-      }
-    };
-
-    if (liv === 2) {
-      if (O) {
-        this.croce(G, 4, 4.4, 4.5, 2, 0, [1, 1, 1], 2.6);
-      } else {
-        this.croce(G, 5, 5.6, 8.4, 2, 0, [1, 1, 1], 5.6);
-      }
-
-      return G.build();
-    }
-
-    const br = [1.1, 0.95, 0.8];
-
-    if (O) {
-      this.solido(G, cyl(0.13, 0.24, 1.5, 6), M(0, 0.7, 0, 0, 0, 0.08), br);
-
-      if (!liv) {
-        this.solido(G, cyl(0.07, 0.12, 1.3, 5), M(0.38, 1.7, 0.1, 0, 0, -0.62), br);
-        this.solido(G, cyl(0.07, 0.12, 1.3, 5), M(-0.4, 1.7, -0.1, 0.2, 0, 0.6), br);
-      }
-
-      if (liv) {
-        mas(0, 2.5, 0, 1.7, 1.35, 15, 2.05);
-      } else {
-        mas(0, 2.6, 0, 1.4, 1.2, 20, 1.5);
-        mas(0.95, 2.2, 0.45, 1, 0.85, 13, 1.25);
-        mas(-0.9, 2.3, -0.5, 1.05, 0.9, 13, 1.25);
-      }
-    } else {
-      this.solido(G, cyl(0.13, 0.26, 5.6, 6), M(0, 2.7, 0, 0, 0, 0.03), [1.25, 0.95, 0.8]);
-
-      if (liv) {
-        mas(0, 6, 0, 2.4, 1.5, 15, 2.7, 2);
-      } else {
-        mas(0, 6.2, 0, 2, 1.25, 20, 2, 2);
-        mas(1.3, 5.4, 0.6, 1.3, 0.9, 12, 1.7, 2);
-        mas(-1.4, 5.6, -0.5, 1.3, 0.9, 12, 1.7, 2);
-      }
-    }
-
-    return G.build();
   },
 };
 
@@ -32126,8 +25772,7 @@ Object.assign(Drag.prototype, {
     this.guardrail624(K);
     this.cavalcavia624(K);
     this.trincea624(K);
-    this.viadotto624(K);
-    this.case624(K);
+    K.strutture('PonteAPonte');
     this.verde624(K);
   },
 
@@ -32914,9 +26559,6 @@ Object.assign(Drag.prototype, {
       { duro: 0, uv },
     );
     N.mesh(K.zinco, g, 1, q > 0);
-    const G = new Geo();
-    G.add(box(0.055, 0.98, 0.1), '#c9ced1', M(0, 0.28, 0));
-    G.add(box(0.1, 0.2, 0.1), '#aeb4b8', M(0, 0.6, -0.07));
     const P = [];
 
     for (let v = s0 + 2; v < s1; v += 4) {
@@ -32926,83 +26568,26 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(
-      G.build(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.5 }),
-      P.length,
+    K.fila(
+      'guardrail-montante',
+      P.map(([v, d, e]) => K.posto(v, d, e < 0 ? Math.PI : 0)),
     );
-
-    const m = new THREE.Matrix4();
-    const t = new THREE.Matrix4();
-    P.forEach(([v, d, e], i) => {
-      const p = T.at(v, d);
-      m.makeRotationY(-p.h + (e < 0 ? Math.PI : 0)).setPosition(p.x, p.y, p.z);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    im.castShadow = q > 0;
-    g.add(im);
     const C = P.filter((_, i) => i % 6 < 2);
-
-    const ca = new THREE.InstancedMesh(
-      box(0.02, 0.1, 0.09),
-      new THREE.MeshBasicMaterial({ color: '#fff' }),
-      C.length,
+    K.fila(
+      'catarifrangente',
+      C.map(([v, d, e]) => K.posto(v, d - e * 0.17, 0, 0.6)),
+      {
+        mat: { variabile1: new THREE.MeshBasicMaterial({ color: '#fff' }) },
+        colori: { variabile1: i => C3(C[i][2] > 0 ? '#ff3a22' : '#fff2c8') },
+        ombra: 0,
+      },
     );
-
-    const cc = new THREE.Color();
-    C.forEach(([v, d, e], i) => {
-      const p = T.at(v, d - e * 0.17);
-      m.makeRotationY(-p.h).setPosition(p.x, p.y + 0.6, p.z);
-      ca.setMatrixAt(i, m);
-      ca.setColorAt(i, cc.set(e > 0 ? '#ff3a22' : '#fff2c8'));
-    });
-    ca.frustumCulled = false;
-    g.add(ca);
-  },
-
-  // ringhiera: montanti ripetuti e tre tubi
-  ringhiera(K, F, o, y0, h = 1.05, passo = 2.2) {
-    const N = (K.rin ||= new Nastro());
-    const P = (K.rinP ||= []);
-
-    for (const y of [h * 0.36, h * 0.68, h]) {
-      N.add(
-        F,
-        [
-          [o - 0.02, y0 + y - 0.045],
-          [o - 0.02, y0 + y],
-          [o + 0.02, y0 + y],
-          [o + 0.02, y0 + y - 0.045],
-        ],
-        { duro: 0 },
-      );
-    }
-
-    let l = F[0].l;
-
-    for (let i = 1; i < F.length; i++) {
-      const a = F[i - 1];
-      const b = F[i];
-
-      while (l <= b.l) {
-        const t = (l - a.l) / (b.l - a.l || 1);
-        P.push([
-          lerp(a.x, b.x, t) - Math.sin(a.h) * o,
-          lerp(a.y, b.y, t) + y0,
-          lerp(a.z, b.z, t) + Math.cos(a.h) * o,
-          a.h,
-          h,
-        ]);
-        l += passo;
-      }
-    }
   },
 
   // --- PARTENZA: cavalcavia dello svincolo. Obliquo di 23°, largo 10,4 m, giunti e pile dove si
   // vedono dall'alto
   cavalcavia624(K) {
-    const { T, g, q, road, cls, La, rnd } = K;
+    const { T, g, road, La } = K;
     const D = PIOPPO;
     const p0 = T.at(0);
     const av = 9;
@@ -33058,162 +26643,6 @@ Object.assign(Drag.prototype, {
       return { x: c[0], z: c[1], h: c[2], l: c[3], y: c[4], d: u.d, s: u.s, k: ponte(u) };
     });
 
-    const B = F.filter(c => c.k);
-    const N = (K.st = new Nastro());
-    const Gc = (K.gc = new Geo());
-    // soletta con cordoli, cinque travi a doppia T
-    N.add(B, [
-      [-4.3, 0],
-      [-4.3, 0.17],
-      [-5.2, 0.17],
-      [-5.2, -0.34],
-      [5.2, -0.34],
-      [5.2, 0.17],
-      [4.3, 0.17],
-      [4.3, 0],
-    ]);
-
-    for (const o of [-4.1, -2.05, 0, 2.05, 4.1]) {
-      N.add(B, [
-        [o - 0.36, -0.34],
-        [o - 0.11, -0.52],
-        [o - 0.11, -1.18],
-        [o - 0.3, -1.32],
-        [o - 0.3, -1.56],
-        [o + 0.3, -1.56],
-        [o + 0.3, -1.32],
-        [o + 0.11, -1.18],
-        [o + 0.11, -0.52],
-        [o + 0.36, -0.34],
-      ]);
-    }
-
-    // parapetto pieno con copertina nella parte che scavalca la statale, guardrail e ringhiera sul
-    // resto
-    const pi = B.filter(c => c.d > -49 && c.d < 12);
-    const re = B.filter(c => c.d > 8);
-
-    for (const e of [-1, 1]) {
-      N.add(pi, [
-        [e * 4.92, 0.17],
-        [e * 4.92, 1.02],
-        [e * 4.84, 1.02],
-        [e * 4.84, 1.14],
-        [e * 5.26, 1.14],
-        [e * 5.26, 1.02],
-        [e * 5.18, 1.02],
-        [e * 5.18, -0.2],
-      ]);
-      this.ringhiera(K, re, e * 5.05, 0.17);
-      const gu = new Nastro();
-    }
-
-    const ra = new Nastro();
-
-    for (const e of [-1, 1]) {
-      for (const X of [
-        F.filter(c => c.l < re[0].l && !c.k && c.l < pi[0].l),
-        F.filter(c => c.l > pi.at(-1).l),
-        re,
-      ].filter(x => x.length > 1)) {
-        ra.add(
-          X,
-          [
-            [e * 4.2, 0.43],
-            [e * 4.13, 0.5],
-            [e * 4.18, 0.59],
-            [e * 4.13, 0.68],
-            [e * 4.2, 0.75],
-          ],
-          { duro: 0 },
-        );
-      }
-    }
-
-    ra.mesh(K.zinco, g, 1, 0);
-    // giunti, pulvini allineati alla statale e tre colonne tonde
-    const vic = d => B.reduce((a, c) => (Math.abs(c.d - d) < Math.abs(a.d - d) ? c : a));
-
-    const fra = d => {
-      let i = B.findIndex((c, k) => k && (c.d - d) * (B[k - 1].d - d) <= 0);
-
-      if (i < 1) {
-        return vic(d);
-      }
-
-      const a = B[i - 1];
-      const c = B[i];
-      const t = (d - a.d) / (c.d - a.d);
-      return { x: lerp(a.x, c.x, t), y: lerp(a.y, c.y, t), z: lerp(a.z, c.z, t), h: a.h, d };
-    };
-
-    K.giu = new Nastro();
-
-    for (const d of [-15, 8.6, 37, 66]) {
-      const c = fra(d);
-      const u = T.loc(c.x, c.z);
-      const h = T.at(u.s).h;
-
-      const m = (x, y, z) =>
-        new THREE.Matrix4()
-          .makeRotationY(-h)
-          .setPosition(
-            c.x + Math.cos(h) * x - Math.sin(h) * z,
-            y,
-            c.z + Math.sin(h) * x + Math.cos(h) * z,
-          );
-
-      const yt = c.y - 1.56;
-      const co = 2 * Math.cos(c.h - h);
-      Gc.add(boxT(11.8, 0.95, 1.5), '#fff', m(0, yt - 0.475, 0));
-
-      for (const o of [-4.2, 0, 4.2]) {
-        const gy = T.ground(c.x + Math.cos(h) * o, c.z + Math.sin(h) * o) - 1.2;
-        const H = yt - 0.95 - gy;
-        const cg = cyl(0.52, 0.52, H, q ? 18 : 10);
-
-        {
-          const v = cg.attributes.uv;
-
-          for (let i = 0; i < v.count; i++) {
-            v.setXY(i, v.getX(i) * 0.8, (v.getY(i) * H) / 4);
-          }
-        }
-
-        Gc.add(cg, '#f2efe8', m(o, gy + H / 2, 0));
-        Gc.add(boxT(1.7, 0.7, 1.7), '#ddd8cc', m(o, gy + 1.25, 0));
-      }
-
-      const n = C3('#1d1d20');
-      K.giu.add(
-        [-4.3, 4.3].map((o, i) => ({
-          x: c.x - Math.sin(c.h) * o - Math.cos(c.h) * o * Math.tan(c.h - h - Math.PI / 2) * 0,
-          z: c.z + Math.cos(c.h) * o,
-          h: c.h + Math.PI / 2,
-          y: c.y,
-          l: i * 8,
-        })),
-        [
-          [-0.16, 0.012],
-          [0.16, 0.012],
-        ],
-      );
-    }
-
-    // spalle
-    for (const c of [B[0], B.at(-1)]) {
-      const gy = T.ground(c.x, c.z) - 2;
-      const H = c.y - 0.3 - gy;
-
-      if (H > 0.5) {
-        Gc.add(
-          boxT(1.6, H, 11.2),
-          '#fff',
-          new THREE.Matrix4().makeRotationY(-c.h).setPosition(c.x, gy + H / 2, c.z),
-        );
-      }
-    }
-
     // terrapieni sotto le rampe
     const te = new Nastro();
 
@@ -33260,43 +26689,14 @@ Object.assign(Drag.prototype, {
     K.vie = [];
 
     const br = (P, Y) => {
-      K.vie.push(
-        P.map(([s, d]) => {
-          const p = T.at(s, d);
-          return [p.x, p.z];
-        }),
-      );
-
-      const c = road(
-        P.map(([s, d]) => {
-          const p = T.at(s, d);
-          return [p.x, p.z];
-        }),
-        4.6,
-        (c, f) => Math.max(Y(f), T.ground(c[0], c[1]) + 0.12),
-        K.asf2,
-      ).map(c => ({ x: c[0], z: c[1], h: c[2], l: c[3], y: c[4] }));
-
-      for (const e of [-1, 1]) {
-        te2.add(c, k => {
-          const S = [
-            [e * 2.3, 0],
-            [e * 2.3, 0.22],
-            [e * 2.6, 0.22],
-            [
-              e * 2.7,
-              T.ground(k.x - Math.sin(k.h) * 2.7 * e, k.z + Math.cos(k.h) * 2.7 * e) - 0.4 - k.y,
-            ],
-          ];
-
-          return e > 0 ? S.reverse() : S;
-        });
-      }
-
-      return c;
+      const L = P.map(([s, d]) => {
+        const p = T.at(s, d);
+        return [p.x, p.z];
+      });
+      K.vie.push(L);
+      road(L, 4.6, (c, f) => Math.max(Y(f), T.ground(c[0], c[1]) + 0.12), K.asf2);
     };
 
-    const te2 = N;
     br(
       [
         [25, -50],
@@ -33310,7 +26710,7 @@ Object.assign(Drag.prototype, {
       f => lerp(yc, T.Y(150) - 0.03, morbido(f * 1.02)),
     );
 
-    const ch = br(
+    br(
       [
         [-150, -13],
         [-110, -18],
@@ -33321,24 +26721,6 @@ Object.assign(Drag.prototype, {
       ],
       f => lerp(T.Y(-140), yc, Math.pow(f, 1.4)),
     );
-
-    {
-      const c = ch.at(-9);
-
-      for (let i = 0; i < 5; i++) {
-        Gc.add(
-          boxT(0.55, 0.85, 1.05),
-          i % 2 ? '#ffffff' : '#ff6a55',
-          new THREE.Matrix4()
-            .makeRotationY(-c.h)
-            .setPosition(
-              c.x - Math.sin(c.h) * (i - 2) * 1.12,
-              c.y + 0.42,
-              c.z + Math.cos(c.h) * (i - 2) * 1.12,
-            ),
-        );
-      }
-    }
 
     const vm = new THREE.MeshStandardMaterial({
       color: '#d9d3c6',
@@ -33365,68 +26747,8 @@ Object.assign(Drag.prototype, {
 
   // --- ARRIVO: la trincea con i muri e la passerella esattamente sul traguardo dei 605 m
   trincea624(K) {
-    const { T, g, q, cls, rnd, R, La } = K;
-    const N = K.st;
-    const Gc = K.gc;
-    const F = K.fr(534, 652, 4);
+    const { T, g, La } = K;
     const H = s => T.taglio(s);
-    const cr = new Nastro();
-
-    for (const e of [-1, 1]) {
-      (e > 0 ? cr : N).add(F, l => {
-        const h = H(l.s);
-        return [
-          [e * 7.2, -0.3],
-          [e * 7.28, h],
-          [e * 7.2, h],
-          [e * 7.2, h + 0.14],
-          [e * 7.62, h + 0.14],
-          [e * 7.62, h - 0.4],
-        ];
-      });
-      this.ringhiera(
-        K,
-        F.filter(l => H(l.s) > 1.3),
-        e * 7.42,
-        0,
-        1,
-      );
-
-      for (let i = K.rinP.length - 1; i >= 0 && !K.rinP[i].t; i--) {
-        const p = K.rinP[i];
-        const u = T.loc(p[0], p[2]);
-
-        if (u.s < 530 || u.s > 655) {
-          break;
-        }
-
-        p.t = 1;
-        p[1] += H(u.s) + 0.14;
-      }
-    }
-
-    // la ringhiera segue la cima del muro: i tubi si rifanno qui con l'altezza giusta
-    {
-      const n = K.rin;
-      const b = n.p.length / 3;
-
-      for (let i = 0; i < b; i++) {
-        const x = n.p[i * 3];
-        const z = n.p[i * 3 + 2];
-        const u = T.loc(x, z);
-
-        if (Math.abs(Math.abs(u.d) - 7.42) < 0.2 && u.s > 533 && u.s < 655) {
-          n.p[i * 3 + 1] += H(u.s) + 0.14;
-        }
-      }
-    }
-
-    {
-      const c = K.cls.clone();
-      c.color.set('#ffeccb');
-      cr.mesh(c, g, 1, 1);
-    }
-
     // stradina e piazzale in cima al muro di destra
     const up = new Nastro();
     up.add(K.fr(528, 642, 4), l => [
@@ -33477,245 +26799,17 @@ Object.assign(Drag.prototype, {
       );
     }
 
-    // passerella: soletta sottile, due parapetti pieni con la copertina chiara
+    // centro della passerella: ci salgono gli spettatori e porta lo striscione d'arrivo
     const p = T.at(605.7);
     const y = p.y + H(605.7) + 0.12;
-
-    const m = (x, yy, z) =>
-      new THREE.Matrix4()
-        .makeRotationY(-p.h)
-        .setPosition(
-          p.x + Math.cos(p.h) * x - Math.sin(p.h) * z,
-          yy,
-          p.z + Math.sin(p.h) * x + Math.cos(p.h) * z,
-        );
-
-    Gc.add(boxT(2.15, 0.36, 18.4), '#fff', m(0, y - 0.18, 0));
-
-    for (const e of [-1, 1]) {
-      Gc.add(boxT(0.3, 0.72, 15.2), '#efeade', m(e * 0.86, y - 0.5, 0));
-      Gc.add(boxT(0.16, 0.98, 18.4), '#fbf7ee', m(e * 1, y + 0.49, 0));
-      Gc.add(boxT(0.28, 0.09, 18.5), '#fff', m(e * 1, y + 1.02, 0));
-
-      for (const z of [-1, 1]) {
-        Gc.add(boxT(2.5, 0.5, 0.8), '#e4decf', m(0, y - 0.95, z * 7.5));
-      }
-    }
-
     K.pas = { y, p };
-  },
-
-  // --- VIADOTTO: tratti da 43,75 m centrati sulle pile, cassone più alto sulla pila e sottile ai
-  // giunti
-  viadotto624(K) {
-    const { T, g, q, rnd, La } = K;
-    const N = K.st;
-    const Gc = K.gc;
-    const A = 665;
-    const P = 43.75;
-    const pil = [];
-    const giu = [];
-
-    for (let v = A; v < K.s1; v += P) {
-      giu.push(v);
-
-      if (v + P / 2 < K.s1) {
-        pil.push(v + P / 2);
-      }
-    }
-
-    const hh = s => {
-      const t = ((((s - A) / P) % 1) + 1) % 1;
-      const u = 1 - Math.abs(2 * t - 1);
-      return 1.35 + 1.75 * Math.pow(u, 1.7);
-    };
-
-    const F = K.fr(A - 3, K.s1, 5, [...giu, ...pil]);
-    N.add(F, l => {
-      const h = hh(l.s);
-      return [
-        [-6.05, -0.02],
-        [-6.05, 0.17],
-        [-6.95, 0.17],
-        [-6.95, -0.3],
-        [-3.9, -0.58],
-        [-3.1, -h],
-        [3.1, -h],
-        [3.9, -0.58],
-        [6.95, -0.3],
-        [6.95, 0.17],
-        [6.05, 0.17],
-        [6.05, -0.02],
-      ];
-    });
-
-    for (const e of [-1, 1]) {
-      this.ringhiera(K, F, e * 6.78, 0.17, 1.1, 2.4);
-    }
-
-    const at = (v, x, yy, z) => {
-      const p = T.at(v);
-      return new THREE.Matrix4()
-        .makeRotationY(-p.h)
-        .setPosition(
-          p.x + Math.cos(p.h) * x - Math.sin(p.h) * z,
-          yy,
-          p.z + Math.sin(p.h) * x + Math.cos(p.h) * z,
-        );
-    };
-
-    for (const v of pil) {
-      const p = T.at(v);
-
-      const gy =
-        Math.min(
-          ...[-3, 0, 3].map(d => {
-            const a = T.at(v, d);
-            return T.ground(a.x, a.z);
-          }),
-        ) - 1.5;
-
-      const yt = p.y - hh(v);
-      const H = yt - gy;
-
-      if (H < 1) {
-        continue;
-      }
-
-      Gc.add(boxT(2.5, H, 5), '#fff', at(v, 0, gy + H / 2, 0));
-
-      for (const e of [-1, 1]) {
-        const c = cyl(1.25, 1.25, H, q ? 14 : 8);
-        const u = c.attributes.uv;
-
-        for (let i = 0; i < u.count; i++) {
-          u.setXY(i, u.getX(i) * 2, (u.getY(i) * H) / 4);
-        }
-
-        Gc.add(c, '#fff', at(v, 0, gy + H / 2, e * 2.5));
-      }
-
-      Gc.add(boxT(3.1, 0.7, 7.9), '#ece7db', at(v, 0, yt - 0.35, 0));
-      Gc.add(boxT(5, 1.4, 9), '#cfc9bb', at(v, 0, gy + 1.2, 0));
-    }
-
-    // spalla e muri d'ala, con la stradina che passa sotto la prima campata
-    {
-      const p = T.at(A - 3);
-      const gy = p.y - 10.5;
-      const H = p.y - 0.3 - gy;
-      Gc.add(boxT(2, H, 14), '#fff', at(A - 4, 0, gy + H / 2, 0));
-
-      for (const e of [-1, 1]) {
-        Gc.add(boxT(13, H - 1, 0.8), '#f3efe5', at(A - 10, 0, gy + (H - 1) / 2, e * 7.05));
-      }
-    }
-
-    // giunti di dilatazione: gomma scura e profili d'acciaio
-    for (const v of giu) {
-      if (v > A - 1) {
-        K.giu.add(K.fr(v - 0.24, v + 0.24, 99), [
-          [-6.05, 0.011],
-          [6.05, 0.011],
-        ]);
-      }
-    }
-
-    K.giu.mesh(
-      La('#232327', {
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -4,
-      }),
-      g,
-    );
-    const ac = new Nastro();
-
-    for (const v of giu) {
-      for (const e of [-0.28, 0.24]) {
-        ac.add(K.fr(v + e, v + e + 0.04, 99), [
-          [-6.05, 0.016],
-          [6.05, 0.016],
-        ]);
-      }
-    }
-
-    ac.mesh(K.zinco, g);
-    // tutto il calcestruzzo in due disegni, le ringhiere in due
-    N.mesh(K.cls, g, 1, 1);
-
-    {
-      const m = new THREE.Mesh(Gc.build(), K.cls.clone());
-      m.material.vertexColors = true;
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
-    }
-
-    K.rin.mesh(K.zinco, g, 1, 0);
-    const R = K.rinP;
-    const im = new THREE.InstancedMesh(box(0.05, 1, 0.05).translate(0, 0.5, 0), K.zinco, R.length);
-    const m = new THREE.Matrix4();
-    R.forEach((p, i) => {
-      m.makeRotationY(-p[3])
-        .scale(_v3s.set(1, p[4], 1))
-        .setPosition(p[0], p[1], p[2]);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    g.add(im);
   },
 });
 
-const _v3s = new THREE.Vector3();
 Object.assign(Drag.prototype, {
   // --- case: posizione e misura dalle foto. Facciate a moduli con persiane, balconi e portoni;
   // tetti in coppi
-  case624(K) {
-    const T = K.T;
-    const D = PIOPPO;
-    // elenco: le case riconosciute, meno i falsi positivi (terra nuda nell'ansa dello svincolo),
-    // più quelle vicine all'arrivo che mancavano
-    const H = [];
-
-    for (let i = 0; i < D.case.length; i += 5) {
-      const [x, z, l, w, a] = D.case.slice(i, i + 5);
-      const u = T.loc(x, z);
-
-      if (
-        (u.s > -112 && u.s < -48 && u.d > 18 && u.d < 62) ||
-        (u.s > 40 && u.s < 64 && u.d > 28 && u.d < 50)
-      ) {
-        continue;
-      }
-
-      H.push([x, z, l, w, -a / 100, u]);
-    }
-
-    for (const [s, d, l, w, an, h] of [
-      [548, -31, 14, 10, 0.55, 6.4],
-      [574, -52, 17, 12, 0.1, 7],
-      [586, -48, 12, 12, 0.2, 6.6],
-      [624, -23, 9, 6, 0.1, 3.4],
-      [590, 22, 7, 5, 0.3, 3],
-      [-32, -60, 20, 11, 0.6, 7],
-      [-14, -68, 16, 11, 0.6, 7],
-      [-48, -52, 18, 12, 0.6, 7],
-      [596, 60, 10, 7, 0.1, 5.5],
-    ]) {
-      const p = T.at(s, d);
-      H.push([p.x, p.z, l, w, -(p.h + an), { s, d }, h]);
-    }
-
-    this.caseSu(K, H);
-  },
-
-  // H: elenco di [x, z, lunghezza, larghezza, angolo, {s,d}, altezza facoltativa, colore del tetto
-  // piano facoltativo]
-  caseSu(K, H) {
-    const { T, g, q, tex, noise, rnd, R, La } = K;
-    const PI2 = Math.PI / 2;
-
+  facciataK({ q, tex, noise, R }) {
     // facciate: intonaco chiaro che prende il colore della casa. 0 liscio, 1 persiane verdi aperte,
     // 2 tapparella, 3 portafinestra, 4 portone, 5 garage, 6 finestrella, 7 persiane chiuse
     const fa = tex(1024, 512, x => {
@@ -33835,8 +26929,12 @@ Object.assign(Drag.prototype, {
     });
 
     fa.anisotropy = q ? 8 : 2;
+    return fa;
+  },
 
-    const co = tex(256, 256, x => {
+  // tetti in coppi
+  tegoleK({ tex, noise, R }) {
+    return tex(256, 256, x => {
       x.fillStyle = '#e8d9cc';
       x.fillRect(0, 0, 256, 256);
 
@@ -33860,6 +26958,13 @@ Object.assign(Drag.prototype, {
 
       noise(x, 256, 256, 1400, ['#7b705f', '#fff', '#5e5647'], 5);
     });
+  },
+
+  // H: elenco di [x, z, lunghezza, larghezza, angolo, {s,d}, altezza facoltativa, colore del tetto
+  // piano facoltativo]
+  caseSu(K, H) {
+    const { T, g, q, rnd } = K;
+    const PI2 = Math.PI / 2;
 
     const A = { p: [], n: [], u: [], c: [] };
     const G = new Geo();
@@ -34172,9 +27277,9 @@ Object.assign(Drag.prototype, {
       g.add(o);
     };
 
-    ag(wa, La('#fff', { map: fa, vertexColors: true, side: THREE.DoubleSide }));
-    ag(ro, La('#fff', { map: co, vertexColors: true, side: THREE.DoubleSide }));
-    ag(ex, La('#fff', { vertexColors: true }));
+    ag(wa, K.mat('facciata'));
+    ag(ro, K.mat('tegole'));
+    ag(ex, K.mat('tinta'));
   },
 
   // --- alberi, cespugli, erba, rampicanti. La camera resta sulla strada: il dettaglio dipende da
@@ -34190,11 +27295,13 @@ Object.assign(Drag.prototype, {
     const Po = new THREE.Vector3();
     const Sc = new THREE.Vector3();
 
-    const pianta = (geo, P, sc, colr, om = 1, ma = mat) => {
+    // tante copie di una pianta di parts/Paesaggio
+    const pianta = (nome, P, sc, colr, om = 1, foglie = mat) => {
       if (!P.length) {
-        return geo.dispose();
+        return;
       }
 
+      const { geo, mat: ma } = K.pianta(nome, foglie);
       const im = new THREE.InstancedMesh(geo, ma, P.length);
       P.forEach((p, i) => {
         const s = sc(p);
@@ -34218,8 +27325,8 @@ Object.assign(Drag.prototype, {
       // sempre quella leggera; davanti alla camera si accende una sola versione per fetta
       for (const tipo of ['ulivo', 'pino']) {
         const O = tipo === 'ulivo';
-        const ge = [0, 1, 2].map(l => VERDE.albero(tipo, l, O ? 11 + l : 14 + l));
-        const us = [0, 0, 0];
+        const nomi = ['vicino', 'medio', 'lontano'].map(l => tipo + '-' + l);
+        const ge = nomi.map((n, l) => K.pianta(n, l ? mal : mat));
         const Z = {};
         const lon = [];
 
@@ -34248,7 +27355,7 @@ Object.assign(Drag.prototype, {
 
         for (const P of Object.values(Z)) {
           const n = P.length;
-          const A = new THREE.InstancedMesh(ge[P.fa], P.fa ? mal : mat, n);
+          const A = new THREE.InstancedMesh(ge[P.fa].geo, ge[P.fa].mat, n);
           const ms = [P.fa ? null : A];
           P.forEach((p, i) => {
             const s = sc(p);
@@ -34267,7 +27374,7 @@ Object.assign(Drag.prototype, {
               continue;
             }
 
-            const B = new THREE.InstancedMesh(ge[l], mal, n);
+            const B = new THREE.InstancedMesh(ge[l].geo, ge[l].mat, n);
             B.instanceMatrix = A.instanceMatrix;
             B.instanceColor = A.instanceColor;
             ms.push(B);
@@ -34278,7 +27385,6 @@ Object.assign(Drag.prototype, {
               return;
             }
 
-            us[l] = 1;
             o.userData.fetta = 1;
             o.visible = false;
             o.castShadow = q > 0 && l < 2;
@@ -34290,11 +27396,8 @@ Object.assign(Drag.prototype, {
         }
 
         if (lon.length) {
-          us[2] = 1;
-          pianta(ge[2], lon, sc, tono, 0, mal).receiveShadow = false;
+          pianta(nomi[2], lon, sc, tono, 0, mal).receiveShadow = false;
         }
-
-        us.forEach((u, l) => u || ge[l].dispose());
       }
     };
 
@@ -34427,10 +27530,8 @@ Object.assign(Drag.prototype, {
       return [p.x, p.z, 0, 0, { s: v, d }];
     };
 
-    const ce = new Geo();
-    VERDE.croce(ce, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
     pianta(
-      ce.build(),
+      'cespuglio',
       Array.from({ length: [160, 420, 700][q] }, () => lat(-120, 980, 7.7, 15)),
       () => R(0.45, 1.35),
       c => c.setHSL(R(0.1, 0.2), R(0.08, 0.26), R(0.6, 0.92)),
@@ -34439,9 +27540,7 @@ Object.assign(Drag.prototype, {
 
     // macchia sulle scarpate, leggera: riempie il sottobosco come nella foto
     {
-      const mc = new Geo();
       const v = [];
-      VERDE.croce(mc, 6, 3.4, 2.1, 2, -0.2, [1, 1, 1], 0.5);
 
       for (let i = 0; i < [500, 1500, 2600][q]; i++) {
         const s = R(-140, 1000);
@@ -34457,7 +27556,7 @@ Object.assign(Drag.prototype, {
       }
 
       const im = pianta(
-        mc.build(),
+        'macchia',
         v,
         () => R(0.5, 1.25),
         c => c.setHSL(R(0.16, 0.27), R(0.1, 0.28), R(0.42, 0.78)),
@@ -34471,33 +27570,14 @@ Object.assign(Drag.prototype, {
     }
 
     // erba a bordo strada, fitta vicino al guardrail
-    const er = new Geo();
-    VERDE.croce(er, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      er.build(),
+      'erba',
       Array.from({ length: [700, 2600, 5200][q] }, () => lat(-70, 760, 6.65, 11)),
       () => R(0.5, 1.35),
       c => c.setHSL(R(0.09, 0.15), R(0.08, 0.3), R(0.62, 0.96)),
       0,
     );
     // rampicanti che scendono dai muri della trincea, di più a sinistra come nella realtà
-    const ri = new Geo();
-    const [u, v, w, h] = VERDE.uv(7);
-
-    for (const [i, j] of [
-      [-1, 0],
-      [1, 0],
-      [1, 1],
-      [-1, 0],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      ri.p.push(i * 0.9, -1.9 * (1 - j) + 0.22, -0.12 * (1 - j));
-      ri.n.push(0, 0.45, -0.9);
-      ri.u.push(u + w * (0.02 + (0.45 * (i + 1)) / 2), v + h * j);
-      ri.c.push(...[1, 1, 1].map(x => x * (0.72 + 0.3 * j)));
-    }
-
     const S = [];
 
     for (let s = 538; s < 642; s += R(0.7, 1.7)) {
@@ -34512,23 +27592,20 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(ri.build(), mat, S.length);
-    S.forEach(([s, e, H], i) => {
-      const p = T.at(s, e * 7.16);
-      const k = R(0.6, 1) * Math.min(1.7, H / 2.1);
-      m.compose(
-        Po.set(p.x, p.y + H + 0.1, p.z),
-        Qt.setFromAxisAngle(_up, -p.h + (e < 0 ? Math.PI : 0)),
-        Sc.set(R(0.8, 1.5), k, 1),
-      );
-      im.setMatrixAt(i, m);
-      im.setColorAt(i, cc.setHSL(R(0.16, 0.25), R(0.06, 0.2), R(0.62, 0.95)));
-    });
-    im.frustumCulled = false;
-    im.receiveShadow = true;
-    g.add(im);
-    const cp = new Geo();
-    VERDE.croce(cp, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
+    K.copie(
+      'rampicante',
+      S.map(([s, e, H]) => {
+        const p = T.at(s, e * 7.16);
+        const k = R(0.6, 1) * Math.min(1.7, H / 2.1);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + H + 0.1, p.z),
+          Qt.setFromAxisAngle(_up, -p.h + (e < 0 ? Math.PI : 0)),
+          Sc.set(R(0.8, 1.5), k, 1),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.16, 0.25), R(0.06, 0.2), R(0.62, 0.95)),
+    );
     const Z = [];
 
     for (let s = 536; s < 648; s += R(1.2, 3)) {
@@ -34539,21 +27616,20 @@ Object.assign(Drag.prototype, {
       Z.push([s, 1]);
     }
 
-    const ic = new THREE.InstancedMesh(cp.build(), mat, Z.length);
-    Z.forEach(([s, e], i) => {
-      const p = T.at(s, e * R(8, 10.5));
-      const k = Math.abs(s - 605.7) < 3 ? 0.01 : R(0.6, 1.3);
-      m.compose(
-        Po.set(p.x, p.y + T.taglio(s), p.z),
-        Qt.setFromAxisAngle(_up, rnd() * 6),
-        Sc.set(k, k, k),
-      );
-      ic.setMatrixAt(i, m);
-      ic.setColorAt(i, cc.setHSL(R(0.14, 0.24), R(0.06, 0.22), R(0.6, 0.9)));
-    });
-    ic.frustumCulled = false;
-    ic.receiveShadow = true;
-    g.add(ic);
+    K.copie(
+      'cespuglio',
+      Z.map(([s, e]) => {
+        const p = T.at(s, e * R(8, 10.5));
+        const k = Math.abs(s - 605.7) < 3 ? 0.01 : R(0.6, 1.3);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + T.taglio(s), p.z),
+          Qt.setFromAxisAngle(_up, rnd() * 6),
+          Sc.set(k, k, k),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.14, 0.24), R(0.06, 0.22), R(0.6, 0.9)),
+    );
   },
 
   // --- pubblico: persone vere e proprie, vestiti colorati a parte dal resto
@@ -34603,51 +27679,7 @@ Object.assign(Drag.prototype, {
       return;
     }
 
-    const { T, g, q, rnd, R } = K;
-    const ve = new Geo();
-    const re = new Geo();
-    const B = (G, o, c, ...a) => G.add(o, c, M(...a));
-    const cl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n, 1, true);
-    B(ve, cl(0.17, 0.145, 0.5, 7), '#fff', 0, 1.17, 0, 0, 0, 0, 1.15, 1, 0.72);
-    B(
-      ve,
-      new THREE.SphereGeometry(0.17, 7, 2, 0, 6.3, 0, 1.57),
-      '#fff',
-      0,
-      1.41,
-      0,
-      0,
-      0,
-      0,
-      1.2,
-      0.5,
-      0.75,
-    );
-
-    for (const e of [-1, 1]) {
-      B(ve, cl(0.052, 0.045, 0.34, 5), '#fff', e * 0.235, 1.27, 0.02, 0.12, 0, e * 0.16);
-      B(re, cl(0.036, 0.032, 0.3, 4), '#d9a582', e * 0.27, 0.99, 0.09, -0.5, 0, e * 0.05);
-      B(re, cl(0.078, 0.055, 0.82, 5), e < 0 ? '#2c3a52' : '#2a374d', e * 0.09, 0.5, 0);
-      B(re, box(0.1, 0.08, 0.26), '#e8e6e0', e * 0.09, 0.05, 0.05);
-    }
-
-    B(re, cl(0.045, 0.05, 0.1, 5), '#d9a582', 0, 1.52, 0);
-    B(re, new THREE.SphereGeometry(0.105, 7, 5), '#dfac8a', 0, 1.65, 0.01, 0, 0, 0, 0.92, 1.12, 1);
-    B(
-      re,
-      new THREE.SphereGeometry(0.113, 7, 3, 0, 6.3, 0, 1.62),
-      '#2b2019',
-      0,
-      1.685,
-      -0.022,
-      -0.42,
-      0,
-      0,
-      0.96,
-      1.05,
-      1,
-    );
-
+    const { rnd, R } = K;
     const C = [
       '#d3151d',
       '#e9c21a',
@@ -34662,29 +27694,29 @@ Object.assign(Drag.prototype, {
     ];
 
     const S = ['#fff', '#fff', '#e9c9a8', '#c9a184'];
-    const m = new THREE.Matrix4();
-    const q_ = new THREE.Quaternion();
-    const a = new THREE.InstancedMesh(ve.build(), K.La('#fff', { vertexColors: true }), P.length);
-    const b = new THREE.InstancedMesh(re.build(), K.La('#fff', { vertexColors: true }), P.length);
-    const c = new THREE.Color();
-    const v3 = new THREE.Vector3();
-    const s3 = new THREE.Vector3();
-    P.forEach((p, i) => {
-      const s = R(0.93, 1.07);
-      const w = R(0.92, 1.18);
-      m.compose(v3.set(p[0], p[1], p[2]), q_.setFromAxisAngle(_up, p[3]), s3.set(w, s, w));
-      a.setMatrixAt(i, m);
-      b.setMatrixAt(i, m);
-      a.setColorAt(i, c.set(C[(rnd() * C.length) | 0]));
-      b.setColorAt(i, c.set(S[(rnd() * 4) | 0]));
-    });
-
-    for (const o of [a, b]) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false;
-      g.add(o);
-    }
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const s = new THREE.Vector3();
+    K.fila(
+      'spettatore',
+      P.map(([x, y, z, verso]) => {
+        const alto = R(0.93, 1.07);
+        const largo = R(0.92, 1.18);
+        return new THREE.Matrix4().compose(
+          v.set(x, y, z),
+          q.setFromAxisAngle(_up, verso),
+          s.set(largo, alto, largo),
+        );
+      }),
+      {
+        // vestiti e pelle
+        colori: {
+          variabile1: () => C3(C[(rnd() * C.length) | 0]),
+          variabile2: () => C3(S[(rnd() * 4) | 0]),
+        },
+        ombra: 1,
+      },
+    );
   },
 });
 
@@ -34736,7 +27768,8 @@ Object.assign(Drag.prototype, {
     this.asfaltoL(K);
     this.bordiL(K);
     this.gallerieL(K);
-    this.caseL(K);
+    K.strutture('Linea', ['imbocco-galleria']);
+    this.autoL(K);
     this.verdeL(K);
   },
 
@@ -35265,100 +28298,52 @@ Object.assign(Drag.prototype, {
     }
 
     ra.mesh(zn, g, 1, q > 0);
-    const G = new Geo();
-    G.add(box(0.055, 0.98, 0.1), '#b9bcba', M(0, 0.28, 0));
-    G.add(box(0.1, 0.2, 0.1), '#a4a9a9', M(0, 0.6, -0.07));
-    const P = [];
-
-    for (const [a, b] of tr) {
-      for (let v = a; v < b; v += 4) {
-        P.push(v);
-      }
-    }
-
-    const im = new THREE.InstancedMesh(
-      G.build(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.6 }),
-      P.length,
+    const P = tr.flatMap(([a, b]) =>
+      Array.from({ length: Math.ceil((b - a) / 4) }, (_, i) => a + i * 4),
     );
-
-    const m = new THREE.Matrix4();
-    P.forEach((v, i) => {
-      const p = T.at(v, -3.5);
-      m.makeRotationY(-p.h + Math.PI).setPosition(p.x, p.y, p.z);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    im.castShadow = q > 0;
-    g.add(im);
-
-    const ca = new THREE.InstancedMesh(
-      box(0.02, 0.1, 0.09),
-      new THREE.MeshBasicMaterial({ color: '#ffe2b0' }),
-      Math.ceil(P.length / 3),
+    K.fila(
+      'guardrail-montante',
+      P.map(v => K.posto(v, -3.5, Math.PI)),
     );
-
-    for (let i = 0; i < ca.count; i++) {
-      const p = T.at(P[i * 3], -3.33);
-      m.makeRotationY(-p.h).setPosition(p.x, p.y + 0.6, p.z);
-      ca.setMatrixAt(i, m);
-    }
-
-    ca.frustumCulled = false;
-    g.add(ca);
+    K.fila(
+      'catarifrangente',
+      P.filter((_, i) => i % 3 === 0).map(v => K.posto(v, -3.33, 0, 0.6)),
+      { mat: { variabile1: new THREE.MeshBasicMaterial({ color: '#ffe2b0' }) }, ombra: 0 },
+    );
     // sassi e roccia affiorante
-    const ro = new THREE.IcosahedronGeometry(1, 1);
-    const A = ro.attributes.position;
-    const rr = mulberry(9);
-    const seen = {};
-
-    for (let i = 0; i < A.count; i++) {
-      const k = [A.getX(i), A.getY(i), A.getZ(i)].map(v => v.toFixed(2)).join();
-      const f = (seen[k] ||= 0.72 + rr() * 0.5);
-      A.setXYZ(i, A.getX(i) * f, A.getY(i) * f * 0.75, A.getZ(i) * f);
-    }
-
-    ro.computeVertexNormals();
-    const n = [90, 220, 380][q];
-    const ir = new THREE.InstancedMesh(ro, K.La('#fff', { flatShading: true }), n);
     const Qt = new THREE.Quaternion();
     const V = new THREE.Vector3();
     const Z = new THREE.Vector3();
-    const c = new THREE.Color();
+    K.fila(
+      'sasso',
+      Array.from({ length: [90, 220, 380][q] }, () => {
+        let s;
+        let d;
 
-    for (let i = 0; i < n; i++) {
-      let s;
-      let d;
+        do {
+          s = R(-150, 725);
+          d = rnd() < 0.8 ? T.mens(s, 1) + R(0.1, 3.4) : -T.mens(s, -1) - R(-0.4, 2.5);
+        } while (s > -14 && s < 48);
 
-      do {
-        s = R(-150, 725);
-        d = rnd() < 0.8 ? T.mens(s, 1) + R(0.1, 3.4) : -T.mens(s, -1) - R(-0.4, 2.5);
-      } while (s > -14 && s < 48);
-
-      const p = T.at(s, d);
-      const k = rnd() < 0.12 ? R(0.4, 0.85) : R(0.07, 0.3);
-      m.compose(
-        V.set(p.x, T.pendio(p.x, p.z, { s, d }) + k * 0.1, p.z),
-        Qt.setFromEuler(new THREE.Euler(R(-0.4, 0.4), rnd() * 6.3, R(-0.4, 0.4))),
-        Z.set(k * R(0.8, 1.5), k, k * R(0.8, 1.3)),
-      );
-      ir.setMatrixAt(i, m);
-      ir.setColorAt(i, c.set(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]));
-    }
-
-    ir.castShadow = q > 0;
-    ir.receiveShadow = true;
-    ir.frustumCulled = false;
-    g.add(ir);
+        const p = T.at(s, d);
+        const k = rnd() < 0.12 ? R(0.4, 0.85) : R(0.07, 0.3);
+        return new THREE.Matrix4().compose(
+          V.set(p.x, T.pendio(p.x, p.z, { s, d }) + k * 0.1, p.z),
+          Qt.setFromEuler(new THREE.Euler(R(-0.4, 0.4), rnd() * 6.3, R(-0.4, 0.4))),
+          Z.set(k * R(0.8, 1.5), k, k * R(0.8, 1.3)),
+        );
+      }),
+      {
+        colori: {
+          variabile1: () => C3(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]),
+        },
+      },
+    );
   },
 
-  // --- gallerie della ferrovia: imbocco in pietra con arco a tutto sesto, dentro è buio
-  gallerieL(K) {
-    const { T, g, q, tex, noise, rnd, R } = K;
-    const Ra = 2.95;
-    const y0 = 2.35;
-
-    const pie = tex(512, 512, (x, w, h) => {
+  // conci di pietra
+  pietraK({ tex, noise, rnd, R }) {
+    return tex(512, 512, (x, w, h) => {
       x.fillStyle = '#8f836f';
       x.fillRect(0, 0, w, h);
 
@@ -35389,16 +28374,13 @@ Object.assign(Drag.prototype, {
         x.fillRect(px, 0, R(3, 16), h * 0.7);
       }
     });
+  },
 
-    const ma = K.La('#fff', { map: pie, side: THREE.DoubleSide });
-    const ar = K.La('#e2d5bb', { map: K.con, side: THREE.DoubleSide });
-
-    const arco = (o, r) => {
-      o.moveTo(-r, -0.6);
-      o.lineTo(-r, y0);
-      o.absarc(0, y0, r, Math.PI, 0, true);
-      o.lineTo(r, -0.6);
-    };
+  // --- gallerie della ferrovia: l'imbocco è un modello 3D (parts/Linea), dentro è buio
+  gallerieL(K) {
+    const { T, g, tex } = K;
+    const Ra = 2.95;
+    const y0 = 2.35;
 
     const bu = tex(256, 32, (x, w, h) => {
       const l = x.createLinearGradient(0, 0, w, 0);
@@ -35424,65 +28406,9 @@ Object.assign(Drag.prototype, {
       [LINEA.gal[0], -1],
     ]) {
       const p = T.at(s);
-      const A = new THREE.Group();
+      const A = K.metti('imbocco-galleria', { cartella: 'Linea', ombra: 1 });
       A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h - (e * Math.PI) / 2;
-      g.add(A); // asse x del gruppo = traverso, z = verso chi arriva
-      const W = 8.5;
-      const H = 7.7;
-      const sh = new THREE.Shape();
-      sh.moveTo(-W, -0.6);
-      sh.lineTo(-Ra, -0.6);
-      sh.lineTo(-Ra, y0);
-      sh.absarc(0, y0, Ra, Math.PI, 0, true);
-      sh.lineTo(Ra, -0.6);
-      sh.lineTo(W, -0.6);
-      sh.lineTo(W, H - 2);
-      sh.lineTo(W - 2.2, H);
-      sh.lineTo(-W + 2.2, H);
-      sh.lineTo(-W, H - 2);
-
-      const G = new THREE.ExtrudeGeometry(sh, {
-        depth: 0.9,
-        bevelEnabled: false,
-        curveSegments: q ? 20 : 10,
-      });
-
-      const U = G.attributes.uv;
-
-      for (let i = 0; i < U.count; i++) {
-        U.setXY(i, U.getX(i) / 4, U.getY(i) / 4);
-      }
-
-      const mu = new THREE.Mesh(G, ma);
-      mu.position.z = -0.3;
-      const an = new THREE.Shape();
-      arco(an, Ra + 0.62);
-      an.lineTo(Ra, -0.6);
-      an.lineTo(Ra, y0);
-      an.absarc(0, y0, Ra, 0, Math.PI, false);
-      an.lineTo(-Ra, -0.6);
-
-      const ri = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(an, {
-          depth: 0.16,
-          bevelEnabled: false,
-          curveSegments: q ? 20 : 10,
-        }),
-        ar,
-      );
-
-      ri.position.z = 0.6;
-      const cg = new THREE.Mesh(boxT(W * 2 - 4, 0.34, 1.3), ar);
-      cg.position.set(0, H + 0.1, 0.15);
-      const ch = new THREE.Mesh(boxT(0.62, 1, 0.34), ar);
-      ch.position.set(0, y0 + Ra + 0.36, 0.72);
-
-      for (const o of [mu, ri, cg, ch]) {
-        o.castShadow = o.receiveShadow = true;
-        A.add(o);
-      }
-
+      A.rotation.y = -p.h - (e * Math.PI) / 2; // asse x del gruppo = traverso, z = verso chi arriva
       const F = K.fr(...(e > 0 ? [s - 0.2, T.N * 5 - 5 - T.A] : [-T.A, s + 0.2]), 4);
       const pr = [];
 
@@ -35529,124 +28455,27 @@ Object.assign(Drag.prototype, {
     }
   },
 
-  // --- case dalla mappa, il casello accanto alla partenza e le auto parcheggiate nello spiazzo
-  caseL(K) {
-    const { T, g, q, rnd, R, La } = K;
-    const D = LINEA;
-    const H = [];
+  // --- le auto parcheggiate nello spiazzo della partenza
+  autoL(K) {
+    const { T } = K;
 
-    for (let i = 0; i < D.case.length; i += 5) {
-      const [x, z, l, w, a] = D.case.slice(i, i + 5);
-      H.push([x, z, l, w, -a / 100, T.loc(x, z)]);
-    }
-
-    const pu = (s, d, l, w, h, pi) => {
-      const p = T.at(s, d);
-      H.push([p.x, p.z, l / 0.96, w / 0.96, -p.h, { s, d }, h, pi]);
-    };
-
-    pu(6, 9.4, 13.4, 10.6, 4.3, '#c98468');
-    pu(32, 18.6, 15, 8, 3, '#e9e6df');
-    this.caseSu(K, H);
-
-    // auto: profilo estruso, vetri scuri, ruote
-    const pro = (P, l, c, o) => {
-      const s = new THREE.Shape();
-      P.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
-
-      const G = new THREE.ExtrudeGeometry(s, {
-        depth: l,
-        bevelEnabled: true,
-        bevelSize: 0.05,
-        bevelThickness: 0.06,
-        bevelSegments: q ? 2 : 1,
-      });
-
-      G.translate(0, 0, -l / 2);
-      return [G, c, o];
-    };
-
-    const auto = c => {
-      const G = new Geo();
-
-      for (const [o, k] of [
-        pro(
-          [
-            [-1.95, 0.3],
-            [-2, 0.62],
-            [-1.9, 0.92],
-            [-1.75, 0.98],
-            [1, 0.9],
-            [1.75, 0.74],
-            [1.98, 0.55],
-            [1.95, 0.3],
-          ],
-          1.56,
-          c,
-        ),
-        pro(
-          [
-            [-1.7, 0.95],
-            [-1.45, 1.36],
-            [-1.1, 1.45],
-            [0.1, 1.43],
-            [0.5, 1.3],
-            [1.08, 0.92],
-          ],
-          1.3,
-          c,
-        ),
-        pro(
-          [
-            [-1.55, 0.98],
-            [-1.36, 1.3],
-            [0.42, 1.27],
-            [0.92, 0.96],
-          ],
-          1.44,
-          '#161b20',
-        ),
-      ]) {
-        G.add(o, k);
-      }
-
-      G.add(box(0.1, 0.36, 1.18), '#161b20', M(0.83, 1.12, 0, 0, 0, 0.93));
-      G.add(box(0.1, 0.3, 1.1), '#161b20', M(-1.6, 1.16, 0, 0, 0, -0.56));
-
-      for (const x of [-1.25, 1.22]) {
-        for (const z of [-0.74, 0.74]) {
-          G.add(cyl(0.31, 0.31, 0.2, q ? 16 : 10), '#15161a', M(x, 0.31, z, Math.PI / 2));
-          G.add(cyl(0.18, 0.18, 0.22, 8), '#a9adb0', M(x, 0.31, z, Math.PI / 2));
-        }
-      }
-
-      for (const z of [-0.6, 0.6]) {
-        G.add(box(0.06, 0.13, 0.32), '#f3f1e6', M(1.96, 0.66, z));
-        G.add(box(0.06, 0.14, 0.26), '#a5181a', M(-1.98, 0.7, z));
-      }
-
-      G.add(box(0.05, 0.12, 0.42), '#f2f2ee', M(1.99, 0.42, 0));
-      return G.build();
-    };
-
-    const vm = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      metalness: 0.25,
-      roughness: 0.38,
-    });
-
-    for (const [s, d, c, r] of [
+    for (const [s, d, colore, giro] of [
       [-12, -13.6, '#1c1f26', 0.08],
       [-8.4, -13.9, '#2a2f38', -0.05],
       [-1.9, -14, '#e9e9e6', 0.03],
       [1, -13.7, '#dfe0de', -0.04],
     ]) {
       const p = T.at(s, d);
-      const m = new THREE.Mesh(auto(c), vm);
+      const vernice = new THREE.MeshStandardMaterial({
+        color: colore,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        metalness: 0.25,
+        roughness: 0.38,
+      });
+      const m = K.metti('auto', { mat: { variabile1: vernice }, ombra: 1 });
       m.position.set(p.x, T.ground(p.x, p.z, { s, d }) + 0.02, p.z);
-      m.rotation.y = -p.h - Math.PI / 2 + r;
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
+      m.rotation.y = -p.h - Math.PI / 2 + giro;
     }
   },
 
@@ -35814,10 +28643,8 @@ Object.assign(Drag.prototype, {
       return [p.x, p.z, 0, 0, { s: v, d }];
     };
 
-    const ce = new Geo();
-    VERDE.croce(ce, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
     pianta(
-      ce.build(),
+      'cespuglio',
       Array.from({ length: [170, 430, 720][q] }, () => lat(-160, 725, 0.5, 9)),
       () => R(0.35, 1.15),
       c => c.setHSL(R(0.12, 0.24), R(0.1, 0.28), R(0.58, 0.9)),
@@ -35825,9 +28652,7 @@ Object.assign(Drag.prototype, {
     );
 
     {
-      const mc = new Geo();
       const v = [];
-      VERDE.croce(mc, 6, 3.4, 2.1, 2, -0.2, [1, 1, 1], 0.5);
 
       for (let i = 0; i < [300, 650, 1000][q]; i++) {
         const s = R(-150, 820);
@@ -35843,7 +28668,7 @@ Object.assign(Drag.prototype, {
       }
 
       const im = pianta(
-        mc.build(),
+        'macchia',
         v,
         () => R(0.4, 1.05),
         c => c.setHSL(R(0.14, 0.27), R(0.1, 0.28), R(0.4, 0.78)),
@@ -35856,33 +28681,14 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const er = new Geo();
-    VERDE.croce(er, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      er.build(),
+      'erba',
       Array.from({ length: [700, 2600, 5000][q] }, () => lat(-90, 728, -0.7, 5.5)),
       () => R(0.45, 1.25),
       c => c.setHSL(R(0.09, 0.17), R(0.1, 0.32), R(0.6, 0.96)),
       0,
     );
     // edera sugli imbocchi
-    const ri = new Geo();
-    const [u, v, w, h] = VERDE.uv(7);
-
-    for (const [i, j] of [
-      [-1, 0],
-      [1, 0],
-      [1, 1],
-      [-1, 0],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      ri.p.push(i * 0.9, -1.9 * (1 - j) + 0.22, 0.12 * (1 - j));
-      ri.n.push(0, 0.45, 0.9);
-      ri.u.push(u + w * (0.02 + (0.45 * (i + 1)) / 2), v + h * j);
-      ri.c.push(...[1, 1, 1].map(x => x * (0.72 + 0.3 * j)));
-    }
-
     const S = [];
 
     for (const [s, e] of [
@@ -35896,20 +28702,20 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(ri.build(), mat, S.length);
-    S.forEach(([s, e, z], i) => {
-      const p = T.at(s - e * 0.78, z);
-      const k = R(0.55, 1.25);
-      m.compose(
-        Po.set(p.x, p.y + (Math.abs(z) > 6 ? 6.4 : 7.75), p.z),
-        Qt.setFromAxisAngle(_up, -p.h - (e * Math.PI) / 2),
-        Sc.set(R(0.8, 1.5), k, 1),
-      );
-      im.setMatrixAt(i, m);
-      im.setColorAt(i, cc.setHSL(R(0.18, 0.27), R(0.08, 0.22), R(0.55, 0.9)));
-    });
-    im.frustumCulled = false;
-    g.add(im);
+    K.copie(
+      'rampicante',
+      S.map(([s, e, z]) => {
+        const p = T.at(s - e * 0.78, z);
+        const k = R(0.55, 1.25);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + (Math.abs(z) > 6 ? 6.4 : 7.75), p.z),
+          Qt.setFromAxisAngle(_up, -p.h + (e * Math.PI) / 2),
+          Sc.set(R(0.8, 1.5), k, 1),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.18, 0.27), R(0.08, 0.22), R(0.55, 0.9)),
+    );
   },
 
   // pubblico: fitto nello spiazzo della partenza, sulla scarpata e dietro il guardrail
@@ -36237,35 +29043,21 @@ Object.assign(Drag.prototype, {
         .map(o => ({ e: lato(o), a: Math.max(s0, o.da), b: Math.min(s1, o.a) }))
         .filter(o => o.b - o.a > 1);
 
-    // copie di un pezzo lungo i tratti. posa(s, e) rende [distanza dal centro, rotazione, altezza]
-    const fila = (tipo, passo, geo, mat, posa) => {
-      const P = tratti(tipo).flatMap(({ e, a, b }) => {
-        const out = [];
+    // copie di un oggetto lungo i tratti. posa(e) rende [distanza dal centro, rotazione]
+    const fila = (tipo, nome, passo, posa) =>
+      K.fila(
+        nome,
+        tratti(tipo).flatMap(({ e, a, b }) => {
+          const P = [];
 
-        for (let s = a; s <= b; s += passo) {
-          out.push([s, e]);
-        }
+          for (let s = a; s <= b; s += passo) {
+            const [d, giro] = posa(e);
+            P.push(K.posto(s, e * d, giro));
+          }
 
-        return out;
-      });
-
-      if (!P.length) {
-        geo.dispose();
-        return;
-      }
-
-      const im = new THREE.InstancedMesh(geo, mat, P.length);
-      P.forEach(([s, e], i) => {
-        const [d, giro, y] = posa(s, e);
-        const p = T.at(s, e * d);
-        m.makeRotationY(-p.h + giro).setPosition(p.x, p.y + y, p.z);
-        im.setMatrixAt(i, m);
-      });
-      im.frustumCulled = false;
-      im.castShadow = q > 0;
-      im.receiveShadow = true;
-      g.add(im);
-    };
+          return P;
+        }),
+      );
 
     const rail = tratti('guardrail');
 
@@ -36293,15 +29085,7 @@ Object.assign(Drag.prototype, {
       }
 
       N.mesh(K.sm({ color: '#b9bec0', map: K.con, metalness: 0.55, roughness: 0.5 }), g, 1, q > 0);
-      const G = new Geo();
-      G.add(box(0.055, 0.98, 0.1), '#c9ced1', M(0, 0.28, 0));
-      G.add(box(0.1, 0.2, 0.1), '#aeb4b8', M(0, 0.6, -0.07));
-      const montante = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        metalness: 0.5,
-        roughness: 0.55,
-      });
-      fila('guardrail', 4, G.build(), montante, (s, e) => [T.hw + 0.78, e < 0 ? Math.PI : 0, 0]);
+      fila('guardrail', 'guardrail-montante', 4, e => [T.hw + 0.78, e < 0 ? Math.PI : 0]);
     }
 
     const muri = tratti('muretto');
@@ -36330,31 +29114,11 @@ Object.assign(Drag.prototype, {
       N.mesh(K.cls, g, 1, q > 0);
     }
 
-    {
-      const G = new Geo();
-      G.add(cyl(0.42, 0.42, 1.15, 14), '#c9a24e', M(0, 0.4, 0, Math.PI / 2));
-
-      for (const z of [-0.3, 0.3]) {
-        G.add(cyl(0.428, 0.428, 0.05, 14), '#8f6d2c', M(0, 0.4, z, Math.PI / 2));
-      }
-
-      const paglia = K.La('#fff', { vertexColors: true, map: K.con });
-      fila('balle', 1.3, G.build(), paglia, () => [
-        T.hw + R(0.75, 0.95),
-        Math.PI / 2 + R(-0.12, 0.12),
-        0,
-      ]);
-    }
-
-    {
-      const G = new Geo();
-      G.add(cyl(0.06, 0.1, 7.6, 8), '#8e9498', M(0, 3.8, 0));
-      G.add(cyl(0.045, 0.045, 1.9, 6), '#8e9498', M(0, 7.5, -0.85, Math.PI / 2));
-      G.add(box(0.28, 0.12, 0.7), '#5d6265', M(0, 7.5, -1.9));
-      G.add(box(0.2, 0.03, 0.55), '#fff3cf', M(0, 7.43, -1.9));
-      const palo = K.La('#fff', { vertexColors: true });
-      fila('lampioni', 28, G.build(), palo, (s, e) => [T.hw + 1.7, e < 0 ? Math.PI : 0, 0]);
-    }
+    fila('balle', 'balla-di-paglia', 1.3, () => [
+      T.hw + R(0.75, 0.95),
+      Math.PI / 2 + R(-0.12, 0.12),
+    ]);
+    fila('lampioni', 'lampione', 28, e => [T.hw + 1.7, e < 0 ? Math.PI : 0]);
   },
 
   // case e cartelloni, messi uno per uno
@@ -36374,8 +29138,6 @@ Object.assign(Drag.prototype, {
     if (case_.length) {
       this.caseSu(K, case_);
     }
-
-    const ferro = K.La('#4b4f52');
 
     for (const o of K.di('cartellone')) {
       const scritta = tex(1024, 512, (x, w, h) => {
@@ -36400,28 +29162,10 @@ Object.assign(Drag.prototype, {
 
         righe.forEach((t, i) => x.fillText(t, w / 2, (h * (i + 0.5)) / righe.length, w * 0.92));
       });
-      const y = T.ground(o.x, o.z);
-      const k = o.g || 1;
-      const A = new THREE.Group();
-      const pezzo = (geo, mat, px, py, pz) => {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(px, py, pz);
-        m.castShadow = q > 0;
-        m.receiveShadow = true;
-        A.add(m);
-        return m;
-      };
-
-      for (const e of [-1, 1]) {
-        pezzo(box(0.16, 4.4, 0.16), ferro, e * 2, 2, -0.12);
-      }
-
-      pezzo(box(6.1, 3.1, 0.12), ferro, 0, 3.4, -0.06);
-      pezzo(new THREE.PlaneGeometry(6, 3), K.La('#fff', { map: scritta }), 0, 3.4, 0.01);
-      A.position.set(o.x, y, o.z);
+      const A = K.metti('cartellone', { mat: { scritta: K.La('#fff', { map: scritta }) } });
+      A.position.set(o.x, T.ground(o.x, o.z), o.z);
       A.rotation.y = (-(o.a || 0) * Math.PI) / 180;
-      A.scale.setScalar(k);
-      g.add(A);
+      A.scale.setScalar(o.g || 1);
     }
 
     // posti occupati: qui non nascono piante e non si mette il pubblico
@@ -36502,25 +29246,18 @@ Object.assign(Drag.prototype, {
 
     const tanti = (n, ...d) =>
       Array.from({ length: Math.round(n) }, () => lato(...d)).filter(Boolean);
-    const cespuglio = () => {
-      const G = new Geo();
-      VERDE.croce(G, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
-      return G.build();
-    };
     const tinta = c => c.setHSL(R(0.12, 0.24), R(0.1, 0.28), R(0.55, 0.9));
 
-    pianta(cespuglio(), tanti([130, 340, 560][q] * erba, 2.2, 24), () => R(0.4, 1.3), tinta, 0);
+    pianta('cespuglio', tanti([130, 340, 560][q] * erba, 2.2, 24), () => R(0.4, 1.3), tinta, 0);
     pianta(
-      cespuglio(),
+      'cespuglio',
       K.di('cespuglio').map(o => [o.x, o.z, 0, 0, T.loc(o.x, o.z), 0, o.g || 1]),
       p => p[6] * 1.3,
       tinta,
     );
 
-    const ciuffo = new Geo();
-    VERDE.croce(ciuffo, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      ciuffo.build(),
+      'erba',
       tanti([700, 2400, 4600][q] * erba, 0.7, 7),
       () => R(0.45, 1.3),
       c =>
@@ -37806,8 +30543,9 @@ Object.assign(AZIONI, {
     Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
-    // la foto dell'asfalto arriva mentre si guarda il menu
+    // la foto dell'asfalto e i modelli della strada arrivano mentre si guarda il menu
     Foto.prendi(strada(UI.scelteGara.strada).asfalto);
+    Modelli.tutti(Modelli.dellaStrada(UI.scelteGara.strada)).catch(() => {});
     Input.init();
     const dono = regalo();
 
@@ -37911,12 +30649,13 @@ Object.assign(AZIONI, {
     document.getElementById('loadt').textContent =
       'Non riesco a caricare la grafica 3D. Controlla la connessione e ricarica.';
   } else {
-    Promise.race([
+    const caratteri = Promise.race([
       document.fonts.load('italic 800 40px "Saira Extra Condensed"'),
       new Promise(r => setTimeout(r, 2500)),
-    ])
-      .catch(() => {})
-      .then(() => {
+    ]).catch(() => {});
+
+    Promise.all([Modelli.prendi(Modelli.di(salvataggio.mount.m)), caratteri]).then(
+      () => {
         try {
           boot();
         } catch (e) {
@@ -37925,7 +30664,13 @@ Object.assign(AZIONI, {
           document.getElementById('loadt').textContent =
             'Il 3D non si avvia su questo dispositivo: serve un browser con WebGL attivo.';
         }
-      });
+      },
+      e => {
+        console.error(e);
+        document.getElementById('loadt').textContent =
+          'Non riesco a caricare lo scooter. Controlla la connessione e ricarica.';
+      },
+    );
   }
 }
 

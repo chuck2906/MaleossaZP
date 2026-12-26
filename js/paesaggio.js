@@ -284,35 +284,21 @@ Object.assign(Drag.prototype, {
         .map(o => ({ e: lato(o), a: Math.max(s0, o.da), b: Math.min(s1, o.a) }))
         .filter(o => o.b - o.a > 1);
 
-    // copie di un pezzo lungo i tratti. posa(s, e) rende [distanza dal centro, rotazione, altezza]
-    const fila = (tipo, passo, geo, mat, posa) => {
-      const P = tratti(tipo).flatMap(({ e, a, b }) => {
-        const out = [];
+    // copie di un oggetto lungo i tratti. posa(e) rende [distanza dal centro, rotazione]
+    const fila = (tipo, nome, passo, posa) =>
+      K.fila(
+        nome,
+        tratti(tipo).flatMap(({ e, a, b }) => {
+          const P = [];
 
-        for (let s = a; s <= b; s += passo) {
-          out.push([s, e]);
-        }
+          for (let s = a; s <= b; s += passo) {
+            const [d, giro] = posa(e);
+            P.push(K.posto(s, e * d, giro));
+          }
 
-        return out;
-      });
-
-      if (!P.length) {
-        geo.dispose();
-        return;
-      }
-
-      const im = new THREE.InstancedMesh(geo, mat, P.length);
-      P.forEach(([s, e], i) => {
-        const [d, giro, y] = posa(s, e);
-        const p = T.at(s, e * d);
-        m.makeRotationY(-p.h + giro).setPosition(p.x, p.y + y, p.z);
-        im.setMatrixAt(i, m);
-      });
-      im.frustumCulled = false;
-      im.castShadow = q > 0;
-      im.receiveShadow = true;
-      g.add(im);
-    };
+          return P;
+        }),
+      );
 
     const rail = tratti('guardrail');
 
@@ -340,15 +326,7 @@ Object.assign(Drag.prototype, {
       }
 
       N.mesh(K.sm({ color: '#b9bec0', map: K.con, metalness: 0.55, roughness: 0.5 }), g, 1, q > 0);
-      const G = new Geo();
-      G.add(box(0.055, 0.98, 0.1), '#c9ced1', M(0, 0.28, 0));
-      G.add(box(0.1, 0.2, 0.1), '#aeb4b8', M(0, 0.6, -0.07));
-      const montante = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        metalness: 0.5,
-        roughness: 0.55,
-      });
-      fila('guardrail', 4, G.build(), montante, (s, e) => [T.hw + 0.78, e < 0 ? Math.PI : 0, 0]);
+      fila('guardrail', 'guardrail-montante', 4, e => [T.hw + 0.78, e < 0 ? Math.PI : 0]);
     }
 
     const muri = tratti('muretto');
@@ -377,31 +355,11 @@ Object.assign(Drag.prototype, {
       N.mesh(K.cls, g, 1, q > 0);
     }
 
-    {
-      const G = new Geo();
-      G.add(cyl(0.42, 0.42, 1.15, 14), '#c9a24e', M(0, 0.4, 0, Math.PI / 2));
-
-      for (const z of [-0.3, 0.3]) {
-        G.add(cyl(0.428, 0.428, 0.05, 14), '#8f6d2c', M(0, 0.4, z, Math.PI / 2));
-      }
-
-      const paglia = K.La('#fff', { vertexColors: true, map: K.con });
-      fila('balle', 1.3, G.build(), paglia, () => [
-        T.hw + R(0.75, 0.95),
-        Math.PI / 2 + R(-0.12, 0.12),
-        0,
-      ]);
-    }
-
-    {
-      const G = new Geo();
-      G.add(cyl(0.06, 0.1, 7.6, 8), '#8e9498', M(0, 3.8, 0));
-      G.add(cyl(0.045, 0.045, 1.9, 6), '#8e9498', M(0, 7.5, -0.85, Math.PI / 2));
-      G.add(box(0.28, 0.12, 0.7), '#5d6265', M(0, 7.5, -1.9));
-      G.add(box(0.2, 0.03, 0.55), '#fff3cf', M(0, 7.43, -1.9));
-      const palo = K.La('#fff', { vertexColors: true });
-      fila('lampioni', 28, G.build(), palo, (s, e) => [T.hw + 1.7, e < 0 ? Math.PI : 0, 0]);
-    }
+    fila('balle', 'balla-di-paglia', 1.3, () => [
+      T.hw + R(0.75, 0.95),
+      Math.PI / 2 + R(-0.12, 0.12),
+    ]);
+    fila('lampioni', 'lampione', 28, e => [T.hw + 1.7, e < 0 ? Math.PI : 0]);
   },
 
   // case e cartelloni, messi uno per uno
@@ -421,8 +379,6 @@ Object.assign(Drag.prototype, {
     if (case_.length) {
       this.caseSu(K, case_);
     }
-
-    const ferro = K.La('#4b4f52');
 
     for (const o of K.di('cartellone')) {
       const scritta = tex(1024, 512, (x, w, h) => {
@@ -447,28 +403,10 @@ Object.assign(Drag.prototype, {
 
         righe.forEach((t, i) => x.fillText(t, w / 2, (h * (i + 0.5)) / righe.length, w * 0.92));
       });
-      const y = T.ground(o.x, o.z);
-      const k = o.g || 1;
-      const A = new THREE.Group();
-      const pezzo = (geo, mat, px, py, pz) => {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(px, py, pz);
-        m.castShadow = q > 0;
-        m.receiveShadow = true;
-        A.add(m);
-        return m;
-      };
-
-      for (const e of [-1, 1]) {
-        pezzo(box(0.16, 4.4, 0.16), ferro, e * 2, 2, -0.12);
-      }
-
-      pezzo(box(6.1, 3.1, 0.12), ferro, 0, 3.4, -0.06);
-      pezzo(new THREE.PlaneGeometry(6, 3), K.La('#fff', { map: scritta }), 0, 3.4, 0.01);
-      A.position.set(o.x, y, o.z);
+      const A = K.metti('cartellone', { mat: { scritta: K.La('#fff', { map: scritta }) } });
+      A.position.set(o.x, T.ground(o.x, o.z), o.z);
       A.rotation.y = (-(o.a || 0) * Math.PI) / 180;
-      A.scale.setScalar(k);
-      g.add(A);
+      A.scale.setScalar(o.g || 1);
     }
 
     // posti occupati: qui non nascono piante e non si mette il pubblico
@@ -549,25 +487,18 @@ Object.assign(Drag.prototype, {
 
     const tanti = (n, ...d) =>
       Array.from({ length: Math.round(n) }, () => lato(...d)).filter(Boolean);
-    const cespuglio = () => {
-      const G = new Geo();
-      VERDE.croce(G, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
-      return G.build();
-    };
     const tinta = c => c.setHSL(R(0.12, 0.24), R(0.1, 0.28), R(0.55, 0.9));
 
-    pianta(cespuglio(), tanti([130, 340, 560][q] * erba, 2.2, 24), () => R(0.4, 1.3), tinta, 0);
+    pianta('cespuglio', tanti([130, 340, 560][q] * erba, 2.2, 24), () => R(0.4, 1.3), tinta, 0);
     pianta(
-      cespuglio(),
+      'cespuglio',
       K.di('cespuglio').map(o => [o.x, o.z, 0, 0, T.loc(o.x, o.z), 0, o.g || 1]),
       p => p[6] * 1.3,
       tinta,
     );
 
-    const ciuffo = new Geo();
-    VERDE.croce(ciuffo, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      ciuffo.build(),
+      'erba',
       tanti([700, 2400, 4600][q] * erba, 0.7, 7),
       () => R(0.45, 1.3),
       c =>

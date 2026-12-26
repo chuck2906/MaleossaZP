@@ -144,35 +144,6 @@ function loft(S, n, seg = 20, nv = 24) {
   });
 }
 
-const pxS = a => a.map(s => [PX(s[0]), PY(s[1]), PY(s[2]), s[3]]);
-
-function tube(pts, seg = 10) {
-  // tubo a raggio variabile [x,y,z,r]
-  const T = pts.map((p, i) => [i, ...p]);
-  const L = pts.length - 1;
-  const V = (i, k) => tab(T, i, k);
-  return surf(seg, L * 5, (u, v) => {
-    const i = v * L;
-    const e = 0.02;
-
-    const d = new THREE.Vector3(
-      V(i + e, 1) - V(i - e, 1),
-      V(i + e, 2) - V(i - e, 2),
-      V(i + e, 3) - V(i - e, 3),
-    ).normalize();
-
-    const a = new THREE.Vector3(0, 0, 1).cross(d).normalize();
-    const b = d.clone().cross(a);
-    const r = V(i, 4);
-    const q = u * Math.PI * 2;
-    return [
-      V(i, 1) + (a.x * Math.cos(q) + b.x * Math.sin(q)) * r,
-      V(i, 2) + (a.y * Math.cos(q) + b.y * Math.sin(q)) * r,
-      V(i, 3) + (a.z * Math.cos(q) + b.z * Math.sin(q)) * r,
-    ];
-  });
-}
-
 const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
   new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
@@ -235,8 +206,6 @@ const SHIELD = {
     [634, 850, 842, 0.166, 770, 30],
   ],
 };
-
-const BULGE = { 1: 0.82, 2: 1.12 };
 
 // Atlante carrozzeria
 const AT = {
@@ -332,44 +301,13 @@ const BODY = {
   },
 };
 
-const SEAT = {
-  1: [
-    [255, 250, 264, 0.045],
-    [275, 234, 280, 0.1],
-    [310, 232, 300, 0.13],
-    [360, 240, 328, 0.142],
-    [420, 251, 345, 0.146],
-    [500, 272, 358, 0.15],
-    [560, 276, 356, 0.15],
-    [615, 273, 346, 0.142],
-    [646, 290, 338, 0.115],
-    [664, 314, 330, 0.055],
-  ],
-  2: [
-    [252, 262, 274, 0.045],
-    [275, 238, 284, 0.1],
-    [310, 232, 302, 0.13],
-    [370, 236, 326, 0.145],
-    [440, 250, 342, 0.15],
-    [495, 276, 352, 0.155],
-    [555, 280, 352, 0.155],
-    [612, 276, 344, 0.145],
-    [646, 292, 336, 0.115],
-    [664, 314, 328, 0.055],
-  ],
-};
-
 // Altri scooter: stessi profili in pixel dello Zip, ridisegnati a occhio sulle forme dei modelli
 // veri.
-// R raggio e largo mezza larghezza delle ruote, fx avanzamento della ruota anteriore, hb
-// coprimanubrio, fen parafango, tl fanale posteriore
+// R raggio delle ruote, fx avanzamento della ruota anteriore, hb coprimanubrio
 const FORME = {
   sfera: {
     R: [0.207, 0.211],
-    w: [0.05, 0.055],
     fx: 0,
-    raz: 3,
-    bul: 1.35,
     sh: [
       [206, 884, 866, 0.11, 822, 0],
       [255, 918, 874, 0.155, 826, 0],
@@ -423,17 +361,6 @@ const FORME = {
         [1, 652],
       ],
     },
-    se: [
-      [250, 262, 280, 0.05],
-      [272, 240, 296, 0.11],
-      [320, 238, 318, 0.14],
-      [380, 244, 334, 0.15],
-      [470, 264, 350, 0.155],
-      [560, 276, 352, 0.152],
-      [620, 280, 344, 0.14],
-      [648, 294, 336, 0.11],
-      [664, 314, 328, 0.05],
-    ],
     hb: [
       [108, 814, 854, 0.09],
       [118, 792, 872, 0.125],
@@ -443,28 +370,10 @@ const FORME = {
       [205, 815, 884, 0.07],
       [236, 824, 866, 0.058],
     ],
-    fen: [
-      [930, 560, 590, 0.05],
-      [948, 505, 570, 0.09],
-      [985, 478, 552, 0.108],
-      [1030, 470, 545, 0.11],
-      [1070, 484, 550, 0.1],
-      [1098, 512, 560, 0.075],
-      [1115, 545, 566, 0.02],
-    ],
-    tl: [
-      [212, 340, 392, 0.08],
-      [218, 330, 404, 0.112],
-      [246, 326, 410, 0.135],
-      [286, 336, 408, 0.15],
-    ],
   },
   free: {
     R: [0.242, 0.242],
-    w: [0.038, 0.042],
     fx: 0.05,
-    raz: 5,
-    bul: 1.1,
     sh: [
       [206, 872, 862, 0.1, 824, 0],
       [240, 888, 868, 0.14, 826, 0],
@@ -514,15 +423,6 @@ const FORME = {
         [1, 650],
       ],
     },
-    se: [
-      [285, 264, 300, 0.06],
-      [310, 248, 325, 0.12],
-      [380, 250, 338, 0.135],
-      [480, 268, 346, 0.14],
-      [580, 274, 346, 0.138],
-      [640, 290, 340, 0.11],
-      [660, 312, 332, 0.05],
-    ],
     hb: [
       [108, 812, 848, 0.075],
       [118, 798, 862, 0.105],
@@ -532,28 +432,10 @@ const FORME = {
       [205, 815, 866, 0.058],
       [236, 824, 858, 0.052],
     ],
-    fen: [
-      [925, 540, 575, 0.03],
-      [950, 502, 550, 0.058],
-      [990, 478, 536, 0.066],
-      [1035, 474, 534, 0.066],
-      [1070, 492, 540, 0.058],
-      [1092, 520, 550, 0.03],
-    ],
-    tl: [
-      [242, 342, 384, 0.05],
-      [249, 334, 392, 0.075],
-      [270, 332, 394, 0.09],
-      [290, 336, 394, 0.095],
-    ],
-    rack: [300, 216, 300, 0.075],
   },
   scarabeo: {
     R: [0.267, 0.267],
-    w: [0.038, 0.042],
     fx: 0.085,
-    raz: 6,
-    bul: 1.05,
     sh: [
       [206, 868, 858, 0.12, 826, 0],
       [240, 890, 866, 0.165, 830, 0],
@@ -603,15 +485,6 @@ const FORME = {
         [1, 652],
       ],
     },
-    se: [
-      [262, 270, 302, 0.06],
-      [290, 250, 324, 0.125],
-      [380, 250, 336, 0.147],
-      [480, 268, 344, 0.15],
-      [580, 276, 346, 0.148],
-      [640, 292, 340, 0.115],
-      [662, 314, 332, 0.05],
-    ],
     hb: [
       [108, 812, 846, 0.06],
       [118, 800, 858, 0.09],
@@ -621,29 +494,10 @@ const FORME = {
       [205, 815, 862, 0.055],
       [236, 824, 856, 0.05],
     ],
-    fen: [
-      [905, 590, 615, 0.04],
-      [925, 535, 585, 0.07],
-      [960, 494, 552, 0.08],
-      [1010, 474, 540, 0.083],
-      [1060, 480, 545, 0.08],
-      [1100, 508, 560, 0.065],
-      [1125, 545, 572, 0.03],
-    ],
-    tl: [
-      [222, 352, 384, 0.06],
-      [229, 344, 392, 0.08],
-      [250, 342, 394, 0.092],
-      [270, 344, 392, 0.1],
-    ],
-    rack: [292, 196, 300, 0.08],
   },
   runner: {
     R: [0.236, 0.243],
-    w: [0.06, 0.066],
     fx: 0.07,
-    raz: 3,
-    bul: 1.35,
     sh: [
       [206, 930, 888, 0.07, 846, 0],
       [235, 965, 900, 0.115, 848, 0],
@@ -699,17 +553,6 @@ const FORME = {
         [1, 650],
       ],
     },
-    se: [
-      [258, 240, 256, 0.04],
-      [285, 226, 272, 0.09],
-      [330, 226, 302, 0.12],
-      [400, 246, 326, 0.14],
-      [480, 276, 346, 0.15],
-      [560, 284, 350, 0.15],
-      [620, 280, 344, 0.14],
-      [650, 294, 336, 0.11],
-      [666, 314, 328, 0.05],
-    ],
     hb: [
       [108, 815, 840, 0.05],
       [118, 805, 850, 0.08],
@@ -719,28 +562,12 @@ const FORME = {
       [205, 815, 876, 0.06],
       [236, 824, 868, 0.05],
     ],
-    fen: [
-      [940, 540, 560, 0.05],
-      [958, 500, 540, 0.085],
-      [990, 480, 534, 0.1],
-      [1045, 470, 531, 0.1],
-      [1085, 488, 531, 0.085],
-      [1112, 522, 536, 0.04],
-    ],
-    tl: [
-      [206, 268, 312, 0.05],
-      [213, 262, 320, 0.075],
-      [240, 262, 326, 0.1],
-      [262, 270, 330, 0.11],
-    ],
   },
 };
 
 for (const k in FORME) {
   SHIELD[k] = FORME[k].sh;
-  BULGE[k] = FORME[k].bul;
   BODY[k] = FORME[k].bo;
-  SEAT[k] = FORME[k].se;
 }
 
 function pathText(x, t, px, py, h, col, o = {}) {
@@ -1560,8 +1387,6 @@ function drawAtlas(look, size) {
   return t;
 }
 
-const geoCache = {};
-const wheelG = {};
 let MAT;
 
 function mats() {
@@ -1617,28 +1442,34 @@ class Scooter {
   }
 
   buildFine(mx, mo, look) {
-    // geometrie in js/maxi3d.js: un materiale per tipo di superficie
+    this.wb = mx.wb;
+    this.look = look;
+    const cartella = Modelli.di(look);
+
+    // Prima volta che si vede questo modello: lo scooter di prima resta finché non è arrivato
+    if (!Modelli.pronti[cartella]) {
+      Modelli.prendi(cartella)
+        .then(() => this.look === look && this.buildFine(mx, mo, look))
+        .catch(() => UI.toast('Non riesco a caricare lo scooter: controlla la connessione'));
+      return;
+    }
+
+    // un materiale per tipo di superficie, geometrie da parts/
     const lo = !!this.o.lo;
     const m = matF();
     const P = !!mx.pic;
-    const ph = mx === PHANTOM;
-    const G = ph
-      ? geoPhantom(lo, !!look.mc)
-      : P
-        ? geoPic(look, lo, !!look.tb)
-        : geoFine(mo, lo, !!look.tb, !!look.np);
+    const G = Modelli.scooter(look, mx, lo);
     const C = look.c;
     this.R = mx.R;
-    this.wb = mx.wb;
     this.mx = mx;
-    this.look = look;
     this.steer.position.x = this.wb;
 
     if (this.tex) {
       this.tex.dispose();
     }
 
-    this.tex = (ph ? atlasPhantom : P ? atlasPic : atlasFine)(look, this.o.tex || 1024);
+    const atlante = mx === PHANTOM ? atlasPhantom : P ? atlasPic : atlasFine;
+    this.tex = atlante(look, this.o.tex || 1024);
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({
@@ -1699,7 +1530,7 @@ class Scooter {
 
     const add = (p, g, t, k) => {
       const x = new THREE.Mesh(g, t);
-      const tr = /dec|luce|lente|cristallo|vetro/.test(k || '');
+      const tr = /dec|luce|lente|cristallo|vetro/.test(k || '') || t.opacity < 1;
       x.castShadow = !tr;
       x.receiveShadow = !lo && !tr;
 
@@ -1707,7 +1538,7 @@ class Scooter {
         x.renderOrder = 1;
       }
 
-      if (/lente|cristallo|vetro/.test(k || '')) {
+      if (/lente|cristallo|vetro/.test(k || '') || t.opacity < 1) {
         x.renderOrder = 2;
       }
 
@@ -1715,15 +1546,14 @@ class Scooter {
       return x;
     };
 
-    for (const k in G.corpo) {
-      add(this.body, G.corpo[k], mt[k], k);
-    }
+    const monta = (dove, geo) => {
+      for (const k in geo) {
+        add(dove, geo[k], mt[k] || Modelli.materiale(cartella, k), k);
+      }
 
-    for (const k in G.sterzo) {
-      add(this.steer, G.sterzo[k], mt[k], k);
-    }
+      return dove;
+    };
 
-    this.body.add(this.steer);
     this.mychron = null;
 
     if (look.mc) {
@@ -1736,20 +1566,14 @@ class Scooter {
 
     rim.color.set(look.rim || (look.f === 2 ? '#e9e9e9' : '#17181a'));
 
-    const wh = fr => {
-      const w = new THREE.Group();
-      const g = ruotaFine(fr, lo, mo);
-      add(w, g.tyre, m.gommaT);
-      add(w, g.fianco, m.gomma);
-      add(w, g.rim, rim);
-      add(w, g.met, m.metal);
-      return w;
-    };
-
-    this.wf = wh(true);
+    mt.rim = rim;
+    monta(this.body, G.corpo);
+    monta(this.steer, G.sterzo);
+    this.body.add(this.steer);
+    this.wf = monta(new THREE.Group(), G.anteriore);
     this.wf.position.set(mx.pic ? mx.fx : 0, mx.R[0], 0);
     this.steer.add(this.wf);
-    this.wr = wh(false);
+    this.wr = monta(new THREE.Group(), G.posteriore);
     this.wr.position.y = mx.R[1];
     this.body.add(this.wr);
 
