@@ -2,6 +2,10 @@
 // Chi crea la stanza fa da ripetitore. Stesso contratto delle stanze di Claude, usato da net.js.
 const WEB = !window.claude && !/claude/.test(location.hostname);
 
+// byte ancora da spedire oltre i quali si salta un giro: ogni messaggio porta lo stato intero, e
+// con la rete lenta è meglio mandare quello fresco che allungare la fila di quelli vecchi
+const CODA_MASSIMA = 6000;
+
 const P2P = {
   opt: null, // solo per le prove: configurazione al posto di quella vera
 
@@ -670,7 +674,7 @@ const P2P = {
             continue;
           }
 
-          if (!o.c?.open || (o.c.dataChannel?.bufferedAmount || 0) > 60000) {
+          if (!o.c?.open || (o.c.dataChannel?.bufferedAmount || 0) > CODA_MASSIMA) {
             continue;
           }
 
@@ -693,7 +697,11 @@ const P2P = {
           perso = now;
           dice('Collegamento perso, mi ricollego…');
           collega();
-        } else if ((mine || b) && up?.open) {
+        } else if (
+          (mine || b) &&
+          up?.open &&
+          (up.dataChannel?.bufferedAmount || 0) <= CODA_MASSIMA
+        ) {
           mine = false;
           up.send({ d: data.get(me) });
         }

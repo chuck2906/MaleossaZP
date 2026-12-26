@@ -38,6 +38,7 @@ const FILE = [
   'team',
   'codici',
   'regia',
+  'previsione',
   'drag',
   'foto',
   'modelli',

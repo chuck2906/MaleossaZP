@@ -782,6 +782,42 @@ function regolazioniDi(strada) {
   return salvataggio.adj[strada];
 }
 
+// Regolazioni del meccanico per una distanza che può non essere quella scelta nel menu
+function autoSetupPer(percorso, distanza) {
+  const distanzaScelta = UI.scelteGara.distanza;
+
+  try {
+    UI.scelteGara.distanza = distanza;
+    return autoSetup(salvataggio.mount, percorso);
+  } finally {
+    UI.scelteGara.distanza = distanzaScelta;
+  }
+}
+
+// Regolazioni mai toccate a mano: sono ancora quelle del meccanico, per una qualunque delle
+// distanze. L'ordine dei campi non conta, il controllo del salvataggio lo cambia
+function automatiche(percorso) {
+  const regolazioni = salvataggio.adj[percorso.id];
+  return (
+    !regolazioni ||
+    percorso.dist.some(distanza =>
+      Object.entries(autoSetupPer(percorso, distanza)).every(
+        ([voce, valore]) => regolazioni[voce] === valore,
+      ),
+    )
+  );
+}
+
+// Online distanza e strada le sceglie il direttore di gara: le regolazioni mai toccate si rifanno
+// per quella distanza, senza cambiare quelle salvate
+function regolazioniOnline(percorso, distanza) {
+  const regolazioni = regolazioniDi(percorso.id);
+
+  return automatiche(percorso)
+    ? { ...regolazioni, ...autoSetupPer(percorso, distanza) }
+    : regolazioni;
+}
+
 // Con la centralina programmabile benzina e anticipo seguono la pressione; sui carburatori segue
 // solo l'anticipo
 function cambiaRegolazione(voce, nuovoValore) {
@@ -1698,6 +1734,15 @@ const UI = {
     );
   },
 
+  // strada e distanza scelte dal direttore, per chi è entrato nella sua stanza
+  stradaStanza() {
+    const { sc, sm } = Net.direttore.raw;
+    const percorso = RETTI.find(voce => voce.id === sc);
+    return percorso && percorso.dist.includes(sm)
+      ? `Strada scelta: <b>${percorso.name}</b>, ${sm} m. `
+      : '';
+  },
+
   online() {
     const rete = Net;
 
@@ -1825,7 +1870,7 @@ const UI = {
           ) +
           `</div>`
         : rete.direttore
-          ? '<p>Aspetta che il direttore di gara dia il via.</p>'
+          ? `<p>${this.stradaStanza()}Aspetta che il direttore di gara dia il via.</p>`
           : '<p>In questa stanza non c’è un direttore di gara. Controlla il codice.</p>') +
       `</div></section>`
     );

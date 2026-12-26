@@ -21,7 +21,8 @@ const dividiInBatterie = (piloti, perGara) => {
 //   k nome, lk aspetto (te team, zv zavorra), ho quando è nata la stanza, vg versione delle regole
 //   rid gara in corso, tk tipo, st strada, ds distanza, rd turno, nc piloti per gara, gr iscritti
 //   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
-//   tp punti dei team, ch chat, cf scooter dichiarato
+//   tp punti dei team, ch chat, cf scooter dichiarato, uz condizione dei suoi pezzi
+//   sc e sm strada e distanza scelte dal direttore, mo comandi e stato del motore (previsione.js)
 //   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
 // tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
@@ -49,6 +50,11 @@ const Net = {
     } catch (e) {}
 
     return !!this.room;
+  },
+
+  sceltaPista() {
+    const percorso = strada(UI.scelteGara.strada);
+    return { sc: percorso.id, sm: distPer(percorso, UI.scelteGara.distanza) };
   },
 
   aspetto() {
@@ -86,6 +92,7 @@ const Net = {
         mc: aspetto.mc ? 1 : 0,
       },
       ho: host ? Date.now() : 0,
+      ...(host ? this.sceltaPista() : {}),
       vg: VERSIONE_REGOLE,
       rid: 0,
       f: 0,

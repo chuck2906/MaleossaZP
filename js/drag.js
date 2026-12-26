@@ -81,11 +81,13 @@ function giornata(casuale, percorso = strada(UI.scelteGara.strada)) {
 const aria = (resistenza, velocita, condizioni) =>
   0.5 * 1.2 * condizioni.dens * resistenza * velocita * Math.abs(velocita);
 
-const meteo = condizioni =>
-  `` +
-  (Math.abs(condizioni.w) < 0.4
+const descriviVento = condizioni =>
+  Math.abs(condizioni.w) < 0.4
     ? 'Vento quasi assente'
-    : `Vento ${Math.round(Math.abs(condizioni.w) * 3.6)} km/h ${condizioni.w > 0 ? 'contro' : 'a favore'}`) +
+    : `Vento ${Math.round(Math.abs(condizioni.w) * 3.6)} km/h ${condizioni.w > 0 ? 'contro' : 'a favore'}`;
+
+const meteo = condizioni =>
+  descriviVento(condizioni) +
   `, ${condizioni.temp} °C, ${condizioni.hpa} hPa, umidità ${condizioni.um}%. Asfalto a ${condizioni.asf} °C: ` +
   (condizioni.grip > 1
     ? 'tiene bene'
@@ -115,6 +117,53 @@ const vento = (condizioni, variazione, secondi) =>
 const limiteInCurva = (T, c, M, g = 1) => {
   const m = c.grip * 0.9 * M.grip * g * G * 0.95;
   return T.lim(m * 0.94, Math.min(c.brake * 9.6, m) * 0.65);
+};
+
+// --- guida del pilota: la usano chi gioca e, in js/previsione.js, gli avversari online
+// velocità a cui gli aiuti pieni chiudono il gas prima di una curva
+const limiteAlGas = ({ T, met }, c, g, aiuti) => {
+  const m = c.grip * 0.9 * met.grip * g * G * 0.95;
+  return T.lim(m * (aiuti === 0 ? 0.93 : 1), Math.min(c.brake * 9.6, m) * 0.7);
+};
+
+const gasInCurva = (limite, v, thr, brk) =>
+  v > limite
+    ? [0, Math.max(brk, clamp((v - limite) * 0.35, 0, 0.8))]
+    : [v > limite - 1.2 ? Math.min(thr, 0.35) : thr, brk];
+
+// freno dopo il traguardo
+const frenaArrivo = ({ dist, def }, X, aiuti) =>
+  aiuti < 2 || X.s > dist + (def.frena ? 20 : 230) ? (X.v > 1 ? def.frena || 0.45 : 0.8) : 0;
+
+const muoviComandi = (X, thr, brk, dt) => {
+  X.thr += clamp(thr - X.thr, -dt * 9, dt * 7);
+  X.brk += clamp(brk - X.brk, -dt * 14, dt * 9);
+};
+
+const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt) => {
+  const { thr, brk } = X;
+  const su = X.pitch > 0.02;
+  const mu = c.grip * 0.9 * met.grip * g;
+  const giu = thr > 0.8 && X.v > 12 && brk < 0.1 && !su && X.peso > -0.3 ? 1 : 0;
+  X.tuck += (giu - X.tuck) * Math.min(1, dt * 4);
+  // con l'anteriore alzato frena solo la ruota dietro
+  suStrada(
+    c,
+    X,
+    {
+      thr,
+      fermo: brk > 0.45 && X.v < 0.4,
+      fre: su ? brk * 8 : brk * Math.min(c.brake * 9.6, mu * G * 0.95),
+      peso: X.peso,
+      aiuto,
+      pow,
+    },
+    met,
+    T.grade(X.s),
+    X.v > 1 ? w : 0,
+    dt,
+    g,
+  );
 };
 
 const cacheTempiSfidanti = new WeakMap();
@@ -324,7 +373,7 @@ class Drag {
       return c;
     };
 
-    this.setup = regolazioniDi(D.id);
+    this.setup ||= regolazioniDi(D.id);
     this.c = calc(Usura.monta(salvataggio.mount), this.setup, D);
     this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
     const P = (this.P = new Bike(
@@ -858,10 +907,11 @@ class Drag {
     const c = this.c;
     const T = this.T;
     const cu = this.def.curve;
-    const fr = this.def.frena;
     const as = cu && P.done ? 0 : this.assist;
     let thr = P.rotto ? 0 : I.thr;
     let brk = I.brk;
+    P.gas = thr;
+    P.freno = brk;
 
     if (P.down > 0) {
       P.down -= dt;
@@ -883,27 +933,18 @@ class Drag {
 
     if (P.done || P.s > this.dist + 40) {
       thr = 0;
-
-      if (as < 2 || P.s > this.dist + (fr ? 20 : 230)) {
-        brk = Math.max(brk, P.v > 1 ? fr || 0.45 : 0.8);
-      }
+      brk = Math.max(brk, frenaArrivo(this, P, as));
     }
 
     // curve vere: con tutti gli aiuti si chiude il gas da solo, altrimenti si avvisa per tempo
     this.cv = 0;
 
     if (cu && !P.done && P.v > 12) {
-      const m = c.grip * 0.9 * this.met.grip * P.va.g * G * 0.95;
-      const L = T.lim(m * (as === 0 ? 0.93 : 1), Math.min(c.brake * 9.6, m) * 0.7);
+      const L = limiteAlGas(this, c, P.va.g, as);
       const v = L(P.s);
 
       if (as === 0) {
-        if (P.v > v) {
-          thr = 0;
-          brk = Math.max(brk, clamp((P.v - v) * 0.35, 0, 0.8));
-        } else if (P.v > v - 1.2) {
-          thr = Math.min(thr, 0.35);
-        }
+        [thr, brk] = gasInCurva(v, P.v, thr, brk);
       }
 
       if (as === 0 ? P.v > v - 1.2 : P.v > Math.min(v, L(P.s + P.v * 0.3), L(P.s + P.v * 0.6))) {
@@ -911,36 +952,14 @@ class Drag {
       }
     }
 
-    P.thr += clamp(thr - P.thr, -dt * 9, dt * 7);
-    P.brk += clamp(brk - P.brk, -dt * 14, dt * 9);
+    muoviComandi(P, thr, brk, dt);
     thr = P.thr;
     brk = P.brk;
-    const held = brk > 0.45 && P.v < 0.4;
-    const gr = T.grade(P.s);
     const mu = c.grip * 0.9 * this.met.grip * P.va.g;
     const su = P.pitch > 0.02;
     // peso del pilota: graduale, da tutto indietro (-1) a tutto avanti (+1)
     P.peso += clamp(clamp(I.peso || 0, -1, 1) - P.peso, -dt * 3.5, dt * 3.5);
-    const tk = thr > 0.8 && P.v > 12 && brk < 0.1 && !su && P.peso > -0.3 ? 1 : 0;
-    P.tuck += (tk - P.tuck) * Math.min(1, dt * 4);
-    // con l'anteriore alzato frena solo la ruota dietro
-    suStrada(
-      c,
-      P,
-      {
-        thr,
-        fermo: held,
-        fre: su ? brk * 8 : brk * Math.min(c.brake * 9.6, mu * G * 0.95),
-        peso: P.peso,
-        aiuto: as,
-        pow: P.pow * (P.duro ?? 1),
-      },
-      this.met,
-      gr,
-      P.v > 1 ? this.soffia(P) : 0,
-      dt,
-      P.va.g,
-    );
+    guida(this, c, P, as, P.pow * (P.duro ?? 1), P.va.g, P.v > 1 ? this.soffia(P) : 0, dt);
 
     if (P.v > this.lm.v && !P.done && !P.lost) {
       P.lost = 1;
@@ -1122,6 +1141,7 @@ class Drag {
       gi: Math.round(pilota.rpm / 10) * 10,
       cp: arrotonda(pilota.peso, 10),
       dn: pilota.down > 0 ? 1 : 0,
+      mo: Previsione.scrivi(this),
       f: esito,
     };
 
@@ -1151,6 +1171,11 @@ class Drag {
 
     rivale.ready = 1;
     const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
+    rivale.vMassima = limite?.v || 0;
+
+    if (limite) {
+      rivale.c ||= Previsione.scooter(messaggio, this.def);
+    }
 
     const stato = {
       t: numero('t', -9, 900),
@@ -1163,6 +1188,7 @@ class Drag {
       gi: Number.isFinite(messaggio.gi) ? clamp(messaggio.gi, 0, 20000) : null,
       cp: numero('cp', -1, 1),
       dn: messaggio.dn ? 1 : 0,
+      mo: Previsione.leggi(messaggio.mo),
     };
 
     const storia = rivale.L;
@@ -1213,11 +1239,10 @@ class Drag {
     const ultimo = storia.at(-1);
     const adesso = this.t;
     let stato = ultimo;
-    let spazio;
+    let stima;
 
-    if (adesso >= ultimo.t) {
-      spazio = ultimo.s + ultimo.v * Math.min(adesso - ultimo.t, 0.8);
-    } else {
+    if (adesso < ultimo.t) {
+      // il suo orologio è avanti: basta quello che ha già mandato
       let i = storia.length - 1;
 
       while (i > 0 && storia[i - 1].t > adesso) {
@@ -1227,15 +1252,17 @@ class Drag {
       const prima = storia[Math.max(0, i - 1)];
       const dopo = storia[i];
       const frazione = dopo.t > prima.t ? clamp((adesso - prima.t) / (dopo.t - prima.t), 0, 1) : 0;
-      spazio = lerp(prima.s, dopo.s, frazione);
       stato = dopo;
+      stima = { ...dopo, s: lerp(prima.s, dopo.s, frazione), v: lerp(prima.v, dopo.v, frazione) };
+    } else if (rivale.c && ultimo.mo) {
+      stima = Previsione.stima(rivale, this, ultimo, adesso);
+    } else {
+      stima = { ...ultimo, s: ultimo.s + ultimo.v * (adesso - ultimo.t) };
     }
 
     const morbido = Math.min(1, dt * 9);
-    rivale.v += (stato.v - rivale.v) * morbido;
-    rivale.s +=
-      (spazio - rivale.s) * Math.min(1, dt * 7) +
-      (stato.v > 0.3 && adesso - ultimo.t < 0.8 ? rivale.v * dt * (1 - Math.min(1, dt * 7)) : 0);
+    rivale.v += (stima.v - rivale.v) * Math.min(1, dt * 14);
+    Previsione.avvicina(rivale, stima, dt);
 
     {
       const alCentro = rivale.cs === 0;
@@ -1243,10 +1270,11 @@ class Drag {
       rivale.lean += ((alCentro ? stato.l : -stato.l) - rivale.lean) * morbido;
     }
 
-    rivale.pitch += (stato.q - rivale.pitch) * morbido;
-    rivale.thr = stato.g;
+    rivale.pitch += (stima.q - rivale.pitch) * morbido;
+    rivale.thr = stima.g;
     rivale.peso = (rivale.peso || 0) + (stato.cp - (rivale.peso || 0)) * morbido;
-    rivale.tuck += ((stato.g && rivale.v > 12 ? 1 : 0) - rivale.tuck) * Math.min(1, dt * 4);
+    rivale.tuck +=
+      ((stima.tuck ?? (stima.g && rivale.v > 12 ? 1 : 0)) - rivale.tuck) * Math.min(1, dt * 4);
 
     if (stato.dn && !(rivale.down > 0) && !rivale.fell) {
       rivale.fell = 1;
@@ -1257,8 +1285,8 @@ class Drag {
       rivale.down = stato.dn ? Math.max(0.05, rivale.down - dt) : 0;
     }
 
-    if (stato.gi != null) {
-      rivale.rpm += (stato.gi - rivale.rpm) * Math.min(1, dt * 16);
+    if (stima.gi != null) {
+      rivale.rpm += (stima.gi - rivale.rpm) * Math.min(1, dt * 16);
     } else {
       rivale.rpm = cilindrataMaxi(rivale.cc)
         ? adesso < 0.1
@@ -1367,6 +1395,13 @@ class Drag {
     }
 
     this.wt = 0;
+
+    // online strada, distanza e vento non si vedono prima: si dicono al semaforo
+    if (this.net && !this.presentata) {
+      this.presentata = 1;
+      this.msg(`${this.dist} m. ${descriviVento(this.met)}`);
+    }
+
     const tempoPrima = this.t;
     this.t += dt;
 
@@ -2609,15 +2644,14 @@ Object.assign(UI, {
     }
 
     document.getElementById('pause').hidden = true;
-    regolazioniDi(strada(tabellone.st).id);
+    const percorso = strada(tabellone.st);
+    regolazioniDi(percorso.id);
     Guardia.correggiScooter(salvataggio);
+    const setup = regolazioniOnline(percorso, tabellone.ds);
     Net.collegamento
       ?.presence({
-        cf: Guardia.codifica(
-          salvataggio.mount,
-          regolazioniDi(strada(tabellone.st).id),
-          tabellone.rid,
-        ),
+        cf: Guardia.codifica(salvataggio.mount, setup, tabellone.rid),
+        uz: Previsione.scriviUsura(salvataggio.mount),
       })
       .catch(() => {});
     this.caricaGara({
@@ -2627,6 +2661,7 @@ Object.assign(UI, {
       track: 'drag',
       st: tabellone.st,
       dist: tabellone.ds,
+      setup,
       foe: avversari,
       back: 'online',
       onEnd: () => this.risultatoOnline(),
@@ -2841,21 +2876,20 @@ Object.assign(UI, {
 
 // Cambiando strada o distanza, le regolazioni mai toccate a mano seguono da sole
 UI.cambia = function (modifica) {
-  const automatiche = RETTI.filter(
-    percorso =>
-      salvataggio.adj[percorso.id] &&
-      JSON.stringify(salvataggio.adj[percorso.id]) ===
-        JSON.stringify(autoSetup(salvataggio.mount, percorso)),
-  );
+  const daRifare = RETTI.filter(percorso => salvataggio.adj[percorso.id] && automatiche(percorso));
 
   modifica();
 
-  for (const percorso of automatiche) {
+  for (const percorso of daRifare) {
     salvataggio.adj[percorso.id] = autoSetup(salvataggio.mount, percorso);
   }
 
-  if (automatiche.length) {
+  if (daRifare.length) {
     salva();
+  }
+
+  if (Net.isHost) {
+    Net.collegamento?.presence(Net.sceltaPista()).catch(() => {});
   }
 
   this.ridisegna();
