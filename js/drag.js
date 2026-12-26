@@ -930,6 +930,27 @@ class Drag {
     }
   }
 
+  // Partito lo scooter, il gas resta dov'è anche se si lascia: lo chiude solo il freno, e per
+  // riaprirlo bisogna premerlo di nuovo. Prima della partenza, da fermi e dopo una caduta segue la
+  // mano, così si possono dosare i giri. Con il grilletto vale il punto più alto raggiunto
+  tieniGas(I) {
+    const P = this.P;
+    const partito = P.rt != null && P.v > 1 && !(P.down > 0) && !P.rotto && !P.done;
+
+    if (partito && I.brk > 0.05) {
+      P.tiene = 0;
+      I.thr = 0;
+    } else if (partito) {
+      P.tiene = Math.max(P.tiene || 0, I.thr > 0.05 ? I.thr : 0);
+      I.thr = P.tiene;
+    } else {
+      P.tiene = 0;
+    }
+
+    HUD.gasTenuto(P.tiene > 0);
+    return I;
+  }
+
   player(dt, I) {
     const P = this.P;
     const c = this.c;
@@ -1454,7 +1475,7 @@ class Drag {
       Snd.beep(1040, 0.45);
     }
 
-    this.player(dt, this.test ? this.auto() : Input.read());
+    this.player(dt, this.test ? this.auto() : this.tieniGas(Input.read()));
 
     for (const rivale of this.riv) {
       this.rival(dt, rivale);
