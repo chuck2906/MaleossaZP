@@ -140,6 +140,9 @@ const DATI_TECNICI = {
   e: ['Rendimento', piuPercento],
   k: ['Tenuta alla coppia', piuPercento],
   cv: ['Regge fino a', v => v + ' CV'],
+  rap: ['Marce', v => v.map(r => virg(r)).join(', ')],
+  inn: ['Innesto', v => virg(v * 1000, 0) + ' ms'],
+  vol: ['Inerzia del volano', v => virg(v * 1e4, 0) + ' kg·cm²'],
 };
 // campi con un significato diverso, o senza senso per chi legge, in alcuni tipi di pezzo
 const DATI_DIVERSI = {
@@ -167,6 +170,15 @@ const PUNTI = {
     cin: ['sx', 0.16, 0.34],
     rul: ['sx', 0.36, 0.2],
     amm: ['sx', -0.06, 0.56],
+  },
+  // motore a destra, come nella realtà
+  marce: {
+    mar: ['dx', -0.02, 0.17],
+    alb: ['dx', 0.1, 0.24],
+    cil: ['dx', 0.22, 0.42],
+    fri: ['dx', -0.06, 0.32],
+    gom: ['sx', 1, 0.22],
+    amm: ['sx', -0.04, 0.5],
   },
   t4: {
     mar: ['dx', -0.1, 0.32],

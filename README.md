@@ -6,9 +6,9 @@ Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto am
 
 ## Comandi
 
-- Tastiera: frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa
-- Gamepad: levetta (di lato piega, su e giù sposta il peso) e grilletti
-- Telefono: joystick (di lato piega, su peso avanti, giù peso indietro), pulsanti per gas e freno
+- Tastiera: frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa. Scooter a marce: X o K marcia più, Z o J marcia meno, F o L frizione
+- Gamepad: levetta (di lato piega, su e giù sposta il peso) e grilletti. Scooter a marce: RB marcia più, LB marcia meno, X frizione
+- Telefono: joystick (di lato piega, su peso avanti, giù peso indietro), pulsanti per gas e freno, sopra il joystick quelli delle marce
 
 ## Online
 
@@ -21,6 +21,16 @@ Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
 
 I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cristofolini": 70, 80, 95,5 e 125 cc e bicilindrico 160. Codici, misure, fasature e prezzi dei kit KC vengono dai listini; cavalli, carter e prezzi dei motori finiti sono stimati. Il 4 cilindri è un esemplare unico su Malaguti Phantom F12 e nel gioco è uno scooter a sé (livrea e misure in `js/phantom.js`, forma in `parts/MalagutiPhantom`), in Garage, Concessionaria, a 90.000 €: il suo motore non si vende separato e non va su altri modelli. I motori completi portano con sé i loro pezzi (campo `suo` in `js/data.js`).
+
+## Scooter a marce
+
+Smallframe 50 e Largeframe 125 (`js/marce.js`) hanno primaria, 4 rapporti e frizione, separati dal variatore degli altri scooter. Il gioco simula ogni passo della cambiata: leva tirata, marcia che entra, dischi che si chiudono, giri che calano. Quanto aiuta lo decide l'opzione "Aiuti alla guida":
+
+- **Pieni**: cambia da solo, senza fretta.
+- **Medi**: le marce le metti tu, la frizione lavora da sola.
+- **Nessuno**: il pulsante della marcia è anche la leva della frizione. Tienilo premuto finché la marcia entra e lascialo subito dopo; se lo lasci troppo presto resti in folle. Al via si parte in folle: tieni premuto, porta i giri sulla tacca e lascia al verde. Con pochi giri il motore si siede o si spegne, con troppi i dischi slittano e scaldano.
+
+Il numero della marcia diventa giallo quando il momento si avvicina, verde quando è ora, rosso quando è tardi. Con cambiate perfette e una buona partenza si può battere il cambio automatico. I rivali guidano lo stesso scooter con lo stesso motore: cambia la loro mano, più svelta ai livelli alti.
 
 ## Strade
 
@@ -108,7 +118,7 @@ Asfalto e terreno sono solo l’aspetto: dove passano gli scooter e quanto sale 
 
 Il codice crea ancora le forme delle piste fatte con l’editor, perché cambiano mentre si disegnano, e gli effetti come fumo, scintille e ombre. Livree, adesivi e scritte sono immagini, non forme. Le prestazioni non cambiano con la forma dei pezzi.
 
-I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) hanno un disegno originale e nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe. Per ora non sono ancora nel gioco.
+I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) hanno un disegno originale e nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
 
 ## Migliori tempi
 

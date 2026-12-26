@@ -798,7 +798,7 @@ input[type='color'] {
   left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  width: min(400px, 46vw);
+  width: var(--cruscotto);
   background: rgba(27, 28, 30, 0.72);
   border: 3px solid var(--red);
   border-radius: 26px 26px 12px 12px;
@@ -915,6 +915,94 @@ input[type='color'] {
   top: auto;
   bottom: 4px;
 }
+/* cambio a marce: marcia e giudizio accanto al cruscotto, leva a sinistra come sul manubrio */
+#cambio,
+#marcia-su,
+#marcia-giu {
+  display: none;
+}
+#hud {
+  --cruscotto: min(400px, 46vw);
+}
+.touch #hud {
+  --cruscotto: min(280px, 30vw);
+}
+.marce #cambio {
+  display: block;
+  position: absolute;
+  left: calc(50% - var(--cruscotto) / 2 - 66px);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 60px;
+  text-align: center;
+}
+#marcia {
+  display: block;
+  font: italic 800 74px/0.9 var(--t);
+  text-shadow: 0 2px 0 #0008;
+}
+#esito {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  width: max-content;
+  font: italic 800 22px/1.05 var(--t);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 9px #000c;
+}
+#esito.good {
+  color: #d3f94a;
+}
+#esito.bad {
+  color: #ffb199;
+}
+#cambio[data-cambio='pronti'] #marcia {
+  color: #ffd400;
+}
+#cambio[data-cambio='ora'] #marcia {
+  color: #b9e51e;
+}
+#cambio[data-cambio='tardi'] #marcia {
+  color: #ff6a4a;
+}
+.touch.racing.marce-mano #marcia-su,
+.touch.racing.marce-mano #marcia-giu {
+  display: block;
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  width: 142px;
+  height: 78px;
+  padding: 4px;
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(18, 18, 18, 0.5);
+  border: 2px solid #fff9;
+  color: #fff;
+}
+.touch.racing.marce-mano #marcia-giu {
+  left: calc(166px + env(safe-area-inset-left, 0px));
+  width: 72px;
+}
+#marcia-su small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.touch.racing.marce-mano #marcia-su[data-cambio='pronti'] {
+  border-color: #ffd400;
+}
+.touch.racing.marce-mano #marcia-su[data-cambio='ora'] {
+  background: var(--lime);
+  color: #111;
+}
+.touch.racing.marce-mano #marcia-su[data-cambio='tardi'] {
+  background: var(--red);
+  color: #111;
+}
 #imp {
   position: absolute;
   left: 50%;
@@ -979,7 +1067,6 @@ input[type='color'] {
   right: calc(190px + env(safe-area-inset-right, 0px));
 }
 .touch #dash {
-  width: min(280px, 30vw);
   padding: 6px 12px;
 }
 .touch .vals span:nth-child(2) {
@@ -1094,6 +1181,11 @@ input[type='color'] {
   }
 }
 @media (max-height: 480px) and (orientation: landscape) {
+  .touch.racing.marce-mano #marcia-su,
+  .touch.racing.marce-mano #marcia-giu {
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+    height: 62px;
+  }
   .touch #mid {
     left: calc(200px + env(safe-area-inset-left, 0px));
     right: 360px;
@@ -1103,16 +1195,69 @@ input[type='color'] {
     font-size: 21px;
   }
 }
+/* in verticale il cruscotto è largo quanto lo schermo: la marcia sta dentro, i pulsanti sopra */
 @media (max-width: 760px) and (orientation: portrait) {
+  .marce #cambio {
+    left: calc(50% - 30px);
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+    z-index: 1;
+  }
+  .marce.touch #cambio {
+    bottom: calc(154px + env(safe-area-inset-bottom, 0px));
+  }
+  #marcia {
+    font-size: 50px;
+  }
+  .marce.touch #esito {
+    bottom: 198px;
+  }
+  .marce-mano.touch #imp {
+    bottom: calc(394px + env(safe-area-inset-bottom, 0px));
+  }
+  .touch.racing.marce-mano #marcia-su,
+  .touch.racing.marce-mano #marcia-giu {
+    bottom: calc(270px + env(safe-area-inset-bottom, 0px));
+    width: 116px;
+  }
+  .touch.racing.marce-mano #marcia-giu {
+    left: calc(138px + env(safe-area-inset-left, 0px));
+    width: 60px;
+    font-size: 14px;
+  }
   .touch #mid {
     bottom: calc(388px + env(safe-area-inset-bottom, 0px));
+  }
+  .marce-mano.touch #mid {
+    bottom: calc(436px + env(safe-area-inset-bottom, 0px));
   }
   .touch #warn,
   .touch #msgs p {
     font-size: 22px;
   }
 }
+/* telefoni stretti: accanto ci sono anche Visuale e Pausa */
+@media (max-width: 385px) and (orientation: portrait) {
+  .touch.racing.marce-mano #marcia-su {
+    width: 92px;
+  }
+  .touch.racing.marce-mano #marcia-giu {
+    left: calc(113px + env(safe-area-inset-left, 0px));
+    width: 50px;
+    font-size: 12px;
+  }
+}
 @media (max-width: 760px) and (orientation: landscape) {
+  .marce.touch #cambio {
+    left: calc(50% - 30px);
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 1;
+  }
+  .touch #marcia {
+    font-size: 38px;
+  }
+  .marce.touch #esito {
+    bottom: 76px;
+  }
   .touch .vals b {
     white-space: nowrap;
   }

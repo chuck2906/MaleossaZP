@@ -1415,7 +1415,7 @@ class Scooter {
   build(l) {
     const fm = l.m === 'runner125' ? 'runner' : l.m;
     const mx = fm === 'phantom' ? PHANTOM : MAXI[fm];
-    const mo = mx || FORME[fm] ? fm : null;
+    const mo = mx || FORME[fm] || conMarce(fm) ? fm : null;
     this.buildFine(mx || PIC[mo || 'zip'], mo || 'zip', mo ? { ...l, f: mo, r: mo } : l);
   }
 

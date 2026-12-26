@@ -247,13 +247,15 @@ function sistemaMontaggio() {
   }
 
   if (!is4(montaggio.m) && !adatto('lam', part('lam', montaggio.lam), cilindro)) {
-    montaggio.lam = isRun(montaggio.m)
-      ? 'rorig'
-      : montaggio.lam === 'k4'
-        ? 'k12'
-        : montaggio.lam === 'k12'
-          ? 'k4'
-          : 'orig';
+    montaggio.lam = conMarce(montaggio.m)
+      ? PARTS.lam.items.find(lamelle => adatto('lam', lamelle, cilindro)).id
+      : isRun(montaggio.m)
+        ? 'rorig'
+        : montaggio.lam === 'k4'
+          ? 'k12'
+          : montaggio.lam === 'k12'
+            ? 'k4'
+            : 'orig';
   }
 
   for (const tipo in PARTS) {
@@ -1121,7 +1123,7 @@ const UI = {
           : '') +
       `Ogni scooter ha il suo montaggio, le sue regolazioni e la sua livrea. I ricambi che ` +
       `possiedi si montano su tutti, tranne motore e trasmissione dei Runner e tutti i ` +
-      `ricambi di SH e TMAX, che hanno un catalogo loro.</p>\n      ` +
+      `ricambi di SH, TMAX, Smallframe e Largeframe, che hanno un catalogo loro.</p>\n      ` +
       `<h3>Concessionaria</h3><ul class="parts">` +
       Object.entries(MODELLI)
         .filter(([, modello]) => modello.price)
@@ -1203,6 +1205,13 @@ const UI = {
         'Tutto in mano tua: oltre il punto di equilibrio ti ribalti. Gas, freno e peso del ' +
           'corpo.',
       ][opzioni.assist] +
+      ' ' +
+      [
+        'Sugli scooter a marce il cambio è automatico.',
+        'Sugli scooter a marce cambi tu; la frizione lavora da sola.',
+        'Sugli scooter a marce usi anche la frizione: tieni premuto per cambiare, lascia per ' +
+          'ripartire.',
+      ][opzioni.assist] +
       `</p>\n      ` +
       `<h3>Grafica</h3>` +
       scelte(
@@ -1280,11 +1289,13 @@ const UI = {
       `<div class="row">${pulsante('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
       `\n      ` +
       `<h3>Comandi</h3><dl><dt>Tastiera</dt>` +
-      `<dd>Frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa</dd>` +
+      `<dd>Frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa. Scooter a marce: X o K marcia più, Z o J marcia ` +
+      `meno, F o L frizione</dd>` +
       `<dt>Gamepad</dt><dd>Levetta sinistra: di lato piega, su e giù sposta il peso. ` +
-      `Grilletti per gas e freno, Y visuale, Start pausa</dd><dt>Telefono</dt>` +
+      `Grilletti per gas e freno, Y visuale, Start pausa. Scooter a marce: RB marcia più, LB ` +
+      `marcia meno, X frizione</dd><dt>Telefono</dt>` +
       `<dd>Joystick a sinistra: di lato piega, su peso avanti, giù peso indietro. Pulsanti ` +
-      `a destra. Meglio in orizzontale</dd></dl>\n      ` +
+      `a destra; le marce a sinistra, sopra il joystick. Meglio in orizzontale</dd></dl>\n      ` +
       `<h3>Salvataggio</h3><p>${AVVISO_SALVATAGGIO} Anche in navigazione privata non resta nulla dopo ` +
       `la chiusura.</p><div class="row">` +
       (this.confermaReset
@@ -1425,11 +1436,11 @@ const UI = {
       const rapporto = compressione(cilindro, regolazioni, salvataggio.mount.lu || LU0);
       return (
         `<div><b>${formatta(rapporto.rc, 1)}:1</b>compressione geometrica</div>` +
-        (cilindro.f
+        (cil4(cilindro)
           ? `<div><b>${formatta(ideals4(salvataggio.mount, percorsoDi(this.stradaRegolazioni), regolazioni).rcMax, 1)}:1</b>limite prima che ` +
             `detoni</div>`
           : `<div><b>${formatta(rapporto.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
-        `<div><b>${formatta(rapporto.vs * (cilindro.f ? 1 : cilindro.n || 1), 1)}</b>cc di cilindrata</div><div><b>` +
+        `<div><b>${formatta(rapporto.vs * (cil4(cilindro) ? 1 : cilindro.n || 1), 1)}</b>cc di cilindrata</div><div><b>` +
         `${formatta(rapporto.vt)}</b>cc sopra il pistone</div>`
       );
     }
@@ -1484,6 +1495,21 @@ const UI = {
     const tipoMotore = famiglia(salvataggio.mount.m);
     const velocitaA = riduzioneCambio =>
       Math.round(((prestazioni.shift * CIRC) / 60 / riduzioneCambio) * 3.6);
+
+    if (prestazioni.marce) {
+      const { rap, cambi } = Marce.dati(prestazioni);
+      return (
+        `<div><b>${riduzione(ZPF[tipoMotore][regolazioni.zp])}</b>primaria</div>` +
+        rap
+          .map((totale, i) => {
+            const giri = Math.min(cambi[i], prestazioni.shift);
+            const velocita = Math.round(((giri * CIRC) / 60 / totale) * 3.6);
+            return `<div><b>${velocita}</b>km/h in ${i + 1}ª, ${formatta(totale, 1)}:1</div>`;
+          })
+          .join('')
+      );
+    }
+
     return (
       `<div><b>${riduzione(ZPF[tipoMotore][regolazioni.zp])}</b>primari</div><div><b>` +
       `${riduzione(ZSF[tipoMotore][regolazioni.zs])}</b>secondari</div><div><b>${formatta(prestazioni.fin)}:1</b>totale</div><div><b>` +
@@ -1590,8 +1616,8 @@ const UI = {
     );
     const cavalliMax = Math.max(12, Math.ceil(prestazioni.P / 6) * 6);
     const quattroTempi = prestazioni.t4;
-    const giriMin = quattroTempi ? 1500 : 3000;
-    const giriMax = quattroTempi ? 11000 : 16000;
+    const giriMin = quattroTempi || prestazioni.marce ? 1500 : 3000;
+    const giriMax = quattroTempi ? 11000 : prestazioni.marce ? 13000 : 16000;
     const ascissa = giri => 34 + ((giri - giriMin) / (giriMax - giriMin)) * (largo - 46);
     const ordinata = cavalli => alto - 24 - (cavalli / cavalliMax) * (alto - 40);
     ctx.font = '13px Inter,sans-serif';
@@ -1614,7 +1640,7 @@ const UI = {
     ctx.textAlign = 'center';
 
     for (
-      let giri = quattroTempi ? 2 : 4;
+      let giri = giriMin < 3000 ? 2 : 4;
       giri <= giriMax / 1000;
       giri += largo < 430 && !quattroTempi ? 4 : 2
     ) {
@@ -2163,7 +2189,11 @@ const UI = {
             ? 1500
             : 2200
           : secondi < 3.4
-            ? lerp(prestazioni.t4 ? 2000 : 3000, top, Math.pow((secondi - 0.6) / 2.8, 0.8))
+            ? lerp(
+                prestazioni.t4 || prestazioni.marce ? 2000 : 3000,
+                top,
+                Math.pow((secondi - 0.6) / 2.8, 0.8),
+              )
             : lerp(top, 2000, Math.min(1, (secondi - 3.4) / 1));
 
       {
@@ -2172,7 +2202,7 @@ const UI = {
         Snd.turbo?.(prestazioni.tur ? prestazioni.b * sali(giri, prestazioni.tur) * gas : 0, gas);
       }
 
-      if (mostraGrafico && giri > (prestazioni.t4 ? 1600 : 3000)) {
+      if (mostraGrafico && giri > (prestazioni.t4 || prestazioni.marce ? 1600 : 3000)) {
         this.dyno(giri);
       }
 

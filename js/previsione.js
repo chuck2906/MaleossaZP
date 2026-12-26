@@ -22,6 +22,14 @@ const STATO_MOTORE = [
   ['f', 0, 6.3, 2], // fasi delle raffiche
   ['h', 0, 6.3, 2],
   ['aiuti', 0, 2, 0],
+  // cambio a marce: marcia, folle, leva tirata, dischi, marcia che sta entrando
+  ['marcia', 0, 5, 0],
+  ['folle', 0, 1, 0],
+  ['prossima', 0, 5, 0],
+  ['leva', 0, 1, 0],
+  ['fri', 0, 1, 2],
+  ['innesto', -1, 5, 0],
+  ['tInn', 0, 1, 3],
 ];
 
 const Previsione = {
@@ -98,6 +106,14 @@ const Previsione = {
       rap: clamp(stato.mo.rap, c.hi, c.lo),
       caduto: stato.dn,
     });
+
+    if (c.marce) {
+      const ultima = c.marce.length - 1;
+      X.marcia = Math.min(X.marcia, ultima);
+      X.prossima = Math.min(X.prossima, ultima);
+      X.innesto = Math.min(X.innesto, ultima);
+    }
+
     rivale.base = stato;
   },
 
@@ -119,6 +135,11 @@ const Previsione = {
     // verde già acceso tiene ancora il freno, invece, sta dormendo davvero
     if (thr > 0.5 && rivale.base.t < VIA_PRESUNTO - 0.1 && X.t > VIA_PRESUNTO) {
       brk = 0;
+    }
+
+    // frizione tirata o ancora in folle: parte quando si presume che abbia visto il verde
+    if (c.marce && X.v < 0.3 && X.t < VIA_PRESUNTO && (rivale.base.mo.leva || X.folle)) {
+      brk = 1;
     }
 
     // fuori gara e in silenzio: non si sa più cosa fa, si ferma da solo

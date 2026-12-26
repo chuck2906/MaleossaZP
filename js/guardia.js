@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 64;
+const VERSIONE_REGOLE = 65;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -223,6 +223,11 @@ const Guardia = {
   // aria né attrito
   potenzaMassima(modello) {
     const tipoMotore = famiglia(modello || 'zip');
+
+    if (conMarce(modello)) {
+      return tipoMotore === 's' ? 75 : 100;
+    }
+
     // il 4 cilindri Cristofolini
     if (modello === 'phantom') {
       return 105;
@@ -273,9 +278,12 @@ const Guardia = {
 
     for (const [chiave, secondi] of Object.entries(salvataggio.drag || {})) {
       const parti = chiave.split('_');
+      // gli scooter a marce hanno record loro, con il modello in fondo
+      const suo = conMarce(parti.at(-1)) && parti.pop();
       const cilindrata = +parti.at(-1);
       const distanza = +parti.at(-2);
-      const modello = cilindrataMaxi(cilindrata) ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
+      const modello =
+        suo || (cilindrataMaxi(cilindrata) ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip');
 
       if (!(secondi >= this.tempoMinimo(distanza, this.potenzaMassima(modello), modello))) {
         delete salvataggio.drag[chiave];
@@ -292,6 +300,11 @@ const Guardia = {
 
   velocitaMassima(modello) {
     const tipoMotore = famiglia(modello);
+
+    if (conMarce(modello)) {
+      return 230;
+    }
+
     if (modello === 'phantom') {
       return 270;
     }
@@ -412,7 +425,7 @@ const Guardia = {
 
     for (const peso of [0, 1]) {
       const stato = inizio(prestazioni);
-      const comandi = { thr: 1, aiuto: 0, peso, pow: 1.024 * condizioni.dens };
+      const comandi = { thr: 1, aiuto: 0, peso, pow: 1.024 * condizioni.dens, svelto: 1 };
       let spazio = 0;
       let orologio = 0;
       let istantePartenza = null;

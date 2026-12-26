@@ -638,6 +638,44 @@ const Snd = {
     o.stop(c.currentTime + d);
   },
 
+  // cambio: scatto metallico quando la marcia entra, ingranaggi che grattano quando non entra
+  cambio(giudizio) {
+    if (!this.ctx) {
+      return;
+    }
+
+    const c = this.ctx;
+    const t = c.currentTime;
+    const gratta = giudizio === 'sfollata';
+    const s = c.createBufferSource();
+    const f = c.createBiquadFilter();
+    const g = c.createGain();
+    s.buffer = this.noise;
+    s.playbackRate.value = gratta ? 0.5 : 1;
+    f.type = 'bandpass';
+    f.frequency.value = gratta ? 1900 : 1250;
+    f.Q.value = gratta ? 2.5 : 4;
+
+    if (gratta) {
+      // un colpo per dente
+      for (let i = 0; i < 14; i++) {
+        g.gain.setValueAtTime(0.55, t + i * 0.021);
+        g.gain.exponentialRampToValueAtTime(0.03, t + i * 0.021 + 0.018);
+      }
+    } else {
+      g.gain.setValueAtTime(giudizio === 'spento' ? 0.2 : 0.6, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    }
+
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t, Math.random());
+    s.stop(t + (gratta ? 0.32 : 0.09));
+
+    if (giudizio === 'perfetta') {
+      this.beep(1320, 0.09);
+    }
+  },
+
   thud(k = 1) {
     if (!this.ctx) {
       return;

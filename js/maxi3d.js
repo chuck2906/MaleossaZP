@@ -1371,6 +1371,20 @@ const PIC = {};
   for (const k in FORME) {
     PIC[k] = { ...PIC.zip, R: FORME[k].R, fx: FORME[k].fx };
   }
+
+  // scooter a marce: misure di strumenti/smallframe.js e strumenti/largeframe.js
+  PIC.small = {
+    ...PIC.zip,
+    wb: 1.18,
+    R: [0.207, 0.207],
+    pil: { h: [0.14, 0.872], g: [0.868, 1.02, 0.272], f: [0.69, 0.352, 0.125] },
+  };
+  PIC.large = {
+    ...PIC.zip,
+    wb: 1.26,
+    R: [0.214, 0.214],
+    pil: { h: [0.2, 0.884], g: [0.948, 1.02, 0.294], f: [0.76, 0.352, 0.14] },
+  };
 }
 
 MAXI.sh300.pic = 1;
@@ -1637,8 +1651,25 @@ function contorno(P, n) {
 
 const specP = P => P.map(p => [-p[0], p[1]]).reverse();
 
+// la lamiera è tutta in tinta: le tre vernici bastano, non serve una livrea disegnata
+function atlasLamiera(look) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 4;
+  const x = cv.getContext('2d');
+  [x.fillStyle] = look.c;
+  x.fillRect(0, 0, 4, 4);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function atlasPic(look, size) {
   const mo = look.f;
+
+  if (conMarce(mo)) {
+    return atlasLamiera(look);
+  }
+
   const sh = mo === 'sh300';
   const t = (sh ? atlasMaxi : drawAtlas)(look, size);
   const x = t.image.getContext('2d');

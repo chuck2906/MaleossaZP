@@ -140,7 +140,7 @@ const muoviComandi = (X, thr, brk, dt) => {
   X.brk += clamp(brk - X.brk, -dt * 14, dt * 9);
 };
 
-const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt) => {
+const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt, cambio) => {
   const { thr, brk } = X;
   const su = X.pitch > 0.02;
   const mu = c.grip * 0.9 * met.grip * g;
@@ -157,6 +157,7 @@ const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt) => {
       peso: X.peso,
       aiuto,
       pow,
+      cambio,
     },
     met,
     T.grade(X.s),
@@ -332,15 +333,32 @@ class Drag {
       .concat(this.foe || [])
       .slice(0, 2)
       .map(f => {
-        if (this.net || f.m || !is4(salvataggio.mount.m)) {
+        const { m } = salvataggio.mount;
+
+        if (this.net || f.m || !(is4(m) || conMarce(m))) {
           return f;
         }
 
         const l = this.diff || salvataggio.diff;
+
+        // a marce contro marce: stesso motore, conta la mano
+        if (conMarce(m)) {
+          const [forza, mano] = RIVALE_MARCE[l] || RIVALE_MARCE.esperto;
+          const bravura = clamp((f.skill - 0.94) / 0.06, 0, 1);
+          const { rotto, lu, ...montaggio } = salvataggio.mount;
+          return {
+            ...f,
+            id: f.id + l + JSON.stringify(montaggio),
+            m: montaggio,
+            k: forza + 0.04 * bravura,
+            pausa: 0.24 - 0.14 * mano - 0.05 * bravura,
+          };
+        }
+
         return {
           ...f,
-          id: f.id + salvataggio.mount.m + l,
-          m: RIV4(salvataggio.mount.m, l),
+          id: f.id + m + l,
+          m: RIV4(m, l),
           k: 0.93 + 0.07 * clamp((f.skill - 0.94) / 0.06, 0, 1),
         };
       });
@@ -390,6 +408,9 @@ class Drag {
     inizio(this.c, P);
     P.rpm = 1900;
     P.bo = 0;
+    P.cambiate = [];
+    // con la frizione manuale si parte in folle: la prima si mette tirando la leva
+    P.folle = this.c.marce && this.assist === 2 ? 1 : 0;
     this.bikes = [P];
     this.riv = [];
 
@@ -409,9 +430,10 @@ class Drag {
 
         b.c = scooterSfidante(r);
         b.k = r.k * (1 + (this.rnd() - 0.5) * 0.03);
-        b.react = 0.2 + (1 - r.k) * 2 + this.rnd() * 0.14;
+        b.react = 0.2 + (r.pausa || (1 - r.k) * 2) + this.rnd() * 0.14;
         const cil = part('cil', r.m.cil || 'orig');
         b.cc = cil.id === 'orig' ? 50 : cil.cc || 70;
+        b.pausa = r.pausa;
         this.riv.push(b);
       } else {
         const r = foe;
@@ -921,6 +943,10 @@ class Drag {
       P.rpm = 1900;
       P.att = 0;
 
+      if (c.marce) {
+        Marce.riparti(P);
+      }
+
       if (P.down <= 0 && !P.lost) {
         P.inv = 2;
       }
@@ -959,7 +985,14 @@ class Drag {
     const su = P.pitch > 0.02;
     // peso del pilota: graduale, da tutto indietro (-1) a tutto avanti (+1)
     P.peso += clamp(clamp(I.peso || 0, -1, 1) - P.peso, -dt * 3.5, dt * 3.5);
-    guida(this, c, P, as, P.pow * (P.duro ?? 1), P.va.g, P.v > 1 ? this.soffia(P) : 0, dt);
+    // dopo il traguardo cambia da solo
+    const cambio = c.marce && as && !P.done ? { tipo: as, su: I.su, giu: I.giu, fri: I.fri } : null;
+    guida(this, c, P, as, P.pow * (P.duro ?? 1), P.va.g, P.v > 1 ? this.soffia(P) : 0, dt, cambio);
+
+    if (P.esito) {
+      this.fx.cambio = P.esito;
+      P.esito = null;
+    }
 
     if (P.v > this.lm.v && !P.done && !P.lost) {
       P.lost = 1;
@@ -1358,7 +1391,7 @@ class Drag {
     suStrada(
       b.c,
       b,
-      { thr, fermo, aiuto: 0, lim: b.lim, pow: b.k * b.va.p * this.met.dens },
+      { thr, fermo, aiuto: 0, lim: b.lim, pow: b.k * b.va.p * this.met.dens, pausa: b.pausa },
       this.met,
       this.T.grade(b.s),
       b.v > 1 ? this.soffia(b) : 0,
@@ -1426,6 +1459,11 @@ class Drag {
     } else if (this.fx.hit && !(this.hT > this.t)) {
       Snd.thud(0.4);
       this.hT = this.t + 0.4;
+    }
+
+    if (this.fx.cambio) {
+      Snd.cambio(this.fx.cambio);
+      HUD.cambiata(this.fx.cambio);
     }
 
     this.regia?.passo(dt);
@@ -1806,7 +1844,12 @@ class Drag {
 
     scrivi('spd', String(Math.round(pilota.v * 3.6)));
     scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
-    const ledAccesi = clamp((pilota.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
+    const ledAccesi = clamp((pilota.rpm / 1000 - HUD.zero(this.c)) / 9, 0, 1) * 28;
+
+    if (this.c.marce) {
+      HUD.marcia(this);
+    }
+
     HUD.leds.forEach((led, i) => led.classList.toggle('on', i < ledAccesi));
     scrivi(
       'tmp',
@@ -1843,9 +1886,13 @@ class Drag {
         : this.foul
           ? ''
           : this.t < -1.6
-            ? 'Tieni freno e gas, al verde lascia il freno'
+            ? this.c.marce && this.assist === 2
+              ? HUD.invitoFrizione(pilota)
+              : 'Tieni freno e gas, al verde lascia il freno'
             : this.t < 0 && !this.foul
-              ? 'Aspetta il verde…'
+              ? pilota.folle && this.assist === 2
+                ? HUD.invitoFrizione(pilota)
+                : 'Aspetta il verde…'
               : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3)
                 ? pilota.pitch > equilibrio(this.c, pilota.peso) - 0.09
                   ? 'Chiudi il gas e tocca il freno!'
@@ -1972,6 +2019,7 @@ class Drag {
   dispose() {
     this.regia?.dispose();
     HUD.el('imp').classList.remove('on');
+    document.body.classList.remove('marce', 'marce-mano');
 
     if (this.P.done && !this.P.lost) {
       this.segna();
@@ -2027,7 +2075,14 @@ Object.assign(UI, {
   },
 
   chiaveRecord(percorso, distanza) {
-    return (percorso.id === 'drag' ? '' : percorso.id + '_') + distanza + '_' + voce();
+    const { m } = salvataggio.mount;
+    return (
+      (percorso.id === 'drag' ? '' : percorso.id + '_') +
+      distanza +
+      '_' +
+      voce() +
+      (conMarce(m) ? '_' + m : '')
+    );
   },
 
   profilo(tracciato, distanza) {
@@ -2592,6 +2647,13 @@ Object.assign(UI, {
         .join('') +
       `${riga(distanza + ' m', scooter => formatta(scooter.total || null))}` +
       riga('Uscita', scooter => (scooter.vf ? Math.round(scooter.vf) + ' km/h' : '–')) +
+      (giocatore.cambiate?.length
+        ? riga('Cambiate perfette', ({ cambiate }) =>
+            cambiate
+              ? `${cambiate.filter(giudizio => giudizio === 'perfetta').length} su ${cambiate.length}`
+              : '–',
+          )
+        : '') +
       (rivale && rivale.va
         ? riga(
             'Resa del motore',

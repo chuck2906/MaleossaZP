@@ -17,8 +17,10 @@ const inFam = (k, i, F) =>
     ? i.f.includes(F)
     : F === 'z' || F === 'r'
       ? !MOTO.includes(k) || !!i.u || !!i.r === (F === 'r')
-      : ['aer', 'ben', 'zav', 'cro'].includes(k);
+      : (FAM_MARCE.includes(F) ? COMUNI_MARCE : ['aer', 'ben', 'zav', 'cro']).includes(k);
 
+// i cilindri dei 4 tempi: niente squish né luci
+const cil4 = cil => F4.includes(cil.f?.[0]);
 const famCil = c => (c.f ? c.f[0] : c.r ? 'r' : 'z');
 // per: pezzo di un modello solo. Il Phantom prende soltanto il suo motore
 const perMod = (k, i, m) =>
@@ -133,7 +135,7 @@ function compressione(cil, a, lu = LU0) {
   const [b, s] = misure(cil);
   const A = (Math.PI * b * b) / 4e3;
 
-  if (cil.f) {
+  if (cil4(cil)) {
     const V = A * s;
     const rc = 1 + V / a.vc;
     return { vs: V * cil.n, vt: a.vc, rc, eff: rc };
@@ -147,7 +149,7 @@ function compressione(cil, a, lu = LU0) {
 const camera = (cil, rc, sq) => {
   const [b, s] = misure(cil);
   const A = (Math.PI * b * b) / 4e3;
-  return (A * s) / (rc - 1) - (cil.f ? 0 : A * sq);
+  return (A * s) / (rc - 1) - (cil4(cil) ? 0 : A * sq);
 };
 
 // Rapporto totale degli ingranaggi e coppia più vicina a un rapporto dato
@@ -311,7 +313,7 @@ function calc2(mount, a, trk) {
   const dR = rc - (T ? T.rc : cil.rc);
   // compressione in più rispetto a quella che la testa regge
   const dC = T ? rc - Math.max(T.rc, cil.rc) : dR;
-  const fin = totale(a.zp, a.zs);
+  const fin = totale(a.zp, a.zs, mount.m);
 
   const det =
     Math.max(0, dC - 1 - (ela.ott || 0) - (ben.ott || 0)) +
@@ -474,7 +476,16 @@ function calc2(mount, a, trk) {
     bb: a.bb,
   };
 
-  return c;
+  // cambio a marce: js/marce.js
+  return va.rap
+    ? Object.assign(c, {
+        marce: va.rap.map(r => r * kc),
+        inn: va.inn,
+        vol: acc.vol,
+        dischi: fri.cv,
+        shift: I.use,
+      })
+    : c;
 }
 
 // --- Fisica di motore, frizione, variatore e impennata: un solo modello per giocatore, rivali,
@@ -506,9 +517,9 @@ function costanti(c) {
     T,
     rs,
     K: (c.mor * T) / (rs * rs - r0 * r0),
-    Ie: c.t4 ? 0.0065 + 0.000022 * c.cc : 0.0012 + 0.00001 * c.cc,
+    Ie: c.vol || (c.t4 ? 0.0065 + 0.000022 * c.cc : 0.0012 + 0.00001 * c.cc),
     // calore che la frizione assorbe: sopra i 20 CV è quella maggiorata, in proporzione alla potenza
-    Cf: c.t4 ? 1500 : 420 * Math.max(1, c.P / 20),
+    Cf: c.t4 ? 1500 : (c.marce ? 230 : 420) * Math.max(1, c.P / 20),
   };
   f.C = Array.from({ length: 401 }, (_, i) => coppia(c, i * 50));
   fisC.set(c.curve, f);
@@ -523,7 +534,7 @@ const leggi = (C, r) => {
 
 // Stato iniziale allo stacco, con freno e gas tenuti
 const inizio = (c, o = {}) =>
-  Object.assign(o, {
+  Object.assign(c.marce ? Marce.riparti(o) : o, {
     v: o.v || 0,
     rpm: Math.min(c.clutch * 0.985, c.lim),
     rap: c.lo,
@@ -580,7 +591,9 @@ function passo(c, X, u, h) {
   const fade = 1 - 0.5 * clamp((X.cal - 150) / 150, 0, 1);
   let F = 0;
 
-  if (u.fermo) {
+  if (c.marce) {
+    F = Marce.spinta(c, X, u, h, f, fade);
+  } else if (u.fermo) {
     // ruota ferma: il pilota tiene i giri appena sotto l'attacco delle masse
     const want = lerp(1900, Math.min(c.clutch * 0.985, c.lim), thr);
     X.att = 0;
@@ -693,6 +706,10 @@ function passo(c, X, u, h) {
   X.v = u.fermo || (v0 < 0.05 && a < 0) ? 0 : Math.max(0, v0 + a * h);
   X.a = u.fermo ? 0 : (X.v - v0) / h;
 
+  if (c.marce) {
+    return Marce.aggancia(X, h);
+  }
+
   if (X.att) {
     X.rpm = (X.v / CIRC) * 60 * X.rap;
   } else if (!u.fermo) {
@@ -750,7 +767,7 @@ function perf(c) {
       t100 = t;
     }
 
-    return t > 3 && X.a < 0.02;
+    return t > 3 && X.a < 0.02 && !(c.marce && !X.att);
   });
 
   return { t60, t100, vmax: R.X.v * 3.6 };
@@ -773,7 +790,7 @@ const spinta = c => {
     X.pitch = X.wv = 0;
     passo(c, X, u, 1 / 120);
 
-    if (!X.att) {
+    if (!X.att || c.marce) {
       F = Math.max(F, X.Fr);
     }
   }
@@ -847,7 +864,7 @@ function baseSetup(mount, trk) {
     sq: 0.6,
     vc: fit('vc', camera(cil, I.rc + 0.9, 0.6)),
     zp: 3,
-    zs: 3,
+    zs: conMarce(mount.m) ? 0 : 3,
     rol: fit('rol', I.rol),
     mol: 1,
     cl: fit('cl', I.cl),
@@ -1111,8 +1128,9 @@ function advice(mount, a, trk) {
     );
   }
 
-  const m = T ? { r: c.fin, zp: 0, zs: 0 } : rapporti(c, trk);
-  const nm = ZP[m.zp].join('/') + ' e ' + ZS[m.zs].join('/');
+  const m = T ? { r: c.fin, zp: 0, zs: 0 } : rapporti(c, trk, mount.m);
+  const F = famiglia(mount.m);
+  const nm = ZPF[F][m.zp].join('/') + (c.marce ? '' : ' e ' + ZSF[F][m.zs].join('/'));
 
   if (c.fin > m.r * 1.1 && !T) {
     o.push('Rapporti troppo corti: finisci i giri presto. Prova ' + nm + '.');

@@ -50,7 +50,13 @@ const LUCIDATO = 0.9; // condizione di un cilindro dopo la lucidatura
 const QUOTA_LUCIDATURA = 0.3; // costo della lucidatura, sul prezzo del cilindro
 
 const Usura = {
-  tipi: m => Object.keys(USURA).filter(k => !is4(m.m) || (k !== 'alb' && k !== 'lam')),
+  // chi ha le marce non ha cinghia e rulli
+  tipi: m =>
+    Object.keys(USURA).filter(k =>
+      is4(m.m)
+        ? k !== 'alb' && k !== 'lam'
+        : !conMarce(m.m) || (k !== 'cin' && k !== 'rul' && k !== 'lam'),
+    ),
 
   // consumabili dei due tempi senza un catalogo loro
   colVariatore: (m, k) => (k === 'cin' || k === 'rul') && !is4(m.m),

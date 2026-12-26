@@ -12,6 +12,8 @@ const CARTELLA_3D = {
   tmax500: 'YamahaTMAX500',
   tmax560: 'YamahaTMAX560',
   phantom: 'MalagutiPhantom',
+  small: 'Smallframe',
+  large: 'Largeframe',
 };
 
 // parti del corpo che si muovono da sole, con il nome dei loro file in parts/Pilota

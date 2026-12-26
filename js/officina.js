@@ -27,7 +27,10 @@ const PAGINE = {
   'regolazioni': 'Regolazioni',
   'estetica': 'Estetica',
 };
-const nomePz = k => (is4(salvataggio.mount.m) && ETICHETTE_4T[k]) || PARTS[k].label;
+const nomePz = k =>
+  (is4(salvataggio.mount.m)
+    ? ETICHETTE_4T[k]
+    : conMarce(salvataggio.mount.m) && ETICHETTE_MARCE[k]) || PARTS[k].label;
 const costoConfigurazione = x =>
   Object.entries(x.mount).reduce((s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price), 0);
 
@@ -141,7 +144,15 @@ const Stima = {
     }
 
     if ((k === 'cil' || k === 'car') && !is4(m.m) && !adatto('lam', part('lam', m.lam), cil)) {
-      m.lam = isRun(m.m) ? 'rorig' : m.lam === 'k4' ? 'k12' : m.lam === 'k12' ? 'k4' : 'orig';
+      m.lam = conMarce(m.m)
+        ? PARTS.lam.items.find(i => adatto('lam', i, cil)).id
+        : isRun(m.m)
+          ? 'rorig'
+          : m.lam === 'k4'
+            ? 'k12'
+            : m.lam === 'k12'
+              ? 'k4'
+              : 'orig';
     }
 
     return Usura.monta(m);
@@ -341,7 +352,7 @@ Object.assign(UI, {
   // --- Ispezione: lo scooter con i punti da toccare, lo stato del componente scelto, il tagliando
   punti() {
     const m = salvataggio.mount;
-    const P = PUNTI[is4(m.m) ? 't4' : 'z'];
+    const P = PUNTI[is4(m.m) ? 't4' : conMarce(m.m) ? 'marce' : 'z'];
     return Usura.tipi(m)
       .filter(k => P[k])
       .map(k => ({ k, lato: P[k][0], x: P[k][1], y: P[k][2], v: Usura.di(m, k) }));
@@ -883,7 +894,11 @@ Object.assign(UI, {
   montato(k, lungo) {
     const m = salvataggio.mount;
     const consumabili =
-      k === 'var' && !is4(m.m) ? ['cin', 'rul'] : USURA[k] && Usura.tipi(m).includes(k) ? [k] : [];
+      k === 'var' && !is4(m.m) && !conMarce(m.m)
+        ? ['cin', 'rul']
+        : USURA[k] && Usura.tipi(m).includes(k)
+          ? [k]
+          : [];
     return (
       `<div class="mont"><div class="capo"><span><small>Componente montato</small>` +
       `<b>${lungo ? lungo.name : part(k, m[k]).name}</b></span>` +
@@ -1063,7 +1078,7 @@ Object.assign(UI, {
       dati.push(...MyChron.SCHEDA.map(([nome, valore]) => riga(nome, valore)));
     }
     const u = USURA[k];
-    const consumabili = k === 'var' && !is4(m.m);
+    const consumabili = k === 'var' && !is4(m.m) && !conMarce(m.m);
     return (
       `<h2 class="nome">${i.name}</h2>` +
       (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +

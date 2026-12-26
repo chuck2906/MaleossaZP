@@ -331,7 +331,9 @@ const fmt = t => {
 
 const Input = {
   k: {},
-  t: { s: 0, g: 0, b: 0, p: 0 },
+  t: { s: 0, g: 0, b: 0, p: 0, su: 0, giu: 0 },
+  // tasti del cambio appena premuti: anche un tocco brevissimo conta
+  colpo: {},
   s: 0,
 
   init() {
@@ -347,6 +349,13 @@ const Input = {
       Space: 'b',
       KeyQ: 'i',
       KeyE: 'a',
+      // cambio: una coppia di tasti per ogni mano
+      KeyX: 'su',
+      KeyK: 'su',
+      KeyZ: 'giu',
+      KeyJ: 'giu',
+      KeyF: 'fri',
+      KeyL: 'fri',
     };
 
     addEventListener('keydown', e => {
@@ -367,6 +376,10 @@ const Input = {
 
       if (e.repeat) {
         return;
+      }
+
+      if (map[e.code]) {
+        this.colpo[map[e.code]] = 1;
       }
 
       if (e.code === 'KeyC') {
@@ -418,11 +431,14 @@ const Input = {
     for (const [id, k] of [
       ['gas', 'g'],
       ['brake', 'b'],
+      ['marcia-su', 'su'],
+      ['marcia-giu', 'giu'],
     ]) {
       const b = document.getElementById(id);
       b.addEventListener('pointerdown', e => {
         b.setPointerCapture(e.pointerId);
         this.t[k] = 1;
+        this.colpo[k] = 1;
       });
 
       for (const n of ['pointerup', 'pointercancel']) {
@@ -456,6 +472,12 @@ const Input = {
     let p = this.t.p || (this.k.a ? 1 : 0) - (this.k.i ? 1 : 0);
     g = Math.max(g, this.t.g);
     b = Math.max(b, this.t.b);
+    const { colpo } = this;
+    this.colpo = {};
+    const premuto = k => this.k[k] || this.t[k] || colpo[k];
+    let su = premuto('su');
+    let giu = premuto('giu');
+    let fri = premuto('fri');
 
     if (gp) {
       const a = gp.axes[0] || 0;
@@ -471,6 +493,9 @@ const Input = {
 
       g = Math.max(g, gp.buttons[7]?.value || 0, gp.buttons[0]?.pressed ? 1 : 0);
       b = Math.max(b, gp.buttons[6]?.value || 0, gp.buttons[1]?.pressed ? 1 : 0);
+      su ||= gp.buttons[5]?.pressed;
+      giu ||= gp.buttons[4]?.pressed;
+      fri ||= gp.buttons[2]?.pressed;
       const c = gp.buttons[3]?.pressed;
       const q = gp.buttons[9]?.pressed;
 
@@ -486,7 +511,7 @@ const Input = {
       this.gp = q;
     }
 
-    return { steer: st, thr: g, brk: b, peso: clamp(p, -1, 1) };
+    return { steer: st, thr: g, brk: b, peso: clamp(p, -1, 1), su, giu, fri };
   },
 };
 
@@ -523,11 +548,86 @@ const HUD = {
       (_, i) => `<i class="${i > 23 ? 'r' : i > 18 ? 'y' : ''}"></i>`,
     ).join('');
     this.leds = [...this.el('leds').children];
-    this.el('peak').style.left =
-      clamp(((r.c.shift / 1000 - (r.c.t4 ? 2 : 6)) / 9) * 100, 0, 100) + '%';
+    this.segno(r.c, r.c.shift);
     document
       .querySelectorAll('#dash .scale span')
-      .forEach((e, i) => (e.textContent = i + (r.c.t4 ? 2 : 6)));
+      .forEach((e, i) => (e.textContent = i + this.zero(r.c)));
+    const aMano = r.c.marce && r.assist;
+    document.body.classList.toggle('marce', !!r.c.marce);
+    document.body.classList.toggle('marce-mano', !!aMano);
+    this.el('marcia-su').innerHTML =
+      r.assist === 2 ? 'Frizione<small>e marcia +</small>' : 'Marcia +';
+    this.el('esito').textContent = '';
+    this.fase = null;
+  },
+
+  // primo numero del contagiri, in migliaia: chi ha le marce gira più in basso
+  zero: c => (c.t4 ? 2 : c.marce ? clamp(Math.ceil(c.shift / 1000) - 6, 1, 6) : 6),
+
+  // tacca verde sul contagiri
+  segno(c, giri) {
+    const dove = clamp(((giri / 1000 - this.zero(c)) / 9) * 100, 0, 100).toFixed(1) + '%';
+
+    if (dove !== this.dove) {
+      this.dove = this.el('peak').style.left = dove;
+    }
+  },
+
+  // marcia inserita, e la spia che dice quando cambiare: gialla ci siamo quasi, verde ora, rossa
+  // tardi. A frizione tirata la tacca segna i giri a cui conviene lasciarla
+  marcia(r) {
+    const { P, c } = r;
+    const d = Marce.dati(c);
+    const entra = P.innesto >= 0;
+    const testo = P.folle || entra ? 'N' : String(P.marcia + 1);
+    const n = this.el('marcia');
+
+    if (n.textContent !== testo) {
+      n.textContent = testo;
+    }
+
+    const parte = P.v < 1 && !P.marcia;
+    let fase = '';
+
+    if (parte && r.assist === 2 && !P.folle) {
+      const x = P.rpm / Marce.giriPartenza(c);
+      fase = x < 0.9 ? '' : x < 1.12 ? 'ora' : 'tardi';
+    } else if (!P.leva && P.marcia < d.ultima && P.att && P.thr > 0.5) {
+      const s = Marce.scarto(d, P.marcia, P.rpm, P.gSal);
+      fase = s.perfetta ? 'ora' : s.manca < 0 ? 'tardi' : s.manca < 0.45 ? 'pronti' : '';
+    }
+
+    if (fase !== this.fase) {
+      this.fase = fase;
+      this.el('cambio').dataset.cambio = fase;
+      this.el('marcia-su').dataset.cambio = fase;
+    }
+
+    this.segno(
+      c,
+      parte
+        ? Marce.giriPartenza(c)
+        : P.leva
+          ? (P.v / CIRC) * 60 * d.rap[entra ? P.innesto : P.marcia]
+          : P.marcia < d.ultima
+            ? d.cambi[P.marcia]
+            : c.shift,
+    );
+  },
+
+  invitoFrizione: P =>
+    P.folle || !P.leva
+      ? 'Tieni premuta la frizione e porta i giri sulla tacca'
+      : 'Al verde lascia la frizione',
+
+  // giudizio sull'ultima cambiata, dentro il cruscotto: la strada resta libera
+  cambiata(giudizio) {
+    const [testo, classe] = CAMBIATE[giudizio];
+    const n = this.el('esito');
+    n.textContent = testo;
+    n.className = classe;
+    clearTimeout(this.tEsito);
+    this.tEsito = setTimeout(() => (n.textContent = ''), 1300);
   },
 
   stop() {

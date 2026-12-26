@@ -62,7 +62,8 @@ Object.assign(MODELLI, {
 
 const F4 = ['sh', 't1', 't5'];
 const TM = ['t1', 't5'];
-const famiglia = m => (m === 'runner' || m === 'runner125' ? 'r' : MODELLI[m]?.fam || 'z');
+const famiglia = m =>
+  m === 'runner' || m === 'runner125' ? 'r' : MODELLI[m]?.fam || MODELLI[m]?.marce || 'z';
 const is4 = m => !!MODELLI[m]?.fam;
 // categorie solo 2 tempi o solo 4 tempi
 const nelCat = (d, m) => d.t4 === undefined || d.t4 === is4(m);

@@ -117,7 +117,7 @@ const Net = {
       me: voce.sameTab,
       ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
       look: {
-        cc: [80, 94, 95, 100, 115, 125, 160, 180, 300, 344, 500, 560].includes(aspetto.cc)
+        cc: PARTS.cil.items.some(cilindro => cilindro.cc && cilindro.cc === aspetto.cc)
           ? aspetto.cc
           : 70,
         m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',

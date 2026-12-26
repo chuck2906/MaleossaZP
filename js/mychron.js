@@ -53,6 +53,8 @@ const MyChron = {
     sh300: [-0.38, 1.2],
     tmax500: [-0.44, 1.285],
     tmax560: [-0.44, 1.305],
+    small: [-0.32, 1.103],
+    large: [-0.32, 1.11],
     z: [-0.32, 1.132, 0.75],
   },
   TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua
@@ -226,7 +228,7 @@ const MyChron = {
   ],
 
   // incassato al posto dello strumento originale (sui maxi resta su staffa, il loro serve)
-  incassato: modello => !MAXI[modello],
+  incassato: modello => !MAXI[modello] && !conMarce(modello),
 
   // Pezzi da parts/Accessori, con il frontale verso +z: { nome, k: materiale, geo }
   pezzi() {

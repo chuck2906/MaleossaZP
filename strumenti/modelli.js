@@ -24,6 +24,8 @@ const SCOOTER_3D = [
   'YamahaTMAX500',
   'YamahaTMAX560',
   'MalagutiPhantom',
+  'Smallframe',
+  'Largeframe',
 ];
 const CORPO = [
   'busto',
