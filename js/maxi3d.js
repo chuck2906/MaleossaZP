@@ -1233,9 +1233,10 @@ function pilotaFine(sc, look) {
   const tuta = C3(c1);
   // con due colori chiari le braccia restano scure
   const braccia = C3(lum(c2) > 0.9 && lum(c1) > 0.9 ? '#222222' : c2);
+  const ottica = look.l === LIVREA_OTTICA;
   const opzioni = {
     lo: sc.o.lo,
-    casi: okTeam(look.te) ? ['squadra'] : [],
+    casi: ottica || okTeam(look.te) ? ['squadra'] : [],
     tinte: { tuta1: tuta, tuta2: braccia, casco1: tuta, casco2: C3(c2) },
   };
   const G = matF();
@@ -1260,7 +1261,7 @@ function pilotaFine(sc, look) {
       let mat = G.casco;
 
       if (k === 'toppa') {
-        mat = toppa(look.te);
+        mat = ottica ? toppaOttica() : toppa(look.te);
       } else if (k !== 'stoffa') {
         mat = Modelli.materiale('Pilota', k);
       } else if (n !== 'testa') {

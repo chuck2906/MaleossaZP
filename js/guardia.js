@@ -207,6 +207,10 @@ const Guardia = {
           colore(aspetto.c?.[indice], ['#ff3b12', '#ff9d1c', '#b9e51e'][indice]),
         );
         aspetto.rim = colore(aspetto.rim, '#17181a');
+
+        if (aspetto.l === LIVREA_OTTICA && scooter.mio !== 'ottica') {
+          aspetto.l = 0;
+        }
       }
     }
 

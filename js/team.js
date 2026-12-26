@@ -504,7 +504,7 @@ function entra(te) {
   riponiScooter();
 
   for (const g of salvataggio.garage) {
-    if (g.look.l) {
+    if (g.look.l && g.look.l !== LIVREA_OTTICA) {
       g.look.l = salvataggio.team;
 
       if (salvataggio.team) {

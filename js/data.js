@@ -2101,4 +2101,6 @@ const LIVERIES = [
   { name: 'Training RR', c: ['#c8141d', '#ffffff', '#16181c'], l: 2 },
   { name: 'Team Tromba', c: ['#41178a', '#ffc52b', '#17101f'], l: 3 },
   { name: 'Team Lupo', c: ['#26313e', '#e4ebf1', '#1f9bff'], l: 4 },
+  // solo lo scooter personale del proprietario (js/ottica.js)
+  { name: 'Ottica Vaccaro', c: ['#ffffff', '#004c86', '#02717a'], l: 90 },
 ];
