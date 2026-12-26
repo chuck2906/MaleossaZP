@@ -1330,7 +1330,8 @@ const UI = {
         : '') +
       `<div class="row">${pulsante('rev', 'Senti il motore')}</div>${this.taratura()}\n      ` +
       `\n      ` +
-      `<h3>Comandi</h3><dl><dt>Tastiera</dt>` +
+      `<h3>Comandi</h3><p class="fine">Dopo la partenza il gas resta aperto anche se lo lasci. ` +
+      `Il freno lo chiude: per riaprirlo premi di nuovo il gas.</p><dl><dt>Tastiera</dt>` +
       `<dd>Frecce o WASD, Q peso indietro, E peso avanti, C cambia visuale, P pausa. Scooter a marce: X o K marcia più, Z o J marcia ` +
       `meno, F o L frizione</dd>` +
       `<dt>Gamepad</dt><dd>Levetta sinistra: di lato piega, su e giù sposta il peso. ` +

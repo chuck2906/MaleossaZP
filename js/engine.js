@@ -1010,15 +1010,15 @@ function sforzo(P, c, dt, race) {
   }
 
   for (const [k, w, m] of [
-    ['cro', 'r', 'La crociera gratta: chiudi il gas!'],
-    ['tor', 't', 'L’albero flette: chiudi il gas!'],
-    ['cin', 'n', 'Puzza di cinghia: chiudi un attimo il gas!'],
-    ['cal', 'c', 'Il motore si indurisce: chiudi il gas!'],
-    ['bat', 'b', 'Batte in testa: chiudi il gas!'],
+    ['cro', 'r', 'La crociera gratta: tocca il freno!'],
+    ['tor', 't', 'L’albero flette: tocca il freno!'],
+    ['cin', 'n', 'Puzza di cinghia: tocca un attimo il freno!'],
+    ['cal', 'c', 'Il motore si indurisce: tocca il freno!'],
+    ['bat', 'b', 'Batte in testa: tocca il freno!'],
     [
       'gir',
       'g',
-      c.car > 0.03 ? 'Le bielle soffrono: chiudi il gas!' : 'Fuori giri: l’albero vibra!',
+      c.car > 0.03 ? 'Le bielle soffrono: tocca il freno!' : 'Fuori giri: l’albero vibra!',
     ],
   ]) {
     if (u[k] > 0.45 && !u[w]) {

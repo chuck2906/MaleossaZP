@@ -1057,6 +1057,9 @@ input[type='color'] {
   right: calc(16px + env(safe-area-inset-right, 0px));
   background: var(--lime);
 }
+.touch #gas.tenuto {
+  box-shadow: inset 0 0 0 5px #111;
+}
 .touch #brake {
   right: calc(112px + env(safe-area-inset-right, 0px));
   background: var(--red);

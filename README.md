@@ -10,6 +10,8 @@ Drag race 3D tra scooter elaborati, per browser, su PC e smartphone. Progetto am
 - Gamepad: levetta (di lato piega, su e giù sposta il peso) e grilletti. Scooter a marce: RB marcia più, LB marcia meno, X frizione
 - Telefono: joystick (di lato piega, su peso avanti, giù peso indietro), pulsanti per gas e freno, sopra il joystick quelli delle marce
 
+Dopo la partenza il gas resta aperto anche se si lascia il comando. Il freno lo chiude, e per riaprirlo si preme di nuovo il gas (`tieniGas` in `js/drag.js`). Con il grilletto del gamepad resta al punto più alto raggiunto.
+
 ## Online
 
 Online > Crea una stanza, poi "Invita con un link". I browser si collegano direttamente fra loro (WebRTC), con il server pubblico di PeerJS per trovarsi. Se due reti non si parlano, i dati passano cifrati da un ripetitore gratuito, [ExpressTURN](https://www.expressturn.com). Chi crea la stanza deve tenere la pagina aperta. Chi partecipa può vedere l'indirizzo IP degli altri collegati direttamente.

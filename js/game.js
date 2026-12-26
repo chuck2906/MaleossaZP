@@ -649,6 +649,14 @@ const HUD = {
     this.fase = null;
   },
 
+  // pulsante del gas sul telefono: resta premuto finché il gas è tenuto aperto
+  gasTenuto(si) {
+    if (si !== this.gas) {
+      this.gas = si;
+      this.el('gas').classList.toggle('tenuto', si);
+    }
+  },
+
   // primo numero del contagiri, in migliaia: chi ha le marce gira più in basso
   zero: c => (c.t4 ? 2 : c.marce ? clamp(Math.ceil(c.shift / 1000) - 6, 1, 6) : 6),
 
