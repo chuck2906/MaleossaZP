@@ -1623,7 +1623,7 @@ class Scooter {
     const P = !!mx.pic;
     const ph = mx === PHANTOM;
     const G = ph
-      ? geoPhantom(lo)
+      ? geoPhantom(lo, !!look.mc)
       : P
         ? geoPic(look, lo, !!look.tb)
         : geoFine(mo, lo, !!look.tb, !!look.np);

@@ -4113,15 +4113,21 @@ const MyChron = {
     ['Protezione', 'IP67'],
   ],
 
-  // dove sta sul manubrio: metri dal perno anteriore e da terra
+  // dove sta sul manubrio: metri dal perno anteriore e da terra, poi inclinazione
   POSTI: {
-    phantom: [-0.43, 1.262],
+    phantom: [-0.4425, 1.197, 0.6],
     sh300: [-0.38, 1.2],
     tmax500: [-0.44, 1.285],
     tmax560: [-0.44, 1.305],
-    z: [-0.345, 1.18],
+    z: [-0.32, 1.132, 0.75],
   },
-  TILT: 0.4, // inclinazione verso gli occhi del pilota
+  TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua
+  // Sugli scooter 50 sostituisce lo strumento originale: la base della sede entra nel coprimanubrio.
+  // Centro, quota, semilunghezza, semilarghezza e dislivello in metri
+  SEDI: {
+    phantom: [-0.394, 1.164, 0.027, 0.082, 0.039],
+    z: [-0.306, 1.078, 0.034, 0.068, 0],
+  },
   PUNTI: 40, // rilievi di una gara, per il distacco dal record
 
   montato: () => salvataggio.mount.cro === 'mc6',
@@ -4289,6 +4295,41 @@ const MyChron = {
     [35, 5.4],
   ],
 
+  // incassato al posto dello strumento originale (sui maxi resta su staffa, il loro serve)
+  incassato: modello => !MAXI[modello],
+
+  // sede raccordata: dal bordo attorno al corpo fino al coprimanubrio
+  sede(modello, N) {
+    const [cx, cy, T] = this.POSTI[modello] || this.POSTI.z;
+    const [bx, by, bl, bw, bh] = this.SEDI[modello] || this.SEDI.z;
+    // semilarghezza, semialtezza e profondità di ogni anello, in millimetri
+    const anelli = [
+      [75.5, 40, -12],
+      [77, 41.5, -5.5],
+      [80, 44.5, -4],
+      [83, 47.5, -6.5],
+      [84.5, 49, -12],
+      [85, 49.5, -20],
+    ];
+    const n = anelli.length - 1;
+    const giri = n + 6;
+    return surf(N(44), giri, (u, v) => {
+      const a = u * Math.PI * 2;
+      const sx = sp(Math.cos(a), 0.55);
+      const sy = sp(Math.sin(a), 0.55);
+      const i = Math.round(v * giri);
+      const [l, h, p] = anelli[Math.min(i, n)];
+      const su = [
+        cx + (Math.sin(T) * h * sy - Math.cos(T) * p) * 0.001,
+        cy + (Math.cos(T) * h * sy + Math.sin(T) * p) * 0.001,
+        l * sx * 0.001,
+      ];
+      const q = Math.max(0, i - n) / 6;
+      const k = q * q * (3 - 2 * q);
+      return [lerp(su[0], bx + bl * sy, k), lerp(su[1], by + bh * sy, q), lerp(su[2], bw * sx, k)];
+    });
+  },
+
   // geometrie e materiali, uno solo per tutti
   pronto() {
     if (this.pezzi) {
@@ -4368,7 +4409,13 @@ const MyChron = {
     this.pronto();
     const g = new THREE.Group();
 
+    const [x0, y0, tilt = this.TILT] = this.POSTI[modello] || this.POSTI.z;
+
     for (const [geo, mat, x, y, z] of this.pezzi) {
+      if (mat === 'staffa' && this.incassato(modello)) {
+        continue;
+      }
+
       // agli avversari bastano corpo, staffa e display
       if (sc.o.lo && !['nero', 'staffa', 'schermo'].includes(mat)) {
         continue;
@@ -4381,14 +4428,13 @@ const MyChron = {
       g.add(m);
     }
 
-    const [x, y] = this.POSTI[modello] || this.POSTI.z;
-    g.rotation.set(0, -Math.PI / 2, -this.TILT, 'ZYX');
-    g.position.set(x, y, 0);
+    g.rotation.set(0, -Math.PI / 2, -tilt, 'ZYX');
+    g.position.set(x0, y0, 0);
     sc.steer.add(g);
     sc.mychron = g;
     // punto fermo per la visuale: non gira con il manubrio
     sc.occhio = new THREE.Object3D();
-    sc.occhio.position.set(sc.wb + x, y, 0);
+    sc.occhio.position.set(sc.wb + x0, y0, 0);
     sc.body.add(sc.occhio);
   },
 
@@ -7615,7 +7661,7 @@ class Scooter {
     const P = !!mx.pic;
     const ph = mx === PHANTOM;
     const G = ph
-      ? geoPhantom(lo)
+      ? geoPhantom(lo, !!look.mc)
       : P
         ? geoPic(look, lo, !!look.tb)
         : geoFine(mo, lo, !!look.tb, !!look.np);
@@ -13648,6 +13694,8 @@ function geoPic(look, lo, tb) {
   const zip = !FORME[mo] && !sh;
   // il bicilindrico Cristofolini si riconosce dalla cilindrata
   const cil = zip && look.cc === 160 ? 2 : 1;
+  // con il MyChron lo strumento di serie non c'è: al suo posto la sede
+  const mc = look.mc && !sh;
   const f = mo;
   const ro = look.r;
 
@@ -13659,7 +13707,8 @@ function geoPic(look, lo, tb) {
     (lo ? 'l' : '') +
     (sh && tb ? 't' : '') +
     (look.np && !zip ? 'n' : '') +
-    (cil > 1 ? 'c' + cil : '');
+    (cil > 1 ? 'c' + cil : '') +
+    (mc ? 'm' : '');
 
   if (geoCache[key]) {
     return geoCache[key];
@@ -15837,38 +15886,42 @@ function geoPic(look, lo, tb) {
       }
     }
 
-    Z.plast.add(
-      loft(
-        [
-          [PX(796) - W, PY(110), PY(114), 0.05],
-          [PX(806) - W, PY(104), PY(114), 0.075],
-          [PX(830) - W, PY(101), PY(114), 0.092],
-          [PX(850) - W, PY(106), PY(114), 0.06],
-        ],
-        3,
-        N(18),
-        N(8),
-      ),
-      blk,
-    );
-
-    if (f === 2) {
+    if (mc) {
+      Z.plast.add(MyChron.sede(mo, N), blk);
+    } else {
       Z.plast.add(
-        surf(N(22), N(8), (u, v) => {
-          const a = u * Math.PI * 2;
-          const b = (v * Math.PI) / 2;
-          const c = Math.cos(0.35);
-          const d = Math.sin(-0.35);
-          const x = Math.cos(a) * Math.sin(b) * 0.06;
-          const y = Math.cos(b) * 0.03;
-          return [
-            PX(828) - W + x * c - y * d,
-            PY(107) + x * d + y * c,
-            Math.sin(a) * Math.sin(b) * 0.087,
-          ];
-        }),
-        '#2a2e33',
+        loft(
+          [
+            [PX(796) - W, PY(110), PY(114), 0.05],
+            [PX(806) - W, PY(104), PY(114), 0.075],
+            [PX(830) - W, PY(101), PY(114), 0.092],
+            [PX(850) - W, PY(106), PY(114), 0.06],
+          ],
+          3,
+          N(18),
+          N(8),
+        ),
+        blk,
       );
+
+      if (f === 2) {
+        Z.plast.add(
+          surf(N(22), N(8), (u, v) => {
+            const a = u * Math.PI * 2;
+            const b = (v * Math.PI) / 2;
+            const c = Math.cos(0.35);
+            const d = Math.sin(-0.35);
+            const x = Math.cos(a) * Math.sin(b) * 0.06;
+            const y = Math.cos(b) * 0.03;
+            return [
+              PX(828) - W + x * c - y * d,
+              PY(107) + x * d + y * c,
+              Math.sin(a) * Math.sin(b) * 0.087,
+            ];
+          }),
+          '#2a2e33',
+        );
+      }
     }
 
     for (const s of [-1, 1]) {
@@ -15939,7 +15992,7 @@ function geoPic(look, lo, tb) {
     }
   }
 
-  {
+  if (!mc) {
     const n = U3.uni([-0.55, 0.83, 0]);
     const e = U3.uni([0.83, 0.55, 0]);
     const c = sh ? [0.985 - W, 1.128, 0] : [PX(806) - W, PY(102) + 0.004, 0];
@@ -16250,8 +16303,8 @@ function atlasPhantom(look, size) {
   return t;
 }
 
-function geoPhantom(lo) {
-  const key = 'phantom' + (lo ? 'l' : '');
+function geoPhantom(lo, mc) {
+  const key = 'phantom' + (lo ? 'l' : '') + (mc ? 'm' : '');
 
   if (geoCache[key]) {
     return geoCache[key];
@@ -17066,11 +17119,18 @@ function geoPhantom(lo) {
     D,
   );
 
-  for (const [z, r, px, py] of [
+  // con il MyChron i tre strumenti lasciano il posto alla sua sede
+  const strumenti = [
     [0, 0.042, 398, 92],
     [-0.066, 0.027, 396, 108],
     [0.066, 0.027, 396, 108],
-  ]) {
+  ];
+
+  if (mc) {
+    Z.plast.add(MyChron.sede('phantom', N), nero);
+  }
+
+  for (const [z, r, px, py] of mc ? [] : strumenti) {
     const o = SF(px, py, z);
     const d = U3.uni([-0.72, 0.7, 0]);
     Z.plast.add(

@@ -268,8 +268,8 @@ function atlasPhantom(look, size) {
   return t;
 }
 
-function geoPhantom(lo) {
-  const key = 'phantom' + (lo ? 'l' : '');
+function geoPhantom(lo, mc) {
+  const key = 'phantom' + (lo ? 'l' : '') + (mc ? 'm' : '');
 
   if (geoCache[key]) {
     return geoCache[key];
@@ -1084,11 +1084,18 @@ function geoPhantom(lo) {
     D,
   );
 
-  for (const [z, r, px, py] of [
+  // con il MyChron i tre strumenti lasciano il posto alla sua sede
+  const strumenti = [
     [0, 0.042, 398, 92],
     [-0.066, 0.027, 396, 108],
     [0.066, 0.027, 396, 108],
-  ]) {
+  ];
+
+  if (mc) {
+    Z.plast.add(MyChron.sede('phantom', N), nero);
+  }
+
+  for (const [z, r, px, py] of mc ? [] : strumenti) {
     const o = SF(px, py, z);
     const d = U3.uni([-0.72, 0.7, 0]);
     Z.plast.add(

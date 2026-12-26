@@ -5325,6 +5325,8 @@ function geoPic(look, lo, tb) {
   const zip = !FORME[mo] && !sh;
   // il bicilindrico Cristofolini si riconosce dalla cilindrata
   const cil = zip && look.cc === 160 ? 2 : 1;
+  // con il MyChron lo strumento di serie non c'è: al suo posto la sede
+  const mc = look.mc && !sh;
   const f = mo;
   const ro = look.r;
 
@@ -5336,7 +5338,8 @@ function geoPic(look, lo, tb) {
     (lo ? 'l' : '') +
     (sh && tb ? 't' : '') +
     (look.np && !zip ? 'n' : '') +
-    (cil > 1 ? 'c' + cil : '');
+    (cil > 1 ? 'c' + cil : '') +
+    (mc ? 'm' : '');
 
   if (geoCache[key]) {
     return geoCache[key];
@@ -7514,38 +7517,42 @@ function geoPic(look, lo, tb) {
       }
     }
 
-    Z.plast.add(
-      loft(
-        [
-          [PX(796) - W, PY(110), PY(114), 0.05],
-          [PX(806) - W, PY(104), PY(114), 0.075],
-          [PX(830) - W, PY(101), PY(114), 0.092],
-          [PX(850) - W, PY(106), PY(114), 0.06],
-        ],
-        3,
-        N(18),
-        N(8),
-      ),
-      blk,
-    );
-
-    if (f === 2) {
+    if (mc) {
+      Z.plast.add(MyChron.sede(mo, N), blk);
+    } else {
       Z.plast.add(
-        surf(N(22), N(8), (u, v) => {
-          const a = u * Math.PI * 2;
-          const b = (v * Math.PI) / 2;
-          const c = Math.cos(0.35);
-          const d = Math.sin(-0.35);
-          const x = Math.cos(a) * Math.sin(b) * 0.06;
-          const y = Math.cos(b) * 0.03;
-          return [
-            PX(828) - W + x * c - y * d,
-            PY(107) + x * d + y * c,
-            Math.sin(a) * Math.sin(b) * 0.087,
-          ];
-        }),
-        '#2a2e33',
+        loft(
+          [
+            [PX(796) - W, PY(110), PY(114), 0.05],
+            [PX(806) - W, PY(104), PY(114), 0.075],
+            [PX(830) - W, PY(101), PY(114), 0.092],
+            [PX(850) - W, PY(106), PY(114), 0.06],
+          ],
+          3,
+          N(18),
+          N(8),
+        ),
+        blk,
       );
+
+      if (f === 2) {
+        Z.plast.add(
+          surf(N(22), N(8), (u, v) => {
+            const a = u * Math.PI * 2;
+            const b = (v * Math.PI) / 2;
+            const c = Math.cos(0.35);
+            const d = Math.sin(-0.35);
+            const x = Math.cos(a) * Math.sin(b) * 0.06;
+            const y = Math.cos(b) * 0.03;
+            return [
+              PX(828) - W + x * c - y * d,
+              PY(107) + x * d + y * c,
+              Math.sin(a) * Math.sin(b) * 0.087,
+            ];
+          }),
+          '#2a2e33',
+        );
+      }
     }
 
     for (const s of [-1, 1]) {
@@ -7616,7 +7623,7 @@ function geoPic(look, lo, tb) {
     }
   }
 
-  {
+  if (!mc) {
     const n = U3.uni([-0.55, 0.83, 0]);
     const e = U3.uni([0.83, 0.55, 0]);
     const c = sh ? [0.985 - W, 1.128, 0] : [PX(806) - W, PY(102) + 0.004, 0];
