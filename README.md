@@ -55,6 +55,8 @@ Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor 
 
 Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
 
+Sotto c’è la sezione “Tempi dei giocatori” (`js/classifica.js`): i giochi aperti nello stesso momento si passano i tempi direttamente, senza server né database, e ognuno ne conserva una copia. Le schede sono firmate con una chiave che resta sul dispositivo di chi gioca; montaggio e regolazioni non viaggiano. Chi non vuole comparire sceglie “Non partecipo”.
+
 ## Statistiche
 
 Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. Nomi dei giocatori e codici delle stanze non vengono inviati.

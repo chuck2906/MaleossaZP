@@ -1675,6 +1675,7 @@ class Drag {
     }
 
     salva();
+    Classifica.aggiornaMia();
     return (this.rec = nuovoRecord);
   }
 
@@ -2220,7 +2221,7 @@ Object.assign(UI, {
   },
 
   // --- migliori tempi, strada per strada
-  filtroTempi: { st: 'drag', cc: 0 },
+  filtroTempi: { st: 'drag', cc: 0, m: '' },
 
   tempi() {
     const percorso = strada(this.filtroTempi.st);
@@ -2279,8 +2280,9 @@ Object.assign(UI, {
       `<div class="row">` +
       pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
       `</div><p class="fine">Il cronometro parte quando ti muovi, quindi la reazione non ` +
-      `conta. Valgono tutte le gare finite, anche online. Restano i 5 tempi migliori per ` +
-      `ogni cilindrata, salvati solo in questo browser.</p></div></section>`
+      `conta. Valgono tutte le gare finite, anche online. Restano i tuoi 5 tempi migliori per ` +
+      `ogni cilindrata, salvati in questo browser.</p>` +
+      `${Classifica.sezione(percorso, this.filtroTempi.m)}</div></section>`
     );
   },
 

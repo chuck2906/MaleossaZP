@@ -2757,6 +2757,7 @@ const CAMPI = {
     timerColori = setTimeout(() => {
       garage.refresh();
       salva();
+      Classifica.aggiornaMia();
     }, 300);
   },
 

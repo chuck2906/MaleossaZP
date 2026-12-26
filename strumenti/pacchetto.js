@@ -38,6 +38,7 @@ const FILE = [
   'paesaggio',
   'guardia',
   'recupero',
+  'classifica',
   'main',
 ];
 

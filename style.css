@@ -1568,6 +1568,11 @@ input[type='color'] {
   font: italic 800 26px/1 var(--t);
   font-variant-numeric: tabular-nums;
 }
+.tutti {
+  margin: 28px 0 0;
+  padding-top: 18px;
+  border-top: 3px solid var(--line);
+}
 .tempi li:first-child {
   background: var(--lime);
 }
