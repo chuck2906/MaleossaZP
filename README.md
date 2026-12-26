@@ -83,6 +83,8 @@ Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.
 
 Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERSIONE_REGOLE` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. In una stanza si entra solo con la stessa versione del gioco (`VERSIONE_GIOCO`, il numero passato a `strumenti/pacchetto.js`): chi ne ha una vecchia legge di riavviarlo. Il salvataggio ha un sigillo e una copia di riserva; il vecchio formato `zip26`, senza sigillo, si recupera una volta sola con un tetto ai soldi (`js/recupero.js`). `js/blinda.js` va per primo nel pacchetto e blocca le funzioni di base del browser (`JSON`, `Math`, array, `crypto`), che dalla console si potevano sostituire per cambiare i dati. Puntata, quota e avversari si fissano alla partenza (`biglietto` in `js/drag.js`). Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 
+Telegram: l'invito al canale con gli annunci delle uscite è nella home (`CANALE` in `js/ui.js`) e nell'avviso iniziale (`index.html`).
+
 Codici: `js/codici.js` riconosce i buoni dalla loro impronta SHA-256. Senza server ogni buono vale dieci volte per browser (`VOLTE`). Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.

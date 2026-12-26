@@ -883,6 +883,9 @@ const AVVISO_SALVATAGGIO =
   'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
   'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.';
 
+// canale con gli annunci delle uscite; lo stesso indirizzo è nell'avviso iniziale di index.html
+const CANALE = 'https://t.me/maleossazp';
+
 const pulsante = (azione, testo, classe = '', dato = '') =>
   `<button class="${classe}" data-a="${azione}"${dato !== '' ? ` data-v="${esc(dato)}"` : ''}>${testo}</button>`;
 
@@ -990,7 +993,9 @@ const UI = {
       ) +
       `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
-      `${pulsante('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
+      `${pulsante('go', 'Opzioni', '', 'opzioni')}` +
+      `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
+      `<small>Nuovi veicoli, ricambi e tracciati</small></a></nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
       `legami con le marche citate.</footer></section>`
     );
