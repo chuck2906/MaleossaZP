@@ -32,6 +32,37 @@ Smallframe 50 e Largeframe 125 (`js/marce.js`) hanno primaria, 4 rapporti e friz
 
 Il numero della marcia diventa giallo quando il momento si avvicina, verde quando è ora, rosso quando è tardi. Con cambiate perfette e una buona partenza si può battere il cambio automatico. I rivali guidano lo stesso scooter con lo stesso motore: cambia la loro mano, più svelta ai livelli alti.
 
+### Motori della Smallframe
+
+Ogni cilindro ha un gruppo (`gr`): dice quali carter e scarichi accetta. L’albero deve avere la stessa corsa. Chi compra un cilindro vede il prezzo totale con i pezzi obbligatori che mancano; "Motori completi" aggiunge anche carburatore, accensione, frizione e cambio.
+
+Ogni pezzo ha i cavalli che regge (`cv`). Oltre, la frizione slitta, la crociera salta e l’albero si rompe: l’avviso è in Officina e nella pagina della gara.
+
+CV alla ruota con il motore completo. "Stimato": nessuna misura affidabile trovata.
+
+| Motore                           | CV  | Fonte                                                                                                                                                                                                                                                   |
+| -------------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Polini 75, 47 × 43               | 7   | [Scooter Center](https://www.scooter-center.com/de/zylinder-polini-grauguss-75-ccm-sport-vespa-v50-pk50-1010002)                                                                                                                                        |
+| Polini 102, 55 × 43              | 8   | [GSF](https://www.germanscooterforum.de/topic/281960-pinasco-102ccm-oder-polini-102ccm/)                                                                                                                                                                |
+| 125 di serie, 55 × 51            | 6   | stimato, prezzo compreso                                                                                                                                                                                                                                |
+| Polini 130, 57 × 51              | 11  | stimato, [12,2 CV al motore](https://sip-scootershop.com/en/product/racing-cylinder-polini-mono-130-cc_14000500)                                                                                                                                        |
+| Zirri 130                        | 13  | stimato, [prezzo](https://www.vespaonline.com/topic/6869-130-zirri-o-malossi/)                                                                                                                                                                          |
+| Falc 130, 57 × 51                | 21  | stimato, [20-24 CV al motore](https://www.germanscooterforum.de/topic/102976-falc-racing-zylinder-direktansauger/)                                                                                                                                      |
+| Parmakit SP09 Evo 144, 60 × 51   | 24  | stimato, [28 CV al motore](https://www.maxiscoot.com/en/product/parmakit-cylinder-sp09-evo-144cc-d-60mm-51mm-stroke-97mm-conrod-vespa-smallframe-76752)                                                                                                 |
+| Parmakit W-Force 144, 60 × 51    | 25  | stimato, [circa 28 CV](https://sip-scootershop.com/en/product/racing-cylinder-parmakit-w-force-ac-144-cc_75044400)                                                                                                                                      |
+| Polini Evolution 152, 60 × 54    | 26  | stimato, [scheda](https://catalogue.polini.com/dep/140_0227.pdf)                                                                                                                                                                                        |
+| Quattrini M1L-60 GTR, 60 × 51    | 27  | [Ponzi Racing](https://www.ponziracing.com/product-information/prova/motore/gruppo-termico/gruppi-termici/quattrini/cilindro-quattrini-m1l-60-gtr-144ccm-vespa-v50-pv125-et3-pk50-pk80-pk125-sc-8000068/156444/)                                        |
+| Falc 144, 60 × 51                | 27  | [banco](https://www.germanscooterforum.de/topic/348622-verkaufe-falc-motor-27-ps-einbaufertig/)                                                                                                                                                         |
+| Falc 153, 60 × 54                | 30  | stimato, [misure](https://www.md-racing.it/catalogo/articoli-per-marchio/vespa-smallframe/cilindri/cilindro-60x54-detail.html)                                                                                                                          |
+| Falc 175, 64 × 54, solo completo | 34  | [33 CV](https://www.et3.it/topic/23846-falc-175-finalmente-arrivato/), [costo e 37 CV](https://www.vesparesources.com/topic/7096-vespa-falc-175/)                                                                                                       |
+| DEA 135, 58 × 51                 | 34  | stimato, [scheda](https://www.sip-scootershop.com/en/products/racing+cylinder+dea+acstd+_40442500)                                                                                                                                                      |
+| Zirri M1L H2O                    | 30  | stimato, [prezzo](https://lnx.vespaforever.net/forum/viewtopic.php?t=35)                                                                                                                                                                                |
+| Quattrini M200, 67 × 56,5        | 37  | [banco](https://www.germanscooterforum.de/topic/363166-quattrini-200-cc-smallframe/page/379/)                                                                                                                                                           |
+| BFA 288, 78 × 60                 | 45  | [cilindro](https://www.sip-scootershop.com/en/product/racing-cylinder-bfa-motori-288_24398100), [circa 55 CV dichiarati](https://www.germanscooterforum.de/topic/391490-bfa-motori-288ccm/)                                                             |
+| TM KZ-R2, 54 × 54,4, 6 marce     | 44  | stimato, [misure](https://tkart.it/en/magazine/under-review/kz-r2-evolution-homologation-cik-fia-2023-karting-shifter-kz-kz2-kz-r1-kz-10c-tm-racing-franco-drudi-pesaro), [prezzo](https://mora-racing.de/en-us/products/kart-motor-tm-kz-r2-125ccm-kz) |
+
+Prezzi di alberi, frizioni, accensioni, scarichi BFA, Polini e Quattrini, carter BFA e Quattrini: SIP Scootershop, Scooter Center, maxiscoot, motoscoot e Vespatime. Dove la nota del pezzo dice "stimato" il prezzo non è stato trovato. Regimi massimi, CV sopportati da alberi e crociere e raffreddamento sono stime.
+
 ## Strade
 
 Due sono ad Altofonte (PA), ricostruite dal luogo reale:

@@ -137,22 +137,16 @@ const Stima = {
       cil = i;
       m.lu = { ...LU0, ...salvataggio.luci[i.id] };
 
-      if (!is4(m.m) && !adatto('car', part('car', m.car), i)) {
+      if (conMarce(m.m)) {
+        completaMarce(m, i);
+      } else if (!is4(m.m) && !adatto('car', part('car', m.car), i)) {
         m.car =
           carterPer(i) || i.car || PARTS.car.items.find(c => adatto('car', c, i))?.id || m.car;
       }
     }
 
     if ((k === 'cil' || k === 'car') && !is4(m.m) && !adatto('lam', part('lam', m.lam), cil)) {
-      m.lam = conMarce(m.m)
-        ? PARTS.lam.items.find(i => adatto('lam', i, cil)).id
-        : isRun(m.m)
-          ? 'rorig'
-          : m.lam === 'k4'
-            ? 'k12'
-            : m.lam === 'k12'
-              ? 'k4'
-              : 'orig';
+      m.lam = isRun(m.m) ? 'rorig' : m.lam === 'k4' ? 'k12' : m.lam === 'k12' ? 'k4' : 'orig';
     }
 
     return Usura.monta(m);
@@ -262,7 +256,12 @@ Object.assign(UI, {
 
     return (
       `<section class="panel wide off">` +
-      this.testata(k ? SCHEDE_SPECIALI[k] || nomePz(k) : PAGINE[z], k ? 'su' : '') +
+      this.testata(
+        k
+          ? (k === 'tcr' && conMarce(m.m) && 'Motori completi') || SCHEDE_SPECIALI[k] || nomePz(k)
+          : PAGINE[z],
+        k ? 'su' : '',
+      ) +
       (k ? '' : this.schede()) +
       (banco
         ? `<div class="bench${this.graf ? ' graf' : ''}">` +
@@ -623,7 +622,7 @@ Object.assign(UI, {
             `<h3>${ZONE[z]}</h3><ul class="comp">` +
             this.pezzi(z)
               .map(k => {
-                const v = USURA[k] ? Usura.di(m, k) : null;
+                const v = Usura.tipi(m).includes(k) ? Usura.di(m, k) : null;
                 return voce(
                   'pz',
                   k,
@@ -648,6 +647,9 @@ Object.assign(UI, {
                   'Motori Cristofolini',
                   'Configurazioni complete, dal 70 al bicilindrico',
                 )
+              : '') +
+            (z === 'motore' && conMarce(m.m) && this.completi().length
+              ? voce('pz', 'tcr', 'Motori completi', 'Cilindro e tutto quello che gli serve')
               : '') +
             `</ul>`,
         )
@@ -699,20 +701,27 @@ Object.assign(UI, {
     );
   },
 
-  // Le configurazioni complete di Cristofolini, da comprare e montare in un colpo solo
+  completi: () =>
+    CONFIGURAZIONI.filter(x => perMod('cil', part('cil', x.mount.cil), salvataggio.mount.m)),
+
+  // Le configurazioni complete, da comprare e montare in un colpo solo: quelle di Cristofolini, o
+  // tutti i motori degli scooter a marce
   configurazioni() {
     const m = salvataggio.mount;
+    const marce = conMarce(m.m);
     return (
-      `<p class="fine">Cilindro, carter, albero, espansione, carburatore e variatore montati ` +
+      `<p class="fine">Cilindro, carter, albero, espansione, carburatore` +
+      (marce ? `, accensione, frizione e cambio` : ` e variatore`) +
+      ` montati ` +
       `insieme e regolati ${conMecc('da', 'dal meccanico')}. Paghi solo i pezzi che non hai.</p>` +
       `<ul class="parts">` +
-      CONFIGURAZIONI.filter(x => perMod('cil', part('cil', x.mount.cil), m.m))
+      this.completi()
         .map(x => {
           const costo = costoConfigurazione(x);
           const su = Object.entries(x.mount).every(([k, id]) => m[k] === id);
           const c = Stima.di(Usura.monta({ ...m, ...x.mount, rotto: undefined, lu: { ...LU0 } }));
           return (
-            `<li class="${su ? 'on' : ''}"><span><i class="tcr">TCR</i>${x.n}<small>${x.d}</small>` +
+            `<li class="${su ? 'on' : ''}"><span>${marce ? '' : '<i class="tcr">TCR</i>'}${x.n}<small>${x.d}</small>` +
             `<small class="eff">${virg(c.P, 1)} CV, ${virg(c.t)} s sui ` +
             `${Stima.dist(percorsoDi(this.stradaRegolazioni))} m</small>` +
             (salvataggio.money < costo
@@ -731,8 +740,12 @@ Object.assign(UI, {
           );
         })
         .join('') +
-      `</ul><p class="fine">Misure, fasature e prezzi dei kit KC sono quelli di listino. Dove ` +
-      `Cristofolini non li ha pubblicati trovi scritto “stimato”.</p>`
+      `</ul><p class="fine">` +
+      (marce
+        ? `Dove non abbiamo trovato una fonte trovi scritto “stimato”.`
+        : `Misure, fasature e prezzi dei kit KC sono quelli di listino. Dove Cristofolini non li ` +
+          `ha pubblicati trovi scritto “stimato”.`) +
+      `</p>`
     );
   },
 
@@ -845,7 +858,7 @@ Object.assign(UI, {
               i =>
                 `<li><button data-a="scegli" data-v="${i.id}" aria-pressed="${i.id === this.scelto}">` +
                 `<span>${i.name}<small data-e="${i.id}">Calcolo in corso…</small></span>` +
-                `<b>${posseduto(k, i.id) ? (i.price ? 'Tuo' : 'Di serie') : euro(i.price)}</b></button></li>`,
+                `<b>${posseduto(k, i.id) ? (i.price ? 'Tuo' : 'Di serie') : euro(costoTotale(k, i))}</b></button></li>`,
             )
             .join('') +
           `</ul>`
@@ -980,23 +993,44 @@ Object.assign(UI, {
       riga('Potenza', virg(o.P, 1) + ' CV', virg(n.P, 1) + ' CV') +
       riga('Velocità massima', vmax(o.c), vmax(n.c)) +
       riga('Temperatura', Math.round(o.T) + ' °C', Math.round(n.T) + ' °C') +
-      (USURA[k]
+      (Usura.tipi(m).includes(k)
         ? riga('Condizione', percento(Usura.di(salvataggio.mount, k)), percento(Usura.di(m, k)))
         : '') +
       `</dl>` +
       (n.r > o.r ? '<p class="allarme">Aumenta il rischio di rottura del motore.</p>' : '') +
-      (k === 'cil' ? serveCarter(i) : '') +
+      (k === 'cil' ? serveCarter(i) + this.versoCompleto(i) : '') +
       `<div class="row">${pulsante('tecnica', 'Scheda tecnica', '', i.id)}${this.compra(k, i)}</div>`
     );
   },
 
   compra(k, i) {
-    const manca = i.price - salvataggio.money;
-    return posseduto(k, i.id)
+    // con il cilindro si comprano insieme i pezzi obbligatori che mancano
+    const altri = k === 'cil' && mancanti(i).length;
+    const costo = costoTotale(k, i);
+    const manca = costo - salvataggio.money;
+    return posseduto(k, i.id) && !altri
       ? pulsante('mount', 'Monta', 'main', k + ',' + i.id)
       : manca > 0
         ? pulsante('buy', `Ti mancano ${euro(manca)}`, 'no', k + ',' + i.id)
-        : pulsante('buy', `Compra ${euro(i.price)}`, 'main', k + ',' + i.id);
+        : pulsante('buy', `Compra ${altri ? 'tutto, ' : ''}${euro(costo)}`, 'main', k + ',' + i.id);
+  },
+
+  // scooter a marce: il cilindro da solo rende poco, il motore completo ha tutto il resto a misura
+  versoCompleto(cilindro) {
+    const completo =
+      conMarce(salvataggio.mount.m) && this.completi().find(x => x.mount.cil === cilindro.id);
+    const costo = completo && costoConfigurazione(completo);
+
+    if (!costo || costo <= costoTotale('cil', cilindro)) {
+      return '';
+    }
+
+    return (
+      `<p>Per dare tutta la potenza gli servono anche carburatore, frizione e altri pezzi a ` +
+      `misura.</p><div class="row">` +
+      pulsante('pz', `Motore completo, ${euro(costo)}`, '', 'tcr') +
+      `</div>`
+    );
   },
 
   // Migliora davvero? Conta il tempo sulla strada scelta
@@ -1125,9 +1159,9 @@ Object.assign(UI, {
       `<div class="taglia"><p>` +
       (posseduto(k, i.id)
         ? 'Disponibile in magazzino'
-        : salvataggio.money < i.price
-          ? `Prezzo ${euro(i.price)}`
-          : `Saldo dopo l’acquisto: ${euro(salvataggio.money - i.price)}`) +
+        : salvataggio.money < costoTotale(k, i)
+          ? `Prezzo ${euro(costoTotale(k, i))}`
+          : `Saldo dopo l’acquisto: ${euro(salvataggio.money - costoTotale(k, i))}`) +
       `</p>${this.compra(k, i)}</div>`
     );
   },
@@ -1217,7 +1251,7 @@ Object.assign(UI, {
           if (
             perMod(k, i, m.m) &&
             i.id !== m[k] &&
-            (k === 'cil' ? is4(m.m) || carterPer(i) : this.vaCon(k, i))
+            (k === 'cil' ? is4(m.m) || conMarce(m.m) || carterPer(i) : this.vaCon(k, i))
           ) {
             L.push([k, i]);
           }
@@ -1242,7 +1276,7 @@ Object.assign(UI, {
         const g = s0 - Stima.svelta(m, D, o);
 
         if (g > 0) {
-          V.push({ k, i, m, g, c: posseduto(k, i.id) ? 0 : i.price });
+          V.push({ k, i, m, g, c: costoTotale(k, i) });
         }
       },
       () => {
@@ -1576,7 +1610,17 @@ Object.assign(AZIONI, {
       return;
     }
 
-    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(part(k, id))) {
+    if (k === 'cil' && mancanti(part(k, id)).length) {
+      AZIONI.buy(v);
+      return;
+    }
+
+    if (
+      k === 'cil' &&
+      !is4(salvataggio.mount.m) &&
+      !conMarce(salvataggio.mount.m) &&
+      !carterPer(part(k, id))
+    ) {
       AZIONI.carter(id);
       return;
     }
@@ -1602,21 +1646,34 @@ Object.assign(AZIONI, {
     }
 
     const i = part(k, id);
+    const altri = k === 'cil' ? mancanti(i) : [];
 
-    if (posseduto(k, id)) {
+    if (posseduto(k, id) && !altri.length) {
       AZIONI.mount(v);
       return;
     }
 
-    if (salvataggio.money < i.price) {
-      UI.toast('Ti mancano ' + euro(i.price - salvataggio.money));
+    const costo = costoTotale(k, i);
+
+    if (salvataggio.money < costo) {
+      UI.toast('Ti mancano ' + euro(costo - salvataggio.money));
       return;
     }
 
-    salvataggio.money -= i.price;
-    salvataggio.owned[k].push(id);
+    salvataggio.money -= costo;
 
-    if (k === 'cil' && !is4(salvataggio.mount.m) && !carterPer(i)) {
+    for (const [tipo, pezzo] of [[k, i], ...altri]) {
+      if (!posseduto(tipo, pezzo.id)) {
+        salvataggio.owned[tipo].push(pezzo.id);
+      }
+    }
+
+    if (
+      k === 'cil' &&
+      !is4(salvataggio.mount.m) &&
+      !conMarce(salvataggio.mount.m) &&
+      !carterPer(i)
+    ) {
       salva();
       AZIONI.carter(id);
       return;

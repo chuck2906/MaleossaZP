@@ -26,6 +26,23 @@ const VOCE = {
   560: { l: 2.9, d: 2, b: 8, m: 9, g: 1.25, ir: 0.65, sc: 1 },
 };
 
+// Le cilindrate senza una voce loro stanno a metà fra le due monocilindriche più vicine
+{
+  const mono = [50, 70, 80, 94, 95, 100, 115, 125, 180];
+
+  for (const { cc } of PARTS.cil.items) {
+    if (cc && !VOCE[cc]) {
+      const i = mono.findIndex(x => x > cc);
+      const [a, b] = i < 0 ? mono.slice(-2) : [mono[i - 1], mono[i]];
+      // oltre il più grande si prosegue, ma poco: oltre i 260 cc il suono non cambia più
+      const t = (Math.min(cc, 260) - a) / (b - a);
+      VOCE[cc] = Object.fromEntries(
+        Object.keys(VOCE[a]).map(k => [k, lerp(VOCE[a][k], VOCE[b][k], t)]),
+      );
+    }
+  }
+}
+
 // Phantom TCR a quattro cilindri, misurato su una ripresa ai box: sgasate da 6.500 a 15.000 giri.
 // Livelli in dB a terzi d'ottava, da 100 Hz a 8 kHz. righe: armoniche del giro, fondo: rumore fra
 // una e l'altra (scoppi irregolari, aspirazione). Sotto i 200 Hz sono rialzati, perché il

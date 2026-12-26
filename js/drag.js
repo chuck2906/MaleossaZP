@@ -2190,7 +2190,7 @@ Object.assign(UI, {
         ? `. Punta più alta: <b>${salvataggio.punta.v.toFixed(1).replace('.', ',')} km/h</b> ` +
           `con ${esc(salvataggio.punta.n)}, ${esc(salvataggio.punta.st)}`
         : '') +
-      `</p>\n    ` +
+      `</p>\n    ${this.avvisoRotture(percorso)}` +
       `<div class="row">` +
       (scelteGara.modo === 'soldi'
         ? this.puntataValida()
@@ -2206,6 +2206,20 @@ Object.assign(UI, {
       `<p class="fine">Strade chiuse al traffico, e solo nel ` +
       `gioco. ${percorso.f || ''}</p></div></section>`
     );
+  },
+
+  // scooter a marce: prima della gara si dice se i cavalli sono troppi per i pezzi montati
+  avvisoRotture(percorso) {
+    const { mount } = salvataggio;
+
+    if (!conMarce(mount.m)) {
+      return '';
+    }
+
+    const rotture = Marce.rischi(calc(Usura.monta(mount), regolazioniDi(percorso.id), percorso));
+    return rotture.length
+      ? `<ul class="avviso">${rotture.map(r => `<li>${r}</li>`).join('')}</ul>`
+      : '';
   },
 
   // --- migliori tempi, strada per strada

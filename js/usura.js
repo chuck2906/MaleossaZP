@@ -24,7 +24,7 @@ const USURA = {
     guasto: 'alb',
     base: 110,
     peso: 1.5,
-    sf: ['gir'],
+    sf: ['gir', 'tor'],
   },
   lam: { n: 'Lamelle', gara: 0.018, via: 0, cv: 0.05, base: 30, peso: 0.5 },
   mar: { n: 'Scarico', gara: 0.004, via: 0, cv: 0.04, base: 90, peso: 0.5 },
@@ -42,6 +42,8 @@ const USURA = {
   rul: { n: 'Rulli', gara: 0.016, via: 0.3, resa: 0.02, base: 25, base4: 30, peso: 0.5 },
   fri: { n: 'Frizione', gara: 0.013, via: 0.8, presa: 0.22, base: 60, peso: 1 },
   gom: { n: 'Gomme', gara: 0.02, via: 0.6, tenuta: 0.12, base: 80, peso: 1 },
+  // la crociera, solo per chi ha le marce
+  var: { n: 'Crociera', gara: 0.012, via: 0.4, guasto: 'cro', base: 45, peso: 1, sf: ['cro'] },
   amm: { n: 'Ammortizzatore', gara: 0.006, via: 0, tenuta: 0.05, base: 90, peso: 0.5 },
 };
 const SOGLIA_TAGLIANDO = 0.75; // sotto, il pezzo entra nel tagliando
@@ -50,12 +52,14 @@ const LUCIDATO = 0.9; // condizione di un cilindro dopo la lucidatura
 const QUOTA_LUCIDATURA = 0.3; // costo della lucidatura, sul prezzo del cilindro
 
 const Usura = {
-  // chi ha le marce non ha cinghia e rulli
+  // chi ha le marce non ha cinghia e rulli, gli altri non hanno la crociera
   tipi: m =>
     Object.keys(USURA).filter(k =>
       is4(m.m)
-        ? k !== 'alb' && k !== 'lam'
-        : !conMarce(m.m) || (k !== 'cin' && k !== 'rul' && k !== 'lam'),
+        ? k !== 'alb' && k !== 'lam' && k !== 'var'
+        : conMarce(m.m)
+          ? k !== 'cin' && k !== 'rul' && k !== 'lam'
+          : k !== 'var',
     ),
 
   // consumabili dei due tempi senza un catalogo loro
@@ -220,7 +224,7 @@ const Usura = {
     if (guasto === 'grip' || guasto === 'pist') {
       this.imposta(m, 'cil', Math.max(LUCIDATO, this.di(m, 'cil')));
     } else {
-      const k = guasto === 'cin' ? 'cin' : 'alb';
+      const k = { cin: 'cin', cro: 'var' }[guasto] || 'alb';
 
       if (this.tipi(m).includes(k)) {
         this.imposta(m, k, 1);

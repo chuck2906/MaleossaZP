@@ -370,7 +370,9 @@ const Guardia = {
 
       if (
         !adatto('car', part('car', montaggio.car), cilindro) ||
-        !adatto('lam', part('lam', montaggio.lam), cilindro)
+        !adatto('lam', part('lam', montaggio.lam), cilindro) ||
+        (conMarce(dati.m) &&
+          OBBLIGATORI.some(tipo => !adatto(tipo, part(tipo, montaggio[tipo]), cilindro)))
       ) {
         return null;
       }

@@ -41,20 +41,653 @@ Object.assign(MODELLI, {
 });
 
 const FAM_MARCE = ['s', 'l'];
+// pezzi senza i quali un cilindro non si monta
+const OBBLIGATORI = ['car', 'alb', 'mar'];
 const conMarce = m => !!MODELLI[m]?.marce;
 // ricambi senza una famiglia che vanno bene anche qui
 const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'peso'];
 
+// Motori della Smallframe. Misure e prezzi da negozi e listini online, CV alla ruota da banchi e
+// prove dove trovati, altrimenti stimati: la nota lo dice. I dati cercati e le fonti sono in README.md.
+// gr: gruppo del cilindro, cioè il carter e lo scarico che accetta. kit: il resto del motore
+// completo, dimensionato sui suoi cavalli
+function motoriSmall(aggiungi) {
+  const pezzo = (tipo, voce) => aggiungi(tipo, 's', voce);
+
+  pezzo('car', {
+    id: 'scar51',
+    st: 1,
+    name: 'Carter di serie adattato alla corsa 51',
+    note: 'Basamento e travasi lavorati. Tiene anche i cilindri in corsa 43. Prezzo stimato.',
+    gr: ['a', 'b'],
+    m: 1,
+    price: 180,
+  });
+  pezzo('car', {
+    id: 'sbar',
+    name: 'Carter barenato',
+    note:
+      'Imbocco allargato e travasi riportati, per cilindri da 57 a 60 mm da corsa. Prezzo ' +
+      'stimato.',
+    gr: ['c'],
+    m: 1.02,
+    price: 320,
+  });
+  pezzo('car', {
+    id: 'sc200',
+    name: 'Quattrini C-200',
+    note: 'Fuso e lavorato in Italia, solo per il cilindro M200.',
+    gr: ['m200'],
+    m: 1.03,
+    price: 800,
+  });
+  pezzo('car', {
+    id: 'sb288',
+    name: 'BFA Motori 288',
+    note: 'Fusione dedicata, solo per il cilindro BFA 288.',
+    gr: ['b288'],
+    m: 1.03,
+    price: 1990,
+  });
+
+  // max e cv degli alberi sono stime
+  pezzo('alb', {
+    id: 's51',
+    st: 1,
+    name: 'BGM Pro Racing, corsa 51',
+    note: 'Biella 97, anticipato per la valvola rotante.',
+    gr: ['b'],
+    corsa: 51,
+    m: 1.01,
+    max: 8900,
+    cv: 16,
+    price: 139,
+  });
+  pezzo('alb', {
+    id: 's51f',
+    name: 'Fabbri Racing spalle piene, corsa 51',
+    note: 'Per i cilindri lamellari.',
+    gr: ['b', 'c'],
+    corsa: 51,
+    m: 1.03,
+    max: 12200,
+    cv: 38,
+    price: 429,
+  });
+  pezzo('alb', {
+    id: 's54',
+    name: 'Polini Evolution, corsa 54',
+    note: 'Biella 105, spalle piene. Il carter va aperto.',
+    corsa: 54,
+    m: 1.03,
+    max: 11500,
+    cv: 40,
+    price: 692,
+  });
+  pezzo('alb', {
+    id: 's565',
+    name: 'Quattrini spalle piene, corsa 56,5',
+    note: 'Biella 116, solo per il cilindro M200.',
+    corsa: 56.5,
+    m: 1.03,
+    max: 11200,
+    cv: 48,
+    price: 390,
+  });
+  pezzo('alb', {
+    id: 's60',
+    name: 'BFA Motori spalle piene, corsa 60',
+    note: 'Biella 120, solo per il cilindro BFA 288.',
+    corsa: 60,
+    m: 1.03,
+    max: 10800,
+    cv: 66,
+    price: 1159,
+  });
+
+  for (const [id, name, cap, jet, min, price, note] of [
+    ['sc19', 'Dell’Orto SHBC 19', 11, 86, 40, 90, ''],
+    ['sc24', 'Dell’Orto PHBL 24', 19, 102, 44, 119, ''],
+    ['sc30', 'Dell’Orto PHBH 30', 38, 126, 48, 165, 'Prezzo stimato.'],
+    ['sc34', 'Dell’Orto VHSB 34', 58, 140, 50, 235, 'Prezzo stimato.'],
+    ['sc39', 'Dell’Orto VHSB 39', 85, 158, 54, 280, 'Prezzo stimato.'],
+  ]) {
+    pezzo('carb', {
+      id,
+      ...(cap < 20 && { st: 1 }),
+      name,
+      ...(note && { note }),
+      cap,
+      jet,
+      min,
+      price,
+    });
+  }
+
+  pezzo('mar', {
+    id: 'sm1',
+    st: 1,
+    name: 'Polini Original a sinistra',
+    note: 'Per i cilindri in ghisa fino a 130 cc.',
+    gr: ['a', 'b'],
+    m: 1.05,
+    rpm: 7200,
+    price: 195,
+  });
+  pezzo('mar', {
+    id: 'sm2',
+    name: 'Polini For Race',
+    note: 'Per cilindri da 130 a 150 cc.',
+    gr: ['b', 'c'],
+    m: 1.08,
+    rpm: 8800,
+    price: 335,
+  });
+  pezzo('mar', {
+    id: 'sm3',
+    name: 'Espansione da gara a risonanza',
+    note: 'Fatta a mano per i lamellari da 57 a 60 mm. Prezzo stimato.',
+    gr: ['c'],
+    m: 1.1,
+    rpm: 10200,
+    price: 420,
+  });
+  pezzo('mar', {
+    id: 'sm4',
+    name: 'Quattrini M3-200',
+    note: 'Solo per il cilindro M200.',
+    gr: ['m200'],
+    m: 1.1,
+    rpm: 9400,
+    price: 515,
+  });
+  pezzo('mar', {
+    id: 'sm5',
+    name: 'BFA Motori 288',
+    note: 'Solo per il cilindro BFA 288. Il telaio va adattato.',
+    gr: ['b288'],
+    m: 1.1,
+    rpm: 8700,
+    price: 995,
+  });
+
+  pezzo('acc', {
+    id: 'svape',
+    st: 1,
+    name: 'Vape 12 V',
+    note: 'Volano da 1.400 g.',
+    m: 1.01,
+    lim: 11000,
+    vol: 0.0026,
+    price: 349,
+  });
+  pezzo('acc', {
+    id: 'spol',
+    name: 'Polini analogica',
+    note: 'Volano da 1.100 g: i giri salgono più in fretta.',
+    m: 1.02,
+    lim: 13500,
+    vol: 0.002,
+    price: 410,
+  });
+
+  pezzo('var', {
+    id: 'scro',
+    st: 1,
+    name: 'Quattro marce, crociera DRT rinforzata',
+    rap: [5.8, 3.857, 2.778, 2.238],
+    inn: 0.07,
+    eff: 0.9,
+    cv: 31,
+    price: 80,
+  });
+  pezzo('var', {
+    id: 'sgara',
+    name: 'Quattro marce da gara',
+    note: 'Ingranaggi e crociera in acciaio da corsa. Prezzo stimato.',
+    rap: [5.8, 3.857, 2.778, 2.238],
+    inn: 0.06,
+    eff: 0.91,
+    cv: 58,
+    price: 690,
+  });
+
+  pezzo('fri', {
+    id: 'sf15',
+    st: 1,
+    name: 'Polini For Race, quattro dischi',
+    note: 'Fino a 15 CV secondo Polini.',
+    bite: 1,
+    cv: 15,
+    price: 155,
+  });
+  pezzo('fri', {
+    id: 'sf36',
+    name: 'Fabbri Racing FB36',
+    note: 'Sedici molle, fino a 36 CV dichiarati.',
+    bite: 1.03,
+    cv: 36,
+    price: 299,
+  });
+  pezzo('fri', {
+    id: 'sffalc',
+    name: 'Falc Racing',
+    note: 'Per i motori più potenti. Tenuta stimata.',
+    bite: 1.05,
+    cv: 52,
+    price: 345,
+  });
+
+  pezzo('raf', {
+    id: 'scuf',
+    name: 'Cuffia Crimaz e ventola da corsa',
+    note: 'Porta più aria sulle alette.',
+    cool: 8,
+    price: 95,
+  });
+
+  const lamellare = {
+    lam: { name: 'Lamelle al cilindro', note: 'Comprese nel cilindro.', m: 1.02 },
+  };
+  const base = {
+    car: 'scar',
+    alb: 'salb',
+    mar: 'sm1',
+    carb: 'sc19',
+    acc: 'sacc',
+    fri: 'sfri',
+    var: 'scam',
+    raf: 'sraf',
+  };
+  const lunga = { ...base, car: 'scar51', alb: 's51', fri: 'sf15', acc: 'svape' };
+  const corsa = {
+    car: 'sbar',
+    alb: 's51f',
+    mar: 'sm3',
+    carb: 'sc30',
+    acc: 'spol',
+    fri: 'sf36',
+    var: 'scro',
+    raf: 'scuf',
+  };
+
+  for (const { kit, ...cilindro } of [
+    {
+      id: 's75',
+      st: 1,
+      gr: 'a',
+      name: 'Polini 75, 47 × 43',
+      note: 'Ghisa, sei travasi. Circa 7 CV secondo i negozi.',
+      cc: 75,
+      ms: [47, 43, 97],
+      fase: [164, 118],
+      p: 6.6,
+      rpm: 7000,
+      rc: 10,
+      cool: -2,
+      price: 163,
+      kit: base,
+    },
+    {
+      id: 's102',
+      st: 1,
+      gr: 'a',
+      name: 'Polini 102, 55 × 43',
+      note: 'Ghisa. 7-8 CV alla ruota secondo chi lo usa.',
+      cc: 102,
+      ms: [55, 43, 97],
+      fase: [164, 118],
+      p: 7.75,
+      rpm: 7000,
+      rc: 10,
+      cool: -2,
+      price: 168,
+      kit: base,
+    },
+    {
+      id: 's125',
+      st: 1,
+      gr: 'b',
+      name: '125 di serie, 55 × 51',
+      note: 'Il cilindro delle 125 dell’epoca, 121 cc. Potenza e prezzo stimati.',
+      cc: 121,
+      ms: [55, 51, 97],
+      fase: [158, 114],
+      p: 5.75,
+      rpm: 6200,
+      rc: 9,
+      cool: -2,
+      price: 180,
+      kit: { ...lunga, fri: 'sfri', acc: 'sacc' },
+    },
+    {
+      id: 's130',
+      st: 1,
+      gr: 'b',
+      name: 'Polini 130, 57 × 51',
+      note: 'Ghisa, sette travasi. 12,2 CV dichiarati al motore, alla ruota è una stima.',
+      cc: 130,
+      ms: [57, 51, 97],
+      fase: [170, 122],
+      p: 10.25,
+      rpm: 7600,
+      rc: 11.4,
+      price: 208,
+      kit: { ...lunga, carb: 'sc24' },
+    },
+    {
+      id: 'sz130',
+      gr: 'b',
+      name: 'Zirri 130, 57 × 51',
+      note: 'Lamellare al cilindro, fuori produzione. Misure, potenza e prezzo sono stime.',
+      cc: 130,
+      ms: [57, 51, 97],
+      fase: [174, 124],
+      p: 11.85,
+      rpm: 8000,
+      rc: 11.5,
+      price: 235,
+      suo: lamellare,
+      kit: { ...lunga, mar: 'sm2', carb: 'sc24' },
+    },
+    {
+      id: 'sf130',
+      gr: 'c',
+      name: 'Falc 130, 57 × 51',
+      note: 'Alluminio, lamellare al cilindro. 20-24 CV dichiarati al motore, alla ruota è una stima.',
+      cc: 130,
+      ms: [57, 51, 105],
+      fase: [186, 128],
+      p: 17.6,
+      rpm: 9400,
+      rc: 12.5,
+      cool: 4,
+      price: 525,
+      suo: lamellare,
+      kit: corsa,
+    },
+    {
+      id: 'ssp09',
+      gr: 'c',
+      name: 'Parmakit SP09 Evo 144, 60 × 51',
+      note:
+        'Aspira dal carter con la valvola rotante, fuori produzione. 28 CV dichiarati a 11.500 ' +
+        'giri, alla ruota è una stima. Prezzo stimato.',
+      cc: 144,
+      ms: [60, 51, 97],
+      fase: [192, 130],
+      p: 20.6,
+      rpm: 11000,
+      rc: 13,
+      cool: 6,
+      price: 500,
+      kit: corsa,
+    },
+    {
+      id: 'swf',
+      gr: 'c',
+      name: 'Parmakit W-Force 144, 60 × 51',
+      note: 'Due pacchi lamellari al cilindro. Circa 28 CV dichiarati, alla ruota è una stima.',
+      cc: 144,
+      ms: [60, 51, 97],
+      fase: [188, 128],
+      p: 20.8,
+      rpm: 9900,
+      rc: 12.8,
+      cool: 6,
+      price: 550,
+      suo: lamellare,
+      kit: corsa,
+    },
+    {
+      id: 'sevo',
+      gr: 'c',
+      name: 'Polini Evolution 152, 60 × 54',
+      note:
+        'Alluminio, lamellare al cilindro, scarico 194° e travasi 130°. 630 € più IVA di ' +
+        'listino. Potenza alla ruota stimata.',
+      cc: 152,
+      ms: [60, 54, 105],
+      fase: [194, 130],
+      p: 21.9,
+      rpm: 9500,
+      rc: 14.2,
+      cool: 7,
+      price: 769,
+      suo: lamellare,
+      kit: { ...corsa, alb: 's54' },
+    },
+    {
+      id: 'sm1l',
+      gr: 'c',
+      name: 'Quattrini M1L-60 GTR, 60 × 51',
+      note: 'Lamellare al cilindro, scarico 178° e travasi 127°. 25-30 CV alla ruota dichiarati.',
+      cc: 144,
+      ms: [60, 51, 97],
+      fase: [178, 127],
+      p: 22.9,
+      rpm: 9400,
+      rc: 13,
+      cool: 7,
+      price: 516,
+      suo: lamellare,
+      kit: corsa,
+    },
+    {
+      id: 'sf144',
+      gr: 'c',
+      name: 'Falc 144, 60 × 51',
+      note: 'Alluminio, sei travasi, lamellare al cilindro. 27 CV misurati al banco.',
+      cc: 144,
+      ms: [60, 51, 105],
+      fase: [190, 129],
+      p: 22.6,
+      rpm: 10000,
+      rc: 13.2,
+      cool: 7,
+      price: 558,
+      suo: lamellare,
+      kit: corsa,
+    },
+    {
+      id: 'sf153',
+      gr: 'c',
+      name: 'Falc 153, 60 × 54',
+      note: 'Il 144 con la corsa 54. Potenza e prezzo stimati.',
+      cc: 153,
+      ms: [60, 54, 105],
+      fase: [190, 129],
+      p: 25.5,
+      rpm: 9800,
+      rc: 13.2,
+      cool: 9,
+      price: 600,
+      suo: lamellare,
+      kit: { ...corsa, alb: 's54' },
+    },
+    {
+      id: 'sdea',
+      gr: 'c',
+      name: 'DEA 135, 58 × 51',
+      note:
+        'Travasi da corsa e scarico in tre parti. Oltre 40 CV secondo un forum, alla ruota è una ' +
+        'stima.',
+      cc: 135,
+      ms: [58, 51, 105],
+      fase: [198, 133],
+      p: 28.8,
+      rpm: 11200,
+      rc: 14,
+      cool: 12,
+      price: 865,
+      suo: lamellare,
+      kit: { ...corsa, carb: 'sc34', var: 'sgara' },
+    },
+    {
+      id: 'szh2o',
+      gr: 'c',
+      name: 'Zirri M1L H2O 130, 57 × 51',
+      note:
+        'A liquido, con radiatore e pompa. Pezzo raro: un forum dice che non è mai entrato in ' +
+        'produzione. Misure e potenza stimate.',
+      cc: 130,
+      ms: [57, 51, 97],
+      fase: [192, 130],
+      p: 25.4,
+      rpm: 10400,
+      rc: 13.5,
+      kg: 3,
+      price: 620,
+      suo: {
+        ...lamellare,
+        raf: { name: 'A liquido', note: 'Radiatore e pompa compresi.', cool: 20 },
+      },
+      kit: { ...corsa, raf: undefined },
+    },
+    {
+      id: 'sm200',
+      gr: 'm200',
+      name: 'Quattrini M200, 67 × 56,5',
+      note: 'Lamellare al cilindro. 37-39 CV misurati al banco.',
+      cc: 200,
+      ms: [67, 56.5, 116],
+      fase: [188, 128],
+      p: 30.6,
+      rpm: 9200,
+      rc: 12.6,
+      cool: 14,
+      price: 755,
+      suo: lamellare,
+      kit: {
+        car: 'sc200',
+        alb: 's565',
+        mar: 'sm4',
+        carb: 'sc34',
+        acc: 'spol',
+        fri: 'sffalc',
+        var: 'sgara',
+        raf: 'scuf',
+      },
+    },
+    {
+      id: 'sb288',
+      gr: 'b288',
+      name: 'BFA 288, 78 × 60',
+      note: 'Lamellare al cilindro. Circa 55 CV dichiarati, 45 alla ruota.',
+      cc: 288,
+      ms: [78, 60, 120],
+      fase: [186, 126],
+      p: 37.0,
+      rpm: 8600,
+      rc: 12,
+      cool: 21,
+      price: 2130,
+      suo: lamellare,
+      kit: {
+        car: 'sb288',
+        alb: 's60',
+        mar: 'sm5',
+        carb: 'sc39',
+        acc: 'spol',
+        fri: 'sffalc',
+        var: 'sgara',
+        raf: 'scuf',
+      },
+    },
+    {
+      id: 'sf175',
+      gr: 'f175',
+      name: 'Falc 175 completo, 64 × 54',
+      note:
+        'Venduto solo come motore finito: 33 CV dichiarati, altri ne misurano 37-38. Prezzo di un ' +
+        'motore completo, da 3.000 a 3.500 €.',
+      cc: 175,
+      ms: [64, 54, 110],
+      fase: [188, 128],
+      pronto: 1,
+      p: 31,
+      rpm: 9400,
+      rc: 12.8,
+      ric: 620,
+      price: 3400,
+      alb: { name: 'Falc, corsa 54', note: 'Biella 110.', m: 1, max: 11400 },
+      suo: {
+        ...lamellare,
+        car: { name: 'Carter Falc', note: '', m: 1 },
+        mar: { name: 'Espansione Falc', note: '', m: 1, rpm: 9500 },
+        carb: { name: 'Dell’Orto VHSB 37', note: '', cap: 72, jet: 148, min: 52 },
+        acc: { name: 'Accensione a volano leggero', note: '', m: 1, lim: 13000, vol: 0.002 },
+        fri: { name: 'Frizione Falc Racing', note: '', bite: 1.05, cv: 52 },
+        var: {
+          name: 'Quattro marce Falc',
+          note: '',
+          rap: [5.8, 3.857, 2.778, 2.238],
+          inn: 0.06,
+          eff: 0.91,
+        },
+        raf: { name: 'Cuffia e ventola Falc', note: '', cool: 20 },
+      },
+      kit: {},
+    },
+    {
+      id: 'stm',
+      gr: 'tm',
+      name: 'TM KZ-R2 completo, 54 × 54,4',
+      note:
+        'Motore da kart a liquido con sei marce, circa 50 CV al motore. Compreso il telaio ' +
+        'modificato, a costo stimato: il solo motore è a listino da 5.906 €. Potenza alla ruota ' +
+        'stimata.',
+      cc: 125,
+      ms: [54, 54.43, 110],
+      fase: [199, 133],
+      pronto: 1,
+      p: 40.9,
+      rpm: 12600,
+      rc: 14,
+      kg: 9,
+      ric: 850,
+      price: 7400,
+      alb: { name: 'TM, corsa 54,4', note: '', m: 1, max: 14600 },
+      suo: {
+        car: { name: 'Carter TM con il cambio', note: '', m: 1 },
+        lam: { name: 'Lamelle nel carter', note: '', m: 1 },
+        mar: { name: 'Espansione TM', note: '', m: 1, rpm: 12600 },
+        carb: { name: 'Dell’Orto VHSH 30', note: '', cap: 85, jet: 158, min: 54 },
+        acc: { name: 'Accensione TM', note: '', m: 1, lim: 14700, vol: 0.0016 },
+        fri: { name: 'Frizione TM', note: '', bite: 1.05, cv: 60 },
+        var: {
+          name: 'Sei marce TM',
+          note: 'Innesti frontali.',
+          rap: [7.3, 5.25, 4.35, 3.56, 3.13, 2.75],
+          inn: 0.045,
+          eff: 0.9,
+        },
+        raf: { name: 'A liquido', note: 'Radiatore e pompa compresi.', cool: 32 },
+      },
+      kit: {},
+    },
+  ]) {
+    pezzo('cil', cilindro);
+
+    if (kit) {
+      const mount = { cil: cilindro.id, ...kit };
+      Object.keys(mount).forEach(k => mount[k] || delete mount[k]);
+      CONFIGURAZIONI.push({ id: cilindro.id, n: cilindro.name, d: cilindro.note, mount });
+    }
+  }
+}
+
 {
   const aggiungi = (tipo, famiglia, voce) => PARTS[tipo].items.push({ f: [famiglia], ...voce });
 
-  aggiungi('car', 's', { id: 'scar', name: 'Carter di serie', m: 1, max: 102, price: 0 });
-  aggiungi('car', 'l', { id: 'lcar', name: 'Carter di serie', m: 1, max: 187, price: 0 });
+  aggiungi('car', 's', { id: 'scar', name: 'Carter di serie', gr: ['a'], m: 1, price: 0 });
+  aggiungi('car', 'l', { id: 'lcar', name: 'Carter di serie', gr: ['a'], m: 1, price: 0 });
   // ms: alesaggio, corsa, biella
   aggiungi('cil', 's', {
     id: 's50',
     name: 'Di serie 50 cc, 38,4 × 43',
     cc: 50,
+    gr: 'a',
     ms: [38.4, 43, 97],
     fase: [146, 108],
     p: 2.4,
@@ -66,6 +699,7 @@ const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'p
     id: 'l125',
     name: 'Di serie 125 cc, 52,5 × 57',
     cc: 125,
+    gr: 'a',
     ms: [52.5, 57, 105],
     fase: [148, 110],
     p: 6.6,
@@ -73,8 +707,24 @@ const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'p
     rc: 8.2,
     price: 0,
   });
-  aggiungi('alb', 's', { id: 'salb', name: 'Di serie, corsa 43', m: 1, max: 6700, price: 0 });
-  aggiungi('alb', 'l', { id: 'lalb', name: 'Di serie, corsa 57', m: 1, max: 7000, price: 0 });
+  aggiungi('alb', 's', {
+    id: 'salb',
+    name: 'Di serie, corsa 43',
+    corsa: 43,
+    m: 1,
+    max: 7800,
+    cv: 9,
+    price: 0,
+  });
+  aggiungi('alb', 'l', {
+    id: 'lalb',
+    name: 'Di serie, corsa 57',
+    corsa: 57,
+    m: 1,
+    max: 7000,
+    cv: 16,
+    price: 0,
+  });
   aggiungi('carb', 's', {
     id: 'sc16',
     name: 'Di serie da 16 mm',
@@ -100,7 +750,14 @@ const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'p
     aggiungi('amm', f, { id: f + 'amm', name: 'Di serie', g: 1, price: 0 });
   }
 
-  aggiungi('mar', 's', { id: 'smar', name: 'Padellino di serie', m: 1, rpm: 5200, price: 0 });
+  aggiungi('mar', 's', {
+    id: 'smar',
+    name: 'Padellino di serie',
+    gr: ['a', 'b'],
+    m: 1,
+    rpm: 5200,
+    price: 0,
+  });
   aggiungi('mar', 'l', { id: 'lmar', name: 'Padellone di serie', m: 1, rpm: 5700, price: 0 });
   // vol: inerzia di volano e albero, in kg m². Più è leggero più i giri salgono e scendono in fretta
   aggiungi('acc', 's', { id: 'sacc', name: 'Di serie', m: 1, lim: 7600, vol: 0.004, price: 0 });
@@ -112,6 +769,7 @@ const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'p
     rap: [5.8, 3.857, 2.778, 2.238],
     inn: 0.075,
     eff: 0.9,
+    cv: 14,
     price: 0,
   });
   aggiungi('var', 'l', {
@@ -120,14 +778,18 @@ const COMUNI_MARCE = ['aer', 'ben', 'zav', 'cro', 'ela', 'rin', 'oil', 'gom', 'p
     rap: [4.75, 3.231, 2.235, 1.714],
     inn: 0.08,
     eff: 0.9,
+    cv: 18,
     price: 0,
   });
-  // cv: potenza che i dischi trasmettono senza slittare
-  aggiungi('fri', 's', { id: 'sfri', name: 'Tre dischi di serie', bite: 1, cv: 6, price: 0 });
+  // cv: potenza che i dischi trasmettono senza slittare. Su crociera e albero, quella oltre cui si
+  // consumano fino a rompersi
+  aggiungi('fri', 's', { id: 'sfri', name: 'Tre dischi di serie', bite: 1, cv: 9, price: 0 });
   aggiungi('fri', 'l', { id: 'lfri', name: 'Dischi di serie', bite: 1, cv: 12, price: 0 });
 
+  motoriSmall(aggiungi);
+
   // al calcolo del motore servono la marcia più corta e la più lunga
-  for (const cambio of PARTS.var.items) {
+  for (const cambio of [...PARTS.var.items, ...PARTS.cil.items.map(cil => cil.suo?.var || {})]) {
     if (cambio.rap) {
       cambio.lo = cambio.rap[0];
       cambio.hi = cambio.rap.at(-1);
@@ -144,6 +806,8 @@ ZPF.s = [
   [24, 72],
   [27, 69],
   [29, 68],
+  [31, 66],
+  [33, 64],
 ];
 ZPF.l = [
   [20, 68],
@@ -156,7 +820,7 @@ ZPF.l = [
 ];
 ZSF.s = ZSF.l = [[1, 1]];
 
-ADJF.s = ADJF.l = {
+ADJF.l = {
   zp: { label: 'Primaria', tip: 'Pignone/corona. Verso destra si allungano tutte le marce.' },
   zs: { no: 1 },
   rol: { no: 1 },
@@ -169,6 +833,7 @@ ADJF.s = ADJF.l = {
       'manuale decidi tu.',
   },
 };
+ADJF.s = { ...ADJF.l, zp: { ...ADJF.l.zp, max: ZPF.s.length - 1 } };
 
 const ETICHETTE_MARCE = {
   var: 'Cambio',
@@ -230,6 +895,44 @@ const Marce = {
 
   // giri a cui lasciare la frizione al via: più su si scalda e la ruota scappa, più giù si siede
   giriPartenza: c => Math.min(c.I.use * 0.95, c.lim - 300),
+
+  // Troppi cavalli per i pezzi montati: cosa cede, detto prima della gara
+  rischi(c) {
+    const quanti = v => virg(v, 1) + ' CV';
+    const o = [];
+
+    for (const [regge, nome, cosa, rimedio] of [
+      [c.dischi, 'frizione', 'slitta', 'Servono dischi e molle rinforzati'],
+      [c.crociera, 'crociera', 'salta', 'Serve una crociera rinforzata'],
+      [c.imbiellaggio, 'albero motore', 'si rompe', 'Serve un albero da corsa'],
+    ]) {
+      const troppo = c.P / regge;
+
+      if (troppo > 1.12) {
+        o.push(
+          `<b>Così ${nome === 'albero motore' ? 'l’' : 'la '}${nome} ${cosa}:</b> il motore dà ` +
+            `${quanti(c.P)}, regge fino a ${quanti(regge)}. ${rimedio}.`,
+        );
+      } else if (troppo > 1) {
+        o.push(`${maiuscola(nome)} al limite: regge fino a ${quanti(regge)}.`);
+      }
+    }
+
+    return o;
+  },
+
+  // crociera e albero si caricano a pieni cavalli, e si riprendono appena si chiude il gas
+  sforzo(P, c, u, dt) {
+    const cv = c.curve(P.rpm) * P.thr * (P.leva ? 0 : 1);
+
+    for (const [k, regge] of [
+      ['cro', c.crociera],
+      ['tor', c.imbiellaggio],
+    ]) {
+      const troppo = cv / regge - 1;
+      u[k] = Math.max(0, (u[k] || 0) + (troppo > 0 ? troppo / 3 : -0.1) * dt);
+    }
+  },
 
   // cambio in prima, frizione chiusa
   riparti(X) {

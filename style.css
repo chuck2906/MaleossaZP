@@ -2516,6 +2516,16 @@ button.link {
 .dati2 dd {
   font-weight: 600;
 }
+.avviso {
+  margin: 14px 0;
+  padding: 12px 14px 12px 30px;
+  border-left: 3px solid var(--red, #ff5a4a);
+  border-radius: 8px;
+  background: rgb(255 90 74 / 12%);
+}
+.avviso li + li {
+  margin-top: 6px;
+}
 .allarme {
   color: #a32a0c;
   font-weight: 600;

@@ -141,6 +141,7 @@ const DATI_TECNICI = {
   k: ['Tenuta alla coppia', piuPercento],
   cv: ['Regge fino a', v => v + ' CV'],
   rap: ['Marce', v => v.map(r => virg(r)).join(', ')],
+  corsa: ['Corsa', v => virg(v, v % 1 ? 1 : 0) + ' mm'],
   inn: ['Innesto', v => virg(v * 1000, 0) + ' ms'],
   vol: ['Inerzia del volano', v => virg(v * 1e4, 0) + ' kg·cm²'],
 };
@@ -177,6 +178,7 @@ const PUNTI = {
     alb: ['dx', 0.1, 0.24],
     cil: ['dx', 0.22, 0.42],
     fri: ['dx', -0.06, 0.32],
+    var: ['sx', 0.02, 0.24],
     gom: ['sx', 1, 0.22],
     amm: ['sx', -0.04, 0.5],
   },

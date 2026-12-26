@@ -213,6 +213,36 @@ const carterPer = cilindro =>
         .filter(carter => posseduto('car', carter.id) && adatto('car', carter, cilindro))
         .at(-1)?.id || null;
 
+// Scooter a marce: dopo un cambio di cilindro, i pezzi che non vanno più lasciano il posto a quelli
+// adatti. Prima il migliore in garage, poi il più economico
+function completaMarce(montaggio, cilindro) {
+  for (const tipo of [...OBBLIGATORI, 'lam']) {
+    if (!adatto(tipo, part(tipo, montaggio[tipo]), cilindro)) {
+      const adatti = PARTS[tipo].items.filter(pezzo => adatto(tipo, pezzo, cilindro));
+      montaggio[tipo] = (
+        adatti.filter(pezzo => posseduto(tipo, pezzo.id)).at(-1) ||
+        adatti.sort((a, b) => a.price - b.price)[0]
+      ).id;
+    }
+  }
+}
+
+// Pezzi obbligatori che mancano per montare un cilindro su uno scooter a marce, i più economici
+const mancanti = cilindro =>
+  conMarce(salvataggio.mount.m)
+    ? OBBLIGATORI.filter(tipo => !compreso(cilindro, tipo)).flatMap(tipo => {
+        const adatti = PARTS[tipo].items.filter(pezzo => adatto(tipo, pezzo, cilindro));
+        return adatti.some(pezzo => posseduto(tipo, pezzo.id))
+          ? []
+          : [[tipo, adatti.sort((a, b) => a.price - b.price)[0]]];
+      })
+    : [];
+
+// quanto costa un pezzo, compresi quelli obbligatori che mancano
+const costoTotale = (tipo, voce) =>
+  (posseduto(tipo, voce.id) ? 0 : voce.price) +
+  (tipo === 'cil' ? mancanti(voce) : []).reduce((somma, [, pezzo]) => somma + pezzo.price, 0);
+
 // Salvataggi precedenti ai carter separati, e pezzi che non vanno con il cilindro montato
 function sistemaMontaggio() {
   const montaggio = salvataggio.mount;
@@ -239,6 +269,10 @@ function sistemaMontaggio() {
     }
   }
 
+  if (conMarce(montaggio.m)) {
+    completaMarce(montaggio, cilindro);
+  }
+
   if (
     !is4(montaggio.m) &&
     (!montaggio.car || !adatto('car', part('car', montaggio.car), cilindro))
@@ -247,15 +281,13 @@ function sistemaMontaggio() {
   }
 
   if (!is4(montaggio.m) && !adatto('lam', part('lam', montaggio.lam), cilindro)) {
-    montaggio.lam = conMarce(montaggio.m)
-      ? PARTS.lam.items.find(lamelle => adatto('lam', lamelle, cilindro)).id
-      : isRun(montaggio.m)
-        ? 'rorig'
-        : montaggio.lam === 'k4'
-          ? 'k12'
-          : montaggio.lam === 'k12'
-            ? 'k4'
-            : 'orig';
+    montaggio.lam = isRun(montaggio.m)
+      ? 'rorig'
+      : montaggio.lam === 'k4'
+        ? 'k12'
+        : montaggio.lam === 'k12'
+          ? 'k4'
+          : 'orig';
   }
 
   for (const tipo in PARTS) {
@@ -927,7 +959,17 @@ const prezzo = importo => (importo ? euro(importo) : 'Di serie');
 
 // Il cilindro da solo può non bastare: quanto costa il carter più economico che lo accetta
 const serveCarter = cilindro => {
-  if (is4(salvataggio.mount.m) || carterPer(cilindro)) {
+  const altri = mancanti(cilindro);
+
+  if (altri.length) {
+    return (
+      `<small class="manca">Servono anche: ` +
+      altri.map(([, pezzo]) => `${pezzo.name}, ${euro(pezzo.price)}`).join('; ') +
+      `. Totale ${euro(costoTotale('cil', cilindro))}</small>`
+    );
+  }
+
+  if (is4(salvataggio.mount.m) || conMarce(salvataggio.mount.m) || carterPer(cilindro)) {
     return '';
   }
 

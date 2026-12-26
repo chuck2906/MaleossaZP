@@ -35,8 +35,14 @@ const adatto = (k, i, cil) => {
   }
 
   // i motori completi hanno già carter e lamelle
-  if (cil.suo?.[k]) {
+  if (compreso(cil, k)) {
     return true;
+  }
+
+  // scooter a marce. gr: gruppi di cilindri che il pezzo accetta; corsa: l'albero deve avere quella
+  // del cilindro
+  if (k !== 'cil' && ((i.gr && !i.gr.includes(cil.gr)) || (i.corsa && i.corsa !== cil.ms[1]))) {
+    return false;
   }
 
   // come: cilindrata di cui usa carter e lamelle, se non è la sua
@@ -483,6 +489,9 @@ function calc2(mount, a, trk) {
         inn: va.inn,
         vol: acc.vol,
         dischi: fri.cv,
+        // CV oltre i quali crociera e albero soffrono
+        crociera: va.cv || Infinity,
+        imbiellaggio: alb.cv || Infinity,
         shift: I.use,
       })
     : c;
@@ -757,6 +766,7 @@ function perf(c) {
   // prova strumentale simulata: 0-60, 0-100, velocità massima
   let t60 = null;
   let t100 = null;
+  let spinge = 0; // ultimo istante in cui accelerava
 
   const R = lancio(c, (X, t) => {
     if (!t60 && X.v > 16.67) {
@@ -767,7 +777,13 @@ function perf(c) {
       t100 = t;
     }
 
-    return t > 3 && X.a < 0.02 && !(c.marce && !X.att);
+    // con le marce la spinta manca anche a ogni cambiata e quando si impenna: deve mancare a lungo
+    if (c.marce) {
+      spinge = X.a < 0.02 ? spinge : t;
+      return t > 3 && t - spinge > 1.2;
+    }
+
+    return t > 3 && X.a < 0.02;
   });
 
   return { t60, t100, vmax: R.X.v * 3.6 };
@@ -925,6 +941,10 @@ function rischi(c, trk) {
     o.push('Albero al limite: qualche centinaio di giri in più e si rompe.');
   }
 
+  if (c.marce) {
+    o.push(...Marce.rischi(c));
+  }
+
   if (c.det > 0.6 || c.tocca) {
     o.push(
       '<b>' +
@@ -948,6 +968,9 @@ const GUASTI = {
   alb: ['Albero motore spezzato', 'Troppi giri per l’imbiellaggio: la biella ha ceduto.'],
   bie: ['Biella piegata', 'Troppa pressione per le bielle montate: una ha ceduto.'],
   cin: ['Cinghia spezzata', 'Troppi cavalli per troppo tempo: la cinghia del variatore ha ceduto.'],
+  // scooter a marce
+  cro: ['Crociera rotta', 'Troppi cavalli per la crociera montata: le marce non tengono più.'],
+  tor: ['Albero motore spezzato', 'Troppi cavalli per l’albero montato: ha ceduto.'],
 };
 
 function sforzo(P, c, dt, race) {
@@ -982,7 +1005,13 @@ function sforzo(P, c, dt, race) {
     u.cin = Math.max(0, u.cin + (cv > c.cin ? (cv / c.cin - 1) / 9 : -0.16) * dt);
   }
 
+  if (c.marce) {
+    Marce.sforzo(P, c, u, dt);
+  }
+
   for (const [k, w, m] of [
+    ['cro', 'r', 'La crociera gratta: chiudi il gas!'],
+    ['tor', 't', 'L’albero flette: chiudi il gas!'],
     ['cin', 'n', 'Puzza di cinghia: chiudi un attimo il gas!'],
     ['cal', 'c', 'Il motore si indurisce: chiudi il gas!'],
     ['bat', 'b', 'Batte in testa: chiudi il gas!'],
@@ -1001,8 +1030,8 @@ function sforzo(P, c, dt, race) {
   // i picchi della gara, per l'usura
   u.max ||= {};
 
-  for (const k of ['cal', 'bat', 'gir', 'cin']) {
-    u.max[k] = Math.max(u.max[k] || 0, u[k]);
+  for (const k of ['cal', 'bat', 'gir', 'cin', 'cro', 'tor']) {
+    u.max[k] = Math.max(u.max[k] || 0, u[k] || 0);
   }
 
   P.duro = clamp(1 - Math.max(0, u.cal - 0.4) * 0.35, 0.7, 1);
@@ -1018,9 +1047,13 @@ function sforzo(P, c, dt, race) {
           ? 'pist'
           : u.cin > u.k
             ? 'cin'
-            : P.cede && P.s > P.cede.s
-              ? P.cede.t
-              : 0;
+            : u.cro > u.k
+              ? 'cro'
+              : u.tor > u.k
+                ? 'tor'
+                : P.cede && P.s > P.cede.s
+                  ? P.cede.t
+                  : 0;
 
   if (t) {
     P.rotto = t;
@@ -1048,6 +1081,8 @@ const costoGuasto = m => {
       pist: Math.max(80, costo * 0.45),
       alb: Math.max(130, (cil.alb ? costo * 0.45 : alb.price * 0.9) + costo * 0.15),
       cin: 95,
+      cro: 90 + Usura.prezzo(m, 'var'),
+      tor: 60 + Usura.prezzo(m, 'alb'),
     }[m.rotto] || 0;
 
   return Math.round(x / 5) * 5;
