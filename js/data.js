@@ -764,6 +764,21 @@ const PARTS = {
         price: 649,
       },
       {
+        id: 's6rt',
+        name: 'Stage6 R/T 70 cc',
+        note:
+          'Alesaggio 47,6, corsa 39,3, travaso di fronte allo scarico. Rende solo a ' +
+          'chi trova le misure giuste. Prezzo stimato.',
+        car: 'cone',
+        fronte: 1,
+        fase: [190.2, 126.3, 122.4],
+        tar: 'eyJzYyI6MTk3LCJ0ciI6MTMyLCJibyI6MTI5LCJyYyI6MTUuMiwic3EiOjAuNDYsImFkdiI6MzQuMSwicm9sIjo0LCJtb2wiOlsxLDRdLCJ6cCI6NiwienMiOjEsImdpcmkiOjE0MTAwLCJsYSI6MS42LCJtbSI6WzEuMiwxLjYsMC44LDAuOV19',
+        p: 21.3,
+        rpm: 13450,
+        rc: 13.4,
+        price: 679,
+      },
+      {
         x: 'lmr',
         id: 'l100',
         name: 'LMR 100 cc',
@@ -789,10 +804,14 @@ const PARTS = {
         x: 'lmr',
         id: 'l115',
         name: 'LMR 115 cc',
-        note: 'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso, carter escluso.',
+        note:
+          'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso, carter escluso. ' +
+          'Dà il massimo a chi trova le misure giuste.',
         car: 'rclmr',
-        p: 31.55,
-        rpm: 13500,
+        fase: [191.2, 131.1, 189.1],
+        tar: 'eyJzYyI6MTk3LCJ0ciI6MTM2LCJibyI6MTk0LCJyYyI6MTQsInNxIjowLjkyLCJhZHYiOjIwLjUsInJvbCI6NS4zLCJtb2wiOlszXSwienAiOjYsInpzIjo0LCJnaXJpIjoxMzkwMCwibGEiOjEuNiwibW0iOlsxLjMsMS42LDAuOSwxLjFdfQ==',
+        p: 31.1,
+        rpm: 12900,
         rc: 15,
         cool: 3,
         price: 1377,
@@ -1097,6 +1116,15 @@ const PARTS = {
         m: 1.04,
         lim: 15600,
         price: 390,
+      },
+      {
+        id: 'pvl',
+        name: 'PVL a rotore interno, anticipo fisso',
+        note: 'Si regola a mano girando lo statore: l’anticipo si misura in mm prima del punto morto.',
+        m: 1.04,
+        lim: 16000,
+        pvl: 1,
+        price: 370,
       },
       {
         id: 'lib',
@@ -1561,7 +1589,8 @@ const LUCI = {
 
 // Coppie di ingranaggi, dal corto al lungo. Primari a listino: di serie 14/46, Stage6 13/39, 13/37
 // e 15/38, Polini e Malossi 14/39, Malossi 15/39 e 16/37.
-// Secondari: di serie 15/48, Malossi 14/47; 13/48, 16/47 e 17/46 sono su misura.
+// Secondari: di serie 15/48, Malossi 14/47; gli altri sono su misura. Il salvataggio ricorda la
+// posizione: se la lista cambia, le vecchie si convertono in js/ui.js (aggiornaIngranaggi).
 const ZP = [
   [14, 46],
   [13, 39],
@@ -1574,8 +1603,10 @@ const ZP = [
 
 const ZS = [
   [13, 48],
+  [14, 48],
   [14, 47],
   [15, 48],
+  [15, 47],
   [16, 47],
   [17, 46],
 ];
@@ -1642,7 +1673,7 @@ const ADJ = {
     label: 'Squish (spessore alla base)',
     min: 0.3,
     max: 1.6,
-    step: 0.05,
+    step: 0.02,
     u: ' mm',
     tip:
       'Distanza fra pistone e testa. Ideale 0,6 mm: sotto 0,45 il pistone può toccare, ' +
@@ -1661,9 +1692,15 @@ const ADJ = {
     tab: 'trasmissione',
     label: 'Molla di contrasto',
     min: 0,
-    max: 2,
+    max: 4,
     step: 1,
-    names: ['Bianca, morbida', 'Gialla, media', 'Rossa, dura'],
+    names: [
+      'Bianca, morbida',
+      'Gialla Malossi, media',
+      'Rossa, dura',
+      'Nera 2Fast',
+      'Polini da 28 kg',
+    ],
     tip: 'Più dura = più giri e scalata più pronta, con più attrito.',
   },
   cl: {
@@ -1688,7 +1725,7 @@ const ADJ = {
     tab: 'trasmissione',
     label: 'Ingranaggi secondari',
     min: 0,
-    max: 4,
+    max: 6,
     step: 1,
     names: ZS.map(z => z.join('/')),
     tip: 'Si moltiplicano con i primari. Verso destra si allunga.',

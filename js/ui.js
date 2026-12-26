@@ -41,6 +41,7 @@ const nuovoSalvataggio = () => ({
   diff: 'amatore',
   team: 0,
   sfide: 0,
+  zs7: 1,
   posta: null,
   garage: null,
   sc: 0,
@@ -100,11 +101,38 @@ const leggiVecchio = () => {
     }
 
     dati.money = clamp(Math.round(+dati.money) || 0, 0, TETTO_RECUPERO);
+    aggiornaIngranaggi(dati);
     return dati;
   } catch (e) {
     return null;
   }
 };
+
+// Dalla 62 ci sono due coppie di secondari in più e il 115 pesa i rulli in modo diverso: le
+// regolazioni vecchie si convertono una volta sola, così lo scooter resta com'era
+function aggiornaIngranaggi(dati) {
+  if (dati.zs7) {
+    return;
+  }
+
+  dati.zs7 = 1;
+
+  for (const scooter of [dati, ...(Array.isArray(dati.garage) ? dati.garage : [])]) {
+    if (!scooter?.mount || is4(scooter.mount.m)) {
+      continue;
+    }
+
+    for (const regolazioni of Object.values(scooter.adj || {})) {
+      if (regolazioni?.zs != null) {
+        regolazioni.zs = [0, 2, 3, 5, 6][regolazioni.zs] ?? 3;
+      }
+
+      if (regolazioni?.rol && scooter.mount.cil === 'l115') {
+        regolazioni.rol = +(regolazioni.rol * rulliNuovi(part('cil', 'l115'))).toFixed(1);
+      }
+    }
+  }
+}
 
 let salvataggio = nuovoSalvataggio();
 let ripreso = false;
@@ -136,6 +164,7 @@ let ripreso = false;
   }
 
   if (dati && dati.v === 1) {
+    aggiornaIngranaggi(dati);
     salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
@@ -375,6 +404,100 @@ function assegnaTrofeo(modello) {
   }
 }
 
+// Gli scooter del proprietario, con le misure migliori (js/engine.js, taratura). Arrivano con il
+// suo codice e non si vendono: se ci sono già non si aggiungono
+const MIEI = {
+  l115: {
+    n: 'LMR 115',
+    c: ['#101820', '#ff3b12', '#f4f4f0'],
+    cl: 8600,
+    mount: { car: 'rclmr', carb: 'v39' },
+  },
+  s6rt: {
+    n: 'Stage6 R/T 70',
+    c: ['#141414', '#b9e51e', '#f4f4f0'],
+    cl: 9600,
+    mount: { car: 'fire', carb: 'c30' },
+  },
+};
+
+const MONTAGGIO_MIO = {
+  ...CORSA,
+  lam: 'vf3',
+  mar: 'lsc',
+  acc: 'pvl',
+  ela: 'rec',
+  rin: 'bie',
+  oil: 'm800',
+  ben: 'race',
+  raf: 'max',
+  alb: 'l39',
+  var: 'lcvt',
+  fri: 'stc',
+  gom: 'pmt',
+  aer: 'record',
+  zav: 'z20',
+};
+
+function regolaMio(scooter) {
+  const cilindro = part('cil', scooter.mio);
+  const T = taratura(cilindro);
+  scooter.adj = {};
+
+  for (const percorso of RETTI) {
+    scooter.adj[percorso.id] = {
+      ...baseSetup(scooter.mount, percorso),
+      vc: +(Math.round(camera(cilindro, T.rc, T.sq) / 0.05) * 0.05).toFixed(2),
+      sq: T.sq,
+      adv: T.adv,
+      rol: T.rol,
+      mol: T.mol[0],
+      zp: T.zp,
+      zs: T.zs,
+      cl: MIEI[scooter.mio].cl,
+    };
+  }
+}
+
+// Li aggiunge se mancano e li rimette a punto se erano stati cambiati. false: garage pieno
+function scooterMiei() {
+  riponiScooter();
+  const trova = id => salvataggio.garage.find(scooter => scooter.mio === id);
+  const mancano = Object.keys(MIEI).filter(id => !trova(id));
+
+  if (salvataggio.garage.length + mancano.length > 14) {
+    return false;
+  }
+
+  for (const id of mancano) {
+    nuovoScooter('zip');
+    const scooter = salvataggio.garage.at(-1);
+    Object.assign(scooter, { mio: id, n: MIEI[id].n });
+    scooter.look.c = [...MIEI[id].c];
+  }
+
+  for (const id in MIEI) {
+    const scooter = trova(id);
+    const [sc, la, tr, bo] = taratura(part('cil', id)).mm;
+    const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil: id };
+    Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
+    delete scooter.mount.rotto;
+    scooter.luci = { ...scooter.luci, [id]: { sc, la, tr, bo } };
+
+    for (const tipo in pezzi) {
+      if (!salvataggio.owned[tipo].includes(pezzi[tipo])) {
+        salvataggio.owned[tipo].push(pezzi[tipo]);
+      }
+    }
+
+    regolaMio(scooter);
+  }
+
+  usaScooter(salvataggio.sc);
+  salva();
+  return true;
+}
+
 // Rivendita: 60% del prezzo in concessionaria, i premi hanno un valore fisso. I ricambi restano in
 // magazzino
 const valoreRivendita = scooter =>
@@ -390,7 +513,7 @@ function vendiScooter() {
   const indice = salvataggio.sc;
   const scooter = salvataggio.garage[indice];
 
-  if (salvataggio.garage.length < 2) {
+  if (salvataggio.garage.length < 2 || scooter.mio) {
     return 0;
   }
 
@@ -885,7 +1008,7 @@ const UI = {
       `value="${esc(salvataggio.garage[salvataggio.sc].n || '')}" autocomplete="off"></label></div>` +
       `<div class="row">` +
       pulsante('go', 'Vai in Officina', 'main', 'officina') +
-      (salvataggio.garage.length < 2
+      (salvataggio.garage.length < 2 || salvataggio.garage[salvataggio.sc].mio
         ? ''
         : this.confermaVendita
           ? pulsante(
@@ -1178,12 +1301,12 @@ const UI = {
       Object.entries(LUCI)
         .map(
           ([voce, luce]) =>
-            `<div class="adj"><label for="l-${voce}">${luce.label}<output id="lo-${voce}">` +
+            `<div class="adj"><label for="l-${voce}">${this.nomeLuce(voce)}<output id="lo-${voce}">` +
             `${this.testoMillimetri(lavorazioni[voce])}</output></label><div>` +
-            `<button data-a="lnud" data-v="${voce},-1" aria-label="${luce.label}: meno">−</button>` +
+            `<button data-a="lnud" data-v="${voce},-1" aria-label="${this.nomeLuce(voce)}: meno">−</button>` +
             `<input type="range" id="l-${voce}" data-i="luce" data-k="${voce}" min="0" max="${luce.max}" ` +
             `step="${luce.step}" value="${lavorazioni[voce]}">` +
-            `<button data-a="lnud" data-v="${voce},1" aria-label="${luce.label}: più">+</button></div>` +
+            `<button data-a="lnud" data-v="${voce},1" aria-label="${this.nomeLuce(voce)}: più">+</button></div>` +
             `<small>${luce.tip}</small></div>`,
         )
         .join('')
@@ -1260,6 +1383,13 @@ const UI = {
     );
   },
 
+  // alcuni cilindri non hanno i booster ma un travaso di fronte allo scarico
+  nomeLuce(voce) {
+    return voce === 'bo' && part('cil', salvataggio.mount.cil).fronte
+      ? 'Travaso di fronte allo scarico'
+      : LUCI[voce].label;
+  },
+
   testoMillimetri(millimetri) {
     return '+' + millimetri.toFixed(1).replace('.', ',') + ' mm';
   },
@@ -1290,7 +1420,12 @@ const UI = {
       `${disegna(lavorazioni, 'fill="#ff9d1c"')}` +
       disegna(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
       `</svg><div class="nums"><div><b>${scrivi(gradi.sc)}</b>fase di scarico</div><div><b>` +
-      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div></div>`
+      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div>` +
+      (gradi.bo
+        ? `<div><b>${scrivi(gradi.bo)}</b>` +
+          `${part('cil', salvataggio.mount.cil).fronte ? 'fronte scarico' : 'booster'}</div>`
+        : '') +
+      `</div>`
     );
   },
 
@@ -1314,6 +1449,15 @@ const UI = {
 
   testoRegolazione(voce, numero) {
     const limiti = adjD(voce);
+
+    if (voce === 'adv' && !is4(salvataggio.mount.m)) {
+      const cilindro = part('cil', salvataggio.mount.cil);
+      return (
+        `${String(numero).replace('.', ',')}° (` +
+        `${primaDelPunto(cilindro, numero).toFixed(2).replace('.', ',')} mm)`
+      );
+    }
+
     return limiti.names ? limiti.names[numero] : String(numero).replace('.', ',') + limiti.u;
   },
 

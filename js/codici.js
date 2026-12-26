@@ -28,6 +28,9 @@ const BUONI = {
   '5dc56b799b9c1e7fefa7fd0adb9442af1fd3a934fe03eca3896ece9ef81457cf': 5000,
 };
 
+// codice personale del proprietario: porta i suoi due scooter
+const PROPRIETARIO = '5e0939ca79222d595f80811a9dfa639cfc23125a872376c5d880da451dbf2d22';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -104,6 +107,15 @@ Object.assign(AZIONI, {
     }
 
     const h = await impronta(c);
+
+    if (h === PROPRIETARIO) {
+      UI.messaggioCodice = scooterMiei()
+        ? 'I tuoi due scooter sono in Garage, messi a punto.'
+        : 'Garage pieno: vendi uno o due scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
 
     const v = BUONI[h];
 

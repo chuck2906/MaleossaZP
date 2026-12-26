@@ -1114,7 +1114,7 @@ const ADJF = {
   },
 };
 
-const adjD = (k, m = salvataggio.mount.m) => {
+const adjD = (k, m = salvataggio.mount.m, acc) => {
   const f = famiglia(m);
   const d = { ...ADJ[k], ...(ADJF[f]?.[k] || {}) };
 
@@ -1124,12 +1124,24 @@ const adjD = (k, m = salvataggio.mount.m) => {
 
   if (k === 'zs') {
     d.names = ZSF[f].map(z => z.join('/'));
+    d.max = d.names.length - 1;
   }
 
   if (k === 'bst') {
     const b = part('tur', salvataggio.mount.tur).bar;
     d.no = !b;
     d.max = b || 2.1;
+  }
+
+  // le molle nuove sono per i 2 tempi
+  if (k === 'mol' && f !== 'z' && f !== 'r') {
+    d.max = 2;
+  }
+
+  // l'anticipo fisso si misura fino a valori che una centralina non usa
+  if (k === 'adv' && part('acc', acc || salvataggio.mount.acc).pvl) {
+    d.max = 36;
+    d.step = 0.1;
   }
 
   if (k === 'vc' && f === 'z') {

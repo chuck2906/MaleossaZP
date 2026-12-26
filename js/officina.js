@@ -369,7 +369,12 @@ Object.assign(UI, {
       `<input type="range" id="a-${k}" data-i="adj" data-k="${k}" min="${d.min}" ` +
       `max="${d.max}" step="${d.step}" value="${v}">` +
       `<button data-a="nud" data-v="${k},1" aria-label="${d.label}, più">+</button></div>` +
-      `<small><b class="giusto" id="g-${k}"></b>${d.tip}</small></div>`
+      `<small><b class="giusto" id="g-${k}"></b>` +
+      // il consiglio generico darebbe una misura sbagliata per questi cilindri
+      (['sq', 'adv'].includes(k) && taratura(part('cil', salvataggio.mount.cil))
+        ? 'Guarda come cambiano i cavalli.'
+        : d.tip) +
+      `</small></div>`
     );
   },
 
@@ -383,9 +388,17 @@ Object.assign(UI, {
     const b = Stima.di(Stima.ora()).a;
     const m = salvataggio.mount.m;
     const r = Math.abs(totale(a.zp, a.zs, m) / totale(b.zp, b.zs, m) - 1) < 0.04;
+    const T = taratura(part('cil', salvataggio.mount.cil));
 
     for (const e of app.querySelectorAll('.giusto')) {
       const k = e.id.slice(2);
+
+      if (T && SEGRETE.includes(k)) {
+        e.classList.remove('no');
+        e.textContent = 'Da trovare provando. ';
+        continue;
+      }
+
       const d = adjD(k);
       const z = k === 'zp' || k === 'zs';
       const ok = z ? r : Math.abs(a[k] - b[k]) <= d.step * 1.01;

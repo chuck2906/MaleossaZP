@@ -42,14 +42,35 @@ const PESO = 75;
 const pesoPil = m => m.pil?.kg || PESO;
 const LU0 = { sc: 0, la: 0, tr: 0, bo: 0 };
 
+// Cilindri con misure migliori tutte loro (campo tar). Il meccanico non le conosce e l'officina non
+// le suggerisce: si trovano provando. Sono in base64 per non rovinare la ricerca a chi legge qui.
+const tarC = {};
+const taratura = cil => (cil.tar ? (tarC[cil.id] ||= JSON.parse(atob(cil.tar))) : null);
+// 1 sulla misura giusta, poi cala dolcemente: chi si avvicina lo vede subito
+const vicino = (x, giusto, w) => (w * w) / ((x - giusto) * (x - giusto) + w * w);
+// giri di cambiata con rulli da 1 g e molla media, e quanto pesano i rulli rispetto agli altri motori
+const DUREZZA = [0.95, 1, 1.06, 1.03, 1];
+const cambiata = T => (T.giri * Math.sqrt(T.rol)) / DUREZZA[T.mol[0]];
+const rulliNuovi = cil => (cambiata(taratura(cil)) / 9000) ** 2 / 6;
+const SEGRETE = ['vc', 'sq', 'adv', 'rol', 'mol', 'zp', 'zs'];
+
+const corsaBiella = cil =>
+  cil.ms
+    ? [cil.ms[1], cil.ms[1] * 2.1]
+    : { 94: [44, 95], 100: [47, 100], 115: [50, 105] }[cil.cc] || [39.3, cil.x ? 90 : 85];
+
+// Quanto manca al pistone per arrivare in cima, in mm, a tanti gradi dal punto morto
+const primaDelPunto = (cil, gradi) => {
+  const [s, l] = corsaBiella(cil);
+  const t = (gradi * Math.PI) / 180;
+  return (s / 2) * (1 - Math.cos(t)) + l - Math.sqrt(l * l - Math.pow((s / 2) * Math.sin(t), 2));
+};
+
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
 function fasi(cil, lu) {
   const n = (cil.rpm - 7600) / 6100;
 
-  const big = cil.ms
-    ? [cil.ms[1], cil.ms[1] * 2.1]
-    : { 94: [44, 95], 100: [47, 100], 115: [50, 105] }[cil.cc] || [39.3, cil.x ? 90 : 85];
-
+  const big = corsaBiella(cil);
   const r = big[0] / 2;
   const l = big[1];
   const y = t => r * (1 - Math.cos(t)) + l - Math.sqrt(l * l - Math.pow(r * Math.sin(t), 2));
@@ -72,9 +93,16 @@ function fasi(cil, lu) {
     return 360 - (2 * a * 180) / Math.PI;
   };
 
-  const sc = alza(172 + 26 * n, lu.sc);
-  const tr = alza(112 + 20 * n, lu.tr);
-  return { sc, tr, pre: (sc - tr) / 2, hs: y(((180 - sc / 2) * Math.PI) / 180) };
+  const [sc0, tr0, bo0] = cil.fase || [172 + 26 * n, 112 + 20 * n];
+  const sc = alza(sc0, lu.sc);
+  const tr = alza(tr0, lu.tr);
+  return {
+    sc,
+    tr,
+    bo: bo0 && alza(bo0, lu.bo),
+    pre: (sc - tr) / 2,
+    hs: y(((180 - sc / 2) * Math.PI) / 180),
+  };
 }
 
 // Alesaggio e corsa in mm, cilindrata e rapporto di compressione (geometrico, ed effettivo da
@@ -118,8 +146,8 @@ const copC = {};
 
 const coppie = (m = 'zip') =>
   copC[famiglia(m)] ||
-  (copC[famiglia(m)] = ZP.flatMap((_, p) =>
-    ZS.map((_, s) => ({ zp: p, zs: s, r: totale(p, s, m) })),
+  (copC[famiglia(m)] = ZPF[famiglia(m)].flatMap((_, p) =>
+    ZSF[famiglia(m)].map((_, s) => ({ zp: p, zs: s, r: totale(p, s, m) })),
   ));
 
 const vicina = (r, m) =>
@@ -128,9 +156,9 @@ const vicina = (r, m) =>
 // travasi alti senza scarico: manca il prescarico
 const rientro = lu => Math.max(0, lu.tr * 1.6 - lu.sc - 0.3);
 
-const resa = lu =>
+const resa = (lu, cil) =>
   Object.entries(LUCI).reduce(
-    (p, [k, d]) => p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2)),
+    (p, [k, d]) => (cil.tar && k !== 'la' ? p : p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2))),
     1,
   ) -
   0.05 * Math.pow(rientro(lu), 2);
@@ -149,6 +177,7 @@ function ideals(mount, trk) {
   const carb = part('carb', mount.carb);
   const v = part('var', mount.var);
   const lu = mount.lu || LU0;
+  const T = taratura(cil);
 
   const peak =
     (cil.rpm + mar.rpm) / 2 + lu.sc * 230 + lu.tr * 180 + (part('ela', mount.ela).rpm || 0);
@@ -166,14 +195,15 @@ function ideals(mount, trk) {
     jet: carb.jet * air * (1 + (mar.m - 1) * 0.2),
     pil: carb.min * (0.5 + 0.5 * air),
     rc: cil.rc,
-    adv: 17,
+    adv: part('acc', mount.acc).pvl && !T ? 20 : 17,
     mix: part('oil', mount.oil).mix,
     fp: 5 + trk.bump * 1,
     fd: 7 - trk.bump * 4,
     rp: 6 - trk.bump * 2,
     rd: 6.5 - trk.bump * 3.5,
     press: 1.42 - (trk.temp - 15) * 0.011 + (part('gom', mount.gom).press || 0),
-    rol: 6 * Math.pow(9000 / use, 2),
+    // sui cilindri con misure loro il meccanico va a occhio e sta un po' pesante
+    rol: 6 * Math.pow(9000 / use, 2) * (T ? rulliNuovi(cil) * 1.16 : 1),
     cl: use * 0.8,
   };
 }
@@ -252,19 +282,23 @@ function calc(mount, a, trk) {
   const ePil = a.pil / I.pil - 1;
   const eMid = eMax * 0.45 + (a.spi - 3) * 0.055;
   const mix = e => clamp(e > 0 ? 1 - 7 * e * e : 1 - 0.12 * e - 15 * e * e, 0.35, 1.01);
-  const dA = a.adv - I.adv;
-  const dR = compressione(cil, a, LU0).rc - cil.rc;
+  const T = taratura(cil);
+  const dA = T && acc.pvl ? clamp(a.adv - T.adv, -3, 3) : a.adv - I.adv;
+  const rc = compressione(cil, a, LU0).rc;
+  const dR = rc - (T ? T.rc : cil.rc);
+  // compressione in più rispetto a quella che la testa regge
+  const dC = T ? rc - Math.max(T.rc, cil.rc) : dR;
   const fin = totale(a.zp, a.zs);
 
   const det =
-    Math.max(0, dR - 1 - (ela.ott || 0) - (ben.ott || 0)) +
-    Math.max(0, a.sq - 0.9) * 4 +
+    Math.max(0, dC - 1 - (ela.ott || 0) - (ben.ott || 0)) +
+    Math.max(0, a.sq - (T ? Math.max(0.9, T.sq + 0.1) : 0.9)) * 4 +
     Math.max(0, dA - 1) * 0.4;
 
-  const tocca = Math.max(0, 0.45 - a.sq) / 0.1; // detonazione, pistone contro la testa
+  const tocca = Math.max(0, (T ? Math.min(0.45, T.sq - 0.04) : 0.45) - a.sq) / 0.1; // detonazione, pistone contro la testa
   let P =
     cil.p *
-    resa(lu) *
+    resa(lu, cil) *
     q('car').m *
     mar.m *
     (1 - Math.pow((cil.rpm - mar.rpm) / 6500, 2)) *
@@ -272,11 +306,24 @@ function calc(mount, a, trk) {
     alb.m *
     acc.m;
   P += acc.cv || 0;
-  P *= (1 - 0.005 * dA * dA) * (dR > 0 ? 1 + 0.018 * dR : 1 + 0.045 * dR);
+  P *= (1 - 0.005 * dA * dA) * (dR > 0 ? 1 + (T ? 0 : 0.018 * dR) : 1 + 0.045 * dR);
   P *=
-    (1 - 0.12 * Math.pow(a.sq - 0.6, 2)) *
+    (T ? 1 : 1 - 0.12 * Math.pow(a.sq - 0.6, 2)) *
     (1 - 0.02 * Math.min(25, det * det)) *
     (1 - 0.05 * tocca);
+
+  if (T) {
+    const f = fasi(cil, lu);
+    P *=
+      1 +
+      0.04 * vicino(f.sc, T.sc, 2.5) +
+      0.03 * vicino(f.tr, T.tr, 2) +
+      0.03 * vicino(f.bo, T.bo, 2) +
+      0.04 * vicino(rc, T.rc, 0.5) +
+      0.04 * vicino(a.sq, T.sq, 0.08) +
+      (acc.pvl ? 0.06 * vicino(a.adv, T.adv, 2.5) : 0);
+  }
+
   P *= ela.m * ben.m * oil.m * (1 - 0.006 * Math.max(0, dO));
   P = P / Math.pow(1 + Math.pow(P / carb.cap, 6), 1 / 6);
 
@@ -285,7 +332,7 @@ function calc(mount, a, trk) {
   }
 
   P *= mix(eMax);
-  const peak = I.peak - dA * 70 - dR * 60;
+  const peak = I.peak - dA * 70 - dC * 60;
   const lim = acc.lim;
   // max: giri che l'albero regge, oltre c'è una tolleranza di 300
   const max = alb.max + q('rin').giri + Math.min(0, dO) * 250;
@@ -315,9 +362,14 @@ function calc(mount, a, trk) {
     return P * s * (x < 0.85 ? mix(e) : 1) * (r > lim ? Math.max(0, 1 - (r - lim) / 250) : 1);
   };
 
-  const kMol = [0.95, 1, 1.06][a.mol];
-  const shift = 9000 * Math.sqrt(6 / a.rol) * kMol;
-  const eff = va.eff * [1.005, 1, 0.985][a.mol];
+  const shift = ((T ? cambiata(T) : 9000 * Math.sqrt(6)) * DUREZZA[a.mol]) / Math.sqrt(a.rol);
+  const eff =
+    va.eff *
+    [1.005, 1, 0.985, 1, 1][a.mol] *
+    (T
+      ? (T.mol.includes(a.mol) ? 1.012 : 1) *
+        (1 + 0.015 * vicino(Math.log(fin / totale(T.zp, T.zs)), 0, 0.03))
+      : 1);
 
   const sus =
     1 -
@@ -344,7 +396,7 @@ function calc(mount, a, trk) {
     Math.max(0, -eMax) * 250 -
     Math.max(0, eMax) * 40 +
     Math.max(0, dA) * 2.4 +
-    Math.max(0, dR) * 3 +
+    Math.max(0, dC) * 3 +
     det * 4 +
     tocca * 10 +
     (ela.heat || 0) +
@@ -766,11 +818,11 @@ function baseSetup(mount, trk) {
     jet: fit('jet', I.jet),
     pil: fit('pil', I.pil),
     spi: 3,
-    adv: 17,
+    adv: I.adv,
     sq: 0.6,
     vc: fit('vc', camera(cil, I.rc + 0.9, 0.6)),
     zp: 3,
-    zs: 2,
+    zs: 3,
     rol: fit('rol', I.rol),
     mol: 1,
     cl: fit('cl', I.cl),
@@ -963,8 +1015,16 @@ function advice(mount, a, trk) {
               ];
 
   const d = c.shift - I.use;
+  const T = taratura(part('cil', mount.cil));
 
-  if (d > 450) {
+  if (T) {
+    o.push(
+      'Di questo motore non conosco le misure migliori: fasi, squish, compressione, anticipo, ' +
+        'rulli, molla e rapporti trovali tu, guardando i cavalli e il tempo.',
+    );
+  }
+
+  if (d > 450 && !T) {
     o.push(
       'La trasmissione cambia ' +
         Math.round(d / 50) * 50 +
@@ -972,7 +1032,7 @@ function advice(mount, a, trk) {
     );
   }
 
-  if (d < -450) {
+  if (d < -450 && !T) {
     o.push(
       'La trasmissione cambia ' +
         Math.round(-d / 50) * 50 +
@@ -1004,14 +1064,14 @@ function advice(mount, a, trk) {
     );
   }
 
-  const m = rapporti(c, trk);
+  const m = T ? { r: c.fin, zp: 0, zs: 0 } : rapporti(c, trk);
   const nm = ZP[m.zp].join('/') + ' e ' + ZS[m.zs].join('/');
 
-  if (c.fin > m.r * 1.1) {
+  if (c.fin > m.r * 1.1 && !T) {
     o.push('Rapporti troppo corti: finisci i giri presto. Prova ' + nm + '.');
   }
 
-  if (c.fin < m.r * 0.9) {
+  if (c.fin < m.r * 0.9 && !T) {
     o.push('Rapporti troppo lunghi: perdi spunto. Prova ' + nm + '.');
   }
 
@@ -1027,7 +1087,7 @@ function advice(mount, a, trk) {
     const rc = compressione(part('cil', mount.cil), a).rc;
     const i = part('cil', mount.cil).rc;
 
-    if (rc < i - 1) {
+    if (rc < i - 1 && !T) {
       o.push('Compressione bassa per questo cilindro: riduci il volume della camera.');
     }
   }
@@ -1114,7 +1174,7 @@ function advice(mount, a, trk) {
     o.push('Scarico troppo largo: la fascia lavora male e il motore scalda.');
   }
 
-  if (lu.sc > 1.8) {
+  if (lu.sc > 1.8 && !T) {
     o.push('Scarico troppo alto: perdi compressione e coppia.');
   }
 

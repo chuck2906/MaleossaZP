@@ -947,6 +947,21 @@ const PARTS = {
         price: 649,
       },
       {
+        id: 's6rt',
+        name: 'Stage6 R/T 70 cc',
+        note:
+          'Alesaggio 47,6, corsa 39,3, travaso di fronte allo scarico. Rende solo a ' +
+          'chi trova le misure giuste. Prezzo stimato.',
+        car: 'cone',
+        fronte: 1,
+        fase: [190.2, 126.3, 122.4],
+        tar: 'eyJzYyI6MTk3LCJ0ciI6MTMyLCJibyI6MTI5LCJyYyI6MTUuMiwic3EiOjAuNDYsImFkdiI6MzQuMSwicm9sIjo0LCJtb2wiOlsxLDRdLCJ6cCI6NiwienMiOjEsImdpcmkiOjE0MTAwLCJsYSI6MS42LCJtbSI6WzEuMiwxLjYsMC44LDAuOV19',
+        p: 21.3,
+        rpm: 13450,
+        rc: 13.4,
+        price: 679,
+      },
+      {
         x: 'lmr',
         id: 'l100',
         name: 'LMR 100 cc',
@@ -972,10 +987,14 @@ const PARTS = {
         x: 'lmr',
         id: 'l115',
         name: 'LMR 115 cc',
-        note: 'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso, carter escluso.',
+        note:
+          'Alesaggio 54, corsa 50, RDC 15:1. Albero LMR biella 105 compreso, carter escluso. ' +
+          'Dà il massimo a chi trova le misure giuste.',
         car: 'rclmr',
-        p: 31.55,
-        rpm: 13500,
+        fase: [191.2, 131.1, 189.1],
+        tar: 'eyJzYyI6MTk3LCJ0ciI6MTM2LCJibyI6MTk0LCJyYyI6MTQsInNxIjowLjkyLCJhZHYiOjIwLjUsInJvbCI6NS4zLCJtb2wiOlszXSwienAiOjYsInpzIjo0LCJnaXJpIjoxMzkwMCwibGEiOjEuNiwibW0iOlsxLjMsMS42LDAuOSwxLjFdfQ==',
+        p: 31.1,
+        rpm: 12900,
         rc: 15,
         cool: 3,
         price: 1377,
@@ -1280,6 +1299,15 @@ const PARTS = {
         m: 1.04,
         lim: 15600,
         price: 390,
+      },
+      {
+        id: 'pvl',
+        name: 'PVL a rotore interno, anticipo fisso',
+        note: 'Si regola a mano girando lo statore: l’anticipo si misura in mm prima del punto morto.',
+        m: 1.04,
+        lim: 16000,
+        pvl: 1,
+        price: 370,
       },
       {
         id: 'lib',
@@ -1744,7 +1772,8 @@ const LUCI = {
 
 // Coppie di ingranaggi, dal corto al lungo. Primari a listino: di serie 14/46, Stage6 13/39, 13/37
 // e 15/38, Polini e Malossi 14/39, Malossi 15/39 e 16/37.
-// Secondari: di serie 15/48, Malossi 14/47; 13/48, 16/47 e 17/46 sono su misura.
+// Secondari: di serie 15/48, Malossi 14/47; gli altri sono su misura. Il salvataggio ricorda la
+// posizione: se la lista cambia, le vecchie si convertono in js/ui.js (aggiornaIngranaggi).
 const ZP = [
   [14, 46],
   [13, 39],
@@ -1757,8 +1786,10 @@ const ZP = [
 
 const ZS = [
   [13, 48],
+  [14, 48],
   [14, 47],
   [15, 48],
+  [15, 47],
   [16, 47],
   [17, 46],
 ];
@@ -1825,7 +1856,7 @@ const ADJ = {
     label: 'Squish (spessore alla base)',
     min: 0.3,
     max: 1.6,
-    step: 0.05,
+    step: 0.02,
     u: ' mm',
     tip:
       'Distanza fra pistone e testa. Ideale 0,6 mm: sotto 0,45 il pistone può toccare, ' +
@@ -1844,9 +1875,15 @@ const ADJ = {
     tab: 'trasmissione',
     label: 'Molla di contrasto',
     min: 0,
-    max: 2,
+    max: 4,
     step: 1,
-    names: ['Bianca, morbida', 'Gialla, media', 'Rossa, dura'],
+    names: [
+      'Bianca, morbida',
+      'Gialla Malossi, media',
+      'Rossa, dura',
+      'Nera 2Fast',
+      'Polini da 28 kg',
+    ],
     tip: 'Più dura = più giri e scalata più pronta, con più attrito.',
   },
   cl: {
@@ -1871,7 +1908,7 @@ const ADJ = {
     tab: 'trasmissione',
     label: 'Ingranaggi secondari',
     min: 0,
-    max: 4,
+    max: 6,
     step: 1,
     names: ZS.map(z => z.join('/')),
     tip: 'Si moltiplicano con i primari. Verso destra si allunga.',
@@ -3081,7 +3118,7 @@ const ADJF = {
   },
 };
 
-const adjD = (k, m = salvataggio.mount.m) => {
+const adjD = (k, m = salvataggio.mount.m, acc) => {
   const f = famiglia(m);
   const d = { ...ADJ[k], ...(ADJF[f]?.[k] || {}) };
 
@@ -3091,12 +3128,24 @@ const adjD = (k, m = salvataggio.mount.m) => {
 
   if (k === 'zs') {
     d.names = ZSF[f].map(z => z.join('/'));
+    d.max = d.names.length - 1;
   }
 
   if (k === 'bst') {
     const b = part('tur', salvataggio.mount.tur).bar;
     d.no = !b;
     d.max = b || 2.1;
+  }
+
+  // le molle nuove sono per i 2 tempi
+  if (k === 'mol' && f !== 'z' && f !== 'r') {
+    d.max = 2;
+  }
+
+  // l'anticipo fisso si misura fino a valori che una centralina non usa
+  if (k === 'adv' && part('acc', acc || salvataggio.mount.acc).pvl) {
+    d.max = 36;
+    d.step = 0.1;
   }
 
   if (k === 'vc' && f === 'z') {
@@ -3774,14 +3823,35 @@ const PESO = 75;
 const pesoPil = m => m.pil?.kg || PESO;
 const LU0 = { sc: 0, la: 0, tr: 0, bo: 0 };
 
+// Cilindri con misure migliori tutte loro (campo tar). Il meccanico non le conosce e l'officina non
+// le suggerisce: si trovano provando. Sono in base64 per non rovinare la ricerca a chi legge qui.
+const tarC = {};
+const taratura = cil => (cil.tar ? (tarC[cil.id] ||= JSON.parse(atob(cil.tar))) : null);
+// 1 sulla misura giusta, poi cala dolcemente: chi si avvicina lo vede subito
+const vicino = (x, giusto, w) => (w * w) / ((x - giusto) * (x - giusto) + w * w);
+// giri di cambiata con rulli da 1 g e molla media, e quanto pesano i rulli rispetto agli altri motori
+const DUREZZA = [0.95, 1, 1.06, 1.03, 1];
+const cambiata = T => (T.giri * Math.sqrt(T.rol)) / DUREZZA[T.mol[0]];
+const rulliNuovi = cil => (cambiata(taratura(cil)) / 9000) ** 2 / 6;
+const SEGRETE = ['vc', 'sq', 'adv', 'rol', 'mol', 'zp', 'zs'];
+
+const corsaBiella = cil =>
+  cil.ms
+    ? [cil.ms[1], cil.ms[1] * 2.1]
+    : { 94: [44, 95], 100: [47, 100], 115: [50, 105] }[cil.cc] || [39.3, cil.x ? 90 : 85];
+
+// Quanto manca al pistone per arrivare in cima, in mm, a tanti gradi dal punto morto
+const primaDelPunto = (cil, gradi) => {
+  const [s, l] = corsaBiella(cil);
+  const t = (gradi * Math.PI) / 180;
+  return (s / 2) * (1 - Math.cos(t)) + l - Math.sqrt(l * l - Math.pow((s / 2) * Math.sin(t), 2));
+};
+
 // Fasi in gradi: di serie stimate dal regime del cilindro, poi calcolate con corsa e biella
 function fasi(cil, lu) {
   const n = (cil.rpm - 7600) / 6100;
 
-  const big = cil.ms
-    ? [cil.ms[1], cil.ms[1] * 2.1]
-    : { 94: [44, 95], 100: [47, 100], 115: [50, 105] }[cil.cc] || [39.3, cil.x ? 90 : 85];
-
+  const big = corsaBiella(cil);
   const r = big[0] / 2;
   const l = big[1];
   const y = t => r * (1 - Math.cos(t)) + l - Math.sqrt(l * l - Math.pow(r * Math.sin(t), 2));
@@ -3804,9 +3874,16 @@ function fasi(cil, lu) {
     return 360 - (2 * a * 180) / Math.PI;
   };
 
-  const sc = alza(172 + 26 * n, lu.sc);
-  const tr = alza(112 + 20 * n, lu.tr);
-  return { sc, tr, pre: (sc - tr) / 2, hs: y(((180 - sc / 2) * Math.PI) / 180) };
+  const [sc0, tr0, bo0] = cil.fase || [172 + 26 * n, 112 + 20 * n];
+  const sc = alza(sc0, lu.sc);
+  const tr = alza(tr0, lu.tr);
+  return {
+    sc,
+    tr,
+    bo: bo0 && alza(bo0, lu.bo),
+    pre: (sc - tr) / 2,
+    hs: y(((180 - sc / 2) * Math.PI) / 180),
+  };
 }
 
 // Alesaggio e corsa in mm, cilindrata e rapporto di compressione (geometrico, ed effettivo da
@@ -3850,8 +3927,8 @@ const copC = {};
 
 const coppie = (m = 'zip') =>
   copC[famiglia(m)] ||
-  (copC[famiglia(m)] = ZP.flatMap((_, p) =>
-    ZS.map((_, s) => ({ zp: p, zs: s, r: totale(p, s, m) })),
+  (copC[famiglia(m)] = ZPF[famiglia(m)].flatMap((_, p) =>
+    ZSF[famiglia(m)].map((_, s) => ({ zp: p, zs: s, r: totale(p, s, m) })),
   ));
 
 const vicina = (r, m) =>
@@ -3860,9 +3937,9 @@ const vicina = (r, m) =>
 // travasi alti senza scarico: manca il prescarico
 const rientro = lu => Math.max(0, lu.tr * 1.6 - lu.sc - 0.3);
 
-const resa = lu =>
+const resa = (lu, cil) =>
   Object.entries(LUCI).reduce(
-    (p, [k, d]) => p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2)),
+    (p, [k, d]) => (cil.tar && k !== 'la' ? p : p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2))),
     1,
   ) -
   0.05 * Math.pow(rientro(lu), 2);
@@ -3881,6 +3958,7 @@ function ideals(mount, trk) {
   const carb = part('carb', mount.carb);
   const v = part('var', mount.var);
   const lu = mount.lu || LU0;
+  const T = taratura(cil);
 
   const peak =
     (cil.rpm + mar.rpm) / 2 + lu.sc * 230 + lu.tr * 180 + (part('ela', mount.ela).rpm || 0);
@@ -3898,14 +3976,15 @@ function ideals(mount, trk) {
     jet: carb.jet * air * (1 + (mar.m - 1) * 0.2),
     pil: carb.min * (0.5 + 0.5 * air),
     rc: cil.rc,
-    adv: 17,
+    adv: part('acc', mount.acc).pvl && !T ? 20 : 17,
     mix: part('oil', mount.oil).mix,
     fp: 5 + trk.bump * 1,
     fd: 7 - trk.bump * 4,
     rp: 6 - trk.bump * 2,
     rd: 6.5 - trk.bump * 3.5,
     press: 1.42 - (trk.temp - 15) * 0.011 + (part('gom', mount.gom).press || 0),
-    rol: 6 * Math.pow(9000 / use, 2),
+    // sui cilindri con misure loro il meccanico va a occhio e sta un po' pesante
+    rol: 6 * Math.pow(9000 / use, 2) * (T ? rulliNuovi(cil) * 1.16 : 1),
     cl: use * 0.8,
   };
 }
@@ -3984,19 +4063,23 @@ function calc(mount, a, trk) {
   const ePil = a.pil / I.pil - 1;
   const eMid = eMax * 0.45 + (a.spi - 3) * 0.055;
   const mix = e => clamp(e > 0 ? 1 - 7 * e * e : 1 - 0.12 * e - 15 * e * e, 0.35, 1.01);
-  const dA = a.adv - I.adv;
-  const dR = compressione(cil, a, LU0).rc - cil.rc;
+  const T = taratura(cil);
+  const dA = T && acc.pvl ? clamp(a.adv - T.adv, -3, 3) : a.adv - I.adv;
+  const rc = compressione(cil, a, LU0).rc;
+  const dR = rc - (T ? T.rc : cil.rc);
+  // compressione in più rispetto a quella che la testa regge
+  const dC = T ? rc - Math.max(T.rc, cil.rc) : dR;
   const fin = totale(a.zp, a.zs);
 
   const det =
-    Math.max(0, dR - 1 - (ela.ott || 0) - (ben.ott || 0)) +
-    Math.max(0, a.sq - 0.9) * 4 +
+    Math.max(0, dC - 1 - (ela.ott || 0) - (ben.ott || 0)) +
+    Math.max(0, a.sq - (T ? Math.max(0.9, T.sq + 0.1) : 0.9)) * 4 +
     Math.max(0, dA - 1) * 0.4;
 
-  const tocca = Math.max(0, 0.45 - a.sq) / 0.1; // detonazione, pistone contro la testa
+  const tocca = Math.max(0, (T ? Math.min(0.45, T.sq - 0.04) : 0.45) - a.sq) / 0.1; // detonazione, pistone contro la testa
   let P =
     cil.p *
-    resa(lu) *
+    resa(lu, cil) *
     q('car').m *
     mar.m *
     (1 - Math.pow((cil.rpm - mar.rpm) / 6500, 2)) *
@@ -4004,11 +4087,24 @@ function calc(mount, a, trk) {
     alb.m *
     acc.m;
   P += acc.cv || 0;
-  P *= (1 - 0.005 * dA * dA) * (dR > 0 ? 1 + 0.018 * dR : 1 + 0.045 * dR);
+  P *= (1 - 0.005 * dA * dA) * (dR > 0 ? 1 + (T ? 0 : 0.018 * dR) : 1 + 0.045 * dR);
   P *=
-    (1 - 0.12 * Math.pow(a.sq - 0.6, 2)) *
+    (T ? 1 : 1 - 0.12 * Math.pow(a.sq - 0.6, 2)) *
     (1 - 0.02 * Math.min(25, det * det)) *
     (1 - 0.05 * tocca);
+
+  if (T) {
+    const f = fasi(cil, lu);
+    P *=
+      1 +
+      0.04 * vicino(f.sc, T.sc, 2.5) +
+      0.03 * vicino(f.tr, T.tr, 2) +
+      0.03 * vicino(f.bo, T.bo, 2) +
+      0.04 * vicino(rc, T.rc, 0.5) +
+      0.04 * vicino(a.sq, T.sq, 0.08) +
+      (acc.pvl ? 0.06 * vicino(a.adv, T.adv, 2.5) : 0);
+  }
+
   P *= ela.m * ben.m * oil.m * (1 - 0.006 * Math.max(0, dO));
   P = P / Math.pow(1 + Math.pow(P / carb.cap, 6), 1 / 6);
 
@@ -4017,7 +4113,7 @@ function calc(mount, a, trk) {
   }
 
   P *= mix(eMax);
-  const peak = I.peak - dA * 70 - dR * 60;
+  const peak = I.peak - dA * 70 - dC * 60;
   const lim = acc.lim;
   // max: giri che l'albero regge, oltre c'è una tolleranza di 300
   const max = alb.max + q('rin').giri + Math.min(0, dO) * 250;
@@ -4047,9 +4143,14 @@ function calc(mount, a, trk) {
     return P * s * (x < 0.85 ? mix(e) : 1) * (r > lim ? Math.max(0, 1 - (r - lim) / 250) : 1);
   };
 
-  const kMol = [0.95, 1, 1.06][a.mol];
-  const shift = 9000 * Math.sqrt(6 / a.rol) * kMol;
-  const eff = va.eff * [1.005, 1, 0.985][a.mol];
+  const shift = ((T ? cambiata(T) : 9000 * Math.sqrt(6)) * DUREZZA[a.mol]) / Math.sqrt(a.rol);
+  const eff =
+    va.eff *
+    [1.005, 1, 0.985, 1, 1][a.mol] *
+    (T
+      ? (T.mol.includes(a.mol) ? 1.012 : 1) *
+        (1 + 0.015 * vicino(Math.log(fin / totale(T.zp, T.zs)), 0, 0.03))
+      : 1);
 
   const sus =
     1 -
@@ -4076,7 +4177,7 @@ function calc(mount, a, trk) {
     Math.max(0, -eMax) * 250 -
     Math.max(0, eMax) * 40 +
     Math.max(0, dA) * 2.4 +
-    Math.max(0, dR) * 3 +
+    Math.max(0, dC) * 3 +
     det * 4 +
     tocca * 10 +
     (ela.heat || 0) +
@@ -4498,11 +4599,11 @@ function baseSetup(mount, trk) {
     jet: fit('jet', I.jet),
     pil: fit('pil', I.pil),
     spi: 3,
-    adv: 17,
+    adv: I.adv,
     sq: 0.6,
     vc: fit('vc', camera(cil, I.rc + 0.9, 0.6)),
     zp: 3,
-    zs: 2,
+    zs: 3,
     rol: fit('rol', I.rol),
     mol: 1,
     cl: fit('cl', I.cl),
@@ -4695,8 +4796,16 @@ function advice(mount, a, trk) {
               ];
 
   const d = c.shift - I.use;
+  const T = taratura(part('cil', mount.cil));
 
-  if (d > 450) {
+  if (T) {
+    o.push(
+      'Di questo motore non conosco le misure migliori: fasi, squish, compressione, anticipo, ' +
+        'rulli, molla e rapporti trovali tu, guardando i cavalli e il tempo.',
+    );
+  }
+
+  if (d > 450 && !T) {
     o.push(
       'La trasmissione cambia ' +
         Math.round(d / 50) * 50 +
@@ -4704,7 +4813,7 @@ function advice(mount, a, trk) {
     );
   }
 
-  if (d < -450) {
+  if (d < -450 && !T) {
     o.push(
       'La trasmissione cambia ' +
         Math.round(-d / 50) * 50 +
@@ -4736,14 +4845,14 @@ function advice(mount, a, trk) {
     );
   }
 
-  const m = rapporti(c, trk);
+  const m = T ? { r: c.fin, zp: 0, zs: 0 } : rapporti(c, trk);
   const nm = ZP[m.zp].join('/') + ' e ' + ZS[m.zs].join('/');
 
-  if (c.fin > m.r * 1.1) {
+  if (c.fin > m.r * 1.1 && !T) {
     o.push('Rapporti troppo corti: finisci i giri presto. Prova ' + nm + '.');
   }
 
-  if (c.fin < m.r * 0.9) {
+  if (c.fin < m.r * 0.9 && !T) {
     o.push('Rapporti troppo lunghi: perdi spunto. Prova ' + nm + '.');
   }
 
@@ -4759,7 +4868,7 @@ function advice(mount, a, trk) {
     const rc = compressione(part('cil', mount.cil), a).rc;
     const i = part('cil', mount.cil).rc;
 
-    if (rc < i - 1) {
+    if (rc < i - 1 && !T) {
       o.push('Compressione bassa per questo cilindro: riduci il volume della camera.');
     }
   }
@@ -4846,7 +4955,7 @@ function advice(mount, a, trk) {
     o.push('Scarico troppo largo: la fascia lavora male e il motore scalda.');
   }
 
-  if (lu.sc > 1.8) {
+  if (lu.sc > 1.8 && !T) {
     o.push('Scarico troppo alto: perdi compressione e coppia.');
   }
 
@@ -19262,6 +19371,7 @@ const nuovoSalvataggio = () => ({
   diff: 'amatore',
   team: 0,
   sfide: 0,
+  zs7: 1,
   posta: null,
   garage: null,
   sc: 0,
@@ -19321,11 +19431,38 @@ const leggiVecchio = () => {
     }
 
     dati.money = clamp(Math.round(+dati.money) || 0, 0, TETTO_RECUPERO);
+    aggiornaIngranaggi(dati);
     return dati;
   } catch (e) {
     return null;
   }
 };
+
+// Dalla 62 ci sono due coppie di secondari in più e il 115 pesa i rulli in modo diverso: le
+// regolazioni vecchie si convertono una volta sola, così lo scooter resta com'era
+function aggiornaIngranaggi(dati) {
+  if (dati.zs7) {
+    return;
+  }
+
+  dati.zs7 = 1;
+
+  for (const scooter of [dati, ...(Array.isArray(dati.garage) ? dati.garage : [])]) {
+    if (!scooter?.mount || is4(scooter.mount.m)) {
+      continue;
+    }
+
+    for (const regolazioni of Object.values(scooter.adj || {})) {
+      if (regolazioni?.zs != null) {
+        regolazioni.zs = [0, 2, 3, 5, 6][regolazioni.zs] ?? 3;
+      }
+
+      if (regolazioni?.rol && scooter.mount.cil === 'l115') {
+        regolazioni.rol = +(regolazioni.rol * rulliNuovi(part('cil', 'l115'))).toFixed(1);
+      }
+    }
+  }
+}
 
 let salvataggio = nuovoSalvataggio();
 let ripreso = false;
@@ -19357,6 +19494,7 @@ let ripreso = false;
   }
 
   if (dati && dati.v === 1) {
+    aggiornaIngranaggi(dati);
     salvataggio = { ...salvataggio, ...dati, opt: { ...salvataggio.opt, ...dati.opt } };
   }
 
@@ -19596,6 +19734,100 @@ function assegnaTrofeo(modello) {
   }
 }
 
+// Gli scooter del proprietario, con le misure migliori (js/engine.js, taratura). Arrivano con il
+// suo codice e non si vendono: se ci sono già non si aggiungono
+const MIEI = {
+  l115: {
+    n: 'LMR 115',
+    c: ['#101820', '#ff3b12', '#f4f4f0'],
+    cl: 8600,
+    mount: { car: 'rclmr', carb: 'v39' },
+  },
+  s6rt: {
+    n: 'Stage6 R/T 70',
+    c: ['#141414', '#b9e51e', '#f4f4f0'],
+    cl: 9600,
+    mount: { car: 'fire', carb: 'c30' },
+  },
+};
+
+const MONTAGGIO_MIO = {
+  ...CORSA,
+  lam: 'vf3',
+  mar: 'lsc',
+  acc: 'pvl',
+  ela: 'rec',
+  rin: 'bie',
+  oil: 'm800',
+  ben: 'race',
+  raf: 'max',
+  alb: 'l39',
+  var: 'lcvt',
+  fri: 'stc',
+  gom: 'pmt',
+  aer: 'record',
+  zav: 'z20',
+};
+
+function regolaMio(scooter) {
+  const cilindro = part('cil', scooter.mio);
+  const T = taratura(cilindro);
+  scooter.adj = {};
+
+  for (const percorso of RETTI) {
+    scooter.adj[percorso.id] = {
+      ...baseSetup(scooter.mount, percorso),
+      vc: +(Math.round(camera(cilindro, T.rc, T.sq) / 0.05) * 0.05).toFixed(2),
+      sq: T.sq,
+      adv: T.adv,
+      rol: T.rol,
+      mol: T.mol[0],
+      zp: T.zp,
+      zs: T.zs,
+      cl: MIEI[scooter.mio].cl,
+    };
+  }
+}
+
+// Li aggiunge se mancano e li rimette a punto se erano stati cambiati. false: garage pieno
+function scooterMiei() {
+  riponiScooter();
+  const trova = id => salvataggio.garage.find(scooter => scooter.mio === id);
+  const mancano = Object.keys(MIEI).filter(id => !trova(id));
+
+  if (salvataggio.garage.length + mancano.length > 14) {
+    return false;
+  }
+
+  for (const id of mancano) {
+    nuovoScooter('zip');
+    const scooter = salvataggio.garage.at(-1);
+    Object.assign(scooter, { mio: id, n: MIEI[id].n });
+    scooter.look.c = [...MIEI[id].c];
+  }
+
+  for (const id in MIEI) {
+    const scooter = trova(id);
+    const [sc, la, tr, bo] = taratura(part('cil', id)).mm;
+    const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil: id };
+    Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
+    delete scooter.mount.rotto;
+    scooter.luci = { ...scooter.luci, [id]: { sc, la, tr, bo } };
+
+    for (const tipo in pezzi) {
+      if (!salvataggio.owned[tipo].includes(pezzi[tipo])) {
+        salvataggio.owned[tipo].push(pezzi[tipo]);
+      }
+    }
+
+    regolaMio(scooter);
+  }
+
+  usaScooter(salvataggio.sc);
+  salva();
+  return true;
+}
+
 // Rivendita: 60% del prezzo in concessionaria, i premi hanno un valore fisso. I ricambi restano in
 // magazzino
 const valoreRivendita = scooter =>
@@ -19611,7 +19843,7 @@ function vendiScooter() {
   const indice = salvataggio.sc;
   const scooter = salvataggio.garage[indice];
 
-  if (salvataggio.garage.length < 2) {
+  if (salvataggio.garage.length < 2 || scooter.mio) {
     return 0;
   }
 
@@ -20106,7 +20338,7 @@ const UI = {
       `value="${esc(salvataggio.garage[salvataggio.sc].n || '')}" autocomplete="off"></label></div>` +
       `<div class="row">` +
       pulsante('go', 'Vai in Officina', 'main', 'officina') +
-      (salvataggio.garage.length < 2
+      (salvataggio.garage.length < 2 || salvataggio.garage[salvataggio.sc].mio
         ? ''
         : this.confermaVendita
           ? pulsante(
@@ -20399,12 +20631,12 @@ const UI = {
       Object.entries(LUCI)
         .map(
           ([voce, luce]) =>
-            `<div class="adj"><label for="l-${voce}">${luce.label}<output id="lo-${voce}">` +
+            `<div class="adj"><label for="l-${voce}">${this.nomeLuce(voce)}<output id="lo-${voce}">` +
             `${this.testoMillimetri(lavorazioni[voce])}</output></label><div>` +
-            `<button data-a="lnud" data-v="${voce},-1" aria-label="${luce.label}: meno">−</button>` +
+            `<button data-a="lnud" data-v="${voce},-1" aria-label="${this.nomeLuce(voce)}: meno">−</button>` +
             `<input type="range" id="l-${voce}" data-i="luce" data-k="${voce}" min="0" max="${luce.max}" ` +
             `step="${luce.step}" value="${lavorazioni[voce]}">` +
-            `<button data-a="lnud" data-v="${voce},1" aria-label="${luce.label}: più">+</button></div>` +
+            `<button data-a="lnud" data-v="${voce},1" aria-label="${this.nomeLuce(voce)}: più">+</button></div>` +
             `<small>${luce.tip}</small></div>`,
         )
         .join('')
@@ -20481,6 +20713,13 @@ const UI = {
     );
   },
 
+  // alcuni cilindri non hanno i booster ma un travaso di fronte allo scarico
+  nomeLuce(voce) {
+    return voce === 'bo' && part('cil', salvataggio.mount.cil).fronte
+      ? 'Travaso di fronte allo scarico'
+      : LUCI[voce].label;
+  },
+
   testoMillimetri(millimetri) {
     return '+' + millimetri.toFixed(1).replace('.', ',') + ' mm';
   },
@@ -20511,7 +20750,12 @@ const UI = {
       `${disegna(lavorazioni, 'fill="#ff9d1c"')}` +
       disegna(LU0, 'fill="none" stroke="#171717" stroke-width="1.5" stroke-dasharray="4 3"') +
       `</svg><div class="nums"><div><b>${scrivi(gradi.sc)}</b>fase di scarico</div><div><b>` +
-      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div></div>`
+      `${scrivi(gradi.tr)}</b>fase di travaso</div><div><b>${scrivi(gradi.pre)}</b>prescarico</div>` +
+      (gradi.bo
+        ? `<div><b>${scrivi(gradi.bo)}</b>` +
+          `${part('cil', salvataggio.mount.cil).fronte ? 'fronte scarico' : 'booster'}</div>`
+        : '') +
+      `</div>`
     );
   },
 
@@ -20535,6 +20779,15 @@ const UI = {
 
   testoRegolazione(voce, numero) {
     const limiti = adjD(voce);
+
+    if (voce === 'adv' && !is4(salvataggio.mount.m)) {
+      const cilindro = part('cil', salvataggio.mount.cil);
+      return (
+        `${String(numero).replace('.', ',')}° (` +
+        `${primaDelPunto(cilindro, numero).toFixed(2).replace('.', ',')} mm)`
+      );
+    }
+
     return limiti.names ? limiti.names[numero] : String(numero).replace('.', ',') + limiti.u;
   },
 
@@ -22262,7 +22515,12 @@ Object.assign(UI, {
       `<input type="range" id="a-${k}" data-i="adj" data-k="${k}" min="${d.min}" ` +
       `max="${d.max}" step="${d.step}" value="${v}">` +
       `<button data-a="nud" data-v="${k},1" aria-label="${d.label}, più">+</button></div>` +
-      `<small><b class="giusto" id="g-${k}"></b>${d.tip}</small></div>`
+      `<small><b class="giusto" id="g-${k}"></b>` +
+      // il consiglio generico darebbe una misura sbagliata per questi cilindri
+      (['sq', 'adv'].includes(k) && taratura(part('cil', salvataggio.mount.cil))
+        ? 'Guarda come cambiano i cavalli.'
+        : d.tip) +
+      `</small></div>`
     );
   },
 
@@ -22276,9 +22534,17 @@ Object.assign(UI, {
     const b = Stima.di(Stima.ora()).a;
     const m = salvataggio.mount.m;
     const r = Math.abs(totale(a.zp, a.zs, m) / totale(b.zp, b.zs, m) - 1) < 0.04;
+    const T = taratura(part('cil', salvataggio.mount.cil));
 
     for (const e of app.querySelectorAll('.giusto')) {
       const k = e.id.slice(2);
+
+      if (T && SEGRETE.includes(k)) {
+        e.classList.remove('no');
+        e.textContent = 'Da trovare provando. ';
+        continue;
+      }
+
       const d = adjD(k);
       const z = k === 'zp' || k === 'zs';
       const ok = z ? r : Math.abs(a[k] - b[k]) <= d.step * 1.01;
@@ -23492,6 +23758,9 @@ const BUONI = {
   '5dc56b799b9c1e7fefa7fd0adb9442af1fd3a934fe03eca3896ece9ef81457cf': 5000,
 };
 
+// codice personale del proprietario: porta i suoi due scooter
+const PROPRIETARIO = '5e0939ca79222d595f80811a9dfa639cfc23125a872376c5d880da451dbf2d22';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -23568,6 +23837,15 @@ Object.assign(AZIONI, {
     }
 
     const h = await impronta(c);
+
+    if (h === PROPRIETARIO) {
+      UI.messaggioCodice = scooterMiei()
+        ? 'I tuoi due scooter sono in Garage, messi a punto.'
+        : 'Garage pieno: vendi uno o due scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
 
     const v = BUONI[h];
 
@@ -32689,7 +32967,7 @@ Object.assign(Drag.prototype, {
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 56;
+const VERSIONE_REGOLE = 62;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -32698,7 +32976,7 @@ const Guardia = {
       return null;
     }
 
-    const limiti = adjD(voce, montaggio.m);
+    const limiti = adjD(voce, montaggio.m, montaggio.acc);
 
     if (voce === 'bst') {
       limiti.max = part('tur', montaggio.tur).bar || 2.1;
@@ -32877,6 +33155,10 @@ const Guardia = {
 
         if (scooter.tr && !Object.hasOwn(TROFEI, scooter.tr)) {
           delete scooter.tr;
+        }
+
+        if (scooter.mio && !Object.hasOwn(MIEI, scooter.mio)) {
+          delete scooter.mio;
         }
       }
 
