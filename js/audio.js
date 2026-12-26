@@ -16,10 +16,37 @@ const VOCE = {
   115: { l: 1.55, d: 1.75, b: 3, m: 9.5, g: 1.15, ir: 1.7 },
   125: { l: 1.65, d: 1.8, b: 3.5, m: 10, g: 1.1, ir: 1.4 },
   180: { l: 2, d: 2.1, b: 5, m: 11.5, g: 1.25, ir: 1.6 },
-  // sc: scoppi per giro. I Cristofolini a più cilindri ne fanno due (bicilindrico) e quattro (uno
-  // ogni 90°): a pari giri il suono sale di una e due ottave
-  160: { l: 1.15, d: 1.6, b: 3, m: 8, g: 1.12, ir: 0.9, sc: 2 },
-  344: { l: 0.95, d: 1.75, b: 4.5, m: 8, g: 1.2, ir: 0.7, sc: 4 },
+  // Cristofolini a più cilindri. cil: un elemento per cilindro, con la sua espansione.
+  // f: a che punto del giro scoppia, a: forza, l: lunghezza della sua espansione.
+  // Le piccole differenze fra i cilindri danno il ringhio: se fossero uguali resterebbe un fischio
+  160: {
+    l: 1.35,
+    d: 1.35,
+    b: 4,
+    m: 6,
+    g: 1.12,
+    ir: 1.2,
+    seme: 1,
+    cil: [
+      { f: 0, a: 1, l: 1 },
+      { f: 0.47, a: 0.74, l: 1.13 },
+    ],
+  },
+  344: {
+    l: 1.7,
+    d: 1.3,
+    b: 5,
+    m: 6,
+    g: 1.1,
+    ir: 1.4,
+    seme: 1,
+    cil: [
+      { f: 0, a: 1, l: 1 },
+      { f: 0.2, a: 0.75, l: 1.2 },
+      { f: 0.5, a: 0.45, l: 0.88 },
+      { f: 0.71, a: 0.6, l: 1.35 },
+    ],
+  },
   // 4 tempi. Il mono dell'SH ne fa uno ogni due giri, il bicilindrico del TMAX
   // uno per giro
   300: { l: 2.5, d: 1.7, b: 7, m: 7, g: 1.15, ir: 0.8, sc: 0.5 },
@@ -135,7 +162,123 @@ const Snd = {
     this.voices = [0, 1, 2, 3].map(i => this.voice(i === 0));
   },
 
+  // Motore a più cilindri: ogni cilindro suona nella sua espansione, poi le voci si sommano
+  // insieme al soffio dei carburatori
+  renderPiuCilindri(rpm, load, k) {
+    // sempre le stesse irregolarità: il timbro è uguale a ogni avvio e per tutti
+    const casuale = mulberry(k.seme + rpm + load);
+    const sr = this.ctx.sampleRate;
+    const giri = Math.max(16, Math.round((rpm / 60) * 0.7));
+    const n = Math.round((giri / (rpm / 60)) * sr);
+    const b = this.ctx.createBuffer(1, n, sr);
+    const o = b.getChannelData(0);
+    const per = n / giri;
+
+    for (const cil of k.cil) {
+      const l = k.l * cil.l;
+      const D = Math.round(sr * 0.00205 * l);
+      const D2 = Math.round(sr * 0.00093 * l);
+      const dl = new Float32Array(D);
+      const d2 = new Float32Array(D2);
+      const fr = (2 * Math.PI * (load ? 2100 : 1400)) / Math.pow(l, 0.8) / sr;
+      const rr = load ? 0.95 : 0.94;
+      const c1 = 2 * rr * Math.cos(fr);
+      const salita = Math.exp(-1500 / l / sr);
+      const coda = Math.exp(-480 / l / sr);
+      // istante e forza di ogni scoppio
+      const via = new Int32Array(giri);
+      const amp = new Float32Array(giri);
+
+      for (let i = 0; i < giri; i++) {
+        const scarto = (casuale() - 0.5) * (load ? 0.022 : 0.05) * k.ir;
+        via[i] = Math.max(0, Math.round((i + 0.03 + cil.f + scarto) * per)) % n;
+        amp[i] =
+          cil.a *
+          (load
+            ? 1 + (casuale() - 0.5) * 0.36 * k.ir
+            : casuale() < 0.45
+              ? 0.15 + casuale() * 0.2
+              : 0.7 + casuale() * 0.4);
+      }
+
+      let p = 0;
+      let p2 = 0;
+      let lp = 0;
+      let lp2 = 0;
+      let y1 = 0;
+      let y2 = 0;
+      let e1 = 0;
+      let e2 = 0;
+      let soffio = 0;
+      let sf = 0;
+
+      for (let pass = 0; pass < 2; pass++) {
+        let q = 0;
+
+        for (let i = 0; i < n; i++) {
+          while (q < giri && via[q] <= i) {
+            e1 += amp[q] * 1.5;
+            e2 += amp[q] * 0.8;
+            soffio = amp[q];
+            q++;
+          }
+
+          const caso = casuale() - 0.5;
+          sf += (caso - sf) * 0.5;
+          const e = e1 - e2 + sf * soffio * (load ? 0.75 : 0.25);
+          e1 *= salita;
+          e2 *= coda;
+          soffio *= 0.9965;
+          lp += (dl[p] - lp) * 0.5;
+          const x = e - lp * 0.58;
+          dl[p] = x;
+          p = p + 1 === D ? 0 : p + 1;
+          lp2 += (d2[p2] - lp2) * 0.55;
+          let y = x + lp2 * 0.36;
+          d2[p2] = y;
+          p2 = p2 + 1 === D2 ? 0 : p2 + 1;
+          const w = y * 0.35 + c1 * y1 - rr * rr * y2;
+          y2 = y1;
+          y1 = w;
+          y = y * 0.9 + w * (load ? 0.15 : 0.07);
+
+          if (pass) {
+            o[i] += Math.tanh(y * 1.4);
+          }
+        }
+      }
+    }
+
+    // la somma satura: le voci si mescolano e nascono i toni bassi del ringhio
+    let hp = 0;
+    let prev = 0;
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < n; i++) {
+        hp = 0.992 * (hp + o[i] - prev);
+        prev = o[i];
+
+        if (pass) {
+          o[i] = Math.tanh((hp + 0.25) * (load ? 1.5 : 1.1) * k.d);
+        }
+      }
+    }
+
+    // toglie la componente continua, che farebbe scattare l'altoparlante
+    const media = o.reduce((x, y) => x + y, 0) / n;
+
+    for (let i = 0; i < n; i++) {
+      o[i] -= media;
+    }
+
+    return this.pareggia(b);
+  },
+
   render(rpm, load, k = VOCE[70]) {
+    if (k.cil) {
+      return this.renderPiuCilindri(rpm, load, k);
+    }
+
     // un secondo circa di motore a regime costante, chiuso su un numero intero di cicli
     const sr = this.ctx.sampleRate;
     const f = (rpm / 60) * (k.sc || 1);
@@ -206,6 +349,13 @@ const Snd = {
       }
     }
 
+    return this.pareggia(b);
+  },
+
+  // porta ogni campione allo stesso volume
+  pareggia(b) {
+    const o = b.getChannelData(0);
+    const n = o.length;
     let m = 0;
     let e = 0;
 
@@ -257,15 +407,20 @@ const Snd = {
     const out = pan || f;
     out.connect(this.master);
 
+    // a più cilindri i campioni partono allineati e restano in passo: sfasati si cancellerebbero a
+    // vicenda, ogni volta in modo diverso
+    const inPasso = !!VOCE[this.cc]?.cil;
+
     const mk = B =>
-      B.map(b => {
+      B.map((b, i) => {
         const s = c.createBufferSource();
         const q = c.createGain();
         s.buffer = b;
         s.loop = true;
         q.gain.value = 0;
         s.connect(q).connect(g);
-        s.start(0, Math.random() * b.duration);
+        s.playbackRate.value = 6000 / this.RP[i];
+        s.start(0, inPasso ? 0 : Math.random() * b.duration);
         return { s, q };
       });
 
@@ -328,7 +483,7 @@ const Snd = {
       w = us ? 0 : Math.sqrt(w);
       V.on[i].q.gain.setTargetAtTime(w * load, t, T);
       V.off[i].q.gain.setTargetAtTime(w * (1 - load) * 0.6, t, T);
-      const r = clamp((rpm * dop) / b, 0.2, 4);
+      const r = clamp((rpm * dop) / b, 0.05, 10);
       V.on[i].s.playbackRate.setTargetAtTime(r, t, T);
       V.off[i].s.playbackRate.setTargetAtTime(r, t, T);
     }
