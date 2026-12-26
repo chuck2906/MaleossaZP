@@ -347,23 +347,34 @@ class Garage {
       ? manca
       : manca * Math.min(1, dt * 7);
     const D = 6;
-    const alto = r.height - 56; // sotto ci sono i due bottoni dei lati
-    const metriPerPunto = Math.max((wb + 0.8) / r.width, 1.45 / alto);
+    // maxi e Phantom hanno il cupolino più alto
+    const altezza = this.sc.mx === PHANTOM || !this.sc.mx.pic ? 1.62 : 1.4;
+    const centro = altezza / 2 - 0.1;
+    // sotto lo scooter ci sono le etichette e i due bottoni dei lati
+    const riga = finestra.querySelector('.etichette');
+    const alto = riga.offsetTop - 10;
+    const metriPerPunto = Math.max((wb + 0.8) / r.width, altezza / alto);
     c.fov = (2 * Math.atan((h * metriPerPunto) / 2 / D) * 180) / Math.PI;
-    c.position.set(Math.cos(this.a) * D, 0.95, Math.sin(this.a) * D);
-    c.lookAt(0, 0.6, 0);
+    c.position.set(Math.cos(this.a) * D, centro + 0.35, Math.sin(this.a) * D);
+    c.lookAt(0, centro, 0);
     c.setViewOffset(w, h, w / 2 - r.left - r.width / 2, h / 2 - r.top - alto / 2, w, h);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
 
-    for (const punto of finestra.querySelectorAll('[data-x]')) {
+    const fili = finestra.querySelectorAll('line');
+    finestra.querySelectorAll('[data-x]').forEach((punto, i) => {
       const v = (this.vp ||= new THREE.Vector3())
         .set(punto.dataset.x - wb / 2, punto.dataset.y, 0)
         .project(c);
       const x = ((v.x + 1) / 2) * w - r.left;
       const y = ((1 - v.y) / 2) * h - r.top;
       punto.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-    }
+      const e = riga.children[i];
+      fili[i].setAttribute('x1', riga.offsetLeft + e.offsetLeft + e.offsetWidth / 2);
+      fili[i].setAttribute('y1', riga.offsetTop);
+      fili[i].setAttribute('x2', x.toFixed(1));
+      fili[i].setAttribute('y2', y.toFixed(1));
+    });
 
     GFX.disegna(this.scene, c);
   }

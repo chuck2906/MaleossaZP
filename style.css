@@ -2039,29 +2039,72 @@ input[type='color'] {
   position: relative;
   overflow: hidden;
 }
-.punto {
+.fili {
   position: absolute;
-  left: -24px;
-  top: -24px;
-  width: 48px;
-  height: 48px;
-  min-height: 0;
-  padding: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+.fili line {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.fili .su {
+  stroke-width: 3.5;
+}
+.perno {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 3px solid #fff;
+  border: 2px solid var(--ink);
+  background: var(--c);
+  pointer-events: none;
+}
+.perno.su {
+  border-width: 3px;
+  box-shadow: 0 0 0 2px #fff;
+}
+.etichette {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 60px;
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+.etichette button {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 116px;
+  min-height: 48px;
+  padding: 4px 5px;
+  border: 2px solid transparent;
   background: var(--c);
   color: var(--ink);
-  font: 700 17px/1 var(--t);
-  box-shadow: 0 1px 5px #0007;
+  line-height: 1.1;
+  text-align: center;
 }
-.punto:hover {
+.etichette button:hover {
   background: var(--c);
 }
-.punto[aria-pressed='true'] {
+.etichette button[aria-pressed='true'] {
   background: var(--c) !important;
   color: var(--ink);
   border-color: var(--ink);
-  z-index: 1;
+}
+.etichette span {
+  display: block;
+  font: 600 15px/1.1 var(--t);
+  white-space: nowrap;
+}
+.etichette b {
+  font: 700 20px/1.1 var(--t);
 }
 .lati {
   position: absolute;
@@ -2416,7 +2459,7 @@ button.link {
     top: 0;
   }
   .finestra {
-    flex-basis: 36%;
+    flex-basis: 40%;
   }
 }
 /* schermo largo: lo scooter sta a destra del pannello */
@@ -2433,6 +2476,9 @@ button.link {
   }
   .lati {
     bottom: 20px;
+  }
+  .etichette {
+    bottom: 74px;
   }
 }
 
