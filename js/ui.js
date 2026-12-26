@@ -427,6 +427,14 @@ const MIEI = {
     cl: 9600,
     mount: { car: 'fire', carb: 'c30' },
   },
+  ottica: {
+    n: 'Ottica Vaccaro',
+    l: LIVREA_OTTICA,
+    c: LIVERIES.find(livrea => livrea.l === LIVREA_OTTICA).c,
+    cil: 'l115',
+    cl: 8600,
+    mount: { car: 'rclmr', carb: 'v39' },
+  },
   tcr4: {
     m: 'phantom',
     n: 'Phantom 4 cilindri',
@@ -434,6 +442,10 @@ const MIEI = {
     mount: { car: 'fire' },
   },
 };
+
+// il codice di sempre porta questi, quello dell'Ottica Vaccaro solo il suo
+const MIEI_BASE = ['l115', 's6rt', 'tcr4'];
+const cilindroMio = id => MIEI[id].cil || id;
 
 const MONTAGGIO_MIO = {
   ...CORSA,
@@ -454,7 +466,7 @@ const MONTAGGIO_MIO = {
 };
 
 function regolaMio(scooter) {
-  const cilindro = part('cil', scooter.mio);
+  const cilindro = part('cil', cilindroMio(scooter.mio));
   const T = taratura(cilindro);
   scooter.adj = {};
 
@@ -480,10 +492,10 @@ function regolaMio(scooter) {
 }
 
 // Li aggiunge se mancano e li rimette a punto se erano stati cambiati. false: garage pieno
-function scooterMiei() {
+function scooterMiei(quali = MIEI_BASE) {
   riponiScooter();
   const trova = id => salvataggio.garage.find(scooter => scooter.mio === id);
-  const mancano = Object.keys(MIEI).filter(id => !trova(id));
+  const mancano = quali.filter(id => !trova(id));
 
   if (salvataggio.garage.length + mancano.length > 14) {
     return false;
@@ -494,15 +506,17 @@ function scooterMiei() {
     const scooter = salvataggio.garage.at(-1);
     Object.assign(scooter, { mio: id, n: MIEI[id].n });
     scooter.look.c = [...MIEI[id].c];
+    scooter.look.l = MIEI[id].l || 0;
   }
 
-  for (const id in MIEI) {
+  for (const id of quali) {
     const scooter = trova(id);
-    const [sc, la, tr, bo] = taratura(part('cil', id))?.mm || [0, 0, 0, 0];
-    const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil: id };
+    const cil = cilindroMio(id);
+    const [sc, la, tr, bo] = taratura(part('cil', cil))?.mm || [0, 0, 0, 0];
+    const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
     delete scooter.mount.rotto;
-    scooter.luci = { ...scooter.luci, [id]: { sc, la, tr, bo } };
+    scooter.luci = { ...scooter.luci, [cil]: { sc, la, tr, bo } };
 
     for (const tipo in pezzi) {
       if (!salvataggio.owned[tipo].includes(pezzi[tipo])) {
@@ -511,9 +525,16 @@ function scooterMiei() {
     }
 
     regolaMio(scooter);
+
+    // appena consegnato ha i pezzi nuovi
+    if (mancano.includes(id)) {
+      for (const tipo of Usura.tipi(scooter.mount)) {
+        Usura.imposta(scooter.mount, tipo, 1);
+      }
+    }
   }
 
-  usaScooter(salvataggio.sc);
+  usaScooter(quali.length === 1 ? salvataggio.garage.indexOf(trova(quali[0])) : salvataggio.sc);
   salva();
   return true;
 }
@@ -1636,7 +1657,9 @@ const UI = {
         LIVERIES.map((livrea, indice) =>
           livrea.l &&
           (salvataggio.mount.m !== 'zip' ||
-            (livrea.l !== okTeam(salvataggio.team) && livrea.l !== aspetto.l))
+            (livrea.l !== okTeam(salvataggio.team) &&
+              livrea.l !== aspetto.l &&
+              livrea.l !== MIEI[salvataggio.garage[salvataggio.sc].mio]?.l))
             ? ''
             : `<button data-a="liv" data-v="${indice}" ` +
               (`aria-pressed="` +

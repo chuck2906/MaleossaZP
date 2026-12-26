@@ -1383,7 +1383,9 @@ function pilotaFine(sc, look) {
     );
     me('torso', b);
 
-    if (okTeam(look.te)) {
+    const ottica = look.l === LIVREA_OTTICA;
+
+    if (ottica || okTeam(look.te)) {
       const q = B();
       q.add(
         surf(
@@ -1401,7 +1403,7 @@ function pilotaFine(sc, look) {
           [0, 0, 1, 1],
         ),
       );
-      const t = new THREE.Mesh(q.build(), toppa(look.te));
+      const t = new THREE.Mesh(q.build(), ottica ? toppaOttica() : toppa(look.te));
       sc.PF.torso.add(t);
       sc.geoP.push(t.geometry);
     }

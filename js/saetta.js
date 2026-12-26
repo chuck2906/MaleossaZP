@@ -369,7 +369,7 @@ function fiancoTeam(X, reg, look) {
     x.restore();
   };
 
-  const te = okTeam(look.l) || 1;
+  const te = okLivrea(look.l) || 1;
 
   const testo = (t, a, b, H, col, o) => {
     x.save();
@@ -401,15 +401,22 @@ function fiancoTeam(X, reg, look) {
     x.lineCap = 'round';
     x.lineWidth = 4;
 
-    for (const [a, b, l] of [
-      [455, 372, 60],
-      [588, 388, 50],
-      [596, 470, 40],
-    ]) {
+    for (const [a, b, l] of te === LIVREA_OTTICA
+      ? []
+      : [
+          [455, 372, 60],
+          [588, 388, 50],
+          [596, 470, 40],
+        ]) {
       x.beginPath();
       x.moveTo(a, b);
       x.lineTo(a + l, b + 5);
       x.stroke();
+    }
+
+    if (te === LIVREA_OTTICA) {
+      sfondoOttica(x);
+      return;
     }
 
     if (te === 1) {
@@ -425,7 +432,13 @@ function fiancoTeam(X, reg, look) {
     FIGURE[te](x, c, mir);
   });
 
-  {
+  if (te === LIVREA_OTTICA) {
+    // il logo si legge dritto su tutti e due i lati
+    x.save();
+    x.scale(k, k);
+    logoOttica(x, mir ? w - (458 - ox) : 458 - ox, 430 - oy, 258, mir ? -0.2 : 0.2);
+    x.restore();
+  } else {
     const [a, b] = TEAM[te].r;
 
     const k = [
@@ -450,7 +463,10 @@ function fiancoTeam(X, reg, look) {
     });
   }
 
-  testo('MALOSSI', 560, 580, 24, inkOn(c[2]), { rot: 0.06, sx: 1.3 });
+  if (te !== LIVREA_OTTICA) {
+    testo('MALOSSI', 560, 580, 24, inkOn(c[2]), { rot: 0.06, sx: 1.3 });
+  }
+
   // dal piano alla texture: per ogni punto (s, q) della carrozzeria si legge il disegno dove quel
   // punto sta davvero
   const s = x.getImageData(0, 0, cv.width, cv.height).data;

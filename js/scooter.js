@@ -626,7 +626,8 @@ function drawAtlas(look, size) {
   };
 
   const plate = lum(c1) > 0.7 && lum(c2) > 0.7 ? '#ffd400' : '#ffffff';
-  const team = !FORME[look.f] && okTeam(look.l);
+  const team = !FORME[look.f] && okLivrea(look.l);
+  const ottica = team === LIVREA_OTTICA;
   const te = okTeam(look.te);
 
   if (FORME[look.f]) {
@@ -1196,15 +1197,20 @@ function drawAtlas(look, size) {
 
     {
       const q = m(0, look.f === 1 ? 236 : 228);
-      pathText(
-        x,
-        team ? TEAM[team].n.toUpperCase() : 'MALOSSI',
-        q[0],
-        q[1],
-        look.f === 1 ? 34 : 24,
-        ik,
-        { sx: 1.5, max: team ? 150 : undefined },
-      );
+
+      if (ottica) {
+        logoOttica(x, q[0], q[1] - 5, look.f === 1 ? 142 : 104);
+      } else {
+        pathText(
+          x,
+          team ? TEAM[team].n.toUpperCase() : 'MALOSSI',
+          q[0],
+          q[1],
+          look.f === 1 ? 34 : 24,
+          ik,
+          { sx: 1.5, max: team ? 150 : undefined },
+        );
+      }
     }
 
     if (look.f === 2) {
@@ -1276,7 +1282,10 @@ function drawAtlas(look, size) {
   reg('fl', (W, H) => {
     x.fillStyle = c3;
     x.fillRect(0, 0, W, H);
-    pathText(x, 'MALOSSI', W * 0.46, H * 0.52, 74, inkOn(c3), { sx: 1.5, max: 250 });
+    pathText(x, ottica ? 'OTTICA VACCARO' : 'MALOSSI', W * 0.46, H * 0.52, 74, inkOn(c3), {
+      sx: 1.5,
+      max: 250,
+    });
   });
 
   const side = (k, mir) =>

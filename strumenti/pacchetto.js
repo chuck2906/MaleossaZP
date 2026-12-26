@@ -18,6 +18,7 @@ const FILE = [
   'engine',
   'usura',
   'scooter',
+  'ottica',
   'saetta',
   'maxi3d',
   'phantom',

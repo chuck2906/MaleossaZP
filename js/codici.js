@@ -31,6 +31,9 @@ const BUONI = {
 // codice personale del proprietario: porta i suoi scooter
 const PROPRIETARIO = '5e0939ca79222d595f80811a9dfa639cfc23125a872376c5d880da451dbf2d22';
 
+// codice personale dello scooter Ottica Vaccaro
+const CODICE_OTTICA = 'ec37517e223ba732a9e9e1b73d66d1d232ccb401639c130a23c5d57a00c55d96';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -112,6 +115,15 @@ Object.assign(AZIONI, {
       UI.messaggioCodice = scooterMiei()
         ? 'I tuoi tre scooter sono in Garage, messi a punto.'
         : 'Garage pieno: vendi qualche scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
+
+    if (h === CODICE_OTTICA) {
+      UI.messaggioCodice = scooterMiei(['ottica'])
+        ? 'Il tuo scooter Ottica Vaccaro è in Garage, messo a punto e pronto a correre.'
+        : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();
       return;
