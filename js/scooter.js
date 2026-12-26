@@ -1724,6 +1724,11 @@ class Scooter {
     }
 
     this.body.add(this.steer);
+    this.mychron = null;
+
+    if (look.mc) {
+      MyChron.monta(this, look.m);
+    }
 
     const rim = (this.rimM =
       this.rimM ||

@@ -2456,3 +2456,35 @@ button.link {
     padding-top: 8px;
   }
 }
+
+/* strumento montato sul manubrio: il cruscotto disegnato sparisce e le scritte stanno sopra */
+.mychron #dash {
+  display: none;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .mychron.touch #mid,
+  .mychron #mid {
+    bottom: calc(57% + env(safe-area-inset-bottom, 0px));
+  }
+}
+.strumento {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.retro {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.retro button {
+  min-height: 44px;
+  padding: 0;
+  background: var(--c);
+  border: 3px solid #fff;
+}
+.retro button[aria-pressed='true'] {
+  background: var(--c) !important;
+  border-color: var(--ink);
+}

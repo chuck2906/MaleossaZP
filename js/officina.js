@@ -7,6 +7,7 @@ const ZONE = {
   carburazione: 'Carburazione',
   trasmissione: 'Trasmissione',
   assetto: 'Assetto',
+  strumenti: 'Strumentazione',
   estetica: 'Estetica',
 };
 
@@ -810,9 +811,11 @@ Object.assign(UI, {
             .join('') +
           `</ul></details>`
         : '') +
-      `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
-      `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
-      `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`
+      (k === 'cro'
+        ? ''
+        : `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
+          `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
+          `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`)
     );
   },
 
@@ -826,6 +829,7 @@ Object.assign(UI, {
       `<b>${lungo ? lungo.name : part(k, m[k]).name}</b></span>` +
       (lungo ? '' : pulsante('tecnica', 'Scheda tecnica', '', part(k, m[k]).id)) +
       `</div>` +
+      (k === 'cro' && m.cro === 'mc6' ? this.retroilluminazione() : '') +
       (lungo ? `<p>Fa parte del motore ${part('cil', m.cil).name}. ${lungo.note || ''}</p>` : '') +
       consumabili
         .map(c => {
@@ -849,6 +853,19 @@ Object.assign(UI, {
     );
   },
 
+  retroilluminazione() {
+    return (
+      `<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>` +
+      `<p>Retroilluminazione</p><div class="retro">` +
+      MyChron.COLORI.map(
+        ([n, c], i) =>
+          `<button data-a="retro" data-v="${i}" style="--c:${c}" aria-label="${n}" ` +
+          `aria-pressed="${i === (salvataggio.opt.mc || 0)}"></button>`,
+      ).join('') +
+      `</div><p class="fine">In gara premi “Visuale” fino alla vista dal manubrio.</p>`
+    );
+  },
+
   // Scooter di oggi contro lo stesso scooter con il ricambio scelto
   confronto(k) {
     const i = part(k, this.scelto);
@@ -859,6 +876,15 @@ Object.assign(UI, {
     const g = this.verdetto(k, n, o);
     const L = this.alternative;
     const posto = L.indexOf(i.id);
+
+    if (k === 'cro') {
+      return (
+        (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
+        `<h3>${i.name}</h3><p>${i.note || 'Il contachilometri originale dello scooter.'}</p>` +
+        `<div class="row">${pulsante('tecnica', 'Scheda tecnica', '', i.id)}${this.compra(k, i)}</div>`
+      );
+    }
+
     const dove = perso => `left:max(84px, calc(${(1 - Math.min(0.7, perso / 60)) * 100}% - 74px))`;
     const corsia = (nome, perso, classe) =>
       `<div class="corsia ${classe}"><span>${nome}</span>` +
@@ -900,6 +926,16 @@ Object.assign(UI, {
 
   // Migliora davvero? Conta il tempo sulla strada scelta
   verdetto(k, n, o) {
+    if (k === 'cro') {
+      return {
+        titolo: 'Strumento di lettura',
+        frase: 'Non modifica le prestazioni.',
+        tono: '',
+        metri: 0,
+        breve: 'Non modifica le prestazioni',
+      };
+    }
+
     if (n.t > 120 && o.t < 120) {
       return {
         titolo: 'Non utilizzabile da solo',
@@ -962,10 +998,15 @@ Object.assign(UI, {
     const dati = Object.entries({ ...DATI_TECNICI, ...DATI_DIVERSI[k] })
       .filter(([campo, voce]) => voce && i[campo] != null && i[campo] !== 0)
       .map(([campo, [nome, scrivi]]) => riga(nome, scrivi(i[campo])));
+
+    if (i.id === 'mc6') {
+      dati.push(...MyChron.SCHEDA.map(([nome, valore]) => riga(nome, valore)));
+    }
     const u = USURA[k];
     const consumabili = k === 'var' && !is4(m.m);
     return (
       `<h2 class="nome">${i.name}</h2>` +
+      (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
       (g
         ? `<div class="verdetto ${g.tono}"><strong>${g.titolo}</strong><b>${g.frase}</b></div>`
         : su
@@ -1016,7 +1057,15 @@ Object.assign(UI, {
     );
   },
 
+  // disegni degli strumenti nella pagina
+  figure() {
+    for (const tela of app.querySelectorAll('canvas.strumento')) {
+      MyChron.figura(tela);
+    }
+  },
+
   dopo() {
+    this.figure();
     this.dyno();
     this.segna();
     const z = this.zonaAperta;
@@ -1067,6 +1116,7 @@ Object.assign(UI, {
 
     if (e) {
       e.innerHTML = this.confronto(this.pezzoAperto);
+      this.figure();
     }
 
     for (const b of app.querySelectorAll('.scelte button')) {
@@ -1087,7 +1137,7 @@ Object.assign(UI, {
     }
 
     for (const k in PARTS) {
-      if (nelCat(PARTS[k], m.m)) {
+      if (k !== 'cro' && nelCat(PARTS[k], m.m)) {
         for (const i of PARTS[k].items) {
           if (
             perMod(k, i, m.m) &&
@@ -1355,6 +1405,13 @@ Object.assign(AZIONI, {
 
     UI.cilindroInAttesa = null;
     UI.apriOfficina(UI.zonaAperta);
+  },
+
+  retro(i) {
+    salvataggio.opt.mc = clamp(Math.round(+i) || 0, 0, MyChron.COLORI.length - 1);
+    MyChron.aggiorna(MyChron.PROVA);
+    salva();
+    UI.ridisegna();
   },
 
   // --- ispezione e manutenzione

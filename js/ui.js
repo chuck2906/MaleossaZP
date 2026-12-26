@@ -743,6 +743,7 @@ const aspettoPilota = () => ({
   tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
+  mc: MyChron.montato() ? 1 : 0,
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
@@ -810,7 +811,7 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  if (garage && (tipo === 'aer' || tipo === 'tur' || tipo === 'zav')) {
+  if (garage && ['aer', 'tur', 'zav', 'cro'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -2118,6 +2119,7 @@ const AZIONI = {
       r: 1,
       tb: 0,
       np: 0,
+      mc: 0,
       c: (premio ? TROFEI : MODELLI)[modello].c,
       rim: coloreCerchi(modello),
     });

@@ -104,6 +104,9 @@ const FUNZIONE = {
     extra: 'La frizione regge più cavalli',
   },
   rid: { fa: 'Gli ingranaggi finali: meno attrito significa più potenza alla ruota.' },
+  cro: {
+    fa: 'Mostra velocità, giri, temperatura e tempo. La barra a destra indica il distacco dal tuo record nello stesso punto: se il cursore sale stai migliorando.',
+  },
 };
 
 // Dati tecnici mostrati nella scheda: campo del catalogo, nome, come si scrive

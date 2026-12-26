@@ -139,9 +139,9 @@ class Finale {
     this.r.render(this.sc, this.cam);
   }
 
-  // v: km/h. fuga: punto lontano sulla strada, io: centro dello scooter; attorno a lui niente
-  // sfocatura
-  disegna(s, c, { v = 0, fuga, io } = {}) {
+  // v: km/h. fuga: punto lontano sulla strada, io: centro dello scooter; attorno a lui, entro
+  // raggio metri, niente sfocatura
+  disegna(s, c, { v = 0, fuga, io, raggio = 1.05 } = {}) {
     const r = this.r;
     const z = r.getDrawingBufferSize(_v2);
     const f = this.fine.uniforms;
@@ -166,7 +166,7 @@ class Finale {
       f.io.value.set(
         p.x * 0.5 + 0.5,
         p.y * 0.5 + 0.5,
-        (1.05 * c.projectionMatrix.elements[5] * 0.5) / Math.max(0.5, y),
+        (raggio * c.projectionMatrix.elements[5] * 0.5) / Math.max(raggio > 0.5 ? 0.5 : 0.1, y),
       );
     }
 

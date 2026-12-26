@@ -90,3 +90,5 @@ Telegram: l'invito al canale con gli annunci delle uscite è nella home (`CANALE
 Codici: `js/codici.js` riconosce i buoni dalla loro impronta SHA-256. Senza server ogni buono vale dieci volte per browser (`VOLTE`). Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.
+
+Strumentazione: `js/mychron.js` è l'AiM MyChron6 2T, con misure, tasti, LED e colori dalla scheda tecnica AiM. Si compra in Officina, Componenti. Montato, compare sul manubrio e nella visuale dal manubrio sostituisce il cruscotto disegnato (`MyChron.visuale`). Il distacco dal record usa 40 rilievi per gara, in `salvataggio.tracce`. Non cambia le prestazioni e resta fuori dai dati dichiarati online (`Guardia.tipiGara`).

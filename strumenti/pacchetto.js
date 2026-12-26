@@ -12,6 +12,7 @@ const FILE = [
   'stats',
   'data',
   'maxi',
+  'mychron',
   'engine',
   'usura',
   'scooter',

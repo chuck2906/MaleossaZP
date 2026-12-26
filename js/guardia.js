@@ -211,6 +211,7 @@ const Guardia = {
     }
 
     salvataggio.usura = Usura.correggi(salvataggio.usura);
+    salvataggio.tracce = MyChron.correggiTracce(salvataggio.tracce);
     this.correggiRecord();
   },
 
@@ -294,12 +295,15 @@ const Guardia = {
     return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
 
+  // la strumentazione non conta: dichiararla cambierebbe il formato per chi ha versioni precedenti
+  tipiGara: () => Object.keys(PARTS).filter(tipo => tipo !== 'cro'),
+
   // --- online: scooter dichiarato, in numeri. Le posizioni valgono solo a parità di versione
   codifica(montaggio, regolazioni, idGara) {
     return {
       r: idGara,
       m: montaggio.m,
-      p: Object.keys(PARTS).map(tipo =>
+      p: this.tipiGara().map(tipo =>
         PARTS[tipo].items.findIndex(pezzo => pezzo.id === montaggio[tipo]),
       ),
       a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
@@ -317,7 +321,7 @@ const Guardia = {
       return null;
     }
 
-    const tipi = Object.keys(PARTS);
+    const tipi = this.tipiGara();
     const vociRegolazione = Object.keys(ADJ);
     const vociLuci = Object.keys(LUCI);
 

@@ -4064,6 +4064,451 @@ SFIDANTI.push(
 PUNTATE.push(12000, 20000, 30000);
 
 ;
+// AiM MyChron6 2T: cronometro digitale da montare sul manubrio. Misure, tasti, LED e pagina del
+// display dalla scheda tecnica ufficiale (152 × 81 × 37 mm, display 320 × 136, 5 + 2 LED).
+// Non cambia le prestazioni, quindi non fa parte dei dati dichiarati nelle gare online.
+Object.assign(PARTS, {
+  cro: {
+    label: 'Strumentazione',
+    tab: 'strumenti',
+    items: [
+      { id: 'orig', name: 'Strumenti di serie', price: 0 },
+      {
+        id: 'mc6',
+        st: 1,
+        name: 'AiM MyChron6 2T',
+        note:
+          'Cronometro GPS da competizione con display retroilluminato, cinque LED di cambiata e due ' +
+          'di allarme. Si legge in gara con la visuale dal manubrio, al posto del cruscotto.',
+        price: 560,
+      },
+    ],
+  },
+});
+
+const MyChron = {
+  // gli otto colori della retroilluminazione
+  COLORI: [
+    ['Ciano', '#35d3ff'],
+    ['Verde', '#5bff4d'],
+    ['Bianco', '#f4f8f5'],
+    ['Giallo', '#ffe63d'],
+    ['Arancio', '#ff9d2b'],
+    ['Rosso', '#ff5a48'],
+    ['Viola', '#d57bff'],
+    ['Blu', '#6f9bff'],
+  ],
+
+  SCHEDA: [
+    ['Dimensioni', '152 × 81 × 37 mm'],
+    ['Peso', '370 g'],
+    ['Display', 'Grafico, 320 × 136 pixel'],
+    ['Retroilluminazione', '8 colori'],
+    ['LED', '5 di cambiata e 2 di allarme'],
+    ['GPS', '25 Hz, quattro costellazioni'],
+    ['Piattaforma inerziale', '6 assi'],
+    ['Ingressi temperatura', '2'],
+    ['Memoria', '4 GB'],
+    ['Autonomia', 'circa 20 ore'],
+    ['Protezione', 'IP67'],
+  ],
+
+  // dove sta sul manubrio: metri dal perno anteriore e da terra
+  POSTI: {
+    phantom: [-0.43, 1.262],
+    sh300: [-0.38, 1.2],
+    tmax500: [-0.44, 1.285],
+    tmax560: [-0.44, 1.305],
+    z: [-0.345, 1.18],
+  },
+  TILT: 0.4, // inclinazione verso gli occhi del pilota
+  PUNTI: 40, // rilievi di una gara, per il distacco dal record
+
+  montato: () => salvataggio.mount.cro === 'mc6',
+  colore: () => (MyChron.COLORI[salvataggio.opt.mc] || MyChron.COLORI[0])[1],
+
+  // 0:12:345, come sul display vero
+  tempo(t) {
+    const ms = Math.max(0, Math.round(t * 1000));
+    const due = n => String(n).padStart(2, '0');
+    return `${Math.floor(ms / 60000)}:${due(Math.floor(ms / 1000) % 60)}:${String(ms % 1000).padStart(3, '0')}`;
+  },
+
+  // Il display, 640 × 272. d: v km/h, giri, temp, t secondi, delta secondi sul record (o null)
+  schermo(x, d) {
+    x.fillStyle = this.colore();
+    x.fillRect(0, 0, 640, 272);
+    const nero = '#050b0e';
+    x.fillStyle = nero;
+
+    const scrivi = (testo, px, py, h, al = 'left', sx = 1.5) => {
+      x.save();
+      x.translate(px, py);
+      x.scale(sx, 1);
+      x.font = `800 ${h}px ${FONT}`;
+      x.textAlign = al;
+      x.textBaseline = 'alphabetic';
+      x.fillText(testo, 0, 0);
+      x.restore();
+    };
+
+    scrivi(String(Math.round(d.v)), 16, 72, 82);
+    scrivi('KM/H', 20, 102, 28);
+    scrivi(String(Math.round(d.giri / 10) * 10), 522, 72, 82, 'right');
+    scrivi('RPM', 522, 102, 28, 'right');
+    scrivi(String(Math.round(d.temp)), 16, 200, 64);
+    scrivi('°C', 16 + String(Math.round(d.temp)).length * 40, 172, 28);
+    scrivi('WAT', 20, 232, 28);
+    scrivi(this.tempo(d.t), 522, 200, 92, 'right');
+    scrivi('TIME', 522, 232, 28, 'right');
+
+    x.fillRect(534, 8, 3, 228);
+    x.fillRect(8, 240, 624, 3);
+    scrivi('GPS GOOD', 12, 265, 23);
+    scrivi('AIM-MC6-ZP26', 330, 265, 23, 'center');
+    scrivi('99%', 588, 265, 23, 'right');
+    x.fillRect(596, 247, 34, 19);
+
+    // distacco dal record: il cursore sale se si va meglio
+    const cx = 588;
+    scrivi(
+      d.delta == null ? '---' : (d.delta > 0 ? '+' : '-') + Math.abs(d.delta).toFixed(2),
+      cx,
+      42,
+      38,
+      'center',
+      1.25,
+    );
+    scrivi('-', cx, 72, 34, 'center', 2);
+    scrivi('+', cx, 234, 34, 'center');
+
+    for (let i = -5; i <= 5; i++) {
+      const l = i % 5 ? 40 : 74;
+      x.fillRect(cx - l / 2, 142 + i * 13, l, i % 5 ? 2 : 4);
+    }
+
+    if (d.delta != null) {
+      x.fillRect(cx - 13, 142 + clamp(d.delta / 0.5, -1, 1) * 65 - 12, 26, 26);
+    }
+  },
+
+  // I LED accesi: cinque di cambiata, poi 1 (temperatura) e 2 (davanti al record)
+  led(d) {
+    const s = [0.72, 0.82, 0.9, 0.97].map(q => d.giri >= d.cambiata * q);
+    return [
+      ...['#2cff3a', '#ffe52e', '#ffe52e', '#ffb02e'].map((c, i) => (s[i] ? c : '')),
+      d.giri >= d.limite ? '#ff2a1c' : '',
+      d.temp > d.tmax ? '#ff2a1c' : '#5bff4d',
+      d.delta != null && d.delta < 0 ? '#35d3ff' : '',
+    ];
+  },
+
+  PROVA: { v: 0, giri: 0, temp: 24, t: 0, delta: null, cambiata: 1e5, limite: 1e5, tmax: 100 },
+
+  // Scritte del frontale, 1216 × 648 (8 pixel per millimetro)
+  frontale(x) {
+    const X = mm => 608 + mm * 8;
+    const Y = mm => 324 - mm * 8;
+    x.fillStyle = '#ffffff';
+
+    const scrivi = (testo, px, py, h, sx, stile = '', al = 'left') => {
+      x.save();
+      x.translate(X(px), Y(py));
+      x.scale(sx, 1);
+      x.font = `${stile} 800 ${h}px ${FONT}`;
+      x.textAlign = al;
+      x.textBaseline = 'middle';
+      x.fillText(testo, 0, 0);
+      const l = x.measureText(testo).width * sx;
+      x.restore();
+      return l / 8;
+    };
+
+    const l = scrivi('MYCHRON', -36, -30.5, 78, 1.75);
+    // il taglio orizzontale del marchio
+    x.clearRect(X(-37), Y(-30.6), l * 8 + 8, 5);
+    const n = scrivi('6', -35 + l, -30.5, 78, 1.75);
+    scrivi('2T', -33 + l + n, -31.6, 48, 1.6);
+    scrivi('1', -42, 30.8, 34, 1.4, 'italic', 'right');
+    scrivi('2', 42, 30.8, 34, 1.4, 'italic');
+  },
+
+  // Il frontale intero in un canvas, per l'officina
+  figura(tela, d = { v: 112, giri: 12500, temp: 62, t: 7.647, delta: -0.12 }) {
+    const L = (tela.width = 1216);
+    const A = (tela.height = 648);
+    const x = tela.getContext('2d');
+    x.clearRect(0, 0, L, A);
+    x.fillStyle = '#26282a';
+    x.beginPath();
+    x.roundRect(0, 0, L, A, 170);
+    x.fill();
+    x.fillStyle = '#08090a';
+    x.beginPath();
+    x.roundRect(10, 10, L - 20, A - 20, 160);
+    x.fill();
+    const marchio = document.createElement('canvas');
+    marchio.width = L;
+    marchio.height = A;
+    this.frontale(marchio.getContext('2d'));
+    x.drawImage(marchio, 0, 0);
+
+    for (const [a, b] of this.TASTI) {
+      x.fillStyle = '#3c3f42';
+      x.beginPath();
+      x.roundRect(608 + a * 8 - 26, 324 - b * 8 - 34, 52, 68, 12);
+      x.fill();
+    }
+
+    const luci = this.led({ ...this.PROVA, cambiata: 12600, limite: 1e5, ...d });
+    this.LED.forEach(([a, w], i) => {
+      x.fillStyle = luci[i] || '#2a2c2e';
+      x.fillRect(608 + (a - w / 2) * 8, 324 - 32.6 * 8, w * 8, 3.6 * 8);
+    });
+    const s = document.createElement('canvas');
+    s.width = 640;
+    s.height = 272;
+    this.schermo(s.getContext('2d'), d);
+    x.drawImage(s, 608 - 52.7 * 8, 324 - 23.5 * 8, 105.4 * 8, 45 * 8);
+  },
+
+  TASTI: [
+    [-67, 15.7],
+    [-67, -13],
+    [67, 15.7],
+    [67, -13],
+  ],
+  // centro e larghezza, in millimetri
+  LED: [
+    [-17.2, 8.2],
+    [-8.6, 8.2],
+    [0, 8.2],
+    [8.6, 8.2],
+    [17.2, 8.2],
+    [-35, 5.4],
+    [35, 5.4],
+  ],
+
+  // geometrie e materiali, uno solo per tutti
+  pronto() {
+    if (this.pezzi) {
+      return;
+    }
+
+    const mm = 0.001;
+    const tela = document.createElement('canvas');
+    tela.width = 640;
+    tela.height = 272;
+    this.x = tela.getContext('2d');
+    this.tex = new THREE.CanvasTexture(tela);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.tex.generateMipmaps = false;
+    this.tex.minFilter = THREE.LinearFilter;
+    const scritte = document.createElement('canvas');
+    scritte.width = 1216;
+    scritte.height = 648;
+    this.frontale(scritte.getContext('2d'));
+    const marchio = new THREE.CanvasTexture(scritte);
+    marchio.colorSpace = THREE.SRGBColorSpace;
+    marchio.anisotropy = 8;
+
+    const sagoma = (l, a, r) => {
+      const s = new THREE.Shape();
+      s.moveTo(-l + r, -a);
+      s.lineTo(l - r, -a);
+      s.absarc(l - r, -a + r, r, -Math.PI / 2, 0);
+      s.lineTo(l, a - r);
+      s.absarc(l - r, a - r, r, 0, Math.PI / 2);
+      s.lineTo(-l + r, a);
+      s.absarc(-l + r, a - r, r, Math.PI / 2, Math.PI);
+      s.lineTo(-l, -a + r);
+      s.absarc(-l + r, -a + r, r, Math.PI, Math.PI * 1.5);
+      return s;
+    };
+
+    const solido = (l, a, r, p, b, fini = 6) =>
+      new THREE.ExtrudeGeometry(sagoma((l / 2 - b) * mm, (a / 2 - b) * mm, (r - b) * mm), {
+        depth: (p - 2 * b) * mm,
+        bevelThickness: b * mm,
+        bevelSize: b * mm,
+        bevelSegments: fini > 3 ? 2 : 1,
+        curveSegments: fini,
+      });
+
+    const std = (color, roughness, metalness = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    this.mat = {
+      // opaco: con i riflessi del sole la cornice diventerebbe marrone
+      nero: new THREE.MeshLambertMaterial({ color: '#08090a' }),
+      gomma: new THREE.MeshLambertMaterial({ color: '#2c2f32' }),
+      staffa: std('#3d4145', 0.55, 0.5),
+      marchio: new THREE.MeshBasicMaterial({ map: marchio, transparent: true, depthWrite: false }),
+      schermo: new THREE.MeshBasicMaterial({ map: this.tex, color: '#b4b4b4' }),
+      led: this.LED.map(() => new THREE.MeshBasicMaterial({ color: '#2a2c2e' })),
+    };
+    // ogni pezzo: geometria, materiale, posizione in millimetri. Il frontale guarda verso +z
+    const cilindro = new THREE.CylinderGeometry(4 * mm, 4 * mm, 34 * mm, 10);
+    cilindro.rotateX(Math.PI / 2);
+    const tasto = solido(6.5, 9, 2, 3, 0.8, 2);
+    this.pezzi = [
+      [solido(152, 81, 22, 18.4, 1.6), 'nero', 0, 0, -16.8],
+      [solido(118, 68, 12, 14, 1.5, 3), 'nero', 0, 0, -31],
+      [cilindro, 'staffa', 0, -8, -44],
+      [new THREE.BoxGeometry(44 * mm, 96 * mm, 4 * mm), 'staffa', 0, -46, -54],
+      ...this.TASTI.map(([a, b]) => [tasto, 'gomma', a, b, 1]),
+      [new THREE.PlaneGeometry(105.4 * mm, 45 * mm), 'schermo', 0, 1, 1.9],
+      [new THREE.PlaneGeometry(152 * mm, 81 * mm), 'marchio', 0, 0, 1.95],
+      ...this.LED.map(([a, w], i) => [new THREE.PlaneGeometry(w * mm, 3.6 * mm), i, a, 30.8, 1.9]),
+    ];
+    this.aggiorna(this.PROVA);
+  },
+
+  // lo aggancia al manubrio di uno scooter appena costruito
+  monta(sc, modello) {
+    this.pronto();
+    const g = new THREE.Group();
+
+    for (const [geo, mat, x, y, z] of this.pezzi) {
+      // agli avversari bastano corpo, staffa e display
+      if (sc.o.lo && !['nero', 'staffa', 'schermo'].includes(mat)) {
+        continue;
+      }
+
+      const m = new THREE.Mesh(geo, typeof mat === 'number' ? this.mat.led[mat] : this.mat[mat]);
+      m.position.set(x * 0.001, y * 0.001, z * 0.001);
+      m.castShadow = mat === 'nero';
+      m.renderOrder = mat === 'marchio' ? 2 : 0;
+      g.add(m);
+    }
+
+    const [x, y] = this.POSTI[modello] || this.POSTI.z;
+    g.rotation.set(0, -Math.PI / 2, -this.TILT, 'ZYX');
+    g.position.set(x, y, 0);
+    sc.steer.add(g);
+    sc.mychron = g;
+    // punto fermo per la visuale: non gira con il manubrio
+    sc.occhio = new THREE.Object3D();
+    sc.occhio.position.set(sc.wb + x, y, 0);
+    sc.body.add(sc.occhio);
+  },
+
+  aggiorna(d) {
+    this.pronto();
+    const chiave = [
+      Math.round(d.v),
+      Math.round(d.giri / 10),
+      Math.round(d.temp),
+      Math.round(d.t * 1000),
+      d.delta == null ? '' : d.delta.toFixed(2),
+      this.colore(),
+    ].join();
+
+    if (chiave !== this.chiave) {
+      this.chiave = chiave;
+      this.schermo(this.x, d);
+      this.tex.needsUpdate = true;
+    }
+
+    this.led(d).forEach((c, i) => this.mat.led[i].color.set(c || '#2a2c2e'));
+  },
+
+  // quanto si è avanti (meno) o indietro (più) sul proprio record, nello stesso punto
+  distacco(r) {
+    const T = salvataggio.tracce?.[r.key];
+    const P = r.P;
+
+    if (!T || P.t0 == null || P.s <= 0) {
+      return null;
+    }
+
+    if (P.done) {
+      return P.total - T.at(-1);
+    }
+
+    const q = (P.s / r.dist) * T.length;
+    const i = Math.min(T.length - 1, Math.floor(q));
+    return r.t - P.t0 - lerp(i ? T[i - 1] : 0, T[i], q - i);
+  },
+
+  // rilievi a distanze fisse durante la gara
+  rileva(r) {
+    const P = r.P;
+    const T = (r.traccia ||= []);
+
+    while (T.length < this.PUNTI && P.t0 != null && P.s >= ((T.length + 1) * r.dist) / this.PUNTI) {
+      T.push(+(r.t - P.t0).toFixed(3));
+    }
+  },
+
+  gara(r) {
+    const P = r.P;
+    this.aggiorna({
+      v: P.v * 3.6,
+      giri: P.rpm,
+      temp: P.temp,
+      t: P.done ? P.total : P.t0 != null ? Math.max(0, r.t - P.t0) : 0,
+      delta: this.distacco(r),
+      cambiata: Math.min(r.c.shift, r.c.lim),
+      limite: Math.min(r.c.max + 100, r.c.lim - 50),
+      tmax: r.c.tmax,
+    });
+  },
+
+  // Visuale dal manubrio: occhi dietro lo strumento, con la strada sopra. Dà il campo visivo
+  visuale(c, P, pendenza, h) {
+    const verticale = innerWidth < innerHeight;
+    const fov = (verticale ? 70 : 60) + Math.min(10, P.v * 0.2);
+    const t = Math.tan((fov * Math.PI) / 360);
+    const largo = verticale ? 0.6 : 0.27; // parte dello schermo occupata in larghezza
+    const orizzonte = verticale ? 0.3 : 0.34;
+    const altezza = verticale ? 0.5 : 0.73;
+    const d = Math.max(0.2, 0.152 / (2 * t * (innerWidth / innerHeight) * largo));
+    const giu = Math.atan(t * (1 - 2 * orizzonte));
+    const alto = d * Math.tan(giu + Math.atan(t * (2 * altezza - 1)));
+    const p = (this.v3 ||= new THREE.Vector3());
+    P.sc.occhio.updateWorldMatrix(true, false);
+    p.setFromMatrixPosition(P.sc.occhio.matrixWorld);
+    const cs = Math.cos(h);
+    const sn = Math.sin(h);
+    // sulla strada in salita anche lo sguardo sale; in impennata solo in parte
+    const su = Math.atan(pendenza) + clamp(P.pitch, 0, 1.2) * 0.4;
+    const a = Math.cos(su);
+    const b = Math.sin(su);
+    c.position.set(
+      p.x - cs * (d * a + alto * b),
+      p.y + alto * a - d * b,
+      p.z - sn * (d * a + alto * b),
+    );
+    const g = su - giu;
+    c.clearViewOffset();
+    c.lookAt(
+      c.position.x + cs * Math.cos(g) * 10,
+      c.position.y + Math.sin(g) * 10,
+      c.position.z + sn * Math.cos(g) * 10,
+    );
+    return fov;
+  },
+
+  // dal salvataggio: 40 tempi crescenti per strada e distanza
+  correggiTracce(dati) {
+    const buone = {};
+
+    for (const [k, T] of Object.entries(dati && typeof dati === 'object' ? dati : {})) {
+      if (
+        /^[\w-]{1,40}$/.test(k) &&
+        Array.isArray(T) &&
+        T.length === this.PUNTI &&
+        T.every((t, i) => typeof t === 'number' && t > (i ? T[i - 1] : 0) - 1e-9 && t < 900)
+      ) {
+        buone[k] = T;
+      }
+    }
+
+    return buone;
+  },
+};
+
+;
 // Modello del motore 2 tempi (i 4 tempi sono in js/maxi.js), della trasmissione CVT e dell'assetto.
 const G = 9.81;
 const CV = 735.5;
@@ -4083,7 +4528,7 @@ const inFam = (k, i, F) =>
     ? i.f.includes(F)
     : F === 'z' || F === 'r'
       ? !MOTO.includes(k) || !!i.u || !!i.r === (F === 'r')
-      : ['aer', 'ben', 'zav'].includes(k);
+      : ['aer', 'ben', 'zav', 'cro'].includes(k);
 
 const famCil = c => (c.f ? c.f[0] : c.r ? 'r' : 'z');
 // per: pezzo di un modello solo. Il Phantom prende soltanto il suo motore
@@ -7271,6 +7716,11 @@ class Scooter {
     }
 
     this.body.add(this.steer);
+    this.mychron = null;
+
+    if (look.mc) {
+      MyChron.monta(this, look.m);
+    }
 
     const rim = (this.rimM =
       this.rimM ||
@@ -17437,9 +17887,9 @@ class Finale {
     this.r.render(this.sc, this.cam);
   }
 
-  // v: km/h. fuga: punto lontano sulla strada, io: centro dello scooter; attorno a lui niente
-  // sfocatura
-  disegna(s, c, { v = 0, fuga, io } = {}) {
+  // v: km/h. fuga: punto lontano sulla strada, io: centro dello scooter; attorno a lui, entro
+  // raggio metri, niente sfocatura
+  disegna(s, c, { v = 0, fuga, io, raggio = 1.05 } = {}) {
     const r = this.r;
     const z = r.getDrawingBufferSize(_v2);
     const f = this.fine.uniforms;
@@ -17464,7 +17914,7 @@ class Finale {
       f.io.value.set(
         p.x * 0.5 + 0.5,
         p.y * 0.5 + 0.5,
-        (1.05 * c.projectionMatrix.elements[5] * 0.5) / Math.max(0.5, y),
+        (raggio * c.projectionMatrix.elements[5] * 0.5) / Math.max(raggio > 0.5 ? 0.5 : 0.1, y),
       );
     }
 
@@ -20046,6 +20496,7 @@ const Net = {
         l: okTeam(aspetto.l),
         te: okTeam(aspetto.te),
         zv: aspetto.zv || 0,
+        mc: aspetto.mc ? 1 : 0,
       },
       ho: host ? Date.now() : 0,
       vg: VERSIONE_REGOLE,
@@ -20089,6 +20540,7 @@ const Net = {
         l: okTeam(aspetto.l),
         te: okTeam(aspetto.te),
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
+        mc: aspetto.mc === 1 ? 1 : 0,
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
       },
@@ -21933,6 +22385,7 @@ const aspettoPilota = () => ({
   tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
+  mc: MyChron.montato() ? 1 : 0,
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
@@ -22000,7 +22453,7 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  if (garage && (tipo === 'aer' || tipo === 'tur' || tipo === 'zav')) {
+  if (garage && ['aer', 'tur', 'zav', 'cro'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -23308,6 +23761,7 @@ const AZIONI = {
       r: 1,
       tb: 0,
       np: 0,
+      mc: 0,
       c: (premio ? TROFEI : MODELLI)[modello].c,
       rim: coloreCerchi(modello),
     });
@@ -24166,6 +24620,9 @@ const FUNZIONE = {
     extra: 'La frizione regge più cavalli',
   },
   rid: { fa: 'Gli ingranaggi finali: meno attrito significa più potenza alla ruota.' },
+  cro: {
+    fa: 'Mostra velocità, giri, temperatura e tempo. La barra a destra indica il distacco dal tuo record nello stesso punto: se il cursore sale stai migliorando.',
+  },
 };
 
 // Dati tecnici mostrati nella scheda: campo del catalogo, nome, come si scrive
@@ -24248,6 +24705,7 @@ const ZONE = {
   carburazione: 'Carburazione',
   trasmissione: 'Trasmissione',
   assetto: 'Assetto',
+  strumenti: 'Strumentazione',
   estetica: 'Estetica',
 };
 
@@ -25051,9 +25509,11 @@ Object.assign(UI, {
             .join('') +
           `</ul></details>`
         : '') +
-      `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
-      `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
-      `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`
+      (k === 'cro'
+        ? ''
+        : `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
+          `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
+          `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`)
     );
   },
 
@@ -25067,6 +25527,7 @@ Object.assign(UI, {
       `<b>${lungo ? lungo.name : part(k, m[k]).name}</b></span>` +
       (lungo ? '' : pulsante('tecnica', 'Scheda tecnica', '', part(k, m[k]).id)) +
       `</div>` +
+      (k === 'cro' && m.cro === 'mc6' ? this.retroilluminazione() : '') +
       (lungo ? `<p>Fa parte del motore ${part('cil', m.cil).name}. ${lungo.note || ''}</p>` : '') +
       consumabili
         .map(c => {
@@ -25090,6 +25551,19 @@ Object.assign(UI, {
     );
   },
 
+  retroilluminazione() {
+    return (
+      `<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>` +
+      `<p>Retroilluminazione</p><div class="retro">` +
+      MyChron.COLORI.map(
+        ([n, c], i) =>
+          `<button data-a="retro" data-v="${i}" style="--c:${c}" aria-label="${n}" ` +
+          `aria-pressed="${i === (salvataggio.opt.mc || 0)}"></button>`,
+      ).join('') +
+      `</div><p class="fine">In gara premi “Visuale” fino alla vista dal manubrio.</p>`
+    );
+  },
+
   // Scooter di oggi contro lo stesso scooter con il ricambio scelto
   confronto(k) {
     const i = part(k, this.scelto);
@@ -25100,6 +25574,15 @@ Object.assign(UI, {
     const g = this.verdetto(k, n, o);
     const L = this.alternative;
     const posto = L.indexOf(i.id);
+
+    if (k === 'cro') {
+      return (
+        (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
+        `<h3>${i.name}</h3><p>${i.note || 'Il contachilometri originale dello scooter.'}</p>` +
+        `<div class="row">${pulsante('tecnica', 'Scheda tecnica', '', i.id)}${this.compra(k, i)}</div>`
+      );
+    }
+
     const dove = perso => `left:max(84px, calc(${(1 - Math.min(0.7, perso / 60)) * 100}% - 74px))`;
     const corsia = (nome, perso, classe) =>
       `<div class="corsia ${classe}"><span>${nome}</span>` +
@@ -25141,6 +25624,16 @@ Object.assign(UI, {
 
   // Migliora davvero? Conta il tempo sulla strada scelta
   verdetto(k, n, o) {
+    if (k === 'cro') {
+      return {
+        titolo: 'Strumento di lettura',
+        frase: 'Non modifica le prestazioni.',
+        tono: '',
+        metri: 0,
+        breve: 'Non modifica le prestazioni',
+      };
+    }
+
     if (n.t > 120 && o.t < 120) {
       return {
         titolo: 'Non utilizzabile da solo',
@@ -25203,10 +25696,15 @@ Object.assign(UI, {
     const dati = Object.entries({ ...DATI_TECNICI, ...DATI_DIVERSI[k] })
       .filter(([campo, voce]) => voce && i[campo] != null && i[campo] !== 0)
       .map(([campo, [nome, scrivi]]) => riga(nome, scrivi(i[campo])));
+
+    if (i.id === 'mc6') {
+      dati.push(...MyChron.SCHEDA.map(([nome, valore]) => riga(nome, valore)));
+    }
     const u = USURA[k];
     const consumabili = k === 'var' && !is4(m.m);
     return (
       `<h2 class="nome">${i.name}</h2>` +
+      (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
       (g
         ? `<div class="verdetto ${g.tono}"><strong>${g.titolo}</strong><b>${g.frase}</b></div>`
         : su
@@ -25257,7 +25755,15 @@ Object.assign(UI, {
     );
   },
 
+  // disegni degli strumenti nella pagina
+  figure() {
+    for (const tela of app.querySelectorAll('canvas.strumento')) {
+      MyChron.figura(tela);
+    }
+  },
+
   dopo() {
+    this.figure();
     this.dyno();
     this.segna();
     const z = this.zonaAperta;
@@ -25308,6 +25814,7 @@ Object.assign(UI, {
 
     if (e) {
       e.innerHTML = this.confronto(this.pezzoAperto);
+      this.figure();
     }
 
     for (const b of app.querySelectorAll('.scelte button')) {
@@ -25328,7 +25835,7 @@ Object.assign(UI, {
     }
 
     for (const k in PARTS) {
-      if (nelCat(PARTS[k], m.m)) {
+      if (k !== 'cro' && nelCat(PARTS[k], m.m)) {
         for (const i of PARTS[k].items) {
           if (
             perMod(k, i, m.m) &&
@@ -25596,6 +26103,13 @@ Object.assign(AZIONI, {
 
     UI.cilindroInAttesa = null;
     UI.apriOfficina(UI.zonaAperta);
+  },
+
+  retro(i) {
+    salvataggio.opt.mc = clamp(Math.round(+i) || 0, 0, MyChron.COLORI.length - 1);
+    MyChron.aggiorna(MyChron.PROVA);
+    salva();
+    UI.ridisegna();
   },
 
   // --- ispezione e manutenzione
@@ -28646,6 +29160,7 @@ class Drag {
 
     if (!P.done) {
       this.mark(P, ps);
+      MyChron.rileva(this);
 
       if (P.done && P.total < this.lm.t) {
         P.lost = 1;
@@ -29087,6 +29602,16 @@ class Drag {
       nuovoRecord = true;
     }
 
+    if (
+      pilota.done &&
+      !pilota.lost &&
+      this.traccia?.length === MyChron.PUNTI &&
+      (nuovoRecord || !salvataggio.tracce?.[this.key])
+    ) {
+      this.traccia[MyChron.PUNTI - 1] = +pilota.total.toFixed(3);
+      salvataggio.tracce = { ...salvataggio.tracce, [this.key]: this.traccia };
+    }
+
     if (pilota.done && !pilota.lost && pilota.total > 0) {
       this.posto = registraTempo(this.def.id, this.dist, {
         t: +pilota.total.toFixed(3),
@@ -29206,11 +29731,20 @@ class Drag {
     const cs = Math.cos(h);
     const sn = Math.sin(h);
 
+    let colMyChron = false;
+
     if (!reg?.camera(c, dt, this.paused)) {
       let fov = 58 + Math.min(24, P.v * 0.6);
       c.up.set(0, 1, 0);
 
-      if (this.cm === 1 && P.down <= 0) {
+      if (this.cm === 1 && P.down <= 0 && P.sc.mychron) {
+        if (P.sc.rider) {
+          P.sc.rider.visible = false;
+        }
+
+        colMyChron = true;
+        this.fov = fov = MyChron.visuale(c, P, gr, h);
+      } else if (this.cm === 1 && P.down <= 0) {
         if (P.sc.rider) {
           P.sc.rider.visible = false;
         }
@@ -29238,13 +29772,15 @@ class Drag {
         c.lookAt(X + Math.cos(a) * 4, P.y + gr * 4 + 0.95, Z + Math.sin(a) * 4);
       }
 
-      if (innerWidth < innerHeight) {
+      if (innerWidth < innerHeight && !colMyChron) {
         fov += 14;
       }
 
       this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, dt * 4) : fov;
     }
 
+    // con lo strumento montato il cruscotto disegnato non serve
+    document.body.classList.toggle('mychron', colMyChron);
     c.fov = this.fov;
     const f0 = c.far;
     c.far = 2600;
@@ -29282,7 +29818,8 @@ class Drag {
       this.eff && {
         v: reg?.c ? 0 : P.v * 3.6,
         fuga: _fu.set(P.x + cs * 240, P.y + gr * 240 + 1, P.z + sn * 240),
-        io: _io.set(P.x, P.y + 0.85, P.z),
+        raggio: colMyChron ? 0.17 : undefined,
+        io: colMyChron ? MyChron.v3 : _io.set(P.x, P.y + 0.85, P.z),
       },
     );
 
@@ -29317,6 +29854,10 @@ class Drag {
         nodo.textContent = testo;
       }
     };
+
+    if (pilota.sc.mychron) {
+      MyChron.gara(this);
+    }
 
     scrivi('spd', String(Math.round(pilota.v * 3.6)));
     scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
@@ -29499,7 +30040,7 @@ class Drag {
       Net.invia(this, 1e12);
     }
 
-    document.body.classList.remove('drag', 'finale');
+    document.body.classList.remove('drag', 'finale', 'mychron');
     this.dt.forEach((e, i) => (e.textContent = this.dtx[i]));
     HUD.lh = null;
     Track.prototype.dispose.call({ group: this.g });
@@ -35935,6 +36476,7 @@ const Guardia = {
     }
 
     salvataggio.usura = Usura.correggi(salvataggio.usura);
+    salvataggio.tracce = MyChron.correggiTracce(salvataggio.tracce);
     this.correggiRecord();
   },
 
@@ -36018,12 +36560,15 @@ const Guardia = {
     return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
 
+  // la strumentazione non conta: dichiararla cambierebbe il formato per chi ha versioni precedenti
+  tipiGara: () => Object.keys(PARTS).filter(tipo => tipo !== 'cro'),
+
   // --- online: scooter dichiarato, in numeri. Le posizioni valgono solo a parità di versione
   codifica(montaggio, regolazioni, idGara) {
     return {
       r: idGara,
       m: montaggio.m,
-      p: Object.keys(PARTS).map(tipo =>
+      p: this.tipiGara().map(tipo =>
         PARTS[tipo].items.findIndex(pezzo => pezzo.id === montaggio[tipo]),
       ),
       a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
@@ -36041,7 +36586,7 @@ const Guardia = {
       return null;
     }
 
-    const tipi = Object.keys(PARTS);
+    const tipi = this.tipiGara();
     const vociRegolazione = Object.keys(ADJ);
     const vociLuci = Object.keys(LUCI);
 

@@ -17,7 +17,7 @@ const inFam = (k, i, F) =>
     ? i.f.includes(F)
     : F === 'z' || F === 'r'
       ? !MOTO.includes(k) || !!i.u || !!i.r === (F === 'r')
-      : ['aer', 'ben', 'zav'].includes(k);
+      : ['aer', 'ben', 'zav', 'cro'].includes(k);
 
 const famCil = c => (c.f ? c.f[0] : c.r ? 'r' : 'z');
 // per: pezzo di un modello solo. Il Phantom prende soltanto il suo motore

@@ -1224,6 +1224,7 @@ class Drag {
 
     if (!P.done) {
       this.mark(P, ps);
+      MyChron.rileva(this);
 
       if (P.done && P.total < this.lm.t) {
         P.lost = 1;
@@ -1665,6 +1666,16 @@ class Drag {
       nuovoRecord = true;
     }
 
+    if (
+      pilota.done &&
+      !pilota.lost &&
+      this.traccia?.length === MyChron.PUNTI &&
+      (nuovoRecord || !salvataggio.tracce?.[this.key])
+    ) {
+      this.traccia[MyChron.PUNTI - 1] = +pilota.total.toFixed(3);
+      salvataggio.tracce = { ...salvataggio.tracce, [this.key]: this.traccia };
+    }
+
     if (pilota.done && !pilota.lost && pilota.total > 0) {
       this.posto = registraTempo(this.def.id, this.dist, {
         t: +pilota.total.toFixed(3),
@@ -1784,11 +1795,20 @@ class Drag {
     const cs = Math.cos(h);
     const sn = Math.sin(h);
 
+    let colMyChron = false;
+
     if (!reg?.camera(c, dt, this.paused)) {
       let fov = 58 + Math.min(24, P.v * 0.6);
       c.up.set(0, 1, 0);
 
-      if (this.cm === 1 && P.down <= 0) {
+      if (this.cm === 1 && P.down <= 0 && P.sc.mychron) {
+        if (P.sc.rider) {
+          P.sc.rider.visible = false;
+        }
+
+        colMyChron = true;
+        this.fov = fov = MyChron.visuale(c, P, gr, h);
+      } else if (this.cm === 1 && P.down <= 0) {
         if (P.sc.rider) {
           P.sc.rider.visible = false;
         }
@@ -1816,13 +1836,15 @@ class Drag {
         c.lookAt(X + Math.cos(a) * 4, P.y + gr * 4 + 0.95, Z + Math.sin(a) * 4);
       }
 
-      if (innerWidth < innerHeight) {
+      if (innerWidth < innerHeight && !colMyChron) {
         fov += 14;
       }
 
       this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, dt * 4) : fov;
     }
 
+    // con lo strumento montato il cruscotto disegnato non serve
+    document.body.classList.toggle('mychron', colMyChron);
     c.fov = this.fov;
     const f0 = c.far;
     c.far = 2600;
@@ -1860,7 +1882,8 @@ class Drag {
       this.eff && {
         v: reg?.c ? 0 : P.v * 3.6,
         fuga: _fu.set(P.x + cs * 240, P.y + gr * 240 + 1, P.z + sn * 240),
-        io: _io.set(P.x, P.y + 0.85, P.z),
+        raggio: colMyChron ? 0.17 : undefined,
+        io: colMyChron ? MyChron.v3 : _io.set(P.x, P.y + 0.85, P.z),
       },
     );
 
@@ -1895,6 +1918,10 @@ class Drag {
         nodo.textContent = testo;
       }
     };
+
+    if (pilota.sc.mychron) {
+      MyChron.gara(this);
+    }
 
     scrivi('spd', String(Math.round(pilota.v * 3.6)));
     scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
@@ -2077,7 +2104,7 @@ class Drag {
       Net.invia(this, 1e12);
     }
 
-    document.body.classList.remove('drag', 'finale');
+    document.body.classList.remove('drag', 'finale', 'mychron');
     this.dt.forEach((e, i) => (e.textContent = this.dtx[i]));
     HUD.lh = null;
     Track.prototype.dispose.call({ group: this.g });
