@@ -108,6 +108,8 @@ Asfalto e terreno sono solo l’aspetto: dove passano gli scooter e quanto sale 
 
 Il codice crea ancora le forme delle piste fatte con l’editor, perché cambiano mentre si disegnano, e gli effetti come fumo, scintille e ombre. Livree, adesivi e scritte sono immagini, non forme. Le prestazioni non cambiano con la forma dei pezzi.
 
+I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) hanno un disegno originale e nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe. Per ora non sono ancora nel gioco.
+
 ## Migliori tempi
 
 Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
