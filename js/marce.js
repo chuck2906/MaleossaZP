@@ -667,13 +667,488 @@ function motoriSmall(aggiungi) {
       kit: {},
     },
   ]) {
-    pezzo('cil', cilindro);
+    motoreCompleto(pezzo, cilindro, kit);
+  }
+}
 
-    if (kit) {
-      const mount = { cil: cilindro.id, ...kit };
-      Object.keys(mount).forEach(k => mount[k] || delete mount[k]);
-      CONFIGURAZIONI.push({ id: cilindro.id, n: cilindro.name, d: cilindro.note, mount });
-    }
+// un cilindro e la configurazione intera che gli sta intorno
+function motoreCompleto(pezzo, cilindro, kit) {
+  pezzo('cil', cilindro);
+  const mount = { cil: cilindro.id, ...kit };
+  Object.keys(mount).forEach(k => mount[k] || delete mount[k]);
+  CONFIGURAZIONI.push({ id: cilindro.id, n: cilindro.name, d: cilindro.note, mount });
+}
+
+// Motori della Largeframe, con le stesse regole. Gruppi: a carter 125/150, b carter 200 con biella
+// di serie, q carter 200 con biella lunga, b225 e b306 carter BFA
+function motoriLarge(aggiungi) {
+  const pezzo = (tipo, voce) => aggiungi(tipo, 'l', voce);
+
+  pezzo('car', {
+    id: 'l200',
+    st: 1,
+    name: 'Carter 200',
+    note: 'Revisionato, per i cilindri da 210 a 244 cc. I 72 mm chiedono di allargare l’imbocco.',
+    gr: ['b', 'q'],
+    m: 1,
+    price: 685,
+  });
+  pezzo('car', {
+    id: 'lb225',
+    name: 'BFA 225',
+    note: 'Fusione dedicata, solo per il cilindro BFA 225.',
+    gr: ['b225'],
+    m: 1.03,
+    price: 1115,
+  });
+  pezzo('car', {
+    id: 'lb306',
+    name: 'BFA 306',
+    note: 'Fusione dedicata, solo per il cilindro BFA 306.',
+    gr: ['b306'],
+    m: 1.03,
+    price: 1549,
+  });
+
+  // max e cv degli alberi sono stime
+  pezzo('alb', {
+    id: 'l57',
+    st: 1,
+    name: 'Anticipato rinforzato, corsa 57',
+    note: 'Biella 105, per carter 125/150. Prezzo stimato.',
+    gr: ['a'],
+    corsa: 57,
+    m: 1.01,
+    max: 9600,
+    cv: 30,
+    price: 175,
+  });
+  pezzo('alb', {
+    id: 'l60',
+    st: 1,
+    name: 'BGM Pro Touring, corsa 60',
+    note: 'Biella 105, per carter 125/150.',
+    gr: ['a'],
+    corsa: 60,
+    m: 1.01,
+    max: 9200,
+    cv: 28,
+    price: 199,
+  });
+  pezzo('alb', {
+    id: 'l257',
+    st: 1,
+    name: 'Anticipato per carter 200, corsa 57',
+    note: 'Biella 110. Prezzo stimato.',
+    gr: ['b'],
+    corsa: 57,
+    m: 1.01,
+    max: 9400,
+    cv: 32,
+    price: 190,
+  });
+  pezzo('alb', {
+    id: 'l260',
+    st: 1,
+    name: 'BGM Pro Touring Evo, corsa 60',
+    note: 'Biella 110, per carter 200.',
+    gr: ['b'],
+    corsa: 60,
+    m: 1.02,
+    max: 9200,
+    cv: 34,
+    price: 199,
+  });
+  pezzo('alb', {
+    id: 'lq57',
+    name: 'Quattrini, corsa 57',
+    note: 'Biella 126, per il cilindro M232.',
+    gr: ['q'],
+    corsa: 57,
+    m: 1.03,
+    max: 9600,
+    cv: 46,
+    price: 428,
+  });
+  pezzo('alb', {
+    id: 'lq60',
+    name: 'BFA Motori, corsa 60',
+    note: 'Biella 127, per i 244 di Quattrini e BFA. Prezzo convertito dai dollari.',
+    gr: ['q'],
+    corsa: 60,
+    m: 1.03,
+    max: 9400,
+    cv: 52,
+    price: 515,
+  });
+  pezzo('alb', {
+    id: 'l225',
+    name: 'Primatist per BFA 225, corsa 60',
+    note: 'Spalle piene, biella 120.',
+    gr: ['b225'],
+    corsa: 60,
+    m: 1.03,
+    max: 10600,
+    cv: 58,
+    price: 770,
+  });
+  pezzo('alb', {
+    id: 'l306',
+    name: 'Primatist per BFA 306, corsa 64',
+    note: 'Spalle piene, biella 135.',
+    gr: ['b306'],
+    corsa: 64,
+    m: 1.03,
+    max: 9800,
+    cv: 78,
+    price: 949,
+  });
+
+  for (const [id, name, cap, jet, min, price, note] of [
+    ['lc24', 'Dell’Orto SI 24', 24, 116, 46, 125, 'Prezzo stimato.'],
+    ['lc30', 'Dell’Orto PHBH 30', 38, 126, 48, 165, 'Prezzo stimato.'],
+    ['lc34', 'Dell’Orto VHSB 34', 58, 140, 50, 235, 'Prezzo stimato.'],
+    ['lc39', 'Dell’Orto VHSB 39', 85, 158, 54, 280, 'Prezzo stimato.'],
+  ]) {
+    pezzo('carb', { id, ...(cap < 25 && { st: 1 }), name, note, cap, jet, min, price });
+  }
+
+  pezzo('mar', {
+    id: 'lm1',
+    st: 1,
+    name: 'Polini a cassetta 125/150',
+    note: 'Aspetto di serie, collettore più largo.',
+    gr: ['a'],
+    m: 1.04,
+    rpm: 6800,
+    price: 165,
+  });
+  pezzo('mar', {
+    id: 'lm2',
+    name: 'Polini a risonanza 125/150',
+    note: 'Esce a destra. Prezzo convertito dai dollari.',
+    gr: ['a'],
+    m: 1.08,
+    rpm: 8000,
+    price: 195,
+  });
+  pezzo('mar', {
+    id: 'lm3',
+    st: 1,
+    name: 'Polini a cassetta 200',
+    note: 'Coppia ai bassi, per tutti i cilindri su carter 200.',
+    gr: ['b', 'q'],
+    m: 1.04,
+    rpm: 6500,
+    price: 179,
+  });
+  pezzo('mar', {
+    id: 'lm4',
+    name: 'Polini Evolution 200',
+    note: 'Espansione da gara per i cilindri da 68,5 mm.',
+    gr: ['b'],
+    m: 1.09,
+    rpm: 7900,
+    price: 429,
+  });
+  pezzo('mar', {
+    id: 'lm5',
+    name: 'Posch Racing Resi',
+    note: 'Fatta in Germania per i cilindri da 72 mm.',
+    gr: ['q'],
+    m: 1.1,
+    rpm: 7700,
+    price: 539,
+  });
+  pezzo('mar', {
+    id: 'lm6',
+    name: 'Espansione per BFA 225 e 306',
+    note: 'Fatta a mano, con collettore largo. Prezzo stimato.',
+    gr: ['b225', 'b306'],
+    m: 1.1,
+    rpm: 8100,
+    price: 690,
+  });
+
+  pezzo('acc', {
+    id: 'lvape',
+    st: 1,
+    name: 'Vape Sport',
+    note: 'Anticipo che varia con i giri, volano più leggero.',
+    m: 1.02,
+    lim: 11500,
+    vol: 0.0036,
+    price: 239,
+  });
+
+  pezzo('var', {
+    id: 'lcro',
+    st: 1,
+    name: 'Quattro marce, crociera rinforzata',
+    note: 'Prezzo stimato.',
+    rap: [4.75, 3.231, 2.235, 1.714],
+    inn: 0.075,
+    eff: 0.9,
+    cv: 34,
+    price: 90,
+  });
+  pezzo('var', {
+    id: 'lgara',
+    name: 'Quattro marce da gara',
+    note: 'Ingranaggi e crociera in acciaio da corsa. Prezzo stimato.',
+    rap: [4.75, 3.231, 2.235, 1.714],
+    inn: 0.065,
+    eff: 0.91,
+    cv: 62,
+    price: 760,
+  });
+
+  pezzo('fri', {
+    id: 'lf20',
+    st: 1,
+    name: 'BGM Pro Superstrong',
+    note: 'Molle fino a 20 CV dichiarati.',
+    bite: 1,
+    cv: 20,
+    price: 240,
+  });
+  pezzo('fri', {
+    id: 'lf35',
+    name: 'BGM Pro Superstrong, molle rinforzate',
+    note: 'Fino a 35 CV dichiarati. Prezzo convertito dai dollari.',
+    bite: 1.03,
+    cv: 35,
+    price: 365,
+  });
+  pezzo('fri', {
+    id: 'lf44',
+    name: 'BGM Pro Superstrong 2.0 CR80',
+    note: 'Con corona a denti dritti. Oltre 40 CV dichiarati. Prezzo convertito dai dollari.',
+    bite: 1.04,
+    cv: 44,
+    price: 545,
+  });
+  pezzo('fri', {
+    id: 'lf60',
+    name: 'SIP Race Supersport',
+    note: 'La frizione dei motori BFA. Tenuta e prezzo stimati.',
+    bite: 1.06,
+    cv: 60,
+    price: 620,
+  });
+
+  pezzo('raf', {
+    id: 'lcuf',
+    name: 'Cuffia chiusa e ventola da corsa',
+    note: 'Porta più aria sulle alette. Prezzo stimato.',
+    cool: 8,
+    price: 110,
+  });
+
+  const lamellare = {
+    lam: { name: 'Lamelle al cilindro', note: 'Comprese nel cilindro.', m: 1.02 },
+  };
+  const base = { alb: 'l57', mar: 'lm1', carb: 'lc24', acc: 'lvape', fri: 'lf20', var: 'lcam' };
+  const corsa = {
+    car: 'l200',
+    carb: 'lc34',
+    acc: 'lvape',
+    fri: 'lf35',
+    var: 'lcro',
+    raf: 'lcuf',
+  };
+  const lunga = { ...corsa, mar: 'lm5', fri: 'lf44', var: 'lgara' };
+  const bfa = { ...corsa, mar: 'lm6', carb: 'lc39', fri: 'lf60', var: 'lgara' };
+
+  for (const { kit, ...cilindro } of [
+    {
+      id: 'l177',
+      st: 1,
+      gr: 'a',
+      name: 'Polini 177 ghisa, 63 × 57',
+      note: 'Sette travasi. 15,5 CV dichiarati, 16-17 su un banco.',
+      cc: 177,
+      ms: [63, 57, 105],
+      fase: [168, 120],
+      p: 14.44,
+      rpm: 7100,
+      rc: 10.6,
+      price: 315,
+      kit: base,
+    },
+    {
+      id: 'l177a',
+      st: 1,
+      gr: 'a',
+      name: 'Polini 177 alluminio, 63 × 57',
+      note: 'Scalda meno della ghisa. Potenza stimata.',
+      cc: 177,
+      ms: [63, 57, 105],
+      fase: [172, 122],
+      p: 15.92,
+      rpm: 7300,
+      rc: 11,
+      cool: 6,
+      price: 497,
+      kit: base,
+    },
+    {
+      id: 'l187',
+      gr: 'a',
+      name: 'Polini 187, 63 × 60',
+      note: 'Il 177 in alluminio con la corsa 60. Potenza stimata, prezzo da un forum.',
+      cc: 187,
+      ms: [63, 60, 105],
+      fase: [174, 122],
+      p: 17.95,
+      rpm: 7300,
+      rc: 11.2,
+      cool: 6,
+      price: 399,
+      kit: { ...base, alb: 'l60', mar: 'lm2', carb: 'lc30', var: 'lcro' },
+    },
+    {
+      id: 'lm1x',
+      gr: 'a',
+      name: 'Quattrini M1X, 62 × 57',
+      note: 'Alluminio, aspira dal carter. 22 CV con la corsa 57 secondo chi lo usa.',
+      cc: 172,
+      ms: [62, 57, 105],
+      fase: [178, 124],
+      p: 19.53,
+      rpm: 7800,
+      rc: 11.5,
+      cool: 6,
+      price: 499,
+      kit: { ...base, mar: 'lm2', carb: 'lc30', fri: 'lf35', var: 'lcro', raf: 'lcuf' },
+    },
+    {
+      id: 'lm1xl',
+      gr: 'a',
+      name: 'Quattrini M1XL, 62 × 57',
+      note: 'Lamellare al cilindro. 24 CV dichiarati, un banco ne misura 29.',
+      cc: 172,
+      ms: [62, 57, 105],
+      fase: [182, 126],
+      p: 21,
+      rpm: 8200,
+      rc: 12,
+      cool: 6,
+      price: 639,
+      suo: lamellare,
+      kit: { ...base, mar: 'lm2', carb: 'lc30', fri: 'lf35', var: 'lcro', raf: 'lcuf' },
+    },
+    {
+      id: 'l210',
+      gr: 'b',
+      name: 'Malossi 210 MHR, 68,5 × 57',
+      note: 'Alluminio. Potenza e prezzo stimati.',
+      cc: 210,
+      ms: [68.5, 57, 110],
+      fase: [184, 126],
+      p: 22.1,
+      rpm: 7900,
+      rc: 11.8,
+      cool: 8,
+      price: 500,
+      kit: { ...corsa, alb: 'l257', mar: 'lm4', carb: 'lc30' },
+    },
+    {
+      id: 'l221',
+      gr: 'b',
+      name: 'Malossi 221 MHR, 68,5 × 60',
+      note: 'Alluminio, corsa lunga. Da 26 a 31 CV misurati al banco.',
+      cc: 221,
+      ms: [68.5, 60, 110],
+      fase: [186, 126],
+      p: 25.22,
+      rpm: 7800,
+      rc: 12,
+      cool: 9,
+      price: 565,
+      kit: { ...corsa, alb: 'l260', mar: 'lm4' },
+    },
+    {
+      id: 'l232',
+      gr: 'q',
+      name: 'Quattrini M232, 72 × 57',
+      note: 'Sei travasi. 33 CV secondo un forum.',
+      cc: 232,
+      ms: [72, 57, 126],
+      fase: [184, 126],
+      p: 28.2,
+      rpm: 7800,
+      rc: 12,
+      cool: 11,
+      price: 699,
+      kit: { ...lunga, alb: 'lq57' },
+    },
+    {
+      id: 'l244',
+      gr: 'q',
+      name: 'Quattrini M244, 72 × 60',
+      note: 'Il 232 con la corsa 60. 32 CV da turismo, 40-42 preparato secondo un forum.',
+      cc: 244,
+      ms: [72, 60, 126],
+      fase: [186, 127],
+      p: 32.72,
+      rpm: 7700,
+      rc: 12,
+      cool: 14,
+      price: 775,
+      kit: { ...lunga, alb: 'lq60' },
+    },
+    {
+      id: 'lb244',
+      gr: 'q',
+      name: 'BFA 244, 72 × 60',
+      note: 'Testa a otto viti, sei travasi e scarico in tre parti. Potenza stimata.',
+      cc: 244,
+      ms: [72, 60, 127],
+      fase: [188, 127],
+      p: 33.64,
+      rpm: 7800,
+      rc: 12.2,
+      cool: 15,
+      price: 1139,
+      kit: { ...lunga, alb: 'lq60' },
+    },
+    {
+      id: 'lbfa225',
+      gr: 'b225',
+      name: 'BFA 225, 69 × 60',
+      note: 'Aspira dal carter con le lamelle. Potenza stimata.',
+      cc: 225,
+      ms: [69, 60, 120],
+      fase: [190, 129],
+      p: 32.76,
+      rpm: 8500,
+      rc: 12.4,
+      cool: 16,
+      price: 899,
+      suo: { lam: { name: 'Lamelle nel carter', note: 'Comprese nel carter BFA.', m: 1.02 } },
+      kit: { ...bfa, car: 'lb225', alb: 'l225' },
+    },
+    {
+      id: 'lbfa306',
+      gr: 'b306',
+      name: 'BFA 306, 78 × 64',
+      note:
+        'Testa a otto viti. 50 CV alla ruota su un banco, 55 per chi lo vende, oltre 70 con una ' +
+        'preparazione estrema.',
+      cc: 306,
+      ms: [78, 64, 135],
+      fase: [188, 127],
+      p: 41,
+      rpm: 7900,
+      rc: 12,
+      cool: 23,
+      price: 1199,
+      suo: { lam: { name: 'Lamelle nel carter', note: 'Comprese nel carter BFA.', m: 1.02 } },
+      kit: { ...bfa, car: 'lb306', alb: 'l306' },
+    },
+  ]) {
+    motoreCompleto(pezzo, cilindro, kit);
   }
 }
 
@@ -758,7 +1233,14 @@ function motoriSmall(aggiungi) {
     rpm: 5200,
     price: 0,
   });
-  aggiungi('mar', 'l', { id: 'lmar', name: 'Padellone di serie', m: 1, rpm: 5700, price: 0 });
+  aggiungi('mar', 'l', {
+    id: 'lmar',
+    name: 'Padellone di serie',
+    gr: ['a'],
+    m: 1,
+    rpm: 5700,
+    price: 0,
+  });
   // vol: inerzia di volano e albero, in kg m². Più è leggero più i giri salgono e scendono in fretta
   aggiungi('acc', 's', { id: 'sacc', name: 'Di serie', m: 1, lim: 7600, vol: 0.004, price: 0 });
   aggiungi('acc', 'l', { id: 'lacc', name: 'Di serie', m: 1, lim: 8000, vol: 0.0065, price: 0 });
@@ -787,6 +1269,7 @@ function motoriSmall(aggiungi) {
   aggiungi('fri', 'l', { id: 'lfri', name: 'Dischi di serie', bite: 1, cv: 12, price: 0 });
 
   motoriSmall(aggiungi);
+  motoriLarge(aggiungi);
 
   // al calcolo del motore servono la marcia più corta e la più lunga
   for (const cambio of [...PARTS.var.items, ...PARTS.cil.items.map(cil => cil.suo?.var || {})]) {
@@ -817,6 +1300,7 @@ ZPF.l = [
   [23, 64],
   [24, 63],
   [25, 62],
+  [26, 61],
 ];
 ZSF.s = ZSF.l = [[1, 1]];
 
@@ -834,6 +1318,7 @@ ADJF.l = {
   },
 };
 ADJF.s = { ...ADJF.l, zp: { ...ADJF.l.zp, max: ZPF.s.length - 1 } };
+ADJF.l.zp.max = ZPF.l.length - 1;
 
 const ETICHETTE_MARCE = {
   var: 'Cambio',
