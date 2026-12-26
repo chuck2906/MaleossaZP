@@ -1054,14 +1054,65 @@ function matF() {
     t.repeat.set(20, 1);
   }
 
+  // metallo usato: strisce di spazzolatura e aloni che cambiano quanto è lucido (canale verde)
+  const usura = cv(256, (x, n) => {
+    x.fillStyle = '#009000';
+    x.fillRect(0, 0, n, n);
+
+    for (let i = 0; i < 1500; i++) {
+      const v = (90 + R() * 130) | 0;
+      const y = R() * n;
+      const l = 20 + R() * 120;
+      const a = R() * n;
+      x.fillStyle = `rgba(0,${v},0,.16)`;
+
+      for (const dx of [-n, 0, n]) {
+        x.fillRect(a + dx, y, l, 0.6 + R());
+      }
+    }
+
+    for (let i = 0; i < 26; i++) {
+      const [a, b, r] = [R() * n, R() * n, 14 + R() * 34];
+      const v = R() < 0.6 ? 235 : 70;
+
+      for (const dx of [-n, 0, n]) {
+        for (const dy of [-n, 0, n]) {
+          const g = x.createRadialGradient(a + dx, b + dy, 0, a + dx, b + dy, r);
+          g.addColorStop(0, `rgba(0,${v},0,.32)`);
+          g.addColorStop(1, `rgba(0,${v},0,0)`);
+          x.fillStyle = g;
+          x.fillRect(a + dx - r, b + dy - r, r * 2, r * 2);
+        }
+      }
+    }
+  });
+
   const S = o =>
     new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+
+  const tuta = S({ roughness: 0.56, metalness: 0, bumpMap: pieghe, bumpScale: 2.2 });
+
+  // pelle vera al posto delle pieghe disegnate, appena arriva
+  if (GFX.q) {
+    Foto.una('pelle-rilievo').then(
+      t => {
+        Object.assign(tuta, { normalMap: t, bumpMap: null, needsUpdate: true });
+        tuta.normalScale.setScalar(0.6);
+      },
+      () => {},
+    );
+  }
 
   return (GF = {
     plast: S({ roughness: 0.62, metalness: 0, bumpMap: grana, bumpScale: 0.5 }),
     gomma: S({ roughness: 0.94, metalness: 0, bumpMap: grana, bumpScale: 0.8 }),
     sella: S({ roughness: 0.78, metalness: 0, bumpMap: pelle, bumpScale: 0.9 }),
-    metal: S({ roughness: 0.34, metalness: 0.82 }),
+    metal: S({
+      roughness: 0.6,
+      metalness: 0.9,
+      roughnessMap: usura,
+      envMapIntensity: 1.2,
+    }),
     gommaT: S({ roughness: 0.93, metalness: 0, map: tc, bumpMap: tb, bumpScale: 3 }),
     luce: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     lente: S({
@@ -1081,8 +1132,15 @@ function matF() {
       depthWrite: false,
     }),
     vetro: mats().vetro,
-    tuta: S({ roughness: 0.66, metalness: 0, bumpMap: pieghe, bumpScale: 2.2 }),
-    casco: S({ roughness: 0.2, metalness: 0.05 }),
+    tuta,
+    // vernice con il trasparente sopra
+    casco: new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      roughness: 0.36,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+    }),
   });
 }
 
@@ -1257,7 +1315,7 @@ function pilotaFine(sc, look) {
     const dalPerno = parte.matrix.clone().invert();
 
     for (const [k, forma] of Object.entries(Modelli.corpo(nome, opzioni))) {
-      let geo = forma.applyMatrix4(dalPerno);
+      const geo = forma.applyMatrix4(dalPerno);
       let mat = G.casco;
 
       if (k === 'toppa') {
@@ -1265,7 +1323,6 @@ function pilotaFine(sc, look) {
       } else if (k !== 'stoffa') {
         mat = Modelli.materiale('Pilota', k);
       } else if (n !== 'testa') {
-        geo = uvCassa(geo.toNonIndexed(), 3.2);
         mat = G.tuta;
       }
 

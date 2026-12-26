@@ -652,7 +652,13 @@ class Drag {
       }
     });
 
-    const con = tex(256, 256, (x, w, h) => {
+    const con = tex(512, 512, (x, w, h) => {
+      if (Foto.fondo(x, 'intonaco', w, h, 1)) {
+        return;
+      }
+
+      x.scale(2, 2);
+      w = h = 256;
       x.fillStyle = '#b3aea2';
       x.fillRect(0, 0, w, h);
       noise(x, w, h, 4000, ['#8d887b', '#cfcabd', '#77736a'], 6);
