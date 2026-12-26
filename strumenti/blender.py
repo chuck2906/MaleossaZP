@@ -17,7 +17,8 @@ import numpy
 CARTELLA = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 
 # varianti che occupano lo stesso posto di un altro pezzo: partono nascoste
-VARIANTI = re.compile(r"__.*(davanti2|dietro2|senza-turbo|senza-targa|bicilindrico|(?<!senza-)mychron)")
+VARIANTI = re.compile(r"^zavorra$|__.*(davanti2|dietro2|senza-turbo|senza-targa|bicilindrico|(?<!senza-)mychron)")
+PISTE = {"PonteAPonte", "Linea"}
 firme = {}
 
 
@@ -255,16 +256,29 @@ def pulsante(barra, _contesto):
 
 
 def mostra():
-    """Colori dei materiali, scooter inquadrato."""
+    """Colori dei materiali, tutto inquadrato."""
     for finestra in bpy.context.window_manager.windows:
         for area in finestra.screen.areas:
             if area.type != "VIEW_3D":
                 continue
             area.spaces.active.shading.type = "MATERIAL"
+            pista = os.path.basename(CARTELLA) in PISTE
+            if pista:
+                # le montagne sono lontane chilometri: senza questo restano tagliate
+                area.spaces.active.clip_start = 0.5
+                area.spaces.active.clip_end = 40000
             for parte in area.regions:
                 if parte.type == "WINDOW":
                     with bpy.context.temp_override(window=finestra, area=area, region=parte):
-                        bpy.ops.view3d.view_all()
+                        # di una pista si inquadra la strada, non le montagne
+                        strada = bpy.data.collections.get("asfalto") if pista else None
+                        for oggetto in strada.all_objects if strada else []:
+                            oggetto.select_set(True)
+                        if strada:
+                            bpy.ops.view3d.view_selected()
+                            bpy.ops.object.select_all(action="DESELECT")
+                        else:
+                            bpy.ops.view3d.view_all()
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 //   sterzo-...           gira con il manubrio
 //   ruota-anteriore-...  gira con la ruota davanti (ruota-posteriore-... con quella dietro)
 //   ...__condizione      si vede solo in quel caso: turbo, targa, davanti1, dietro2 (vedi CASI)
+// In Pilota invece la prima parte del nome è la parte del corpo a cui il pezzo va dietro.
 const fs = require('fs');
 const path = require('path');
 const Glb = require('./glb.js');
@@ -24,6 +25,12 @@ const SCOOTER_3D = [
   'YamahaTMAX560',
   'MalagutiPhantom',
 ];
+const CORPO = [
+  'busto',
+  'casco',
+  ...['braccio', 'avambraccio', 'guanto', 'stivale'].flatMap(p => [p + '-destro', p + '-sinistro']),
+  ...['coscia', 'gamba'].flatMap(p => [p + '-destra', p + '-sinistra']),
+];
 const TROPPI = 150000; // triangoli di una cartella oltre i quali si avvisa
 const CASI = [
   'turbo',
@@ -38,6 +45,7 @@ const CASI = [
   'senza-mychron',
   'monocilindrico',
   'bicilindrico',
+  'squadra',
 ];
 
 // prima parola del nome del materiale -> materiale del gioco. Con uv: 1 la mappa UV è obbligatoria,
@@ -76,7 +84,52 @@ const SCENA = {
   lampada: { k: 'lampada' },
   variabile1: { k: 'variabile1' },
   variabile2: { k: 'variabile2' },
+  montagne: { k: 'montagne', uv: 520 },
+  terreno: { k: 'terreno', uv: 6 },
+  terreno2: { k: 'terreno2', uv: 6 },
+  asfalto: { k: 'asfalto', uv: 1 },
+  asfalto2: { k: 'asfalto2', uv: 12 },
+  strada: { k: 'strada', uv: 3 },
+  rappezzi: { k: 'rappezzi', uv: 1 },
+  righe: { k: 'righe', uv: 1 },
+  zebratura: { k: 'zebratura', uv: 1 },
+  aghi: { k: 'aghi', uv: 1 },
+  guardrail: { k: 'guardrail', uv: 4 },
+  buio: { k: 'buio', uv: 1 },
+  ombra: { k: 'ombra', uv: 1 },
+  cielo: { k: 'cielo' },
+  scacchi: { k: 'scacchi', uv: 1 },
 };
+
+const PILOTA = {
+  tuta1: { k: 'tuta1' },
+  tuta2: { k: 'tuta2' },
+  tuta: { k: 'tuta' },
+  casco1: { k: 'casco1' },
+  casco2: { k: 'casco2' },
+  casco: { k: 'casco' },
+  toppa: { k: 'toppa', uv: 1 },
+};
+
+const ACCESSORI = {
+  corpo: { k: 'corpo' },
+  tasti: { k: 'tasti' },
+  staffa: { k: 'staffa' },
+  schermo: { k: 'schermo', uv: 1 },
+  marchio: { k: 'marchio', uv: 1 },
+  led: { k: 'led' },
+  zavorra: { k: 'zavorra' },
+};
+
+// nel garage ogni materiale resta come in Blender
+const NOMI_DI = { Pilota: PILOTA, Accessori: ACCESSORI, Garage: {} };
+
+// materiali con i colori dipinti sui vertici, e quanti numeri ne servono
+const DIPINTI = { foglie: 3, terreno: 4, terreno2: 4, montagne: 4 };
+
+// oltre questa misura in metri le posizioni si scrivono per intero: le righe stanno a pochi
+// millimetri dall'asfalto e l'arrotondamento le farebbe sparire
+const GRANDE = 60;
 
 const FOTO = ['image/png', 'image/jpeg', 'image/webp'];
 const cartelle = () =>
@@ -121,7 +174,7 @@ function mappaDaSola({ p, n, c, ix }, metri) {
       fuori.p.push(x, y, z);
       fuori.n.push(...n.slice(j * 3, j * 3 + 3));
       fuori.u.push((a > b && a > d ? z : x) / metri, (b >= a && b > d ? z : y) / metri);
-      c && fuori.c.push(...c.slice(j * 3, j * 3 + 3));
+      c && fuori.c.push(...c.slice(j * 4, j * 4 + 4));
     }
   }
 
@@ -153,7 +206,7 @@ function dividi(q) {
         o.p.push(...q.p.slice(j * 3, j * 3 + 3));
         o.n.push(...q.n.slice(j * 3, j * 3 + 3));
         o.u?.push(...q.u.slice(j * 2, j * 2 + 2));
-        o.c?.push(...q.c.slice(j * 3, j * 3 + 3));
+        o.c?.push(...q.c.slice(j * 4, j * 4 + 4));
       }
 
       o.ix.push(nuovi.get(j));
@@ -162,6 +215,8 @@ function dividi(q) {
 
   return fuori;
 }
+
+const clamp01 = v => Math.min(1, Math.max(0, v));
 
 // normale in due numeri invece di tre (proiezione su un ottaedro)
 function ottaedro(x, y, z) {
@@ -178,8 +233,9 @@ function ottaedro(x, y, z) {
 
 // Una cartella di parts/ in un solo blocco di dati. Rende { dati, triangoli, leggeri, errori }
 function prepara(nome) {
-  const scena = PAESAGGIO.includes(nome);
-  const NOMI = scena ? SCENA : SCOOTER;
+  const NOMI = NOMI_DI[nome] || (PAESAGGIO.includes(nome) ? SCENA : SCOOTER);
+  // la versione leggera serve solo per gli avversari
+  const leggera = NOMI === SCOOTER || NOMI === PILOTA;
   const errori = [];
   const blocchi = [];
   const materiali = [];
@@ -233,6 +289,10 @@ function prepara(nome) {
         throw Error(`non conosco la condizione "${strana}": ci sono ${CASI.join(', ')}`);
       }
 
+      if (NOMI === PILOTA && !CORPO.some(c => base === c || base.startsWith(c + '-'))) {
+        throw Error(`il nome deve cominciare con una parte del corpo: ${CORPO.join(', ')}`);
+      }
+
       const chiavi = {};
 
       for (let q of Glb.leggi(fs.readFileSync(path.join(DIR, nome, file)))) {
@@ -262,9 +322,8 @@ function prepara(nome) {
           q.u = null;
         }
 
-        // le ombreggiature disegnate sui vertici si tengono solo per le foglie: altrove Blender ne
-        // aggiunge di sue
-        if (k !== 'foglie') {
+        // i colori sui vertici si tengono solo dove servono: altrove Blender ne aggiunge di suoi
+        if (!DIPINTI[k]) {
           q.c = null;
         }
 
@@ -285,7 +344,9 @@ function prepara(nome) {
           return { min, lato: Math.max(...max.map((v, i) => v - min[i])) };
         });
         // ogni tratto ha la sua origine, tutti la stessa scala
+        const intero = Math.max(...lati.map(l => l.lato)) > GRANDE;
         const scala = Math.max(1e-4, ...lati.map(l => l.lato)) / 65535;
+        const tinte = DIPINTI[k];
         const uv = L.some(q => q.u);
         const us = [Infinity, Infinity, -Infinity, -Infinity];
         uv &&
@@ -308,16 +369,27 @@ function prepara(nome) {
         L.forEach((q, i) => {
           const { min, lato } = lati[i];
           // lontano dal giocatore le viti non si vedono
-          const poco = scena ? [] : lato < 0.02 ? [] : alleggerisci(q);
-          tratti.push(q.p.length / 3, q.ix.length, poco.length, ...q.colore, ...min);
-          q.p.forEach((v, j) => P.push(Math.round((v - min[j % 3]) / scala)));
+          const poco = !leggera || lato < 0.02 ? [] : alleggerisci(q);
+          const da = intero ? [0, 0, 0] : min;
+          tratti.push(q.p.length / 3, q.ix.length, poco.length, ...q.colore, ...da);
+          q.p.forEach((v, j) => P.push(intero ? v : Math.round((v - min[j % 3]) / scala)));
 
           for (let j = 0; j < q.n.length; j += 3) {
             N.push(...ottaedro(q.n[j], q.n[j + 1], q.n[j + 2]));
           }
 
-          uv && q.u.forEach((v, j) => U.push(Math.round((v - us[j % 2]) / ampia[j % 2])));
-          colori && C.push(...(q.c || q.p.map(() => 1)).map(v => Math.round(Math.min(1, v) * 255)));
+          uv &&
+            q.u.forEach((v, j) => U.push(intero ? v : Math.round((v - us[j % 2]) / ampia[j % 2])));
+
+          // i colori scuri del terreno hanno bisogno di più gradini: si scrive la radice
+          for (let j = 0; colori && j < (q.p.length / 3) * 4; j++) {
+            const v = clamp01(q.c ? q.c[j] : 1);
+
+            if (j % 4 < tinte) {
+              C.push(Math.round((tinte === 4 && j % 4 < 3 ? Math.sqrt(v) : v) * 255));
+            }
+          }
+
           q.ix.forEach(j => I.push(j));
           poco.forEach(j => G.push(j));
         });
@@ -329,13 +401,17 @@ function prepara(nome) {
           ni: I.length,
           nl: G.length,
           t: [metti(new Float32Array(tratti)), L.length],
-          p: metti(new Uint16Array(P)),
+          p: metti(intero ? new Float32Array(P) : new Uint16Array(P)),
           n: metti(new Int16Array(N)),
           i: metti(new Uint16Array(I)),
           l: metti(new Uint16Array(G)),
-          s: scala,
-          ...(uv && { u: metti(new Uint16Array(U)), us: [us[0], us[1], ...ampia] }),
-          ...(colori && { c: metti(new Uint8Array(C)) }),
+          s: intero ? 1 : scala,
+          ...(intero && { f: 1 }),
+          ...(uv &&
+            (intero
+              ? { u: metti(new Float32Array(U)), us: [0, 0, 1, 1] }
+              : { u: metti(new Uint16Array(U)), us: [us[0], us[1], ...ampia] })),
+          ...(colori && { c: metti(new Uint8Array(C)), nc: tinte }),
         });
       }
 
@@ -394,7 +470,7 @@ function scrivi(pronti) {
 // cartelle che il gioco cerca per nome e non trova
 const mancanti = () => {
   const presenti = cartelle();
-  return [...SCOOTER_3D, ...PAESAGGIO].filter(c => !presenti.includes(c));
+  return [...SCOOTER_3D, ...PAESAGGIO, ...Object.keys(NOMI_DI)].filter(c => !presenti.includes(c));
 };
 
 // cartelle con il file di modelli/ diverso da quello appena preparato, o ancora da scrivere

@@ -8,7 +8,7 @@
     garage = new Garage();
     // la foto dell'asfalto e i modelli della strada arrivano mentre si guarda il menu
     Foto.prendi(strada(UI.scelteGara.strada).asfalto);
-    Modelli.tutti(Modelli.dellaStrada(UI.scelteGara.strada)).catch(() => {});
+    Modelli.tutti(['Pilota', ...Modelli.dellaStrada(UI.scelteGara.strada)]).catch(() => {});
     Input.init();
     const dono = regalo();
 
@@ -118,7 +118,9 @@
       new Promise(r => setTimeout(r, 2500)),
     ]).catch(() => {});
 
-    Promise.all([Modelli.prendi(Modelli.di(salvataggio.mount.m)), caratteri]).then(
+    const modelli = Modelli.tutti([Modelli.di(salvataggio.mount.m), 'Accessori', 'Garage']);
+
+    Promise.all([modelli, caratteri]).then(
       () => {
         try {
           boot();

@@ -569,37 +569,9 @@ class Drag {
     }
 
     this.dome = g.children.at(-1);
-    this.dome.scale.setScalar(1.9);
+    this.dome.scale.multiplyScalar(1.9);
     const s0 = -T.A;
     const s1 = (T.N - 1) * 5 - T.A;
-
-    const strip = (a, b, y, mat, uv, s2 = s0, s3 = s1, ya = 0) => {
-      const p = [];
-      const u = [];
-      const ix = [];
-      let n = 0;
-
-      for (let v = s2; v <= s3 + 0.01; v += Math.min(5, Math.max(0.5, s3 - v || 5))) {
-        const A = T.at(v, a);
-        const B = T.at(v, b);
-        const h = T.Y(v);
-        p.push(A.x, h + y + ya, A.z, B.x, h + y, B.z);
-        u.push(0, v / uv, 1, v / uv);
-
-        if (n) {
-          const k = n * 2;
-          ix.push(k - 2, k, k - 1, k - 1, k, k + 1);
-        }
-
-        n++;
-
-        if (v >= s3) {
-          break;
-        }
-      }
-
-      return mesh(p, u, ix, mat);
-    };
 
     const at = tex(512, 1024, (x, w, h) => {
       x.fillStyle = '#55565a';
@@ -643,90 +615,14 @@ class Drag {
       side: THREE.DoubleSide,
     });
 
-    const bi = La('#f1f0ea', { side: THREE.DoubleSide });
-
-    const gm = new THREE.MeshStandardMaterial({
-      color: '#a9afb3',
-      metalness: 0.55,
-      roughness: 0.5,
-      side: THREE.DoubleSide,
-    });
-
-    const W = (geo, mat, x, y, z, ry = 0, sh = 1) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.rotation.y = ry;
-      m.castShadow = !!sh;
-      m.receiveShadow = true;
-      g.add(m);
-      return m;
-    };
-
-    const road = (L, wd, Yf, mat) => {
-      const p = [];
-      const u = [];
-      const ix = [];
-      const C = [];
-      let l = 0;
-
-      for (let i = 0; i < L.length - 1; i++) {
-        const a = L[Math.max(0, i - 1)];
-        const b = L[i];
-        const c = L[i + 1];
-        const d = L[Math.min(L.length - 1, i + 2)];
-        const n = Math.max(2, (Math.hypot(c[0] - b[0], c[1] - b[1]) / 6) | 0);
-
-        for (let k = 0; k < n + (i === L.length - 2 ? 1 : 0); k++) {
-          const t = k / n;
-
-          const f = j =>
-            0.5 *
-            (2 * b[j] +
-              (c[j] - a[j]) * t +
-              (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t +
-              (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
-
-          C.push([f(0), f(1)]);
-        }
-      }
-
-      C.forEach((c, i) => {
-        const a = C[Math.max(0, i - 1)];
-        const b = C[Math.min(C.length - 1, i + 1)];
-        const h = Math.atan2(b[1] - a[1], b[0] - a[0]);
-
-        if (i) {
-          l += Math.hypot(c[0] - C[i - 1][0], c[1] - C[i - 1][1]);
-        }
-
-        c.push(h, l);
-      });
-      C.forEach((c, i) => {
-        const h = c[2];
-        const sn = (Math.sin(h) * wd) / 2;
-        const cs = (Math.cos(h) * wd) / 2;
-        const y = Yf(c, c[3] / l);
-        c.push(y);
-        p.push(c[0] + sn, y, c[1] - cs, c[0] - sn, y, c[1] + cs);
-        u.push(0, c[3] / 12, 1, c[3] / 12);
-
-        if (i) {
-          const k = i * 2;
-          ix.push(k - 2, k, k - 1, k - 1, k, k + 1);
-        }
-      });
-      mesh(p, u, ix, mat);
-      return C;
-    };
-
-    const K = { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 };
+    const K = { T, g, q, rnd, R, tex, noise, La, mesh, asf, con, s0, s1 };
     this.pezziK(K);
     return K;
   }
 
   // allestimento: linee, semaforo, distanze, pubblico
   allestisci(K) {
-    const { T, g, q, rnd, R, tex, noise, La, mesh, strip, asf, con, bi, gm, W, road, s0, s1 } = K;
+    const { T, g, q, tex, La } = K;
     const PI = this.def.id === 'drag';
     const st = T.hw < 5;
     const Lr = st ? T.riga + 0.1 : 5;
@@ -734,25 +630,10 @@ class Drag {
     const Pa = st ? T.hw + 0.95 : Math.max(7, T.hw + 1);
     const Ba = st ? Math.floor((T.hw - 0.8) / 1.85) * 1.85 : 4.6; // barriere di fondo
 
-    const ck = tex(256, 64, x => {
-      for (let i = 0; i < 16; i++) {
-        for (let j = 0; j < 4; j++) {
-          x.fillStyle = (i + j) % 2 ? '#111' : '#f6f6f6';
-          x.fillRect(i * 16, j * 16, 16, 16);
-        }
-      }
+    K.fila('riga-traguardo', [K.steso(this.dist, { lungo: 1.2, y: 0.016, largo: Lr * 2 })], {
+      ombra: 0,
     });
-
-    strip(
-      -Lr,
-      Lr,
-      0.016,
-      La('#fff', { map: ck, side: THREE.DoubleSide }),
-      1.2,
-      this.dist,
-      this.dist + 1.2,
-    );
-    strip(-Lr, Lr, 0.016, bi, 1, 0.62, 0.8);
+    K.fila('riga-partenza', [K.steso(0, { y: 0.016, largo: Lr * 2 })], { ombra: 0 });
 
     const sign = (v, t, sub) => {
       const S = tex(256, 160, x => {
@@ -812,13 +693,12 @@ class Drag {
         A.add(palo);
       }
 
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(Pa * 2 + 0.4, st ? 0.79 : 1.35),
-        La('#fff', { map: b, side: THREE.DoubleSide }),
-      );
-
+      const m = K.metti('striscione', {
+        mat: { scritta: La('#fff', { map: b, side: THREE.DoubleSide }) },
+        ombra: 0,
+      });
       m.position.y = 4.75;
-      m.rotation.y = -Math.PI / 2;
+      m.scale.set(1, st ? 0.79 : 1.35, Pa * 2 + 0.4);
       A.add(m);
     };
 
@@ -834,16 +714,14 @@ class Drag {
         x.fillText('ARRIVO  605 m', 512, 86);
       });
 
-      const m = W(
-        new THREE.PlaneGeometry(9.6, 1.05),
-        La('#fff', { map: b, side: THREE.DoubleSide }),
-        p.x - Math.cos(p.h) * 1.13,
-        y + 0.42,
-        p.z - Math.sin(p.h) * 1.13,
-        -p.h - Math.PI / 2,
-      );
-
-      m.receiveShadow = false;
+      const m = K.metti('striscione', {
+        mat: { scritta: La('#fff', { map: b, side: THREE.DoubleSide }) },
+        ombra: 1,
+      });
+      m.position.set(p.x - Math.cos(p.h) * 1.13, y + 0.42, p.z - Math.sin(p.h) * 1.13);
+      m.rotation.y = -p.h;
+      m.scale.set(1, 1.05, 9.6);
+      m.children.forEach(o => (o.receiveShadow = false));
     } else {
       arch(this.dist, 'ARRIVO  ' + this.dist + ' m', '#d3151d');
     }
@@ -885,11 +763,15 @@ class Drag {
         }
       }
 
-      const gi = La('#f2c21a', { side: THREE.DoubleSide });
+      const corsie = [];
 
-      for (const l of [-this.inv, this.inv]) {
-        strip(l - 0.05, l + 0.05, 0.018, gi, 1, 0, this.dist);
+      for (const d of [-this.inv, this.inv]) {
+        for (let v = 0; v < this.dist; v += 5) {
+          corsie.push(K.steso(v, { lungo: 5, d, y: 0.018, stira: true }));
+        }
       }
+
+      K.fila('riga-corsia', corsie, { ombra: 0 });
     } else {
       pezzo('semaforo');
 

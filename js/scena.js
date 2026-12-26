@@ -521,13 +521,14 @@ Object.assign(Drag.prototype, {
   m_drag(K) {
     this.basi(K);
     K.posti = n => this.posti624(K, n);
-    this.sfondo(K, PIOPPO.quota);
-    this.terreno624(K);
-    this.asfalto624(K);
+    K.clsAt = this.classi(PIOPPO);
+    K.terra = this.telaPrato(K);
+    K.zinco = this.zinco624(K);
+    K.mezza = 6;
+    this.montagne(K, 'PonteAPonte');
+    K.strutture('PonteAPonte', ['montagne']);
     this.guardrail624(K);
-    this.cavalcavia624(K);
-    this.trincea624(K);
-    K.strutture('PonteAPonte');
+    this.strade624(K);
     this.verde624(K);
   },
 
@@ -582,28 +583,12 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const mt = K.tex(512, 512, (x, w, h) => {
-      x.fillStyle = '#f4f2ec';
-      x.fillRect(0, 0, w, h);
-
-      for (let i = 0; i < 5200; i++) {
-        const r = K.R(1, 5.5);
-        x.fillStyle = ['#a9b494', '#c3c7ac', '#fff', '#d9cfba', '#8f9d7c'][(rnd() * 5) | 0];
-        x.globalAlpha = K.R(0.2, 0.65);
-        x.beginPath();
-        x.ellipse(rnd() * w, rnd() * h, r * 1.4, r, rnd() * 3, 0, 7);
-        x.fill();
-      }
-
-      x.globalAlpha = 1;
-    });
-
     const m = mesh(
       p,
       U,
       ix,
       new THREE.MeshBasicMaterial({
-        map: mt,
+        map: this.telaMonti(K),
         vertexColors: true,
         fog: false,
         side: THREE.DoubleSide,
@@ -644,109 +629,55 @@ Object.assign(Drag.prototype, {
     });
   },
 
-  // terreno vicino, a strisce parallele alla strada; fitto vicino ai muri della trincea
-  terreno624(K) {
-    const { T, g, mesh, La, rnd, s0, s1 } = K;
-    const D = PIOPPO;
-    const cb = atob(D.cls.b);
+  telaMonti(K) {
+    const { rnd } = K;
+    return K.tex(512, 512, (x, w, h) => {
+      x.fillStyle = '#f4f2ec';
+      x.fillRect(0, 0, w, h);
 
-    const cls = (K.clsAt = (x, z) => {
-      const i = Math.floor((x - D.cls.x) / D.cls.d);
-      const j = Math.floor((z - D.cls.z) / D.cls.d);
+      for (let i = 0; i < 5200; i++) {
+        const r = K.R(1, 5.5);
+        x.fillStyle = ['#a9b494', '#c3c7ac', '#fff', '#d9cfba', '#8f9d7c'][(rnd() * 5) | 0];
+        x.globalAlpha = K.R(0.2, 0.65);
+        x.beginPath();
+        x.ellipse(rnd() * w, rnd() * h, r * 1.4, r, rnd() * 3, 0, 7);
+        x.fill();
+      }
 
-      if (i < 0 || j < 0 || i >= D.cls.w || j >= D.cls.h) {
+      x.globalAlpha = 1;
+    });
+  },
+
+  // montagne già pronte in parts/, in misura vera: si disegnano in piccolo e dietro a tutto
+  montagne(K, cartella) {
+    const A = K.metti('montagne', { cartella, ombra: 0 });
+    this.farM = A;
+    this.farK = 0.14;
+    A.scale.setScalar(this.farK);
+    A.children.forEach((m, i) => {
+      m.frustumCulled = false;
+
+      if (i === A.children.length - 1) {
+        m.onAfterRender = r => r.clearDepth();
+      }
+    });
+  },
+
+  // che cosa c'è in un punto della mappa: 0 campi, 1 macchia, 2 bosco, 3 costruito
+  classi({ cls }) {
+    const cb = atob(cls.b);
+
+    return (x, z) => {
+      const i = Math.floor((x - cls.x) / cls.d);
+      const j = Math.floor((z - cls.z) / cls.d);
+
+      if (i < 0 || j < 0 || i >= cls.w || j >= cls.h) {
         return 1;
       }
 
-      const k = j * D.cls.w + i;
+      const k = j * cls.w + i;
       return (cb.charCodeAt(k >> 2) >> ((k & 3) * 2)) & 3;
-    });
-
-    const off = [
-      6.6, 7.3, 7.45, 8.6, 11, 15, 20, 27, 36, 48, 64, 85, 110, 145, 190, 250, 330, 430, 560,
-    ];
-
-    const LN = [...off.map(v => -v).reverse(), ...off];
-    const ns = Math.floor((s1 - s0) / 10);
-
-    const gt = this.telaPrato(K);
-    const p = [];
-    const u = [];
-    const c = [];
-    const ix = [];
-    const io = [];
-    const w = LN.length;
-    const C = ['#94894f', '#66763a', '#42592a', '#a3987e'].map(C3);
-    const cc = new THREE.Color();
-    const bo = C3('#a59b80');
-
-    for (let j = 0; j <= ns; j++) {
-      for (let i = 0; i < w; i++) {
-        const S0 = s0 + j * 10;
-        const P = T.at(S0, LN[i]);
-        p.push(P.x, T.ground(P.x, P.z, { s: S0, d: LN[i] }), P.z);
-        u.push(P.x / 6, P.z / 6);
-        cc.set(0);
-
-        for (const [a, b] of [
-          [0, 0],
-          [7, 0],
-          [-7, 0],
-          [0, 7],
-          [0, -7],
-        ]) {
-          cc.add(C[cls(P.x + a, P.z + b)]);
-        }
-
-        cc.multiplyScalar(0.2 * (0.92 + rnd() * 0.16));
-
-        if (Math.abs(LN[i]) < 9) {
-          cc.lerp(bo, 0.6);
-        }
-
-        c.push(
-          cc.r,
-          cc.g,
-          cc.b,
-          clamp((560 - Math.abs(LN[i])) / 200, 0, 1) * clamp(Math.min(j, ns - j) / 22, 0, 1),
-        );
-
-        if (j < ns && i < w - 1 && (i !== off.length - 1 || S0 >= 640)) {
-          const a = j * w + i;
-          (Math.max(Math.abs(LN[i]), Math.abs(LN[i + 1])) < 340 && j >= 22 && j < ns - 22
-            ? io
-            : ix
-          ).push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
-        }
-      }
-    }
-
-    const m = mesh(
-      p,
-      u,
-      ix,
-      La('#fff', { map: gt, vertexColors: true, transparent: true, side: THREE.DoubleSide }),
-    );
-
-    m.renderOrder = -1;
-    m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
-    // il centro è pieno e si disegna dopo alberi e case: niente lavoro sprecato dove è già coperto.
-    // Le normali sono quelle dell'insieme
-    const G = m.geometry;
-    G.setIndex([...ix, ...io]);
-    G.computeVertexNormals();
-    const O = G.clone();
-    G.setIndex(ix);
-    O.setIndex(io);
-
-    const o = new THREE.Mesh(
-      O,
-      La('#fff', { map: gt, vertexColors: true, side: THREE.DoubleSide }),
-    );
-
-    o.receiveShadow = true;
-    o.renderOrder = 0.5;
-    g.add(o);
+    };
   },
 
   // --- asfalto: disegno grande (scie, crepe, bordi) + grana fine ripetuta che piega la luce
@@ -949,7 +880,73 @@ Object.assign(Drag.prototype, {
   // rappezzi e gommate: un solo foglio appoggiato sull'asfalto. stendi = un pezzo, posa = disegna
   // tutto
   gomme(K) {
-    const { g, tex, rnd, R } = K;
+    const { g } = K;
+    const map = this.telaRappezzi(K);
+
+    const dc = new Nastro();
+
+    const stendi = (a, b, d0, d1, w, t, y = 0.005) => {
+      const [u0, u1, v0, v1] = t;
+      dc.add(
+        K.fr(a, b, 5),
+        l => {
+          const f = (l.s - a) / (b - a);
+          const d = lerp(d0, d1, f);
+          return [
+            [d - w / 2, y],
+            [d + w / 2, y],
+          ];
+        },
+        {
+          uv: (l, d) => {
+            const f = (l - a) / (b - a);
+            const c = lerp(d0, d1, f);
+            return [lerp(u0, u1, clamp((d - c) / w + 0.5, 0, 1)), lerp(v0, v1, f)];
+          },
+        },
+      );
+    };
+
+    return {
+      stendi,
+
+      posa() {
+        const dm = new THREE.MeshLambertMaterial({
+          map,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -2,
+        });
+
+        dc.mesh(dm, g).renderOrder = 0;
+      },
+    };
+  },
+
+  // vernice consumata
+  vernice(K) {
+    const { tex, noise, rnd, R } = K;
+    return tex(128, 512, (x, w, h) => {
+      x.fillStyle = '#e9e7de';
+      x.fillRect(0, 0, w, h);
+      noise(x, w, h, 900, ['#cfccc0', '#fff', '#bdb9ac'], 6);
+      x.globalCompositeOperation = 'destination-out';
+
+      for (let i = 0; i < 620; i++) {
+        x.globalAlpha = R(0.15, 0.8);
+        x.fillRect(rnd() * w, rnd() * h, R(1, 7), R(2, 16));
+      }
+
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+    });
+  },
+
+  telaRappezzi(K) {
+    const { tex, rnd, R } = K;
 
     const at = tex(512, 512, x => {
       x.clearRect(0, 0, 512, 512);
@@ -1012,208 +1009,11 @@ Object.assign(Drag.prototype, {
     });
 
     at.wrapS = at.wrapT = THREE.ClampToEdgeWrapping;
-    const dc = new Nastro();
-
-    const stendi = (a, b, d0, d1, w, t, y = 0.005) => {
-      const [u0, u1, v0, v1] = t;
-      dc.add(
-        K.fr(a, b, 5),
-        l => {
-          const f = (l.s - a) / (b - a);
-          const d = lerp(d0, d1, f);
-          return [
-            [d - w / 2, y],
-            [d + w / 2, y],
-          ];
-        },
-        {
-          uv: (l, d) => {
-            const f = (l - a) / (b - a);
-            const c = lerp(d0, d1, f);
-            return [lerp(u0, u1, clamp((d - c) / w + 0.5, 0, 1)), lerp(v0, v1, f)];
-          },
-        },
-      );
-    };
-
-    return {
-      stendi,
-
-      posa() {
-        const dm = new THREE.MeshLambertMaterial({
-          map: at,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -2,
-        });
-
-        dc.mesh(dm, g).renderOrder = 0;
-      },
-    };
+    return at;
   },
 
-  // vernice consumata
-  vernice(K) {
-    const { tex, noise, rnd, R } = K;
-    return tex(128, 512, (x, w, h) => {
-      x.fillStyle = '#e9e7de';
-      x.fillRect(0, 0, w, h);
-      noise(x, w, h, 900, ['#cfccc0', '#fff', '#bdb9ac'], 6);
-      x.globalCompositeOperation = 'destination-out';
-
-      for (let i = 0; i < 620; i++) {
-        x.globalAlpha = R(0.15, 0.8);
-        x.fillRect(rnd() * w, rnd() * h, R(1, 7), R(2, 16));
-      }
-
-      x.globalCompositeOperation = 'source-over';
-      x.globalAlpha = 1;
-    });
-  },
-
-  asfalto624(K) {
-    const { T, g, q, tex, rnd, R, s0, s1 } = K;
-    const uv = (l, d) => [(d + 6) / 12, l / 24];
-    const mat = this.matAsfalto(K);
-    const N = new Nastro();
-    N.add(
-      K.fr(s0, s1),
-      [
-        [-6.05, 0],
-        [6.05, 0],
-      ],
-      { uv },
-    );
-    N.add(
-      K.fr(94, 216),
-      l => {
-        const e = morbido((l.s - 94) / 14) * morbido((216 - l.s) / 20);
-        return [
-          [-6 - 3.9 * e, -0.012],
-          [-5.95, -0.012],
-        ];
-      },
-      { uv },
-    );
-    N.mesh(mat, g).renderOrder = 0.4;
-    // cordolo di terra e ghiaia ai lati
-    const br = new Nastro();
-    const bt = K.La('#a39a84', { side: THREE.DoubleSide, map: K.con });
-
-    for (const e of [-1, 1]) {
-      for (const [a, b] of [[s0, 662]]) {
-        br.add(
-          K.fr(a, b),
-          [
-            [e * 5.95, -0.035],
-            [e * 7.4, -0.1],
-          ],
-          { k: 3 },
-        );
-      }
-    }
-
-    br.mesh(bt, g);
-    const { stendi, posa } = this.gomme(K);
-
-    for (let i = 0; i < 17; i++) {
-      const a = R(-20, 640);
-      const k = (rnd() * 4) | 0;
-      const w = R(1.2, 3);
-      const d = (rnd() < 0.5 ? -1 : 1) * R(1.2, 4);
-      const L = R(3, 11);
-      stendi(
-        a,
-        a + L,
-        d,
-        d,
-        w,
-        [
-          (k & 1) * 0.25 + 0.012,
-          (k & 1) * 0.25 + 0.238,
-          1 - (k >> 1) * 0.5 - 0.488,
-          1 - (k >> 1) * 0.5 - 0.012,
-        ],
-        0.004,
-      );
-    }
-
-    // partenze: le strisce vere di una strada usata per le accelerate, larghe come gomme da scooter
-    for (let i = 0; i < 30; i++) {
-      const l = rnd() < 0.5 ? -2.6 : 2.6;
-      const k = (rnd() * 4) | 0;
-      const a = R(-1.4, 2.2);
-      const d = l + R(-0.75, 0.75);
-      const L = R(6, 34);
-      stendi(
-        a,
-        a + L,
-        d,
-        d + R(-0.25, 0.25),
-        R(0.11, 0.17),
-        [0.5 + k * 0.125 + 0.02, 0.5 + k * 0.125 + 0.105, 1, 0],
-        0.007,
-      );
-    }
-
-    for (let i = 0; i < 9; i++) {
-      const a = R(40, 600);
-      const d = R(-3.4, 3.4);
-      const L = R(10, 32);
-      const k = (rnd() * 4) | 0;
-      const z = R(-0.5, 0.5);
-
-      for (const e of [-0.72, 0.72]) {
-        stendi(
-          a,
-          a + L,
-          d + e,
-          d + e + z,
-          0.19,
-          [0.5 + k * 0.125 + 0.02, 0.5 + k * 0.125 + 0.105, rnd() < 0.5 ? 1 : 0, 0.02],
-          0.006,
-        );
-      }
-    }
-
-    posa();
-    const vt = this.vernice(K);
-    const ln = new Nastro();
-
-    const riga = (a, b, d) =>
-      ln.add(
-        K.fr(a, b),
-        [
-          [d, 0.012],
-          [d + 0.13, 0.012],
-        ],
-        { uv: (l, x) => [(x - d) / 0.13, l / 5] },
-      );
-
-    for (const d of [-0.2, 0.07]) {
-      riga(s0, s1, d);
-    }
-
-    riga(s0, 96, -5.05);
-    riga(214, s1, -5.05);
-    riga(s0, s1, 4.92);
-    ln.mesh(
-      new THREE.MeshLambertMaterial({
-        map: vt,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -4,
-      }),
-      g,
-    ).renderOrder = 1;
-
-    const zt = tex(128, 128, x => {
+  telaZebre({ tex }) {
+    return tex(128, 128, x => {
       x.fillStyle = '#e9e7de';
       x.beginPath();
       x.moveTo(0, 0);
@@ -1222,39 +1022,23 @@ Object.assign(Drag.prototype, {
       x.lineTo(0, 44);
       x.fill();
     });
+  },
 
-    const zn = new Nastro();
-    zn.add(
-      K.fr(136, 196),
-      l => {
-        const e = morbido((196 - l.s) / 60);
-        return [
-          [-6.1 - 3 * e, 0.01],
-          [-6.1, 0.01],
-        ];
-      },
-      { uv: (l, d) => [(d + 9.1) / 3, l / 3.2] },
-    );
-    zn.mesh(
-      new THREE.MeshLambertMaterial({
-        map: zt,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -4,
-      }),
-      g,
-    );
+  telaScacchi({ tex }) {
+    return tex(256, 64, x => {
+      for (let i = 0; i < 16; i++) {
+        for (let j = 0; j < 4; j++) {
+          x.fillStyle = (i + j) % 2 ? '#111' : '#f6f6f6';
+          x.fillRect(i * 16, j * 16, 16, 16);
+        }
+      }
+    });
   },
 });
 
 Object.assign(Drag.prototype, {
-  // --- guardrail a doppia onda con montanti, distanziatori, bulloni e catarifrangenti
-  guardrail624(K) {
-    const { T, g, q, tex, noise, rnd, R, s0, s1 } = K;
-
+  // --- lamiera del guardrail, con giunti e bulloni
+  zinco624({ tex, noise, rnd, R, sm }) {
     const zn = tex(256, 64, (x, w, h) => {
       x.fillStyle = '#c3c8cb';
       x.fillRect(0, 0, w, h);
@@ -1277,43 +1061,13 @@ Object.assign(Drag.prototype, {
       }
     });
 
-    K.zinco = K.sm({ map: zn, metalness: 0.62, roughness: 0.44 });
+    return sm({ map: zn, metalness: 0.62, roughness: 0.44 });
+  },
 
-    const onda = e =>
-      [
-        [0, 0.43],
-        [-0.03, 0.45],
-        [-0.085, 0.485],
-        [-0.085, 0.525],
-        [-0.02, 0.57],
-        [-0.02, 0.61],
-        [-0.085, 0.655],
-        [-0.085, 0.695],
-        [-0.03, 0.73],
-        [0, 0.75],
-      ].map(([d, y]) => [e * (6.42 + d), y]);
+  // montanti e catarifrangenti: il nastro è in parts/PonteAPonte
+  guardrail624(K) {
+    const { s0, s1 } = K;
 
-    const N = new Nastro();
-    K.tratti = [
-      [1, s0, s1, 0],
-      [-1, s0, 112, 0],
-      [-1, 204, s1, 0],
-    ];
-    const uv = (l, d, v) => [l / 4, v / 0.5];
-
-    for (const [e, a, b] of K.tratti) {
-      N.add(K.fr(a, b), onda(e), { duro: 0, uv });
-    }
-
-    N.add(
-      K.fr(112, 204),
-      l => {
-        const o = 3.75 * morbido((l.s - 104) / 14) * morbido((214 - l.s) / 20);
-        return onda(-1).map(([d, y]) => [d - o, y]);
-      },
-      { duro: 0, uv },
-    );
-    N.mesh(K.zinco, g, 1, q > 0);
     const P = [];
 
     for (let v = s0 + 2; v < s1; v += 4) {
@@ -1339,121 +1093,22 @@ Object.assign(Drag.prototype, {
     );
   },
 
-  // --- PARTENZA: cavalcavia dello svincolo. Obliquo di 23°, largo 10,4 m, giunti e pile dove si
-  // vedono dall'alto
-  cavalcavia624(K) {
-    const { T, g, road, La } = K;
-    const D = PIOPPO;
+  // --- strade di contorno: le forme sono in parts/PonteAPonte, qui resta dove passano, perché lì
+  // non nascano alberi
+  strade624(K) {
+    const { T } = K;
     const p0 = T.at(0);
     const av = 9;
-    const L = (K.ramp = D.ramp.map(([x, z]) => [x + Math.cos(p0.h) * av, z + Math.sin(p0.h) * av]));
-    let lx = 0;
-    let b = 1e9;
-    let l = 0;
-    const du = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]);
-
-    for (let i = 0; i < L.length; i++) {
-      if (i) {
-        l += du(L[i], L[i - 1]);
-      }
-
-      const r = du(L[i], [p0.x, p0.z]);
-
-      if (r < b) {
-        b = r;
-        lx = l;
-      }
-    }
-
-    const f0 = lx / l;
-    const a0 = T.loc(...L[0]);
-    const y0 = T.Y(a0.s);
-    const yc = T.Y(0) + 7.05;
-    const e = L.at(-1);
-    const ye = T.dem(...e);
-    const ponte = q => q.s > -75 && q.s < 75 && q.d > -49 && q.d < 88;
-
-    const C = road(
-      L,
-      8.6,
-      (c, f) => {
-        const u = T.loc(c[0], c[1]);
-
-        if (ponte(u)) {
-          return yc - 0.012 * Math.max(0, u.d - 10);
-        }
-
-        const a =
-          f < f0
-            ? lerp(y0, yc - 0.9, morbido((f / f0) * 1.32))
-            : lerp(yc, ye, Math.pow((f - f0) / (1 - f0), 1.5));
-
-        return Math.max(a, T.ground(c[0], c[1]) + 0.25);
-      },
-      (K.asf2 = K.sm({ map: K.asf.map, roughness: 0.92 })),
-    );
-
-    const F = C.map(c => {
-      const u = T.loc(c[0], c[1]);
-      return { x: c[0], z: c[1], h: c[2], l: c[3], y: c[4], d: u.d, s: u.s, k: ponte(u) };
-    });
-
-    // terrapieni sotto le rampe
-    const te = new Nastro();
-
-    for (const s of [-1, 1]) {
-      let r = [];
-
-      const ch = () => {
-        if (r.length > 1) {
-          te.add(
-            r,
-            c => [
-              [s * 4.3, -0.1],
-              [
-                s * 9.6,
-                Math.min(
-                  -0.2,
-                  T.ground(c.x - Math.sin(c.h) * 9.6 * s, c.z + Math.cos(c.h) * 9.6 * s) -
-                    0.5 -
-                    c.y,
-                ),
-              ],
-            ],
-            { duro: 0 },
-          );
-        }
-
-        r = [];
-      };
-
-      for (const c of F) {
-        if (c.k || (Math.abs(c.d) < 13 && Math.abs(c.s) < 200)) {
-          ch();
-        } else {
-          r.push(c);
-        }
-      }
-
-      ch();
-    }
-
-    te.mesh((K.terra = La('#7d7f4c', { side: THREE.DoubleSide, map: K.con })), g);
-    // bretella di immissione: scende dal cavalcavia e si affianca alla statale prima della
-    // zebratura. Quella dall'altra parte è chiusa coi blocchi bianchi
-    K.vie = [];
-
-    const br = (P, Y) => {
-      const L = P.map(([s, d]) => {
+    const via = P =>
+      P.map(([s, d]) => {
         const p = T.at(s, d);
         return [p.x, p.z];
       });
-      K.vie.push(L);
-      road(L, 4.6, (c, f) => Math.max(Y(f), T.ground(c[0], c[1]) + 0.12), K.asf2);
-    };
-
-    br(
-      [
+    K.vie = [
+      // rampa del cavalcavia di partenza
+      PIOPPO.ramp.map(([x, z]) => [x + Math.cos(p0.h) * av, z + Math.sin(p0.h) * av]),
+      // bretelle di immissione
+      via([
         [25, -50],
         [36, -40],
         [50, -32],
@@ -1461,103 +1116,39 @@ Object.assign(Drag.prototype, {
         [100, -15.5],
         [128, -10.4],
         [156, -8.4],
-      ],
-      f => lerp(yc, T.Y(150) - 0.03, morbido(f * 1.02)),
-    );
-
-    br(
-      [
+      ]),
+      via([
         [-150, -13],
         [-110, -18],
         [-60, -20.5],
         [-20, -27],
         [4, -38],
         [19, -50],
-      ],
-      f => lerp(T.Y(-140), yc, Math.pow(f, 1.4)),
-    );
-
-    const vm = new THREE.MeshStandardMaterial({
-      color: '#d9d3c6',
-      map: K.con,
-      roughness: 1,
-      side: THREE.DoubleSide,
-    });
-
-    D.strade.forEach((S, i) => {
-      if (i === 3 || i > 4) {
-        return;
-      }
-
-      const G = c =>
-        Math.max(
-          ...[-2.4, 0, 2.4].map(k =>
-            T.ground(c[0] - Math.sin(c[2]) * k, c[1] + Math.cos(c[2]) * k),
-          ),
-        ) + 0.3;
-
-      road(i === 4 ? [...S.slice(1)] : S, 5, G, i < 2 ? K.asf2 : vm);
-    });
-  },
-
-  // --- ARRIVO: la trincea con i muri e la passerella esattamente sul traguardo dei 605 m
-  trincea624(K) {
-    const { T, g, La } = K;
-    const H = s => T.taglio(s);
-    // stradina e piazzale in cima al muro di destra
-    const up = new Nastro();
-    up.add(K.fr(528, 642, 4), l => [
-      [7.62, H(l.s) + 0.06],
-      [13.6, H(l.s) + 0.06],
-    ]);
-    up.add(K.fr(596, 618, 4), l => [
-      [-12.5, H(l.s) + 0.06],
-      [-7.62, H(l.s) + 0.06],
-    ]);
-    up.mesh((K.grig = La('#9a968d', { map: K.con, side: THREE.DoubleSide })), g);
-
-    // le due stradine che la passerella mette in comunicazione
-    for (const P of [
-      [
+      ]),
+      // le due stradine che la passerella mette in comunicazione
+      via([
         [606, -12.4],
         [611, -20],
         [604, -31],
         [597, -46],
         [594, -80],
         [592, -112],
-      ],
-      [
+      ]),
+      via([
         [604, 13],
         [627, 15],
         [635, 23],
         [631, 38],
         [613, 62],
         [600, 86],
-      ],
-    ]) {
-      const L = P.map(([s, d]) => {
-        const p = T.at(s, d);
-        return [p.x, p.z];
-      });
+      ]),
+      ...PIOPPO.strade,
+    ];
 
-      K.vie.push(L);
-      K.road(
-        L,
-        3.6,
-        c =>
-          Math.max(
-            ...[-1.8, 0, 1.8].map(k =>
-              T.ground(c[0] - Math.sin(c[2]) * k, c[1] + Math.cos(c[2]) * k),
-            ),
-          ) + 0.12,
-        K.grig,
-      );
-    }
-
-    // centro della passerella: ci salgono gli spettatori e porta lo striscione d'arrivo
+    // centro della passerella, esattamente sul traguardo dei 605 m: ci salgono gli spettatori e
+    // porta lo striscione d'arrivo
     const p = T.at(605.7);
-    const y = p.y + H(605.7) + 0.12;
-    K.pas = { y, p };
+    K.pas = { y: p.y + T.taglio(605.7) + 0.12, p };
   },
 });
 
@@ -2170,7 +1761,7 @@ Object.assign(Drag.prototype, {
     const F = [];
     this.boschi = [];
 
-    const str = [K.ramp, ...K.vie, ...D.strade].flatMap(S =>
+    const str = K.vie.flatMap(S =>
       S.slice(1).flatMap((b, i) => {
         const a = S[i];
         const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);

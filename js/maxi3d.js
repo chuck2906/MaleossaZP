@@ -909,21 +909,6 @@ function uvCassa(g, k) {
   return g;
 }
 
-const _su = new THREE.Vector3(0, 1, 0);
-
-const verso = (p, d) =>
-  new THREE.Matrix4().compose(
-    new THREE.Vector3(...p),
-    new THREE.Quaternion().setFromUnitVectors(_su, new THREE.Vector3(...d).normalize()),
-    new THREE.Vector3(1, 1, 1),
-  );
-
-const tornio = (pr, s = 20) =>
-  new THREE.LatheGeometry(
-    pr.map(p => new THREE.Vector2(...p)),
-    s,
-  );
-
 const AD = {
   num: [0, 0, 0.25, 0.25],
   tmax: [0.25, 0, 0.5, 0.125],
@@ -1235,531 +1220,63 @@ function atlasFine(look, size) {
   return t;
 }
 
-// ===================== Pilota rifinito =====================
-// Arti in metri con pieghe della tuta vicino a gomiti, ginocchia e vita. Asse y lungo l'arto, x
-// verso il fronte.
+// ===================== Pilota =====================
+// Un pezzo rigido per ogni parte del corpo, da parts/Pilota. Nei file è già seduto in questa
+// posizione, quella dello Zip: serve per sapere dove sono spalle, gomiti, ginocchia e caviglie.
+const RIPOSO = {
+  wb: 1.205,
+  mx: { pil: { h: [0.22, 0.955], g: [0.864744, 1.042152, 0.285], f: [0.6, 0.42, 0.135] } },
+};
+
 function pilotaFine(sc, look) {
-  const lo = sc.o.lo;
-  const N = n => Math.max(4, Math.round(n * (lo ? 0.42 : 0.74)));
-  const [c1, c2, c3] = look.c;
-  const cA = c1;
-  const cB = lum(c2) > 0.9 && lum(c1) > 0.9 ? '#222222' : c2;
-  const K = '#141416';
+  const [c1, c2] = look.c;
+  const tuta = C3(c1);
+  // con due colori chiari le braccia restano scure
+  const braccia = C3(lum(c2) > 0.9 && lum(c1) > 0.9 ? '#222222' : c2);
+  const opzioni = {
+    lo: sc.o.lo,
+    casi: okTeam(look.te) ? ['squadra'] : [],
+    tinte: { tuta1: tuta, tuta2: braccia, casco1: tuta, casco2: C3(c2) },
+  };
   const G = matF();
-  const g = (sc.rider = new THREE.Group());
-  sc.body.add(g);
+  sc.rider = new THREE.Group();
+  sc.body.add(sc.rider);
   sc.PF = {};
+  sc.geoP = [];
 
-  const arto = (T, L, o = {}) =>
-    surf(N(o.nu || 18), N(o.nv || 22), (u, v) => {
-      const V = mix(T[0][0], T.at(-1)[0], v);
-      const a = u * Math.PI * 2;
-
-      const f = (o.pie || []).reduce(
-        (s, [c, w, k]) =>
-          s +
-          k *
-            Math.exp(-Math.pow((V - c) / w, 2)) *
-            Math.sin((V - c) * 62 + 1.6 * Math.cos(a)) *
-            0.55,
-        0,
-      );
-
-      const r = 1 + (o.r || 0) * 0 + f;
-      const e = o.e || 0;
-      return [
-        tab(T, V, 3) + Math.cos(a) * (tab(T, V, 1) * r + e),
-        V * L,
-        Math.sin(a) * (tab(T, V, 2) * r + e),
-      ];
-    });
-
-  // pezza applicata: settore a0..a1 davanti, da v0 a v1
-  const pezza = (T, L, v0, v1, a0, a1, e) =>
-    pan(
-      (s, t) => {
-        const V = mix(v0, v1, s);
-        const k = Math.pow(1 - Math.pow(Math.abs(s * 2 - 1), 3.2), 0.45) * 0.94 + 0.06;
-        const a = (a0 + a1) / 2 + (a1 - a0) * (t - 0.5) * k;
-        return [
-          tab(T, V, 3) + Math.cos(a) * (tab(T, V, 1) + e),
-          V * L,
-          Math.sin(a) * (tab(T, V, 2) + e),
-        ];
-      },
-      { nu: N(8), nv: N(8), g: 0, b: 0.003, sp: 0.006, nofl: 1, c: p => [0, p[1], 0] },
-    ).g;
-
-  const me = (n, b, mt = G.tuta) => {
-    const q = b.build();
-
-    if (mt === G.tuta) {
-      uvCassa(q, 3.2);
-    }
-
-    const m = new THREE.Mesh(q, mt);
-    m.castShadow = true;
-    g.add(m);
-    (sc.geoP = sc.geoP || []).push(q);
-    return (sc.PF[n] = m);
-  };
-
-  const B = () => new Geo();
-
-  const TT = [
-    [-0.24, 0.02, 0.03, -0.01],
-    [-0.2, 0.075, 0.105, -0.012],
-    [-0.08, 0.112, 0.152, -0.012],
-    [0.08, 0.112, 0.152, -0.01],
-    [0.3, 0.1, 0.134, 0.004],
-    [0.55, 0.112, 0.15, 0.0],
-    [0.76, 0.112, 0.178, -0.012],
-    [0.9, 0.088, 0.165, -0.016],
-    [0.97, 0.066, 0.105, -0.01],
-    [1.03, 0.05, 0.058, -0.002],
-    [1.06, 0.03, 0.032, 0.0],
-  ];
-
-  const Lt = 0.5;
-
-  {
-    const b = B();
-    b.add(
-      arto(TT, Lt, {
-        nu: 26,
-        nv: 34,
-        pie: [
-          [0.24, 0.09, 0.03],
-          [0.02, 0.06, 0.02],
-        ],
-      }),
-      cA,
-    );
-
-    for (const s of [1, -1]) {
-      b.add(
-        pan(
-          (u, v) => {
-            const V = mix(0.1, 0.84, u);
-            const a = s * mix(1.05, 2.0, v);
-            return [
-              tab(TT, V, 3) + Math.cos(a) * (tab(TT, V, 1) + 0.004),
-              V * Lt,
-              Math.sin(a) * (tab(TT, V, 2) + 0.004),
-            ];
-          },
-          { nu: N(14), nv: N(6), g: 0, b: 0.003, sp: 0.006, nofl: 1, c: p => [0, p[1], 0] },
-        ).g,
-        cB,
-      );
-    }
-
-    b.add(
-      arto(
-        [
-          [0.98, 0.05, 0.06, -0.004],
-          [1.01, 0.064, 0.071, -0.002],
-          [1.1, 0.06, 0.064, 0.006],
-          [1.13, 0.054, 0.058, 0.01],
-          [1.26, 0.05, 0.052, 0.02],
-        ],
-        Lt,
-        { nv: 7 },
-      ),
-      K,
-    );
-    b.add(
-      surf(N(14), N(14), (u, v) => {
-        const a = (u - 0.5) * 2.2 + Math.PI;
-        const k = Math.sin(Math.PI * v);
-        const V = mix(0.62, 1.12, v);
-        return [
-          tab(TT, V, 3) + Math.cos(a) * (tab(TT, V, 1) + 0.034 * k),
-          V * Lt,
-          Math.sin(a) * (tab(TT, V, 2) * 0.55 + 0.006),
-        ];
-      }),
-      cA,
-    );
-    me('torso', b);
-
-    if (okTeam(look.te)) {
-      const q = B();
-      q.add(
-        surf(
-          N(16),
-          N(16),
-          (u, v) => {
-            const V = mix(0.6, 0.1, v);
-            const a = Math.PI - (u - 0.5) * 1.75;
-            return [
-              tab(TT, V, 3) + Math.cos(a) * (tab(TT, V, 1) + 0.007),
-              V * Lt,
-              Math.sin(a) * (tab(TT, V, 2) + 0.007),
-            ];
-          },
-          [0, 0, 1, 1],
-        ),
-      );
-      const t = new THREE.Mesh(q.build(), toppa(look.te));
-      sc.PF.torso.add(t);
-      sc.geoP.push(t.geometry);
-    }
+  for (const n in CORPO_3D) {
+    sc.PF[n] = new THREE.Group();
   }
 
-  const UA = [
-    [-0.2, 0.012, 0.012, 0],
-    [-0.15, 0.05, 0.05, 0],
-    [0, 0.068, 0.066, 0],
-    [0.2, 0.06, 0.058, 0.002],
-    [0.5, 0.052, 0.05, 0.004],
-    [0.85, 0.048, 0.046, 0],
-    [1, 0.047, 0.045, -0.002],
-    [1.1, 0.038, 0.036, -0.002],
-    [1.16, 0.01, 0.01, 0],
-  ];
+  posaFine({ wb: RIPOSO.wb, mx: RIPOSO.mx, PF: sc.PF }, 0, 0, 0);
 
-  const FA = [
-    [-0.14, 0.01, 0.01, 0],
-    [-0.08, 0.036, 0.036, 0],
-    [0, 0.047, 0.046, 0],
-    [0.25, 0.049, 0.046, 0],
-    [0.6, 0.041, 0.038, 0],
-    [0.88, 0.034, 0.032, 0],
-    [1, 0.032, 0.03, 0],
-  ];
+  for (const [n, nome] of Object.entries(CORPO_3D)) {
+    const parte = sc.PF[n];
+    parte.updateMatrix();
+    const dalPerno = parte.matrix.clone().invert();
 
-  const TH = [
-    [-0.16, 0.02, 0.02, 0],
-    [-0.1, 0.07, 0.075, 0],
-    [0, 0.092, 0.092, -0.005],
-    [0.25, 0.092, 0.088, 0.004],
-    [0.6, 0.077, 0.072, 0.005],
-    [0.88, 0.064, 0.06, 0.002],
-    [1, 0.057, 0.053, -0.004],
-    [1.07, 0.046, 0.043, -0.006],
-    [1.12, 0.012, 0.012, 0],
-  ];
+    for (const [k, forma] of Object.entries(Modelli.corpo(nome, opzioni))) {
+      let geo = forma.applyMatrix4(dalPerno);
+      let mat = G.casco;
 
-  const SH = [
-    [-0.1, 0.012, 0.012, 0],
-    [-0.06, 0.046, 0.046, 0],
-    [0, 0.061, 0.057, 0.002],
-    [0.2, 0.061, 0.059, -0.01],
-    [0.42, 0.057, 0.055, -0.014],
-    [0.7, 0.046, 0.045, -0.006],
-    [1, 0.041, 0.04, 0],
-  ];
+      if (k === 'toppa') {
+        mat = toppa(look.te);
+      } else if (k !== 'stoffa') {
+        mat = Modelli.materiale('Pilota', k);
+      } else if (n !== 'testa') {
+        geo = uvCassa(geo.toNonIndexed(), 3.2);
+        mat = G.tuta;
+      }
 
-  for (const k of 'LR') {
-    const s = k === 'R' ? 1 : -1;
-    let b = B();
-    b.add(
-      arto(UA, 0.29, {
-        pie: [
-          [0.9, 0.13, 0.05],
-          [0.12, 0.1, 0.03],
-        ],
-      }),
-      cA,
-    );
-    b.add(pezza(UA, 0.29, -0.08, 0.3, s * 0.4, s * 2.7, 0.005), cB);
-    me('ua' + k, b);
-    b = B();
-    b.add(arto(FA, 0.245, { pie: [[0.1, 0.12, 0.05]] }), cB);
-    b.add(pezza(FA, 0.245, -0.03, 0.3, 2.2, 4.1, 0.006), K);
-    b.add(
-      arto(
-        [
-          [0.66, 0.044, 0.042, 0],
-          [0.7, 0.049, 0.047, 0],
-          [0.96, 0.041, 0.039, 0],
-          [1, 0.034, 0.032, 0],
-        ],
-        0.245,
-        { nv: 6 },
-      ),
-      K,
-    );
-    me('fa' + k, b);
-    b = B();
-    b.add(
-      arto(TH, 0.44, {
-        pie: [
-          [0.8, 0.09, 0.03],
-          [0.1, 0.1, 0.03],
-        ],
-      }),
-      cA,
-    );
-    b.add(pezza(TH, 0.44, 0.15, 0.8, s * 0.95, s * 2.1, 0.004), cB);
-    me('th' + k, b);
-    b = B();
-    b.add(arto(SH, 0.43, { pie: [[0.12, 0.1, 0.035]] }), cB);
-    b.add(pezza(SH, 0.43, -0.03, 0.24, -0.95, 0.95, 0.009), K);
-    b.add(
-      arto(
-        [
-          [0.5, 0.056, 0.055, -0.012],
-          [0.53, 0.064, 0.062, -0.012],
-          [0.75, 0.055, 0.054, -0.006],
-          [1, 0.05, 0.049, 0],
-          [1.08, 0.046, 0.045, 0.004],
-        ],
-        0.43,
-        { nv: 10 },
-      ),
-      K,
-    );
-
-    if (!lo) {
-      b.add(
-        pezza(
-          [
-            [0.5, 0.064, 0.062, -0.012],
-            [0.75, 0.055, 0.054, -0.006],
-            [1, 0.05, 0.049, 0],
-          ],
-          0.43,
-          0.56,
-          0.96,
-          -0.35,
-          0.35,
-          0.004,
-        ),
-        '#3a3c40',
-      );
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = k !== 'toppa';
+      parte.add(m);
+      sc.geoP.push(geo);
     }
 
-    me('sh' + k, b);
-    // stivale: tomaia, suola, puntale. Origine alla caviglia, suola a -.09
-    b = B();
-    b.add(
-      loft(
-        [
-          [-0.07, 0.0, -0.07, 0.022],
-          [-0.055, 0.03, -0.082, 0.035],
-          [-0.01, 0.045, -0.082, 0.041],
-          [0.05, 0.02, -0.082, 0.043],
-          [0.11, -0.018, -0.082, 0.045],
-          [0.165, -0.034, -0.082, 0.042],
-          [0.195, -0.05, -0.08, 0.03],
-          [0.203, -0.062, -0.076, 0.012],
-        ],
-        3,
-        N(18),
-        N(16),
-      ),
-      K,
-    );
-    b.add(
-      loft(
-        [
-          [-0.076, -0.066, -0.092, 0.03],
-          [-0.06, -0.072, -0.095, 0.039],
-          [-0.01, -0.074, -0.093, 0.041],
-          [0.05, -0.074, -0.091, 0.045],
-          [0.12, -0.074, -0.091, 0.049],
-          [0.17, -0.073, -0.09, 0.045],
-          [0.205, -0.07, -0.086, 0.022],
-        ],
-        5,
-        N(16),
-        N(10),
-      ),
-      '#2b2c2f',
-    );
-    b.add(
-      loft(
-        [
-          [0.13, -0.022, -0.07, 0.047],
-          [0.17, -0.031, -0.072, 0.044],
-          [0.2, -0.046, -0.073, 0.029],
-          [0.207, -0.06, -0.072, 0.01],
-        ],
-        3,
-        N(14),
-        N(6),
-      ),
-      '#33353a',
-    );
-    me('bt' + k, b);
-    // guanto chiuso sulla manopola: asse z = manopola, polso dietro
-    b = B();
-    b.add(
-      loft(
-        [
-          [-0.088, 0.03, -0.018, 0.03],
-          [-0.06, 0.036, -0.012, 0.036],
-          [-0.025, 0.043, 0.004, 0.043],
-          [0.008, 0.04, 0.014, 0.043],
-          [0.02, 0.031, 0.018, 0.038],
-        ],
-        3,
-        N(16),
-        N(10),
-      ),
-      K,
-    );
-
-    for (let i = 0; i < 4; i++) {
-      const z = -0.033 + i * 0.022;
-      const r = 0.0112 - (i === 0 || i === 3 ? 0.0012 : 0);
-      const f = (a, q) => [Math.cos(a) * q, Math.sin(a) * q, z, r];
-      b.add(
-        tubo(
-          [
-            f(1.75, 0.031),
-            f(1.05, 0.0315),
-            f(0.35, 0.03),
-            f(-0.35, 0.0295),
-            f(-1.05, 0.0285),
-            [...f(-1.6, 0.0275).slice(0, 3), r * 0.55],
-          ],
-          N(9),
-        ),
-        i % 2 ? '#1b1b1e' : K,
-      );
-    }
-
-    b.add(
-      tubo(
-        [
-          [-0.045, 0.0, -s * 0.034, 0.0125],
-          [-0.02, -0.022, -s * 0.044, 0.0118],
-          [0.008, -0.027, -s * 0.038, 0.0105],
-          [0.022, -0.02, -s * 0.026, 0.006],
-        ],
-        N(9),
-      ),
-      K,
-    );
-
-    if (!lo) {
-      b.add(
-        loft(
-          [
-            [-0.03, 0.05, 0.036, 0.03],
-            [-0.012, 0.0535, 0.036, 0.036],
-            [0.012, 0.049, 0.034, 0.034],
-            [0.02, 0.04, 0.032, 0.026],
-          ],
-          4,
-          14,
-          6,
-        ),
-        '#3a3c40',
-      );
-    }
-
-    me('gl' + k, b);
+    sc.rider.add(parte);
   }
 
-  // casco: calotta con mentoniera, visiera, prese d'aria
-  const Cs = (th, ph, e = 0) => {
-    const c = Math.cos(th);
-    const s = Math.sin(th);
-    const y = Math.cos(ph);
-    const r = Math.sin(ph);
-    const fr = liscia(0.15, 0.9, c);
-    const dn = liscia(-0.05, -0.55, y);
-    const kx = 0.151 + fr * dn * 0.022 - (1 - fr) * 0.002;
-    const kz = 0.127 - 0.012 * dn;
-    return [
-      c * r * (kx + e) * (1 + 0.05 * dn),
-      y * (0.138 + e) - fr * dn * 0.012,
-      s * r * (kz + e),
-    ];
-  };
-
-  const cC = () => [0, 0, 0];
-  const b = B();
-  b.add(
-    surf(N(40), N(26), (u, v) => Cs(u * Math.PI * 2, v * Math.PI * 0.79)),
-    c2,
-  );
-  b.add(
-    pan(
-      (s, t) => {
-        const k = Math.abs(s * 2 - 1);
-        const h = 0.31 * Math.pow(1 - Math.pow(k, 4), 0.4) * 0.9 + 0.03;
-        return Cs(mix(-1.15, 1.15, s), 1.5 + k * k * 0.05 + h * (t * 2 - 1), 0.003);
-      },
-      { nu: N(26), nv: N(9), g: 0, b: 0.002, sp: 0.005, nofl: 1, c: cC },
-    ).g,
-    '#090b10',
-  );
-  b.add(
-    pan(
-      (s, t) => {
-        const q = mix(-0.42, 0.42, t);
-        const a = mix(-1.1, 1.25, s);
-        const p = Cs(0, Math.abs(a));
-        return Cs(a < 0 ? Math.PI - q * 0 : 0, Math.abs(a), 0.0025).map((v, i) =>
-          i === 2 ? q * 0.13 * Math.cos(q) : v - (i === 1 ? q * q * 0.02 : 0),
-        );
-      },
-      { nu: N(18), nv: N(6), g: 0, b: 0.0015, sp: 0.004, nofl: 1, c: cC },
-    ).g,
-    cA,
-  );
-
-  for (const s of [1, -1]) {
-    b.add(
-      pan((u, t) => Cs(s * mix(0.9, 2.9, u), mix(1.78, 2.02, t), 0.0025), {
-        nu: N(12),
-        nv: N(4),
-        g: 0,
-        b: 0.0015,
-        sp: 0.004,
-        nofl: 1,
-        c: cC,
-      }).g,
-      cA,
-    );
-    b.add(
-      tornio(
-        [
-          [0.019, -0.002],
-          [0.019, 0.004],
-          [0.015, 0.007],
-          [0, 0.007],
-        ],
-        N(16),
-      ),
-      '#1a1b1e',
-      verso(Cs(s * 1.32, 1.5, 0.002), [0.1, 0, s]),
-    );
-  }
-
-  b.add(
-    loft(
-      [
-        [-0.185, 0.052, 0.044, 0.05],
-        [-0.16, 0.082, 0.05, 0.062],
-        [-0.11, 0.106, 0.07, 0.06],
-        [-0.06, 0.12, 0.1, 0.04],
-      ],
-      3.4,
-      N(14),
-      N(8),
-    ),
-    cA,
-  );
-  b.add(
-    pan((s, t) => Cs(mix(-0.3, 0.3, s), mix(2.02, 2.2, t), 0.002), {
-      nu: 4,
-      nv: 3,
-      g: 0,
-      b: 0.0015,
-      sp: 0.004,
-      nofl: 1,
-      c: cC,
-    }).g,
-    '#1a1b1e',
-  );
-  me('testa', b, G.casco);
-  sc.head = sc.PF.testa;
   sc.pose(0, 0, 0);
 }
 

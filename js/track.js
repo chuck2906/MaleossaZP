@@ -28,7 +28,8 @@ class Track {
         '\n#include <colorspace_fragment>\n}',
     });
 
-    const s = new THREE.Mesh(new THREE.SphereGeometry(880 * (D.big || 1), 32, 20), m);
+    const s = new THREE.Mesh(Modelli.insieme('Paesaggio', 'cielo').geo, m);
+    s.scale.setScalar(D.big || 1);
     s.renderOrder = -5;
     g.add(s);
   }

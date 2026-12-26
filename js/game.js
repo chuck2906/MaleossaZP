@@ -183,87 +183,7 @@ class Garage {
     b.position.set(-3, 2.5, -4);
     s.add(b);
 
-    const W = (c, r = 0.8, m = 0) =>
-      new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-
-    const add = (g, m, x, y, z, ry = 0) => {
-      const o = new THREE.Mesh(g, m);
-      o.position.set(x, y, z);
-      o.rotation.y = ry;
-      o.castShadow = o.receiveShadow = true;
-      s.add(o);
-      return o;
-    };
-
-    const f = add(new THREE.PlaneGeometry(40, 40), W('#65727d', 0.38, 0.1), 0, 0, 0);
-    f.rotation.x = -Math.PI / 2;
-    f.castShadow = false;
-
-    for (const z of [-1.5, 1.5]) {
-      const l = add(new THREE.PlaneGeometry(40, 0.1), W('#f2c200', 0.6), 0, 0.003, z);
-      l.rotation.x = -Math.PI / 2;
-      l.castShadow = false;
-    }
-
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2;
-      const x = Math.cos(a) * 6.5;
-      const z = Math.sin(a) * 6.5;
-
-      const g = (gm, m, dx, y, dz = 0) =>
-        add(
-          gm,
-          m,
-          x - Math.sin(a) * dx - Math.cos(a) * dz,
-          y,
-          z + Math.cos(a) * dx - Math.sin(a) * dz,
-          -a + Math.PI / 2,
-        );
-
-      g(new THREE.BoxGeometry(13, 4.4, 0.2), W('#c9d0d3'), 0, 2.2);
-      g(new THREE.BoxGeometry(13, 0.35, 0.24), W('#d3151d'), 0, 3.1);
-      g(new THREE.BoxGeometry(1.1, 1.5, 0.6), W('#1f6b3c', 0.5), -3.2, 0.75, 0.5);
-      g(new THREE.BoxGeometry(1.3, 0.95, 0.6), W('#d3151d', 0.45), -1.7, 0.48, 0.5);
-
-      for (let i = 0; i < 4; i++) {
-        g(
-          new THREE.BoxGeometry(1.2, 0.02, 0.02),
-          W('#e8e8e8', 0.3, 0.6),
-          -1.7,
-          0.22 + i * 0.21,
-          0.81,
-        );
-      }
-
-      g(new THREE.BoxGeometry(2.4, 0.08, 0.75), W('#9b7a50'), 1.6, 0.9, 0.5);
-
-      for (const q of [-1, 1]) {
-        g(new THREE.BoxGeometry(0.08, 0.9, 0.6), W('#33373b'), 1.6 + q * 1.1, 0.45, 0.5);
-      }
-
-      g(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 20), W('#2a55a8', 0.5), 3.9, 0.4, 0.5);
-
-      for (let i = 0; i < 5; i++) {
-        g(new THREE.TorusGeometry(0.17, 0.06, 8, 20), W('#151515'), 0.7 + i * 0.42, 1.95, 0.2);
-      }
-    }
-
-    // cavalletto rosso da box
-    const st = new Geo();
-    const R = '#c0121a';
-
-    for (const z of [-0.17, 0.17]) {
-      rod(st, [-0.12, 0.1, z], [-0.02, 0.33, z * 0.6], 0.013, R);
-      rod(st, [0.16, 0.1, z], [0.05, 0.33, z * 0.6], 0.013, R);
-      st.add(cyl(0.045, 0.045, 0.04, 16), '#ecebe6', M(0.17, 0.045, z * 1.15, Math.PI / 2));
-    }
-
-    rod(st, [-0.12, 0.1, -0.17], [-0.12, 0.1, 0.17], 0.013, R);
-    rod(st, [0.16, 0.1, -0.17], [0.16, 0.1, 0.17], 0.013, R);
-    rod(st, [-0.02, 0.33, -0.1], [0.05, 0.33, 0.1], 0.013, R);
-    const m = new THREE.Mesh(st.build(), mats().solid);
-    m.castShadow = true;
-    s.add(m);
+    this.arreda();
     this.sc = new Scooter(aspettoPilota(), { tex: 2048 });
     this.sc.body.position.set(-this.sc.wb / 2, 0.06, 0);
     s.add(this.sc.root);
@@ -288,6 +208,25 @@ class Garage {
     const pm = new THREE.PMREMGenerator(GFX.r);
     s.environment = this.env = pm.fromScene(env, 0.03).texture;
     pm.dispose();
+  }
+
+  // pareti, banchi e cavalletto da parts/Garage, appena arrivano
+  arreda() {
+    Modelli.prendi('Garage')
+      .then(() => {
+        for (const nome of Modelli.nomi('Garage')) {
+          for (const [k, geo] of Object.entries(Modelli.oggetto('Garage', nome))) {
+            const m = new THREE.Mesh(geo, Modelli.materiale('Garage', k));
+            m.castShadow = !/^(pavimento|righe)/.test(nome);
+            m.receiveShadow = true;
+            this.scene.add(m);
+          }
+        }
+      })
+      .catch(errore => {
+        console.warn(errore);
+        setTimeout(() => this.arreda(), 5000);
+      });
   }
 
   refresh() {

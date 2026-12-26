@@ -228,13 +228,21 @@ const MyChron = {
   // incassato al posto dello strumento originale (sui maxi resta su staffa, il loro serve)
   incassato: modello => !MAXI[modello],
 
-  // geometrie e materiali, uno solo per tutti
+  // Pezzi da parts/Accessori, con il frontale verso +z: { nome, k: materiale, geo }
+  pezzi() {
+    return (this.forme ||= Modelli.nomi('Accessori')
+      .filter(nome => nome.startsWith('mychron-'))
+      .flatMap(nome =>
+        Object.entries(Modelli.oggetto('Accessori', nome)).map(([k, geo]) => ({ nome, k, geo })),
+      ));
+  },
+
+  // schermo e materiali, uno solo per tutti
   pronto() {
-    if (this.pezzi) {
+    if (this.mat) {
       return;
     }
 
-    const mm = 0.001;
     const tela = document.createElement('canvas');
     tela.width = 640;
     tela.height = 272;
@@ -251,54 +259,21 @@ const MyChron = {
     marchio.colorSpace = THREE.SRGBColorSpace;
     marchio.anisotropy = 8;
 
-    const sagoma = (l, a, r) => {
-      const s = new THREE.Shape();
-      s.moveTo(-l + r, -a);
-      s.lineTo(l - r, -a);
-      s.absarc(l - r, -a + r, r, -Math.PI / 2, 0);
-      s.lineTo(l, a - r);
-      s.absarc(l - r, a - r, r, 0, Math.PI / 2);
-      s.lineTo(-l + r, a);
-      s.absarc(-l + r, a - r, r, Math.PI / 2, Math.PI);
-      s.lineTo(-l, -a + r);
-      s.absarc(-l + r, -a + r, r, Math.PI, Math.PI * 1.5);
-      return s;
-    };
-
-    const solido = (l, a, r, p, b, fini = 6) =>
-      new THREE.ExtrudeGeometry(sagoma((l / 2 - b) * mm, (a / 2 - b) * mm, (r - b) * mm), {
-        depth: (p - 2 * b) * mm,
-        bevelThickness: b * mm,
-        bevelSize: b * mm,
-        bevelSegments: fini > 3 ? 2 : 1,
-        curveSegments: fini,
-      });
-
-    const std = (color, roughness, metalness = 0) =>
-      new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    // il colore è quello dei file in parts/Accessori
+    const opaco = () => new THREE.MeshLambertMaterial({ vertexColors: true });
     this.mat = {
       // opaco: con i riflessi del sole la cornice diventerebbe marrone
-      nero: new THREE.MeshLambertMaterial({ color: '#08090a' }),
-      gomma: new THREE.MeshLambertMaterial({ color: '#2c2f32' }),
-      staffa: std('#3d4145', 0.55, 0.5),
+      corpo: opaco(),
+      tasti: opaco(),
+      staffa: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.55,
+        metalness: 0.5,
+      }),
       marchio: new THREE.MeshBasicMaterial({ map: marchio, transparent: true, depthWrite: false }),
       schermo: new THREE.MeshBasicMaterial({ map: this.tex, color: '#b4b4b4' }),
       led: this.LED.map(() => new THREE.MeshBasicMaterial({ color: '#2a2c2e' })),
     };
-    // ogni pezzo: geometria, materiale, posizione in millimetri. Il frontale guarda verso +z
-    const cilindro = new THREE.CylinderGeometry(4 * mm, 4 * mm, 34 * mm, 10);
-    cilindro.rotateX(Math.PI / 2);
-    const tasto = solido(6.5, 9, 2, 3, 0.8, 2);
-    this.pezzi = [
-      [solido(152, 81, 22, 18.4, 1.6), 'nero', 0, 0, -16.8],
-      [solido(118, 68, 12, 14, 1.5, 3), 'nero', 0, 0, -31],
-      [cilindro, 'staffa', 0, -8, -44],
-      [new THREE.BoxGeometry(44 * mm, 96 * mm, 4 * mm), 'staffa', 0, -46, -54],
-      ...this.TASTI.map(([a, b]) => [tasto, 'gomma', a, b, 1]),
-      [new THREE.PlaneGeometry(105.4 * mm, 45 * mm), 'schermo', 0, 1, 1.9],
-      [new THREE.PlaneGeometry(152 * mm, 81 * mm), 'marchio', 0, 0, 1.95],
-      ...this.LED.map(([a, w], i) => [new THREE.PlaneGeometry(w * mm, 3.6 * mm), i, a, 30.8, 1.9]),
-    ];
     this.aggiorna(this.PROVA);
   },
 
@@ -309,20 +284,24 @@ const MyChron = {
 
     const [x0, y0, tilt = this.TILT] = this.POSTI[modello] || this.POSTI.z;
 
-    for (const [geo, mat, x, y, z] of this.pezzi) {
-      if (mat === 'staffa' && this.incassato(modello)) {
+    for (const { nome, k, geo } of this.pezzi()) {
+      if (nome === 'mychron-staffa' && this.incassato(modello)) {
         continue;
       }
 
       // agli avversari bastano corpo, staffa e display
-      if (sc.o.lo && !['nero', 'staffa', 'schermo'].includes(mat)) {
+      if (sc.o.lo && !['corpo', 'staffa', 'schermo'].includes(k)) {
         continue;
       }
 
-      const m = new THREE.Mesh(geo, typeof mat === 'number' ? this.mat.led[mat] : this.mat[mat]);
-      m.position.set(x * 0.001, y * 0.001, z * 0.001);
-      m.castShadow = mat === 'nero';
-      m.renderOrder = mat === 'marchio' ? 2 : 0;
+      // mychron-led-3 è la terza luce dell'elenco LED
+      const mat =
+        k === 'led'
+          ? this.mat.led[parseInt(nome.split('-')[2], 10) - 1]
+          : this.mat[k] || Modelli.materiale('Accessori', k);
+      const m = new THREE.Mesh(geo, mat || this.mat.corpo);
+      m.castShadow = k === 'corpo';
+      m.renderOrder = k === 'marchio' ? 2 : 0;
       g.add(m);
     }
 

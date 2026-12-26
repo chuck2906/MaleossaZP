@@ -16,6 +16,8 @@
   let vista = null;
   let richiesta = null;
   const modelli = Modelli.tutti([
+    'Accessori',
+    'Pilota',
     'Paesaggio',
     'PonteAPonte',
     'Linea',

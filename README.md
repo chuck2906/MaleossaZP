@@ -55,9 +55,17 @@ Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor 
 
 ## Modelli 3D
 
-Scooter e oggetti del paesaggio sono file `.glb` in `parts/`, una cartella per scooter (`PiaggioZip`, `PiaggioFree`, `ApriliaScarabeo`, `PiaggioSfera`, `GileraRunner`, `HondaSH300`, `YamahaTMAX500`, `YamahaTMAX560`, `MalagutiPhantom`), più `Paesaggio` (alberi, spettatori, lampioni, semaforo, guardrail…), `PonteAPonte` e `Linea` (case, cavalcavia, gallerie). Si modificano con [Blender](https://www.blender.org).
+Scooter, pilota, garage, strade e paesaggio sono file `.glb` in `parts/`: una cartella per scooter (`PiaggioZip`, `PiaggioFree`, `ApriliaScarabeo`, `PiaggioSfera`, `GileraRunner`, `HondaSH300`, `YamahaTMAX500`, `YamahaTMAX560`, `MalagutiPhantom`) e poi:
 
-1. Doppio clic su `blender.cmd` e si sceglie la cartella, oppure `node strumenti/blender.js PiaggioFree`. Si apre lo scooter intero: ogni raccolta è un file.
+- `Pilota`: il corpo, diviso nelle 14 parti che si muovono.
+- `Accessori`: MyChron e zavorra.
+- `Garage`: pareti, banchi, armadi, gomme, cavalletto.
+- `PonteAPonte` e `Linea`: terreno, asfalto, righe, guardrail, montagne, case, cavalcavia, gallerie.
+- `Paesaggio`: quello che si ripete o si usa su tutte le strade, come alberi, spettatori, lampioni, semaforo, striscione, righe di partenza e traguardo, cielo.
+
+Si modificano con [Blender](https://www.blender.org).
+
+1. Doppio clic su `blender.cmd` e si sceglie la cartella, oppure `node strumenti/blender.js PiaggioFree`. Si apre tutta la cartella: ogni raccolta è un file.
 2. Si modificano i pezzi. Una raccolta nuova diventa un pezzo nuovo, con il nome della raccolta.
 3. **Salva i pezzi cambiati**, nella barra sopra la vista 3D, riscrive solo i file toccati. Il normale Salva di Blender (Ctrl+S) crea un `.blend` che il gioco non legge.
 4. Con `editor.cmd` aperto, si guarda il risultato su `http://localhost:8770/prova.html`. Dopo un altro salvataggio basta ricaricare la pagina.
@@ -77,18 +85,28 @@ Il nome del file dice come si comporta il pezzo:
 | `…__dietro1`, `…__dietro2`                | posteriore 1 o 2 dello Zip                   |
 | `…__mychron`, `…__senza-mychron`          | si vede solo con o senza il MyChron          |
 | `…__bicilindrico`, `…__monocilindrico`    | Zip con o senza il bicilindrico Cristofolini |
+| `…__squadra`                              | sul pilota, solo se corre per un team        |
+
+In `Pilota` il nome comincia con la parte del corpo a cui il pezzo va dietro: `busto`, `casco`, `braccio-destro`, `avambraccio-destro`, `guanto-destro`, `coscia-destra`, `gamba-destra`, `stivale-destro` e gli stessi a sinistra. Ogni parte è una mesh rigida, senza scheletro: il gioco la muove intorno a spalle, gomiti, fianchi, ginocchia e caviglie. Un `casco-cresta` nuovo gira con il casco. Il pilota nei file è già seduto: conviene lasciare le articolazioni dove sono.
+
+In `Accessori` i nomi `mychron-led-1`…`mychron-led-7` sono le luci del MyChron, da sinistra.
 
 Le condizioni si sommano con `_`: `presa__turbo_targa`. In Blender le varianti che si sovrappongono partono nascoste, come tutti gli oggetti di `Paesaggio` tranne il primo: si accendono con l’occhio accanto al nome.
 
 La prima parola del nome del materiale dice quale materiale del gioco usare, il resto è libero (`metallo (grigio 2)`). Il colore resta quello scelto in Blender.
 
 - **Scooter**: `livrea` e `decalcomanie` prendono i disegni del gioco e vogliono la mappa UV originale; `vernice1`, `vernice2` e `vernice3` i colori scelti dal giocatore; `cerchio` il colore dei cerchi. Poi `plastica`, `gomma`, `battistrada`, `sella`, `metallo`, `luce`, `lente`, `cristallo`, `vetro`.
-- **Paesaggio**: `foglie`, `tinta`, `lucido`, `metallo`, `calcestruzzo`, `facciata`, `tegole`, `pietra`, `intonaco`, `zinco`, `giunto`, `scritta`, `lampada`. Il gioco colora a caso `variabile1` e `variabile2`, per esempio le maglie degli spettatori.
+- **Pilota**: `tuta1` e `casco1` prendono il primo colore del giocatore, `tuta2` e `casco2` il secondo, `toppa` lo stemma del team. `tuta` e `casco` tengono il colore di Blender.
+- **Accessori**: `corpo`, `tasti`, `staffa`, `schermo`, `marchio`, `led`, `zavorra`.
+- **Strade**: `terreno`, `terreno2` (sfuma ai bordi), `montagne`, `asfalto`, `asfalto2`, `strada`, `rappezzi`, `righe`, `zebratura`, `aghi`, `guardrail`, `buio` e `ombra` (gallerie). Terreno e montagne hanno i colori dipinti sui vertici.
+- **Paesaggio**: `scacchi`, `cielo`, `foglie`, `tinta`, `lucido`, `metallo`, `calcestruzzo`, `facciata`, `tegole`, `pietra`, `intonaco`, `zinco`, `giunto`, `scritta`, `lampada`. Il gioco colora a caso `variabile1` e `variabile2`, per esempio le maglie degli spettatori.
 - **Altri nomi**: il pezzo resta come in Blender, con colore, metallo, ruvidità, trasparenza, luce propria e immagine del colore.
 
 Le immagini in `parts/*/immagini/` sono anteprime per Blender: cambiarle non cambia il gioco. Unità in metri, origine a terra sotto il perno della ruota posteriore. Spostare una ruota non sposta il suo perno, che sta nelle misure `R`, `wb` e `fx` del codice.
 
-Restano disegnati dal codice: livree e adesivi, pilota, terreno, asfalto e righe, nastro del guardrail, muretti e case messe con l’editor, perché dipendono dalla strada o dal giocatore. Le prestazioni non cambiano con la forma dei pezzi.
+Asfalto e terreno sono solo l’aspetto: dove passano gli scooter e quanto sale la strada lo decidono le misure in `js/strade.js`. Spostando l’asfalto gli scooter correrebbero nel vuoto.
+
+Il codice crea ancora le forme delle piste fatte con l’editor, perché cambiano mentre si disegnano, e gli effetti come fumo, scintille e ombre. Livree, adesivi e scritte sono immagini, non forme. Le prestazioni non cambiano con la forma dei pezzi.
 
 ## Migliori tempi
 

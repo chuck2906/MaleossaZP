@@ -1,6 +1,6 @@
-// Modelli 3D di scooter e paesaggio. Nascono dai file .glb di parts/, che si modificano con Blender:
-// strumenti/modelli.js li prepara in modelli/<Cartella>.bin e qui si leggono, una cartella alla volta
-// e solo quando serve. I nomi dei file e dei materiali sono spiegati in README.md.
+// Modelli 3D di scooter, pilota, garage e paesaggio. Nascono dai file .glb di parts/, che si
+// modificano con Blender: strumenti/modelli.js li prepara in modelli/<Cartella>.bin e qui si
+// leggono, una cartella alla volta e solo quando serve. I nomi dei file e dei materiali sono spiegati in README.md.
 const CARTELLA_3D = {
   zip: 'PiaggioZip',
   free: 'PiaggioFree',
@@ -14,6 +14,44 @@ const CARTELLA_3D = {
   phantom: 'MalagutiPhantom',
 };
 
+// parti del corpo che si muovono da sole, con il nome dei loro file in parts/Pilota
+const CORPO_3D = {
+  torso: 'busto',
+  testa: 'casco',
+  uaL: 'braccio-sinistro',
+  uaR: 'braccio-destro',
+  faL: 'avambraccio-sinistro',
+  faR: 'avambraccio-destro',
+  glL: 'guanto-sinistro',
+  glR: 'guanto-destro',
+  thL: 'coscia-sinistra',
+  thR: 'coscia-destra',
+  shL: 'gamba-sinistra',
+  shR: 'gamba-destra',
+  btL: 'stivale-sinistro',
+  btR: 'stivale-destro',
+};
+
+// Come si disegna ogni materiale delle strade: ordine, e se ci cadono sopra le ombre. Quelli in
+// elenco non ne fanno
+const RESA = {
+  montagne: { ordine: -4, ombre: false },
+  terreno2: { ordine: -1 },
+  terreno: { ordine: 0.5 },
+  asfalto: { ordine: 0.4 },
+  asfalto2: {},
+  strada: {},
+  rappezzi: {},
+  aghi: { ordine: 0.6 },
+  righe: { ordine: 1 },
+  zebratura: {},
+  buio: { ombre: false },
+  ombra: { ordine: 2, ombre: false },
+  scacchi: {},
+  giunto: {},
+  zinco: {},
+};
+
 const Modelli = {
   pronti: {},
   attese: {},
@@ -24,6 +62,8 @@ const Modelli = {
   perGara({ st, foe }) {
     const scooter = [].concat(foe || []).map(f => f.look?.m || f.m?.m || 'zip');
     return this.tutti([
+      'Pilota',
+      'Accessori',
       ...this.dellaStrada(st),
       ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
     ]);
@@ -99,31 +139,36 @@ const Modelli = {
     return aspetto;
   },
 
-  // Più parti in una sola geometria. lo: versione leggera; sposta: origine da togliere
-  unisci(file, parti, { lo = false, sposta = [0, 0, 0] } = {}) {
+  // Più parti in una sola geometria. lo: versione leggera; sposta: origine da togliere; tinte:
+  // colori scelti dal gioco, { materiale: colore }
+  unisci(file, parti, { lo = false, sposta = [0, 0, 0], tinte = {} } = {}) {
     const { dati, base } = file;
     const quale = lo ? 'nl' : 'ni';
     const V = parti.reduce((s, q) => s + q.nv, 0);
     const pos = new Float32Array(V * 3);
     const nor = new Float32Array(V * 3);
     const uv = new Float32Array(V * 2);
-    const col = new Float32Array(V * 3);
+    // con il quarto numero il colore dice anche quanto è pieno, per i bordi sfumati del terreno
+    const nc = Math.max(3, ...parti.map(q => q.nc || 3));
+    const col = new Float32Array(V * nc).fill(1);
     const ix = new Uint32Array(parti.reduce((s, q) => s + q[quale], 0));
     let v = 0;
     let x = 0;
 
     for (const q of parti) {
-      const P = new Uint16Array(dati, base + q.p, q.nv * 3);
+      const P = new (q.f ? Float32Array : Uint16Array)(dati, base + q.p, q.nv * 3);
       const N = new Int16Array(dati, base + q.n, q.nv * 2);
-      const U = q.us && new Uint16Array(dati, base + q.u, q.nv * 2);
-      const C = q.c !== undefined && new Uint8Array(dati, base + q.c, q.nv * 3);
+      const U = q.us && new (q.f ? Float32Array : Uint16Array)(dati, base + q.u, q.nv * 2);
+      const C = q.c !== undefined && new Uint8Array(dati, base + q.c, q.nv * q.nc);
+      const tinta = tinte[q.k];
       const I = new Uint16Array(dati, base + (lo ? q.l : q.i), q[quale]);
       const T = new Float32Array(dati, base + q.t[0], q.t[1] * 9);
       let a = 0;
       let i = 0;
 
       for (let t = 0; t < T.length; t += 9) {
-        const [nv, ni, nl, cr, cg, cb] = T.subarray(t, t + 6);
+        const [nv, ni, nl, ...suo] = T.subarray(t, t + 6);
+        const colore = tinta ? [tinta.r, tinta.g, tinta.b] : suo;
 
         for (const fine = a + nv, da = v - a; a < fine; a++) {
           const o = da + a;
@@ -153,9 +198,11 @@ const Modelli = {
             uv[o * 2 + 1] = q.us[1] + U[a * 2 + 1] * q.us[3];
           }
 
-          col[o * 3] = cr * (C ? C[a * 3] / 255 : 1);
-          col[o * 3 + 1] = cg * (C ? C[a * 3 + 1] / 255 : 1);
-          col[o * 3 + 2] = cb * (C ? C[a * 3 + 2] / 255 : 1);
+          for (let k = 0; k < nc; k++) {
+            const v = C && k < q.nc ? C[a * q.nc + k] / 255 : 1;
+            // quelli a quattro numeri sono scritti con la radice
+            col[o * nc + k] = k === 3 ? v : (q.nc === 4 ? v * v : v) * colore[k];
+          }
         }
 
         for (const fine = i + (lo ? nl : ni); i < fine; i++) {
@@ -170,7 +217,7 @@ const Modelli = {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, nc));
     g.setIndex(new THREE.BufferAttribute(ix, 1));
     return g;
   },
@@ -223,6 +270,32 @@ const Modelli = {
     return (this.fatti[chiave] = fuori);
   },
 
+  // Una parte del corpo del pilota, con quello che le va dietro: { materiale: geometria }. La stoffa
+  // è una sola, qualunque sia il colore
+  corpo(nome, { lo, casi = [], tinte }) {
+    const file = this.pronti.Pilota;
+    const fuori = {};
+
+    for (const p of file.pezzi) {
+      if (
+        (p.n === nome || p.n.startsWith(nome + '-')) &&
+        (p.se || []).every(c => casi.includes(c))
+      ) {
+        for (const q of p.parti) {
+          (fuori[/^(tuta|casco)/.test(q.k) ? 'stoffa' : q.k] ||= []).push(q);
+        }
+      }
+    }
+
+    for (const k in fuori) {
+      fuori[k] = this.unisci(file, fuori[k], { lo, tinte });
+    }
+
+    return fuori;
+  },
+
+  nomi: cartella => [...new Set(Modelli.pronti[cartella].pezzi.map(p => p.n))],
+
   // Un oggetto del paesaggio: { materiale: geometria }. Se il file non c'è più, l'oggetto sparisce
   oggetto(cartella, nome) {
     const file = this.pronti[cartella];
@@ -271,6 +344,18 @@ Object.assign(Drag.prototype, {
         metalness,
         roughness,
       });
+    // fogli appoggiati sull'asfalto
+    const foglio = (map, su) =>
+      new THREE.MeshLambertMaterial({
+        map,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -su,
+        polygonOffsetUnits: -su * 2,
+      });
+    const buio = o => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, ...o });
     const muro = map => La('#fff', { map, vertexColors: true, side: THREE.DoubleSide });
 
     const nuovi = {
@@ -300,6 +385,30 @@ Object.assign(Drag.prototype, {
           polygonOffsetFactor: -2,
           polygonOffsetUnits: -4,
         }),
+      montagne: () => buio({ map: this.telaMonti(K), vertexColors: true }),
+      terreno: () => muro(K.terra),
+      terreno2: () =>
+        La('#fff', {
+          map: K.terra,
+          vertexColors: true,
+          transparent: true,
+          side: THREE.DoubleSide,
+        }),
+      asfalto: () => {
+        const m = this.matAsfalto(K, K.mezza);
+        m.vertexColors = true;
+        return m;
+      },
+      asfalto2: () => K.sm({ map: K.asf.map, roughness: 0.92, vertexColors: true }),
+      strada: () => muro(K.con),
+      rappezzi: () => foglio(this.telaRappezzi(K), 1),
+      righe: () => foglio(this.vernice(K), 2),
+      zebratura: () => foglio(this.telaZebre(K), 2),
+      aghi: () => foglio(this.telaAghi(K), 1),
+      guardrail: () => K.mat('zinco'),
+      buio: () => buio({ map: this.telaBuio(K) }),
+      ombra: () => buio({ map: this.telaBuio(K, 1), transparent: true }),
+      scacchi: () => muro(this.telaScacchi(K)),
     };
 
     K.mat = (k, cartella = 'Paesaggio') =>
@@ -311,8 +420,10 @@ Object.assign(Drag.prototype, {
 
       for (const [k, geo] of Object.entries(Modelli.oggetto(cartella || 'Paesaggio', nome))) {
         const m = new THREE.Mesh(geo, mat[k] || K.mat(k, cartella));
-        m.castShadow = !!ombra && !/giunto|zinco/.test(k);
-        m.receiveShadow = true;
+        const resa = RESA[k];
+        m.castShadow = !!ombra && !resa;
+        m.receiveShadow = resa?.ombre !== false;
+        m.renderOrder = resa?.ordine || 0;
         A.add(m);
       }
 
@@ -347,9 +458,23 @@ Object.assign(Drag.prototype, {
       return new THREE.Matrix4().makeRotationY(-p.h + giro).setPosition(p.x, p.y + y, p.z);
     };
 
+    // qualcosa di piatto steso sull'asfalto, con la stessa pendenza: da dove comincia, quanto è
+    // lungo, distanza dal centro, altezza, larghezza
+    K.steso = (s, { lungo = 1, d = 0, y = 0, largo = 1, stira = false } = {}) => {
+      const a = K.T.at(s, d);
+      const b = K.T.at(s + lungo, d);
+      const su = K.T.Y(s + lungo) - K.T.Y(s);
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      return new THREE.Matrix4()
+        .makeRotationY(-Math.atan2(b.z - a.z, b.x - a.x))
+        .multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(su, l)))
+        .scale(new THREE.Vector3(stira ? Math.hypot(l, su) / lungo : 1, 1, largo))
+        .setPosition(a.x, K.T.Y(s) + y, a.z);
+    };
+
     // costruzioni fatte su misura per una strada, già al loro posto
     K.strutture = (cartella, tranne = []) => {
-      for (const nome of new Set(Modelli.pronti[cartella].pezzi.map(p => p.n))) {
+      for (const nome of Modelli.nomi(cartella)) {
         if (!tranne.includes(nome)) {
           K.metti(nome, { cartella, ombra: 1 });
         }

@@ -198,7 +198,8 @@ const Luce = {
         '\n#include <colorspace_fragment>\n}',
     });
 
-    const o = new THREE.Mesh(new THREE.SphereGeometry(880 * (D.big || 1), 48, 24), m);
+    const o = new THREE.Mesh(Modelli.insieme('Paesaggio', 'cielo').geo, m);
+    o.scale.setScalar(D.big || 1);
     o.renderOrder = -5;
     return o;
   },

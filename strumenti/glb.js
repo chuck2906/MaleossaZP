@@ -219,13 +219,20 @@ function leggi(dati) {
         const mappa = testo.materials?.[q.material]?.pbrMetallicRoughness?.baseColorTexture;
         const uv = 'TEXCOORD_' + (mappa?.texCoord || 0);
         let u = A[uv] === undefined ? null : numeri(file, A[uv]);
-        let c = A.COLOR_0 === undefined ? null : numeri(file, A.COLOR_0, 3);
+        let c = A.COLOR_0 === undefined ? null : numeri(file, A.COLOR_0);
+
+        // sempre quattro numeri: rosso, verde, blu e quanto è pieno
+        if (c && testo.accessors[A.COLOR_0].type === 'VEC3') {
+          c = Array.from({ length: (c.length / 3) * 4 }, (_, j) =>
+            j % 4 < 3 ? c[(j >> 2) * 3 + (j % 4)] : 1,
+          );
+        }
 
         if (!n) {
           const sciogli = (v, k) =>
             v && ix.flatMap(j => Array.from({ length: k }, (_, e) => v[j * k + e]));
           u = sciogli(u, 2);
-          c = sciogli(c, 3);
+          c = sciogli(c, 4);
           ({ P: p, N: n } = spigoli(p, ix));
           ix = p.map((_, j) => j).slice(0, p.length / 3);
         }

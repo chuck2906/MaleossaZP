@@ -130,20 +130,6 @@ function surf(nu, nv, f, uv) {
 
 const sp = (x, e) => Math.sign(x) * Math.pow(Math.abs(x), e);
 
-function loft(S, n, seg = 20, nv = 24) {
-  // S: [x,yTop,yBot,halfW] in metri; sezioni a superellisse
-  const T = S.map((s, i) => [i, ...s]);
-  return surf(seg, nv, (u, v) => {
-    const i = v * (S.length - 1);
-    const a = u * Math.PI * 2;
-    const x = tab(T, i, 1);
-    const t = tab(T, i, 2);
-    const b = tab(T, i, 3);
-    const w = Math.max(0.001, tab(T, i, 4));
-    return [x, (t + b) / 2 + ((t - b) / 2) * sp(Math.cos(a), 2 / n), w * sp(Math.sin(a), 2 / n)];
-  });
-}
-
 const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
   new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
@@ -153,23 +139,6 @@ const M = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
 
 const cyl = (r1, r2, h, s = 16) => new THREE.CylinderGeometry(r1, r2, h, s);
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-
-function rod(g, a, b, r, col, s = 8) {
-  const A = new THREE.Vector3(...a);
-  const B = new THREE.Vector3(...b);
-  const d = B.clone().sub(A);
-
-  const q = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    d.clone().normalize(),
-  );
-
-  g.add(
-    cyl(r, r, d.length(), s),
-    col,
-    new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)),
-  );
-}
 
 // Scudo: [py, centro x, bordo x, mezza larghezza m, retroscudo x, incavo ruota px]
 const SHIELD = {
@@ -1447,8 +1416,10 @@ class Scooter {
     const cartella = Modelli.di(look);
 
     // Prima volta che si vede questo modello: lo scooter di prima resta finché non è arrivato
-    if (!Modelli.pronti[cartella]) {
-      Modelli.prendi(cartella)
+    const serve = [cartella, 'Accessori'];
+
+    if (!serve.every(c => Modelli.pronti[c])) {
+      Modelli.tutti(serve)
         .then(() => this.look === look && this.buildFine(mx, mo, look))
         .catch(() => UI.toast('Non riesco a caricare lo scooter: controlla la connessione'));
       return;
@@ -1591,8 +1562,8 @@ class Scooter {
       const n = Math.max(1, Math.round(look.zv / 4));
       this.zm =
         this.zm ||
-        new THREE.MeshStandardMaterial({ color: '#8b9198', roughness: 0.55, metalness: 0.7 });
-      this.zg = this.zg || new THREE.BoxGeometry(0.15, 0.017, 0.2);
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.7 });
+      this.zg = this.zg || Modelli.insieme('Accessori', 'zavorra').geo;
 
       for (let i = 0; i < n; i++) {
         const p = add(this.body, this.zg, this.zm);
