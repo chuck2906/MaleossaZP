@@ -1,7 +1,5 @@
-// Officina: riepilogo con i consigli del meccanico, zone dello scooter, scheda di ogni pezzo con
-// l'effetto calcolato.
-// UI.tab è la zona ('' = riepilogo), UI.pz il pezzo aperto, UI.vuoi il cilindro comprato che
-// aspetta un carter
+// Officina: ispezione dello scooter con l'usura di ogni pezzo e il tagliando, componenti con il
+// confronto fra quello montato e i ricambi, regolazioni, estetica.
 const ZONE = {
   motore: 'Motore',
   turbo: 'Turbo',
@@ -9,6 +7,7 @@ const ZONE = {
   carburazione: 'Carburazione',
   trasmissione: 'Trasmissione',
   assetto: 'Assetto',
+  strumenti: 'Strumentazione',
   estetica: 'Estetica',
 };
 
@@ -16,8 +15,46 @@ const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
 // regolazioni sempre in vista, le altre sono "fini"
 const BASE = new Set(['jet', 'mix', 'vc', 'sq', 'rol', 'zp', 'zs', 'bst', 'pf', 'pr']);
+// pagine dell'officina che non sono un pezzo del catalogo
+const SCHEDE_SPECIALI = {
+  luci: 'Luci del cilindro',
+  tcr: 'Motori Cristofolini',
+  tagliando: 'Tagliando',
+};
+const PAGINE = {
+  '': 'Ispezione',
+  'componenti': 'Componenti',
+  'regolazioni': 'Regolazioni',
+  'estetica': 'Estetica',
+};
 const nomePz = k => (is4(salvataggio.mount.m) && ETICHETTE_4T[k]) || PARTS[k].label;
+const costoConfigurazione = x =>
+  Object.entries(x.mount).reduce((s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price), 0);
+
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
+const percento = v => Math.round(v * 100) + '%';
+const maiuscola = t => t.replace(/^./, c => c.toUpperCase());
+
+// condizione di un pezzo: colore e parole
+const tono = v => (v >= SOGLIA_TAGLIANDO ? 'ok' : v >= 0.45 ? 'medio' : 'male');
+const giudizio = v =>
+  v >= 0.9
+    ? 'ottimo stato'
+    : v >= SOGLIA_TAGLIANDO
+      ? 'buono stato'
+      : v >= 0.45
+        ? 'usurato'
+        : v >= SOGLIA_GUASTO
+          ? 'da ripristinare'
+          : 'a rischio di rottura';
+const giudizioGenerale = v =>
+  v >= 0.9 ? 'ottimo' : v >= 0.75 ? 'buono' : v >= 0.5 ? 'discreto' : 'da ripristinare';
+
+// scooter di profilo, per il confronto
+const SAGOMA =
+  '<circle cx="13" cy="35" r="9"/><circle cx="60" cy="35" r="9"/>' +
+  '<path d="M2 15 L26 14 L31 19 L30 28 L43 28 L47 8 L45 3 L51 2 L53 8 L64 24 L56 26 L49 34 L22 34 L15 24 L4 22 Z"/>' +
+  '<g class="mozzi"><circle cx="13" cy="35" r="3.5"/><circle cx="60" cy="35" r="3.5"/></g>';
 
 // Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte
 const Stima = {
@@ -38,12 +75,16 @@ const Stima = {
     }
 
     const d = this.dist(D);
-    const a = autoSetup(m, D);
+    // le regolazioni non dipendono dall'usura
+    const { us, ...nuovo } = m;
+    const a = autoSetup(nuovo, D);
     const c = calc(m, a, D);
+    const { t, v } = tempo(c, d, 0, pendenza(D, d));
     r = {
       a,
       c,
-      t: tempo(c, d, 0, pendenza(D, d)).t,
+      t,
+      v,
       P: c.P,
       T: c.heat,
       r: rischi(c, D).filter(x => x.startsWith('<b>')).length,
@@ -103,13 +144,13 @@ const Stima = {
       m.lam = isRun(m.m) ? 'rorig' : m.lam === 'k4' ? 'k12' : m.lam === 'k12' ? 'k4' : 'orig';
     }
 
-    return m;
+    return Usura.monta(m);
   },
 
   ora() {
     const m = { ...salvataggio.mount };
     delete m.rotto;
-    return m;
+    return Usura.monta(m);
   },
 
   // Calcola a pezzetti, così il menu resta fluido. Una nuova coda annulla la precedente
@@ -141,9 +182,18 @@ const Stima = {
 };
 
 Object.assign(UI, {
+  // pagina dell'officina: '' ispezione, poi 'componenti', 'regolazioni', 'estetica'
   zonaAperta: '',
+  // gruppo di regolazioni in vista
+  reparto: 'trasmissione',
   pezzoAperto: null,
+  // ricambio messo a confronto con quello montato, e ricambio di cui si legge la scheda tecnica
+  scelto: null,
+  schedaTecnica: null,
   cilindroInAttesa: null,
+  // ispezione: componente toccato, e interventi esclusi dal tagliando
+  puntoAperto: null,
+  escluse: new Set(),
 
   zone() {
     return Object.keys(ZONE).filter(k => k !== 'turbo' || is4(salvataggio.mount.m));
@@ -153,79 +203,127 @@ Object.assign(UI, {
     return Object.keys(PARTS).filter(k => zonaDi(k) === z && nelCat(PARTS[k], salvataggio.mount.m));
   },
 
+  // gruppi con almeno una regolazione
+  reparti() {
+    return this.zone().filter(z =>
+      Object.keys(ADJ).some(k => {
+        const d = adjD(k);
+        return d.tab === z && !d.no;
+      }),
+    );
+  },
+
   vaCon(k, i) {
     return (
       adatto(k, i, part('cil', (k === 'car' && this.cilindroInAttesa) || salvataggio.mount.cil)) &&
-      !(k === 'alb' && part('cil', salvataggio.mount.cil).alb)
+      !compreso(part('cil', salvataggio.mount.cil), k)
     );
   },
 
   officina() {
-    if (!this.zone().includes(this.zonaAperta)) {
+    const m = salvataggio.mount;
+    let k = this.pezzoAperto;
+
+    if (!Object.hasOwn(PAGINE, this.zonaAperta)) {
       this.zonaAperta = '';
-      this.pezzoAperto = null;
     }
 
-    if (
-      this.pezzoAperto &&
-      this.pezzoAperto !== 'luci' &&
-      !this.pezzi(this.zonaAperta).includes(this.pezzoAperto)
-    ) {
-      this.pezzoAperto = null;
+    if (k && !SCHEDE_SPECIALI[k] && !(Object.hasOwn(PARTS, k) && nelCat(PARTS[k], m.m))) {
+      k = this.pezzoAperto = null;
+    }
+
+    if (!this.reparti().includes(this.reparto)) {
+      this.reparto = this.reparti()[0];
     }
 
     const t = this.stradaRegolazioni || (this.stradaRegolazioni = prossimaStrada());
     const D = percorsoDi(t);
-    const a = regolazioniDi(t);
-    const A = advice(salvataggio.mount, a, D);
-    const c = A.c;
     const z = this.zonaAperta;
-    const k = this.pezzoAperto;
-    const est = z === 'estetica';
-    const tit = k ? (k === 'luci' ? 'Luci del cilindro' : nomePz(k)) : z ? ZONE[z] : 'Officina';
+
+    if (!z && !k) {
+      return this.ispezione();
+    }
+
+    const A = advice(Usura.monta(m), regolazioniDi(t), D);
+    const c = A.c;
+    const tecnica = k && this.schedaTecnica && !SCHEDE_SPECIALI[k];
+    const banco = k ? k === 'luci' : z !== 'estetica';
+
     return (
-      `<section class="panel wide off"><header>` +
-      pulsante(z ? 'su' : 'go', 'Indietro', 'back', z ? '' : 'home') +
-      `<h1>${tit}</h1><span class="cash">${euro(salvataggio.money)}</span></header>` +
-      `<nav class="tabs" aria-label="Zone dello scooter">` +
-      [['', 'Riepilogo'], ...this.zone().map(x => [x, ZONE[x]])]
-        .map(
-          ([v, n]) => `<button data-a="tab" data-v="${v}" aria-pressed="${v === z}">${n}</button>`,
-        )
-        .join('') +
-      `</nav>\n      ` +
-      (est
-        ? ''
-        : `<div class="bench${this.graf ? ' graf' : ''}">` +
+      `<section class="panel wide off">` +
+      this.testata(k ? SCHEDE_SPECIALI[k] || nomePz(k) : PAGINE[z], k ? 'su' : '') +
+      (k ? '' : this.schede()) +
+      (banco
+        ? `<div class="bench${this.graf ? ' graf' : ''}">` +
           `<canvas id="dyno" height="150"></canvas><div class="nums"><div><b id="n-p">` +
           `${virg(c.P, 1)}</b>CV alla ruota</div><div><b id="n-a">` +
           `${this.scatto(c)}</b>s sui ${Stima.dist(D)} m</div><div><b id="n-v">` +
           `${Math.round(perf(c).vmax)}</b>km/h max</div><div><b id="n-t">` +
-          `${Math.round(c.heat)}</b>°C a regime</div></div></div>`) +
-      `\n      ` +
-      `<div class="scroller">` +
-      (salvataggio.mount.rotto
-        ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
+          `${Math.round(c.heat)}</b>°C a regime</div></div></div>`
         : '') +
+      `<div class="scroller">` +
+      this.guastoOfficina() +
       (k === 'luci'
         ? this.luci()
-        : k
-          ? this.scheda(k)
-          : est
-            ? this.estetica()
-            : z
-              ? this.zona(z, A)
-              : this.riepilogo(A, D)) +
-      `</div>\n      ` +
-      (est
-        ? ''
-        : `<div class="row foot">` +
-          (k === 'luci'
-            ? pulsante('lucigara', 'Lavora per la gara') + pulsante('luciserie', 'Luci di serie')
-            : pulsante('autoset', 'Regola tu, ' + mecc(1)) + pulsante('bench', 'Prova al banco')) +
-          `${pulsante('testrun', 'Prova su strada', 'main')}</div>`) +
+        : k === 'tcr'
+          ? this.configurazioni()
+          : k === 'tagliando'
+            ? this.tagliando()
+            : tecnica
+              ? this.tecnica(k)
+              : k
+                ? this.scheda(k)
+                : z === 'estetica'
+                  ? this.estetica()
+                  : z === 'regolazioni'
+                    ? this.regolazioni(A)
+                    : this.componenti()) +
+      `</div>` +
+      (k === 'luci'
+        ? this.piede(
+            pulsante('lucigara', 'Lavora per la gara') + pulsante('luciserie', 'Luci di serie'),
+          )
+        : k === 'tagliando'
+          ? this.piedeTagliando()
+          : tecnica
+            ? this.piedeTecnica(k)
+            : banco
+              ? this.piede(
+                  pulsante('autoset', 'Messa a punto') + pulsante('bench', 'Prova al banco'),
+                )
+              : '') +
       `</section>`
     );
+  },
+
+  testata(titolo, indietro) {
+    return (
+      `<header>${pulsante(indietro || 'go', 'Indietro', 'back', indietro ? '' : 'home')}` +
+      `<h1>${titolo}</h1><span class="cash">${euro(salvataggio.money)}</span></header>`
+    );
+  },
+
+  schede() {
+    return (
+      `<nav class="tabs" aria-label="Pagine dell’officina">` +
+      Object.entries(PAGINE)
+        .map(
+          ([v, n]) =>
+            `<button data-a="tab" data-v="${v}" aria-pressed="${v === this.zonaAperta}">${n}</button>`,
+        )
+        .join('') +
+      `</nav>`
+    );
+  },
+
+  piede(altri) {
+    return `<div class="row foot">${altri}${pulsante('testrun', 'Prova su strada', 'main')}</div>`;
+  },
+
+  guastoOfficina() {
+    return salvataggio.mount.rotto
+      ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
+      : '';
   },
 
   scegliStrada() {
@@ -240,51 +338,256 @@ Object.assign(UI, {
     );
   },
 
-  riepilogo(A, D) {
+  // --- Ispezione: lo scooter con i punti da toccare, lo stato del componente scelto, il tagliando
+  punti() {
     const m = salvataggio.mount;
-    const a = regolazioniDi(this.stradaRegolazioni);
-    const c = A.c;
-    const F = famiglia(m.m);
-    const lav = Object.values(m.lu || {}).some(v => v > 0);
+    const P = PUNTI[is4(m.m) ? 't4' : 'z'];
+    return Usura.tipi(m)
+      .filter(k => P[k])
+      .map(k => ({ k, lato: P[k][0], x: P[k][1], y: P[k][2], v: Usura.di(m, k) }));
+  },
 
-    const som = {
-      motore: part('cil', m.cil).name,
-      turbo: m.tur && m.tur !== 'no' ? part('tur', m.tur).name : 'Motore aspirato',
-      testa:
-        virg(compressione(part('cil', m.cil), a, m.lu || LU0).rc, 1) +
-        ':1' +
-        (is4(m.m) ? '' : lav ? ', luci lavorate' : ', luci di serie'),
-      carburazione: A.plug[0],
-      trasmissione: part('var', m.var).name + ', cambia a ' + Math.round(c.shift / 100) * 100,
-      assetto: 'Gomme: ' + part('gom', m.gom).name,
-      estetica: 'Livrea e colori',
-    };
+  ispezione() {
+    const m = salvataggio.mount;
+    const punti = this.punti();
+
+    if (!punti.some(p => p.k === this.puntoAperto)) {
+      this.puntoAperto = punti.slice().sort((a, b) => a.v - b.v)[0].k;
+    }
+
+    const p = punti.find(p => p.k === this.puntoAperto);
+    const generale = Usura.generale(m);
+    const wb = garage ? garage.sc.wb : 1.2;
+
+    if (garage) {
+      garage.lato = p.lato;
+    }
 
     return (
-      `<p class="fine">Stai lavorando su: <b>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</b></p>` +
-      `${this.scegliStrada()}<h3>Per andare più forte</h3>` +
-      `<div id="cons" aria-live="polite">` +
-      (this.htmlCons && this.kCons === this.chCons()
-        ? this.htmlCons
-        : '<p class="attesa">' +
-          mecc() +
-          ' sta guardando lo scooter… <span id="perc"></span></p>') +
-      `</div>\n      ` +
-      (/^Per me è a posto/.test(A.tips[0])
-        ? ''
-        : `<div class="tips"><h3>${mecc()} dice</h3><ul id="tips">` +
-          `${this.righe(A.tips)}</ul></div>`) +
-      `\n      ` +
-      `<h3>Zone dello scooter</h3><div class="aree">` +
-      this.zone()
-        .map(z => pulsante('tab', `${ZONE[z]}<small>${som[z]}</small>`, '', z))
+      `<section class="panel wide off isp">${this.testata('Officina')}${this.schede()}` +
+      `<div class="stato"><strong>${percento(generale)}</strong><div>` +
+      `<b>Stato generale: ${m.rotto ? 'guasto' : giudizioGenerale(generale)}</b>` +
+      `<span>${this.perdita()}</span></div></div>` +
+      `<div class="finestra">` +
+      punti
+        .filter(x => x.lato === p.lato)
+        .map(
+          x =>
+            `<button class="punto ${tono(x.v)}" data-a="punto" data-v="${x.k}" ` +
+            `data-x="${x.x === 1 ? wb : x.x}" data-y="${x.y}" aria-pressed="${x.k === p.k}" ` +
+            `aria-label="${USURA[x.k].n}, ${percento(x.v)}">${percento(x.v)}</button>`,
+        )
         .join('') +
+      `<div class="lati">` +
+      [
+        ['dx', 'Lato scarico'],
+        ['sx', 'Lato trasmissione'],
+      ]
+        .map(
+          ([l, n]) =>
+            `<button data-a="lato" data-v="${l}" aria-pressed="${l === p.lato}">${n}` +
+            `${punti.some(x => x.lato === l && x.v < SOGLIA_TAGLIANDO) ? '<i aria-label=", interventi consigliati"></i>' : ''}</button>`,
+        )
+        .join('') +
+      `</div></div><div class="scroller">${this.guastoOfficina()}${this.componente(p.k)}</div>` +
+      `${this.piedeIspezione()}</section>`
+    );
+  },
+
+  // quanto tempo costa l'usura rispetto allo stesso scooter tutto nuovo
+  perdita() {
+    const m = { ...salvataggio.mount };
+    delete m.rotto;
+    const D = percorsoDi(this.stradaRegolazioni);
+    const dt = Stima.di(Stima.ora()).t - Stima.di(m).t;
+    return dt >= 0.01
+      ? `L’usura costa ${virg(dt)} s sui ${Stima.dist(D)} m`
+      : 'Nessuna perdita dovuta all’usura';
+  },
+
+  barra: (v, tacca) =>
+    `<div class="barra"><i class="${tono(v)}" style="width:${percento(v)}"></i>` +
+    `${tacca ? `<b style="left:${tacca * 100}%"></b>` : ''}</div>`,
+
+  componente(k) {
+    const m = salvataggio.mount;
+    const v = Usura.di(m, k);
+    const nuovo = Usura.prezzo(m, k);
+    const catalogo = Usura.colVariatore(m, k) ? 'var' : k;
+    return (
+      `<div class="testa"><h2>${USURA[k].n}</h2><b>${percento(v)}, ${giudizio(v)}</b></div>` +
+      this.barra(v) +
+      `<p><b>${Usura.nome(m, k)}</b><br>${this.dettaglioUsura(k, v)}</p>` +
+      `<div class="row">` +
+      (k === 'cil' && v < LUCIDATO
+        ? pulsante('lucida', `Lucidatura ${euro(Usura.lucidatura(m))}`, 'org')
+        : '') +
+      (v < 0.995
+        ? pulsante('rinnova', `Sostituisci ${euro(nuovo)}`, k === 'cil' ? '' : 'org', k)
+        : '') +
+      pulsante('pz', 'Vedi alternative', 'main', catalogo) +
       `</div>`
     );
   },
 
-  zona(z, A) {
+  dettaglioUsura(k, v) {
+    const m = salvataggio.mount;
+
+    if (v >= 0.995) {
+      return 'Componente nuovo, nessun intervento necessario.';
+    }
+
+    const us = Usura.monta(m).us || {};
+    const senza = { ...m, us: { ...us } };
+    delete senza.us[k];
+    delete senza.rotto;
+    const o = Stima.di(Stima.ora());
+    const n = Stima.di(senza);
+    const perso = [];
+
+    if (n.P - o.P >= 0.05) {
+      perso.push(virg(n.P - o.P, 1) + ' CV');
+    }
+
+    if (o.t - n.t >= 0.01) {
+      perso.push(virg(o.t - n.t) + ' s');
+    }
+
+    const pesa = perso.length
+      ? `L’usura costa ${perso.join(' e ')}. `
+      : k === 'gom' || k === 'amm'
+        ? 'Tenuta leggermente ridotta. '
+        : '';
+    const cede =
+      v < SOGLIA_GUASTO
+        ? 'Può cedere in gara: intervento urgente.'
+        : v < SOGLIA_TAGLIANDO
+          ? k === 'cil'
+            ? 'Lucidatura consigliata: ripristino al 90%.'
+            : 'Sostituzione consigliata.'
+          : 'Nessun intervento necessario.';
+    return pesa + cede;
+  },
+
+  piedeIspezione() {
+    const L = Usura.tagliando(salvataggio.mount);
+
+    if (!L.length) {
+      return (
+        `<div class="taglia"><p>Nessun intervento in scadenza.</p>` +
+        `${pulsante('testrun', 'Prova su strada', 'main')}</div>`
+      );
+    }
+
+    const costo = L.reduce((s, x) => s + x.costo, 0);
+    const manca = costo - salvataggio.money;
+    return (
+      `<div class="taglia">` +
+      (manca > 0
+        ? pulsante('pz', `Tagliando ${euro(costo)}, scegli gli interventi`, 'main', 'tagliando') +
+          `<p>Ti mancano ${euro(manca)}: puoi eseguirne solo una parte.</p>`
+        : pulsante('tagliando', `Esegui il tagliando, ${euro(costo)}`, 'main') +
+          `<p>${maiuscola(L.map(x => `${x.k === 'cil' ? 'lucidatura' : USURA[x.k].n.toLowerCase()} ${euro(x.costo)}`).join(', '))}. ` +
+          `<button class="link" data-a="pz" data-v="tagliando">Scegli gli interventi</button></p>`) +
+      `</div>`
+    );
+  },
+
+  // --- Tagliando con gli interventi da scegliere uno per uno
+  vociTagliando() {
+    return Usura.tagliando(salvataggio.mount).filter(x => !this.escluse.has(x.k));
+  },
+
+  tagliando() {
+    const L = Usura.tagliando(salvataggio.mount);
+    return (
+      `<p class="fine">Interventi in ordine di urgenza. Seleziona quelli da eseguire.</p>` +
+      `<div class="voci">` +
+      L.map(
+        x =>
+          `<button data-a="voce" data-v="${x.k}" role="checkbox" ` +
+          `aria-checked="${!this.escluse.has(x.k)}"><i></i><span><b>${USURA[x.k].n}, ` +
+          `${percento(x.v)}</b><small>${x.k === 'cil' ? 'Lucidatura, ripristino al 90%' : x.v < SOGLIA_GUASTO ? 'Sostituzione urgente' : 'Sostituzione'}</small></span>` +
+          `<b>${euro(x.costo)}</b></button>`,
+      ).join('') +
+      `</div>` +
+      (L.length ? '' : '<p>Nessun intervento in scadenza.</p>')
+    );
+  },
+
+  piedeTagliando() {
+    const L = this.vociTagliando();
+    const costo = L.reduce((s, x) => s + x.costo, 0);
+    const manca = costo - salvataggio.money;
+    return (
+      `<div class="taglia"><p>` +
+      (manca > 0
+        ? `Ti mancano ${euro(manca)}: escludi qualche intervento.`
+        : `Saldo dopo il tagliando: ${euro(salvataggio.money - costo)}`) +
+      `</p>` +
+      (L.length
+        ? pulsante('tagliando', `Esegui il tagliando, ${euro(costo)}`, manca > 0 ? 'no' : 'main')
+        : '<button disabled>Nessun intervento selezionato</button>') +
+      `</div>`
+    );
+  },
+
+  // --- Componenti: interventi consigliati e tutti i pezzi montati, per zona
+  componenti() {
+    const m = salvataggio.mount;
+    const voce = (azione, k, nome, sotto, stato = '') =>
+      `<li>${pulsante(azione, `<span>${nome}<small>${sotto}</small></span>${stato}`, '', k)}</li>`;
+    return (
+      `<p class="fine">Scooter in lavorazione: <b>${esc(nomeScooter(salvataggio.garage[salvataggio.sc]))}</b></p>` +
+      `${this.scegliStrada()}<h3>Miglioramenti consigliati</h3>` +
+      `<div id="cons" aria-live="polite">` +
+      (this.htmlCons && this.kCons === this.chCons()
+        ? this.htmlCons
+        : '<p class="attesa">Analisi dello scooter in corso… <span id="perc"></span></p>') +
+      `</div>` +
+      this.zone()
+        .filter(z => z !== 'estetica' && this.pezzi(z).length)
+        .map(
+          z =>
+            `<h3>${ZONE[z]}</h3><ul class="comp">` +
+            this.pezzi(z)
+              .map(k => {
+                const v = USURA[k] ? Usura.di(m, k) : null;
+                return voce(
+                  'pz',
+                  k,
+                  nomePz(k),
+                  pezzo(m, k).name,
+                  v == null ? '' : `<em class="${tono(v)}">${percento(v)}</em>`,
+                );
+              })
+              .join('') +
+            (z === 'testa' && !is4(m.m)
+              ? voce(
+                  'pz',
+                  'luci',
+                  'Luci del cilindro',
+                  Object.values(m.lu || {}).some(v => v > 0) ? 'Lavorate' : 'Di serie',
+                )
+              : '') +
+            (z === 'motore' && famiglia(m.m) === 'z' && m.m !== 'phantom'
+              ? voce(
+                  'pz',
+                  'tcr',
+                  'Motori Cristofolini',
+                  'Configurazioni complete, dal 70 al bicilindrico',
+                )
+              : '') +
+            `</ul>`,
+        )
+        .join('')
+    );
+  },
+
+  // --- Regolazioni, un gruppo per volta
+  regolazioni(A) {
     const a = regolazioniDi(this.stradaRegolazioni);
+    const z = this.reparto;
 
     const adj = Object.keys(ADJ)
       .map(k => [k, adjD(k)])
@@ -293,67 +596,72 @@ Object.assign(UI, {
     const R = L => L.map(([k, d]) => this.regolo(k, d, a[k])).join('');
     const b = adj.filter(([k]) => BASE.has(k));
     const f = adj.filter(([k]) => !BASE.has(k));
-    const m = salvataggio.mount;
     return (
-      `<ul class="comp">` +
-      this.pezzi(z)
-        .map(
-          k =>
-            `<li>` +
-            pulsante(
-              'pz',
-              `<span>${nomePz(k)}<small>` +
-                (k === 'alb' && part('cil', m.cil).alb
-                  ? part('cil', m.cil).alb.name
-                  : part(k, m[k]).name) +
-                `</small></span>`,
-              '',
-              k,
-            ) +
-            `</li>`,
-        )
-        .join('') +
-      (z === 'testa' && !is4(m.m)
-        ? `<li>` +
-          pulsante(
-            'pz',
-            `<span>Luci del cilindro<small>` +
-              (Object.values(m.lu || {}).some(v => v > 0) ? 'Lavorate' : 'Di serie') +
-              `</small></span>`,
-            '',
-            'luci',
-          ) +
-          `</li>`
+      scelte(
+        'reparto',
+        this.reparti().map(x => [x, ZONE[x]]),
+        z,
+      ) +
+      this.scegliStrada() +
+      (z === 'carburazione'
+        ? `<div class="plug"><svg viewBox="0 0 60 90" aria-hidden="true">` +
+          `<path d="M20 0h20v26H20z" fill="#f3f1ea"/>` +
+          `<path d="M12 26h36v16H12z" fill="#a9adb1"/>` +
+          `<path d="M18 42h24v26H18z" fill="#c9cdd0"/>` +
+          `<path d="M25 68h10v9H25z" id="plugc" fill="${A.plug[2]}"/>` +
+          `<path d="M42 68v14H28v-3h10V68z" fill="#8b8f93"/></svg><div><b id="plugt">` +
+          `${A.plug[0]}</b><span id="plugd">${A.plug[1]}</span></div></div>`
         : '') +
-      `</ul>\n      ` +
-      (adj.length
-        ? `<h3>Regolazioni</h3>${this.scegliStrada()}` +
-          (z === 'carburazione'
-            ? `<div class="plug"><svg viewBox="0 0 60 90" aria-hidden="true">` +
-              `<path d="M20 0h20v26H20z" fill="#f3f1ea"/>` +
-              `<path d="M12 26h36v16H12z" fill="#a9adb1"/>` +
-              `<path d="M18 42h24v26H18z" fill="#c9cdd0"/>` +
-              `<path d="M25 68h10v9H25z" id="plugc" fill="${A.plug[2]}"/>` +
-              `<path d="M42 68v14H28v-3h10V68z" fill="#8b8f93"/></svg><div><b id="plugt">` +
-              `${A.plug[0]}</b><span id="plugd">${A.plug[1]}</span></div></div>`
-            : '') +
-          `${R(b)}` +
-          (f.length
-            ? `<details data-d="fine"${this.fine ? ' open' : ''}>` +
-              `<summary>Regolazioni fini (${f.length})</summary>${R(f)}</details>`
-            : '')
+      R(b) +
+      (f.length
+        ? `<details data-d="fine"${this.fine ? ' open' : ''}>` +
+          `<summary>Regolazioni fini (${f.length})</summary>${R(f)}</details>`
         : '') +
-      `\n      ` +
-      (z === 'motore' || z === 'carburazione'
+      (z === 'carburazione'
         ? ''
         : `<details data-d="num"${this.num ? ' open' : ''}>` +
-          `<summary>Numeri del preparatore</summary><div class="nums dati" id="dati">` +
+          `<summary>Dati tecnici</summary><div class="nums dati" id="dati">` +
           `${this.dati()}</div></details>`) +
-      `${z === 'assetto' ? this.pilota() : ''}\n      ` +
-      (adj.length
-        ? `<div class="tips"><h3>${mecc()} dice</h3><ul id="tips">` +
-          `${this.righe(A.tips)}</ul></div>`
-        : '')
+      (z === 'assetto' ? this.pilota() : '') +
+      `<div class="tips"><h3>Indicazioni ${conMecc('di', 'del meccanico')}</h3><ul id="tips">` +
+      `${this.righe(A.tips)}</ul></div>`
+    );
+  },
+
+  // Le configurazioni complete di Cristofolini, da comprare e montare in un colpo solo
+  configurazioni() {
+    const m = salvataggio.mount;
+    return (
+      `<p class="fine">Cilindro, carter, albero, espansione, carburatore e variatore montati ` +
+      `insieme e regolati ${conMecc('da', 'dal meccanico')}. Paghi solo i pezzi che non hai.</p>` +
+      `<ul class="parts">` +
+      CONFIGURAZIONI.filter(x => perMod('cil', part('cil', x.mount.cil), m.m))
+        .map(x => {
+          const costo = costoConfigurazione(x);
+          const su = Object.entries(x.mount).every(([k, id]) => m[k] === id);
+          const c = Stima.di(Usura.monta({ ...m, ...x.mount, rotto: undefined, lu: { ...LU0 } }));
+          return (
+            `<li class="${su ? 'on' : ''}"><span><i class="tcr">TCR</i>${x.n}<small>${x.d}</small>` +
+            `<small class="eff">${virg(c.P, 1)} CV, ${virg(c.t)} s sui ` +
+            `${Stima.dist(percorsoDi(this.stradaRegolazioni))} m</small>` +
+            (salvataggio.money < costo
+              ? `<small class="manca">Ti mancano ${euro(costo - salvataggio.money)}</small>`
+              : '') +
+            `</span><b class="pz">${costo ? euro(costo) : 'È tuo'}</b>` +
+            (su
+              ? '<em>Montato</em>'
+              : pulsante(
+                  'conf',
+                  costo ? 'Compra' : 'Monta',
+                  !costo ? '' : salvataggio.money < costo ? 'no' : 'buy',
+                  x.id,
+                )) +
+            `</li>`
+          );
+        })
+        .join('') +
+      `</ul><p class="fine">Misure, fasature e prezzi dei kit KC sono quelli di listino. Dove ` +
+      `Cristofolini non li ha pubblicati trovi scritto “stimato”.</p>`
     );
   },
 
@@ -409,68 +717,27 @@ Object.assign(UI, {
     }
   },
 
+  // --- Un componente: quello montato, il confronto con un ricambio, e tutte le alternative
   scheda(k) {
     const d = PARTS[k];
     const m = salvataggio.mount;
     const cil = part('cil', m.cil);
-    const lungo = k === 'alb' && cil.alb;
-
-    const sig = x =>
-      x ? `<i class="${x}">${{ otto: '8.1', lmr: 'LMR', top: 'Top', pol: 'Polini' }[x]}</i>` : '';
-
-    const nome = n => n.replace(/^(8\.1|LMR|Top|Polini) /, '').replace(/^./, c => c.toUpperCase());
+    const lungo = compreso(cil, k);
     const fl = this.uso || 'tutto';
     const L = d.items.filter(i => perMod(k, i, m.m)).sort((x, y) => x.price - y.price);
     const due = L.some(i => i.price && i.st) && L.some(i => i.price && !i.st);
-
-    const riga = i => {
-      const own = posseduto(k, i.id);
-      const on = m[k] === i.id && !lungo;
-      const va = this.vaCon(k, i);
-
-      const n = [i.price && due ? 'Da ' + (i.st ? 'strada' : 'pista') : '', i.note || '']
-        .filter(Boolean)
-        .join('. ');
-
-      return (
-        `<li class="${on ? 'on' : ''}"><span>${sig(i.x || i.b)}` +
-        `${i.x || i.b ? nome(i.name) : i.name}` +
-        (n ? `<small>${n}</small>` : '') +
-        `${k === 'cil' && !on ? serveCarter(i) : ''}` +
-        (va && !on ? `<small class="eff" data-e="${i.id}">Calcolo l’effetto…</small>` : '') +
-        (!own && salvataggio.money < i.price
-          ? `<small class="manca">Ti mancano ${euro(i.price - salvataggio.money)}</small>`
-          : '') +
-        `</span><b class="pz">${own && i.price ? 'È tuo' : prezzo(i.price)}</b>` +
-        (on
-          ? '<em>Montato</em>'
-          : own && !va
-            ? `<small>` +
-              (cil.fl && k === 'car' && i.id === 'orig'
-                ? 'Non prende la flangia'
-                : 'Non per il ' + classe() + ' cc') +
-              `</small>`
-            : own
-              ? pulsante('mount', 'Monta', '', k + ',' + i.id)
-              : pulsante(
-                  'buy',
-                  'Compra',
-                  salvataggio.money < i.price ? 'no' : 'buy',
-                  k + ',' + i.id,
-                )) +
-        `</li>`
-      );
-    };
-
     const su = L.filter(i => m[k] === i.id && !lungo);
     const si = L.filter(i => !su.includes(i) && this.vaCon(k, i));
-    const tuoi = si.filter(i => posseduto(k, i.id));
-
-    const neg = si.filter(
-      i => !posseduto(k, i.id) && (!due || fl === 'tutto' || !!i.st === (fl === 'strada')),
+    const alternative = si.filter(
+      i => posseduto(k, i.id) || !due || fl === 'tutto' || !i.price || !!i.st === (fl === 'strada'),
     );
-
     const no = L.filter(i => !su.includes(i) && !si.includes(i));
+    this.alternative = alternative.map(i => i.id);
+
+    if (!this.alternative.includes(this.scelto)) {
+      this.scelto = this.alternative[0] || null;
+      this.sceltaMia = 0;
+    }
 
     const alb =
       k === 'alb'
@@ -479,109 +746,381 @@ Object.assign(UI, {
           )
         : [];
 
-    const ul = (t, X) =>
-      X.length ? `<h3>${t}</h3><ul class="parts">${X.map(riga).join('')}</ul>` : '';
-
     return (
-      `` +
-      (k === 'car'
-        ? `<p class="fine">` +
-          (this.cilindroInAttesa
-            ? 'Scegli il carter per il <b>' +
-              part('cil', this.cilindroInAttesa).name +
-              '</b>: appena è tuo monto tutti e due.'
-            : 'Va bene con qualsiasi cilindro della cilindrata giusta, anche di un’altra marca.') +
-          `</p>`
+      (k === 'car' && this.cilindroInAttesa
+        ? `<p class="fine">Scegli il carter per il <b>${part('cil', this.cilindroInAttesa).name}</b>: ` +
+          `i due componenti vengono montati insieme.</p>`
         : '') +
-      (lungo
-        ? `<p>Il ${cil.name} ha già il suo albero: <b>${cil.alb.name}</b>. ${cil.alb.note}</p>`
-        : '') +
-      `${ul('Montato ora', su)}${ul('Già in garage', tuoi)}` +
+      this.montato(k, lungo) +
+      (this.scelto ? `<div id="conf">${this.confronto(k)}</div>` : '') +
       (due && !lungo
-        ? `<h3>In negozio</h3>` +
+        ? `<h3>Alternative</h3>` +
           scelte(
             'uso',
             [
-              ['tutto', 'Tutti'],
+              ['tutto', 'Tutte'],
               ['strada', 'Da strada'],
               ['pista', 'Da pista'],
             ],
             fl,
-          ) +
-          (neg.length
-            ? `<ul class="parts">${neg.map(riga).join('')}</ul>`
-            : '<p class="fine">Niente altro da comprare con questo filtro.</p>')
-        : ul('In negozio', neg)) +
-      `\n      ` +
+          )
+        : alternative.length
+          ? '<h3>Alternative</h3>'
+          : '') +
+      (alternative.length
+        ? `<ul class="scelte">` +
+          alternative
+            .map(
+              i =>
+                `<li><button data-a="scegli" data-v="${i.id}" aria-pressed="${i.id === this.scelto}">` +
+                `<span>${i.name}<small data-e="${i.id}">Calcolo in corso…</small></span>` +
+                `<b>${posseduto(k, i.id) ? (i.price ? 'Tuo' : 'Di serie') : euro(i.price)}</b></button></li>`,
+            )
+            .join('') +
+          `</ul>`
+        : lungo
+          ? ''
+          : '<p>Nessun’altra alternativa con questo filtro.</p>') +
       (no.length || alb.length
         ? `<details data-d="non"${this.non ? ' open' : ''}>` +
-          `<summary>Non vanno su questo motore (${no.length + alb.length})</summary>` +
-          `<ul class="parts">${no.map(riga).join('')}` +
+          `<summary>Non compatibili con questo motore (${no.length + alb.length})</summary>` +
+          `<ul class="parts">` +
+          no
+            .map(
+              i =>
+                `<li><span>${i.name}${i.note ? `<small>${i.note}</small>` : ''}</span>` +
+                `<b class="pz">${posseduto(k, i.id) && i.price ? 'Tuo' : prezzo(i.price)}</b>` +
+                // un ricambio per un altro motore si può comprare lo stesso
+                (posseduto(k, i.id) || lungo
+                  ? ''
+                  : pulsante(
+                      'buy',
+                      'Compra',
+                      salvataggio.money < i.price ? 'no' : 'buy',
+                      k + ',' + i.id,
+                    )) +
+                `</li>`,
+            )
+            .join('') +
           alb
             .map(
               c =>
-                `<li><span>${sig(c.x || c.b)}${nome(c.alb.name)}<small>${c.alb.note}</small></span>` +
+                `<li><span>${c.alb.name}<small>${c.alb.note}</small></span>` +
                 `<small>Compreso nel cilindro da ${c.cc} cc</small></li>`,
             )
             .join('') +
           `</ul></details>`
         : '') +
-      `<p class="fine">I tempi sono quelli previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
-      `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni ` +
-      `rifatte ${conMecc('da', 'dal meccanico')}.</p>`
+      (k === 'cro'
+        ? ''
+        : `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
+          `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
+          `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`)
     );
   },
 
-  // Testo dell'effetto di un pezzo rispetto a quello montato
-  effetto(n, o) {
-    const dt = o.t - n.t;
-    const dP = n.P - o.P;
-    const dT = n.T - o.T;
-    const p = [];
+  // il pezzo montato con la sua condizione. Il variatore ha cinghia e rulli suoi
+  montato(k, lungo) {
+    const m = salvataggio.mount;
+    const consumabili =
+      k === 'var' && !is4(m.m) ? ['cin', 'rul'] : USURA[k] && Usura.tipi(m).includes(k) ? [k] : [];
+    return (
+      `<div class="mont"><div class="capo"><span><small>Componente montato</small>` +
+      `<b>${lungo ? lungo.name : part(k, m[k]).name}</b></span>` +
+      (lungo ? '' : pulsante('tecnica', 'Scheda tecnica', '', part(k, m[k]).id)) +
+      `</div>` +
+      (k === 'cro' && m.cro === 'mc6' ? this.retroilluminazione() : '') +
+      (lungo ? `<p>Fa parte del motore ${part('cil', m.cil).name}. ${lungo.note || ''}</p>` : '') +
+      consumabili
+        .map(c => {
+          const v = Usura.di(m, c);
+          const lucida = c === 'cil' && v < LUCIDATO;
+          const nuovo =
+            v < 0.995 ? pulsante('rinnova', `Sostituisci, ${euro(Usura.prezzo(m, c))}`, '', c) : '';
+          return (
+            `<div class="cons${lucida ? '' : ' fianco'}"><div><span>${c === k ? 'Condizione' : USURA[c].n}</span>` +
+            `<b>${percento(v)}</b>${this.barra(v, c === 'cil' ? LUCIDATO : 0)}</div>` +
+            (lucida
+              ? `<div class="row">` +
+                pulsante('lucida', `Lucidatura al 90%, ${euro(Usura.lucidatura(m))}`, 'org') +
+                `${nuovo}</div>`
+              : nuovo) +
+            `</div>`
+          );
+        })
+        .join('') +
+      `</div>`
+    );
+  },
+
+  retroilluminazione() {
+    return (
+      `<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>` +
+      `<p>Retroilluminazione</p><div class="retro">` +
+      MyChron.COLORI.map(
+        ([n, c], i) =>
+          `<button data-a="retro" data-v="${i}" style="--c:${c}" aria-label="${n}" ` +
+          `aria-pressed="${i === (salvataggio.opt.mc || 0)}"></button>`,
+      ).join('') +
+      `</div><p class="fine">In gara premi “Visuale” fino alla vista dal manubrio.</p>`
+    );
+  },
+
+  // Scooter di oggi contro lo stesso scooter con il ricambio scelto
+  confronto(k) {
+    const i = part(k, this.scelto);
+    const D = percorsoDi(this.stradaRegolazioni);
+    const m = Stima.con(k, i);
+    const o = Stima.di(Stima.ora());
+    const n = Stima.di(m);
+    const g = this.verdetto(k, n, o);
+    const L = this.alternative;
+    const posto = L.indexOf(i.id);
+
+    if (k === 'cro') {
+      return (
+        (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
+        `<h3>${i.name}</h3><p>${i.note || 'Il contachilometri originale dello scooter.'}</p>` +
+        `<div class="row">${pulsante('tecnica', 'Scheda tecnica', '', i.id)}${this.compra(k, i)}</div>`
+      );
+    }
+
+    const dove = perso => `left:max(84px, calc(${(1 - Math.min(0.7, perso / 60)) * 100}% - 74px))`;
+    const corsia = (nome, perso, classe) =>
+      `<div class="corsia ${classe}"><span>${nome}</span>` +
+      `<svg viewBox="0 0 74 46" style="${dove(perso)}" aria-hidden="true">${SAGOMA}</svg></div>`;
+    const riga = (nome, a, b) => `<dt>${nome}</dt><dd>${a}</dd><dd><b>${b}</b></dd>`;
+    const vmax = c => Math.round(perf(c).vmax) + ' km/h';
+    const tempoDi = r => (r.t < 100 ? virg(r.t) + ' s' : '–');
+    return (
+      `<div class="pista"><b>All’arrivo dei ${Stima.dist(D)} m</b>` +
+      corsia('Attuale', Math.max(0, g.metri), '') +
+      corsia('Nuovo', Math.max(0, -g.metri), 'nuovo') +
+      `</div><div class="verdetto ${g.tono}"><strong>${g.titolo}</strong><b>${g.frase}</b></div>` +
+      `<div class="cambia">${pulsante('scorri', '<span aria-hidden="true">‹</span>', '" aria-label="Alternativa precedente', '-1')}` +
+      `<div><b>${i.name}</b><small>${posto + 1} di ${L.length}</small></div>` +
+      `${pulsante('scorri', '<span aria-hidden="true">›</span>', '" aria-label="Alternativa successiva', '1')}</div>` +
+      `<dl class="tab"><dt></dt><dd><b>Attuale</b></dd><dd><b>Nuovo</b></dd>` +
+      riga('Tempo', tempoDi(o), tempoDi(n)) +
+      riga('Potenza', virg(o.P, 1) + ' CV', virg(n.P, 1) + ' CV') +
+      riga('Velocità massima', vmax(o.c), vmax(n.c)) +
+      riga('Temperatura', Math.round(o.T) + ' °C', Math.round(n.T) + ' °C') +
+      (USURA[k]
+        ? riga('Condizione', percento(Usura.di(salvataggio.mount, k)), percento(Usura.di(m, k)))
+        : '') +
+      `</dl>` +
+      (n.r > o.r ? '<p class="allarme">Aumenta il rischio di rottura del motore.</p>' : '') +
+      (k === 'cil' ? serveCarter(i) : '') +
+      `<div class="row">${pulsante('tecnica', 'Scheda tecnica', '', i.id)}${this.compra(k, i)}</div>`
+    );
+  },
+
+  compra(k, i) {
+    const manca = i.price - salvataggio.money;
+    return posseduto(k, i.id)
+      ? pulsante('mount', 'Monta', 'main', k + ',' + i.id)
+      : manca > 0
+        ? pulsante('buy', `Ti mancano ${euro(manca)}`, 'no', k + ',' + i.id)
+        : pulsante('buy', `Compra ${euro(i.price)}`, 'main', k + ',' + i.id);
+  },
+
+  // Migliora davvero? Conta il tempo sulla strada scelta
+  verdetto(k, n, o) {
+    if (k === 'cro') {
+      return {
+        titolo: 'Strumento di lettura',
+        frase: 'Non modifica le prestazioni.',
+        tono: '',
+        metri: 0,
+        breve: 'Non modifica le prestazioni',
+      };
+    }
 
     if (n.t > 120 && o.t < 120) {
-      return ['Da solo non basta: cambia anche il resto del motore.', 'peg'];
+      return {
+        titolo: 'Non utilizzabile da solo',
+        frase: 'Richiede anche altri componenti del motore.',
+        tono: 'peg',
+        metri: -60,
+        breve: 'Richiede altri componenti',
+      };
     }
 
-    if (o.t <= 120 || n.t <= 120) {
-      if (Math.abs(dt) >= 0.015) {
-        p.push(virg(Math.abs(dt)) + ' s ' + (dt > 0 ? 'più veloce' : 'più lento'));
-      } else {
-        p.push('Stesso tempo');
-      }
+    const dt = o.t > 120 && n.t > 120 ? 0 : o.t - n.t;
+    const q = dt / Math.min(o.t, n.t);
+    const metri = Math.round(dt * (dt > 0 ? o.v : n.v));
+    const s = virg(Math.abs(dt)) + ' s';
+
+    if (Math.abs(q) < 0.001) {
+      const dT = Math.round(n.T - o.T);
+      const extra = [
+        Math.abs(dT) >= 3 ? `Temperatura ${dT > 0 ? '+' : '−'}${Math.abs(dT)} °C` : '',
+        FUNZIONE[k].extra || '',
+      ].filter(Boolean)[0];
+      return {
+        titolo: 'Stesso tempo',
+        frase: (extra || 'Nessuna differenza sul tempo') + '.',
+        tono: '',
+        metri: 0,
+        breve: 'Stesso tempo',
+      };
     }
 
-    if (Math.abs(dP) >= 0.1) {
-      p.push((dP > 0 ? '+' : '−') + virg(Math.abs(dP), 1) + ' CV');
+    const titolo =
+      q > 0.026
+        ? 'Miglioramento elevato'
+        : q > 0.01
+          ? 'Miglioramento'
+          : q > 0
+            ? 'Miglioramento lieve'
+            : 'Prestazioni inferiori';
+    return {
+      titolo,
+      frase:
+        `${dt > 0 ? 'Vantaggio' : 'Svantaggio'} di ` +
+        `${Math.max(1, Math.abs(metri))} ${Math.abs(metri) > 1 ? 'metri' : 'metro'}, ` +
+        `${s} ${dt > 0 ? 'in meno' : 'in più'}.`,
+      tono: q > 0.01 ? 'meg' : q > 0 ? 'poco' : 'peg',
+      metri,
+      breve: `${titolo}, ${s} ${dt > 0 ? 'in meno' : 'in più'}`,
+    };
+  },
+
+  // --- Scheda tecnica di un ricambio
+  tecnica(k) {
+    const m = salvataggio.mount;
+    const i = part(k, this.schedaTecnica);
+    const su = m[k] === i.id;
+    const va = su || this.vaCon(k, i);
+    const riga = (nome, valore) => `<dt>${nome}</dt><dd>${valore}</dd>`;
+    const g = !su && va ? this.verdetto(k, Stima.di(Stima.con(k, i)), Stima.di(Stima.ora())) : null;
+    const carter = k === 'cil' && !su ? serveCarter(i).replace(/<[^>]+>/g, '') : '';
+    const dati = Object.entries({ ...DATI_TECNICI, ...DATI_DIVERSI[k] })
+      .filter(([campo, voce]) => voce && i[campo] != null && i[campo] !== 0)
+      .map(([campo, [nome, scrivi]]) => riga(nome, scrivi(i[campo])));
+
+    if (i.id === 'mc6') {
+      dati.push(...MyChron.SCHEDA.map(([nome, valore]) => riga(nome, valore)));
+    }
+    const u = USURA[k];
+    const consumabili = k === 'var' && !is4(m.m);
+    return (
+      `<h2 class="nome">${i.name}</h2>` +
+      (i.id === 'mc6' ? '<canvas class="strumento" aria-label="AiM MyChron6 2T"></canvas>' : '') +
+      (g
+        ? `<div class="verdetto ${g.tono}"><strong>${g.titolo}</strong><b>${g.frase}</b></div>`
+        : su
+          ? '<div class="verdetto"><strong>Montato</strong><b>È il componente attuale.</b></div>'
+          : '') +
+      `<h3>Funzione</h3><p>${FUNZIONE[k].fa}</p>` +
+      (i.note ? `<h3>Caratteristiche</h3><p>${i.note}</p>` : '') +
+      `<h3>Compatibilità</h3><dl class="dati2">` +
+      riga(
+        nomeScooter(salvataggio.garage[salvataggio.sc]).slice(0, 24),
+        va ? 'Montaggio diretto' : 'Non compatibile con il motore attuale',
+      ) +
+      riga('Altri componenti richiesti', carter || 'Nessuno') +
+      (i.price ? riga('Impiego', i.st ? 'Strada' : 'Pista') : '') +
+      `</dl><h3>Durata e manutenzione</h3><dl class="dati2">` +
+      (u && Usura.tipi(m).includes(k)
+        ? riga('Primo intervento dopo', `circa ${Usura.durata(k, i)} gare da 402 m`) +
+          (k === 'cil'
+            ? riga('Lucidatura, ripristino al 90%', euro(Usura.lucidatura({ ...m, cil: i.id })))
+            : '') +
+          riga('Sostituzione', euro(Usura.prezzo({ ...m, [k]: i.id }, k)))
+        : consumabili
+          ? riga('Cinghia', `${euro(USURA.cin.base)}, circa ${Usura.durata('cin', i)} gare`) +
+            riga('Rulli', `${euro(USURA.rul.base)}, circa ${Usura.durata('rul', i)} gare`)
+          : riga('Usura', 'Non soggetto a usura')) +
+      riga('Dopo lo smontaggio', 'Resta in magazzino') +
+      `</dl>` +
+      (dati.length ? `<h3>Dati tecnici</h3><dl class="dati2">${dati.join('')}</dl>` : '')
+    );
+  },
+
+  piedeTecnica(k) {
+    const m = salvataggio.mount;
+    const i = part(k, this.schedaTecnica);
+
+    if (m[k] === i.id || !this.vaCon(k, i)) {
+      return '';
     }
 
-    if (Math.abs(dT) >= 5) {
-      p.push((dT > 0 ? '+' : '−') + Math.abs(Math.round(dT)) + ' °C');
-    }
+    return (
+      `<div class="taglia"><p>` +
+      (posseduto(k, i.id)
+        ? 'Disponibile in magazzino'
+        : salvataggio.money < i.price
+          ? `Prezzo ${euro(i.price)}`
+          : `Saldo dopo l’acquisto: ${euro(salvataggio.money - i.price)}`) +
+      `</p>${this.compra(k, i)}</div>`
+    );
+  },
 
-    return [
-      p.join(', ') + (n.r > o.r ? '. Rischi di rompere' : ''),
-      n.r > o.r || dt <= -0.015 ? 'peg' : dt >= 0.015 ? 'meg' : '',
-    ];
+  // disegni degli strumenti nella pagina
+  figure() {
+    for (const tela of app.querySelectorAll('canvas.strumento')) {
+      MyChron.figura(tela);
+    }
   },
 
   dopo() {
+    this.figure();
     this.dyno();
     this.segna();
     const z = this.zonaAperta;
     const k = this.pezzoAperto;
 
-    if (k && k !== 'luci') {
+    if (k && !SCHEDE_SPECIALI[k] && !this.schedaTecnica) {
       const o = Stima.di(Stima.ora());
-      Stima.coda([...app.querySelectorAll('[data-e]')], e => {
-        const [t, c] = this.effetto(Stima.di(Stima.con(k, part(k, e.dataset.e))), o);
-        e.textContent = t;
-        e.className = 'eff ' + c;
-      });
-    } else if (!z) {
+      let migliore = null;
+      Stima.coda(
+        [...app.querySelectorAll('[data-e]')],
+        e => {
+          const i = part(k, e.dataset.e);
+          const n = Stima.di(Stima.con(k, i));
+          const g = this.verdetto(k, n, o);
+          e.textContent = g.breve;
+          e.className = g.tono;
+
+          if (
+            (posseduto(k, i.id) || i.price <= salvataggio.money) &&
+            n.r <= o.r &&
+            !(k === 'cil' && serveCarter(i)) &&
+            (!migliore || n.t < migliore.t)
+          ) {
+            migliore = { t: n.t, id: i.id };
+          }
+        },
+        () => {
+          // si apre sul ricambio migliore alla portata, se nessuno è stato scelto a mano
+          if (!this.sceltaMia && migliore && migliore.id !== this.scelto) {
+            this.mostraScelto(migliore.id);
+          }
+        },
+      );
+    } else if (z === 'componenti' && !k) {
       this.consiglia();
     } else {
       Stima.n = (Stima.n || 0) + 1;
+    }
+  },
+
+  mostraScelto(id) {
+    if (!this.alternative?.includes(id)) {
+      return;
+    }
+
+    this.scelto = id;
+    const e = document.getElementById('conf');
+
+    if (e) {
+      e.innerHTML = this.confronto(this.pezzoAperto);
+      this.figure();
+    }
+
+    for (const b of app.querySelectorAll('.scelte button')) {
+      b.setAttribute('aria-pressed', b.dataset.v === id);
     }
   },
 
@@ -593,12 +1132,12 @@ Object.assign(UI, {
     const L = [];
 
     if (m.rotto) {
-      this.cons('<p>Prima ripara il motore.</p>');
+      this.cons('<p>Riparare prima il motore.</p>');
       return;
     }
 
     for (const k in PARTS) {
-      if (nelCat(PARTS[k], m.m)) {
+      if (k !== 'cro' && nelCat(PARTS[k], m.m)) {
         for (const i of PARTS[k].items) {
           if (
             perMod(k, i, m.m) &&
@@ -687,9 +1226,9 @@ Object.assign(UI, {
               ).t - o.t;
 
             const riga = x =>
-              `<li><button class="apri" data-a="pz" data-v="${x.k}"><small>${nomePz(x.k)}</small>` +
-              `${x.i.name}<small class="eff meg">${this.effetto(x.n, o)[0]}</small></button>` +
-              `<b class="pz">${x.c ? euro(x.c) : 'È tuo'}</b>` +
+              `<li><button class="apri" data-a="confronta" data-v="${x.k},${x.i.id}"><small>${nomePz(x.k)}</small>` +
+              `${x.i.name}<small class="eff meg">${this.verdetto(x.k, x.n, o).breve}</small></button>` +
+              `<b class="pz">${x.c ? euro(x.c) : 'Tuo'}</b>` +
               (x.c > salvataggio.money
                 ? ''
                 : x.c
@@ -700,20 +1239,20 @@ Object.assign(UI, {
             this.cons(
               `<ul class="parts">` +
                 (ta > 0.05
-                  ? `<li><span>Fai rifare le regolazioni ${conMecc('a', 'al meccanico')}` +
+                  ? `<li><span>Messa a punto eseguita ${conMecc('da', 'dal meccanico')}` +
                     `<small class="eff meg">` +
-                    (ta > 60 ? 'Così com’è fatica a partire' : virg(ta) + ' s più veloce') +
-                    `</small></span><b class="pz">Gratis</b>${pulsante('autoset', 'Regola', 'main')}</li>`
+                    (ta > 60 ? 'Regolazione attuale non adatta' : virg(ta) + ' s in meno') +
+                    `</small></span><b class="pz">Gratis</b>${pulsante('autoset', 'Esegui', 'main')}</li>`
                   : '') +
                 `${T.map(riga).join('')}</ul>` +
                 (!T.length && !P
-                  ? '<p>Con un solo pezzo non migliora più. Per salire ancora cambia cilindrata: gruppo ' +
-                    'termico, carter e marmitta insieme.</p>'
+                  ? '<p>Nessun singolo componente migliora le prestazioni. Il passo successivo è una ' +
+                    'cilindrata maggiore: gruppo termico, carter e scarico insieme.</p>'
                   : !T.length
-                    ? '<p>Con i soldi in cassa non trovo altro che ti faccia guadagnare tempo.</p>'
+                    ? '<p>Con il saldo attuale nessun componente migliora il tempo.</p>'
                     : '') +
                 (P
-                  ? `<p class="fine">Prossimo obiettivo, ti mancano ${euro(P.c - salvataggio.money)}:</p>` +
+                  ? `<p class="fine">Prossimo acquisto consigliato, ti mancano ${euro(P.c - salvataggio.money)}:</p>` +
                     `<ul class="parts">${riga(P)}</ul>`
                   : ''),
             );
@@ -750,7 +1289,7 @@ Object.assign(UI, {
 
   live() {
     const t = this.stradaRegolazioni;
-    const A = advice(salvataggio.mount, regolazioniDi(t), percorsoDi(t));
+    const A = advice(Usura.monta(salvataggio.mount), regolazioniDi(t), percorsoDi(t));
 
     const set = (i, v) => {
       const e = document.getElementById(i);
@@ -784,32 +1323,153 @@ Object.assign(UI, {
   },
 });
 
+// apre una pagina dell'officina da capo
+UI.apriOfficina = function (zona = '', k = null) {
+  this.zonaAperta = zona;
+  this.pezzoAperto = k;
+  this.scelto = this.schedaTecnica = null;
+  this.sceltaMia = 0;
+  this.go('officina');
+};
+
+// Paga un intervento di manutenzione. false se i soldi non bastano
+const paga = costo => {
+  if (salvataggio.money < costo) {
+    UI.toast('Ti mancano ' + euro(costo - salvataggio.money));
+    return false;
+  }
+
+  salvataggio.money -= costo;
+  return true;
+};
+
 Object.assign(AZIONI, {
   tab(v) {
-    UI.zonaAperta = v;
-    UI.pezzoAperto = UI.cilindroInAttesa = null;
-    UI.go('officina');
+    UI.cilindroInAttesa = null;
+    UI.apriOfficina(v);
+  },
+
+  reparto(v) {
+    UI.reparto = v;
+    UI.ridisegna();
   },
 
   pz(v) {
-    UI.zonaAperta = v === 'luci' ? 'testa' : zonaDi(v);
-
     if (v !== 'car') {
       UI.cilindroInAttesa = null;
     }
 
-    UI.pezzoAperto = v;
+    if (v === 'tagliando') {
+      UI.escluse.clear();
+    }
+
+    UI.apriOfficina(UI.zonaAperta, v);
+  },
+
+  // dal consiglio alla pagina del componente, già a confronto con quel ricambio
+  confronta(v) {
+    const [k, id] = v.split(',');
+    UI.zonaAperta = 'componenti';
+    UI.pezzoAperto = k;
+    UI.schedaTecnica = null;
+    UI.scelto = id;
+    UI.sceltaMia = 1;
+    UI.uso = 'tutto';
+    UI.go('officina');
+  },
+
+  scegli(id) {
+    UI.sceltaMia = 1;
+    UI.mostraScelto(id);
+    document.getElementById('conf')?.scrollIntoView({ block: 'nearest' });
+  },
+
+  scorri(passo) {
+    const L = UI.alternative;
+    UI.sceltaMia = 1;
+    UI.mostraScelto(L[(L.indexOf(UI.scelto) + +passo + L.length) % L.length]);
+    app.querySelector(`[data-a=scorri][data-v="${passo}"]`)?.focus();
+  },
+
+  tecnica(id) {
+    UI.schedaTecnica = id;
     UI.go('officina');
   },
 
   su() {
-    if (UI.pezzoAperto) {
-      UI.pezzoAperto = UI.cilindroInAttesa = null;
-    } else {
-      UI.zonaAperta = '';
+    if (UI.schedaTecnica) {
+      UI.schedaTecnica = null;
+      UI.go('officina');
+      return;
     }
 
-    UI.go('officina');
+    UI.cilindroInAttesa = null;
+    UI.apriOfficina(UI.zonaAperta);
+  },
+
+  retro(i) {
+    salvataggio.opt.mc = clamp(Math.round(+i) || 0, 0, MyChron.COLORI.length - 1);
+    MyChron.aggiorna(MyChron.PROVA);
+    salva();
+    UI.ridisegna();
+  },
+
+  // --- ispezione e manutenzione
+  punto(k) {
+    UI.puntoAperto = k;
+    UI.ridisegna();
+  },
+
+  lato(lato) {
+    const L = UI.punti().filter(p => p.lato === lato);
+    UI.puntoAperto = L.sort((a, b) => a.v - b.v)[0].k;
+    UI.ridisegna();
+  },
+
+  voce(k) {
+    if (!UI.escluse.delete(k)) {
+      UI.escluse.add(k);
+    }
+
+    UI.ridisegna();
+  },
+
+  lucida() {
+    const m = salvataggio.mount;
+
+    if (Usura.di(m, 'cil') < LUCIDATO && paga(Usura.lucidatura(m))) {
+      Usura.imposta(m, 'cil', LUCIDATO);
+      salva();
+      UI.ridisegna();
+      UI.toast('Cilindro lucidato: condizione al 90%');
+    }
+  },
+
+  rinnova(k) {
+    const m = salvataggio.mount;
+
+    if (Usura.tipi(m).includes(k) && Usura.di(m, k) < 1 && paga(Usura.prezzo(m, k))) {
+      Usura.imposta(m, k, 1);
+      salva();
+      UI.ridisegna();
+      UI.toast('Sostituzione eseguita: ' + USURA[k].n.toLowerCase());
+    }
+  },
+
+  // dall'ispezione tutte le voci, dalla sua pagina quelle selezionate
+  tagliando() {
+    const m = salvataggio.mount;
+    const L = UI.pezzoAperto === 'tagliando' ? UI.vociTagliando() : Usura.tagliando(m);
+
+    if (L.length && paga(L.reduce((s, x) => s + x.costo, 0))) {
+      for (const x of L) {
+        Usura.imposta(m, x.k, x.dopo);
+      }
+
+      salva();
+      UI.apriOfficina();
+      UI.toast('Tagliando eseguito');
+    }
   },
 
   uso(v) {
@@ -823,10 +1483,8 @@ Object.assign(AZIONI, {
     }
 
     UI.cilindroInAttesa = id;
-    UI.zonaAperta = 'motore';
-    UI.pezzoAperto = 'car';
-    UI.go('officina');
-    UI.toast('Ora scegli un carter adatto');
+    UI.apriOfficina('componenti', 'car');
+    UI.toast('Ora scegli un carter compatibile');
   },
 
   esiste(k, id) {
@@ -855,8 +1513,10 @@ Object.assign(AZIONI, {
     }
 
     montaPezzo(k, id);
+    UI.schedaTecnica = UI.scelto = null;
+    UI.sceltaMia = 0;
     UI.ridisegna();
-    UI.toast(part(k, id).name + ' montato');
+    UI.toast('Montaggio eseguito: ' + part(k, id).name);
   },
 
   buy(v) {
@@ -894,7 +1554,41 @@ Object.assign(AZIONI, {
 
     salva();
     UI.ridisegna();
-    UI.toast(i.name + ' in garage, pronto per il cilindro giusto');
+    UI.toast(i.name + ' in magazzino: non compatibile con il cilindro attuale');
+  },
+
+  conf(id) {
+    const x = CONFIGURAZIONI.find(x => x.id === id);
+
+    if (!x || !perMod('cil', part('cil', x.mount.cil), salvataggio.mount.m)) {
+      return;
+    }
+
+    const costo = costoConfigurazione(x);
+
+    if (salvataggio.money < costo) {
+      UI.toast('Ti mancano ' + euro(costo - salvataggio.money));
+      return;
+    }
+
+    salvataggio.money -= costo;
+
+    for (const [k, v] of Object.entries(x.mount)) {
+      if (!posseduto(k, v)) {
+        salvataggio.owned[k].push(v);
+      }
+    }
+
+    Object.assign(salvataggio.mount, x.mount, {
+      lu: { ...LU0, ...salvataggio.luci[x.mount.cil] },
+    });
+    sistemaMontaggio();
+    // motore nuovo, regolazioni nuove: le rifà il meccanico
+    salvataggio.adj = {};
+    salva();
+    garage?.refresh();
+    UI.ridisegna();
+    UI.toast(x.n + ' montato');
   },
 
   bench() {

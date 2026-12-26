@@ -11,6 +11,7 @@ const CARTELLA_3D = {
   sh300: 'HondaSH300',
   tmax500: 'YamahaTMAX500',
   tmax560: 'YamahaTMAX560',
+  phantom: 'MalagutiPhantom',
 };
 
 const Modelli = {
@@ -183,6 +184,9 @@ const Modelli = {
       'dietro' + (look.r === 2 ? 2 : 1),
       look.tb ? 'turbo' : 'senza-turbo',
       look.np ? 'senza-targa' : 'targa',
+      look.mc ? 'mychron' : 'senza-mychron',
+      // il bicilindrico Cristofolini si riconosce dalla cilindrata
+      look.cc === 160 ? 'bicilindrico' : 'monocilindrico',
     ];
     const chiave = [cartella, ...casi, lo ? 'lo' : ''].join();
 

@@ -169,7 +169,7 @@ function quota(sfidante, prestazioniMie) {
   const percorso = strada(UI.scelteGara.strada);
   const distanza = distPer(percorso, UI.scelteGara.distanza);
   const mioScooter =
-    prestazioniMie || calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    prestazioniMie || calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
   const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
   const tempoSuo =
     tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) + 0.27 + (1 - sfidante.k) * 2;
@@ -325,7 +325,7 @@ class Drag {
     };
 
     this.setup = regolazioniDi(D.id);
-    this.c = calc(salvataggio.mount, this.setup, D);
+    this.c = calc(Usura.monta(salvataggio.mount), this.setup, D);
     this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
     const P = (this.P = new Bike(
       { id: 'me', name: salvataggio.name, num: salvataggio.num },
@@ -376,7 +376,7 @@ class Drag {
 
         const pw =
           df.p *
-          ({ 94: 1.06, 100: 1.07, 115: 1.16 }[classe()] || 1) *
+          ({ 94: 1.06, 95: 1.06, 100: 1.07, 115: 1.16, 125: 1.16 }[classe()] || 1) *
           (f0 + f1 * k) *
           (1 + (this.rnd() - 0.5) * 0.03);
 
@@ -422,6 +422,11 @@ class Drag {
       this.put(b);
     }
 
+    // le prove da soli non consumano i pezzi e non li rompono
+    if (this.riv.length) {
+      P.cede = Usura.cedimento(salvataggio.mount, this.dist);
+    }
+
     this.tmax = Math.max(60, 30 + this.dist / 8);
     this.t = this.net ? -(4.6 + (this.rid % 17) / 10) : -(4.4 + this.rnd() * 1.6);
     this.L = 0;
@@ -449,10 +454,6 @@ class Drag {
       }
 
       this.regia = new Regia(this);
-    }
-
-    if (!this.regia?.c || this.net) {
-      HUD.msg('Tieni freno e gas, lascia il freno al verde', '');
     }
   }
 
@@ -1184,6 +1185,7 @@ class Drag {
 
     if (!P.done) {
       this.mark(P, ps);
+      MyChron.rileva(this);
 
       if (P.done && P.total < this.lm.t) {
         P.lost = 1;
@@ -1373,18 +1375,17 @@ class Drag {
     if (stato.gi != null) {
       rivale.rpm += (stato.gi - rivale.rpm) * Math.min(1, dt * 16);
     } else {
-      rivale.rpm =
-        rivale.cc >= 300
-          ? adesso < 0.1
-            ? stato.g
-              ? 4200
-              : 1500
-            : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
-          : adesso < 0.1
-            ? stato.g
-              ? 7200
-              : 1900
-            : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
+      rivale.rpm = cilindrataMaxi(rivale.cc)
+        ? adesso < 0.1
+          ? stato.g
+            ? 4200
+            : 1500
+          : clamp(5400 + rivale.v * 45, 1800, 9200) * (stato.g ? 1 : 0.6)
+        : adesso < 0.1
+          ? stato.g
+            ? 7200
+            : 1900
+          : clamp(8200 + rivale.v * 110, 2500, 13800) * (stato.g ? 1 : 0.6);
     }
 
     this.put(rivale);
@@ -1594,6 +1595,17 @@ class Drag {
     };
   }
 
+  // consumo dei pezzi: una volta sola, anche se si abbandona a metà
+  consuma() {
+    if (this.consumato || !this.riv.length) {
+      return;
+    }
+
+    this.consumato = 1;
+    Usura.consuma(salvataggio.mount, Math.min(this.P.s, this.dist), this.P.usa);
+    salva();
+  }
+
   // tempo, record e punta: una volta sola, anche se si esce o parte il turno dopo prima dei
   // risultati
   segna() {
@@ -1613,6 +1625,16 @@ class Drag {
     if (pilota.done && !pilota.lost && (!this.record || pilota.total < this.record)) {
       salvataggio.drag = { ...salvataggio.drag, [this.key]: pilota.total };
       nuovoRecord = true;
+    }
+
+    if (
+      pilota.done &&
+      !pilota.lost &&
+      this.traccia?.length === MyChron.PUNTI &&
+      (nuovoRecord || !salvataggio.tracce?.[this.key])
+    ) {
+      this.traccia[MyChron.PUNTI - 1] = +pilota.total.toFixed(3);
+      salvataggio.tracce = { ...salvataggio.tracce, [this.key]: this.traccia };
     }
 
     if (pilota.done && !pilota.lost && pilota.total > 0) {
@@ -1636,12 +1658,14 @@ class Drag {
     }
 
     salva();
+    Classifica.aggiornaMia();
     return (this.rec = nuovoRecord);
   }
 
   finish() {
     const pilota = this.P;
     const nuovoRecord = this.segna();
+    this.consuma();
 
     for (const rivale of this.riv) {
       if (!rivale.done && !rivale.remote) {
@@ -1732,11 +1756,20 @@ class Drag {
     const cs = Math.cos(h);
     const sn = Math.sin(h);
 
+    let colMyChron = false;
+
     if (!reg?.camera(c, dt, this.paused)) {
       let fov = 58 + Math.min(24, P.v * 0.6);
       c.up.set(0, 1, 0);
 
-      if (this.cm === 1 && P.down <= 0) {
+      if (this.cm === 1 && P.down <= 0 && P.sc.mychron) {
+        if (P.sc.rider) {
+          P.sc.rider.visible = false;
+        }
+
+        colMyChron = true;
+        this.fov = fov = MyChron.visuale(c, P, gr, h);
+      } else if (this.cm === 1 && P.down <= 0) {
         if (P.sc.rider) {
           P.sc.rider.visible = false;
         }
@@ -1764,13 +1797,15 @@ class Drag {
         c.lookAt(X + Math.cos(a) * 4, P.y + gr * 4 + 0.95, Z + Math.sin(a) * 4);
       }
 
-      if (innerWidth < innerHeight) {
+      if (innerWidth < innerHeight && !colMyChron) {
         fov += 14;
       }
 
       this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, dt * 4) : fov;
     }
 
+    // con lo strumento montato il cruscotto disegnato non serve
+    document.body.classList.toggle('mychron', colMyChron);
     c.fov = this.fov;
     const f0 = c.far;
     c.far = 2600;
@@ -1808,7 +1843,8 @@ class Drag {
       this.eff && {
         v: reg?.c ? 0 : P.v * 3.6,
         fuga: _fu.set(P.x + cs * 240, P.y + gr * 240 + 1, P.z + sn * 240),
-        io: _io.set(P.x, P.y + 0.85, P.z),
+        raggio: colMyChron ? 0.17 : undefined,
+        io: colMyChron ? MyChron.v3 : _io.set(P.x, P.y + 0.85, P.z),
       },
     );
 
@@ -1844,6 +1880,10 @@ class Drag {
       }
     };
 
+    if (pilota.sc.mychron) {
+      MyChron.gara(this);
+    }
+
     scrivi('spd', String(Math.round(pilota.v * 3.6)));
     scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
     const ledAccesi = clamp((pilota.rpm / 1000 - (this.c.t4 ? 2 : 6)) / 9, 0, 1) * 28;
@@ -1871,6 +1911,11 @@ class Drag {
     );
     scrivi('lst', pilota.split[150] ? fmt(pilota.split[150]) : '–');
     scrivi('bst', fmt(salvataggio.drag?.[this.key]));
+    // negli ultimi metri tempi e distacchi sfumano: si deve vedere solo il traguardo
+    document.body.classList.toggle(
+      'finale',
+      !pilota.done && this.dist - pilota.s < Math.max(60, pilota.v * 2.5),
+    );
     scrivi(
       'warn',
       this.wt
@@ -1878,7 +1923,7 @@ class Drag {
         : this.foul
           ? ''
           : this.t < -1.6
-            ? 'Freno e gas insieme'
+            ? 'Tieni freno e gas, al verde lascia il freno'
             : this.t < 0 && !this.foul
               ? 'Aspetta il verde…'
               : pilota.pitch > (this.assist === 2 ? 0.28 : 0.3)
@@ -2012,13 +2057,15 @@ class Drag {
       this.segna();
     }
 
+    this.consuma();
+
     if (this.net && !this.ended) {
       this.gone = 1;
       this.why = this.why || 'Ritirato';
       Net.invia(this, 1e12);
     }
 
-    document.body.classList.remove('drag');
+    document.body.classList.remove('drag', 'finale', 'mychron');
     this.dt.forEach((e, i) => (e.textContent = this.dtx[i]));
     HUD.lh = null;
     Track.prototype.dispose.call({ group: this.g });
@@ -2181,7 +2228,7 @@ Object.assign(UI, {
   },
 
   // --- migliori tempi, strada per strada
-  filtroTempi: { st: 'drag', cc: 0 },
+  filtroTempi: { st: 'drag', cc: 0, m: '' },
 
   tempi() {
     const percorso = strada(this.filtroTempi.st);
@@ -2240,8 +2287,9 @@ Object.assign(UI, {
       `<div class="row">` +
       pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
       `</div><p class="fine">Il cronometro parte quando ti muovi, quindi la reazione non ` +
-      `conta. Valgono tutte le gare finite, anche online. Restano i 5 tempi migliori per ` +
-      `ogni cilindrata, salvati solo in questo browser.</p></div></section>`
+      `conta. Valgono tutte le gare finite, anche online. Restano i tuoi 5 tempi migliori per ` +
+      `ogni cilindrata, salvati in questo browser.</p>` +
+      `${Classifica.sezione(percorso, this.filtroTempi.m)}</div></section>`
     );
   },
 
@@ -2350,7 +2398,7 @@ Object.assign(UI, {
     const puntata = this.puntataValida();
     const formatta = numero => numero.toFixed(2).replace('.', ',');
     const percorso = strada(this.scelteGara.strada);
-    const prestazioni = calc(salvataggio.mount, regolazioniDi(percorso.id), percorso);
+    const prestazioni = calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
     const quotaScelta = quota(SFIDANTI[scelto], prestazioni);
     return (
       `<h3>Con chi</h3><div class="sfide">` +
@@ -2585,6 +2633,19 @@ Object.assign(UI, {
     );
   },
 
+  // condizione dello scooter dopo la gara, con il costo del tagliando se serve
+  usuraGara() {
+    const L = Usura.tagliando(salvataggio.mount);
+    return (
+      `<p>Stato dello scooter: <b>${percento(Usura.generale(salvataggio.mount))}</b>. ` +
+      (L.length
+        ? `${L[0].v < SOGLIA_GUASTO ? USURA[L[0].k].n + ' a rischio di rottura: t' : 'T'}agliando ` +
+          `consigliato in Officina, <b>${euro(L.reduce((s, x) => s + x.costo, 0))}</b>.`
+        : 'Nessun intervento in scadenza.') +
+      `</p>`
+    );
+  },
+
   tabellaTempi(giocatore, rivali, distanza) {
     const rivale = rivali[0];
     const inTre = rivali.length > 1;
@@ -2630,7 +2691,7 @@ Object.assign(UI, {
               : '–',
           )
         : '') +
-      `</table>` +
+      `</table>${inTre || rivale ? this.usuraGara() : ''}` +
       (gara?.posto
         ? `<p>` +
           (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +

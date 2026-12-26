@@ -17,23 +17,38 @@ const inFam = (k, i, F) =>
     ? i.f.includes(F)
     : F === 'z' || F === 'r'
       ? !MOTO.includes(k) || !!i.u || !!i.r === (F === 'r')
-      : ['aer', 'ben', 'zav'].includes(k);
+      : ['aer', 'ben', 'zav', 'cro'].includes(k);
 
 const famCil = c => (c.f ? c.f[0] : c.r ? 'r' : 'z');
-const perMod = (k, i, m) => inFam(k, i, famiglia(m)) && (!i.per || i.per === m);
+// per: pezzo di un modello solo. Il Phantom prende soltanto il suo motore
+const perMod = (k, i, m) =>
+  inFam(k, i, famiglia(m)) && (i.per ? i.per === m : k !== 'cil' || m !== 'phantom');
+
+// SH e TMAX, dalla cilindrata: il 4 cilindri a due tempi da 344 cc non è uno di loro
+const cilindrataMaxi = cc => cc === 300 || cc >= 500;
 
 const adatto = (k, i, cil) => {
   if (!inFam(k, i, famCil(cil))) {
     return false;
   }
 
-  const c = cil.cc || 70;
+  // i motori completi hanno già carter e lamelle
+  if (cil.suo?.[k]) {
+    return true;
+  }
+
+  // come: cilindrata di cui usa carter e lamelle, se non è la sua
+  const c = cil.come || cil.cc || 70;
   return (
     c >= (i.min || 0) &&
     c <= (i.max && (k === 'car' || k === 'lam') ? i.max : 999) &&
     !(k === 'car' && i.id === 'orig' && cil.fl)
   );
 };
+
+// Il pezzo compreso nel cilindro montato, se c'è, e quello che lavora davvero
+const compreso = (cil, k) => (k === 'alb' ? cil.alb : cil.suo?.[k]);
+const pezzo = (m, k) => compreso(part('cil', m.cil), k) || part(k, m[k]);
 
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0 = { cm: 175 };
@@ -56,7 +71,7 @@ const SEGRETE = ['vc', 'sq', 'adv', 'rol', 'mol', 'zp', 'zs'];
 
 const corsaBiella = cil =>
   cil.ms
-    ? [cil.ms[1], cil.ms[1] * 2.1]
+    ? [cil.ms[1], cil.ms[2] || cil.ms[1] * 2.1]
     : { 94: [44, 95], 100: [47, 100], 115: [50, 105] }[cil.cc] || [39.3, cil.x ? 90 : 85];
 
 // Quanto manca al pistone per arrivare in cima, in mm, a tanti gradi dal punto morto
@@ -156,9 +171,15 @@ const vicina = (r, m) =>
 // travasi alti senza scarico: manca il prescarico
 const rientro = lu => Math.max(0, lu.tr * 1.6 - lu.sc - 0.3);
 
+// pronto: luci già a misura di gara, allargarle ancora toglie soltanto
 const resa = (lu, cil) =>
   Object.entries(LUCI).reduce(
-    (p, [k, d]) => (cil.tar && k !== 'la' ? p : p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2))),
+    (p, [k, d]) =>
+      cil.pronto
+        ? p + d.gain * (1 - Math.pow(lu[k] / d.best, 2))
+        : cil.tar && k !== 'la'
+          ? p
+          : p + d.gain * (1 - Math.pow(lu[k] / d.best - 1, 2)),
     1,
   ) -
   0.05 * Math.pow(rientro(lu), 2);
@@ -173,8 +194,8 @@ function ideals(mount, trk) {
   }
 
   const cil = part('cil', mount.cil);
-  const mar = part('mar', mount.mar);
-  const carb = part('carb', mount.carb);
+  const mar = pezzo(mount, 'mar');
+  const carb = pezzo(mount, 'carb');
   const v = part('var', mount.var);
   const lu = mount.lu || LU0;
   const T = taratura(cil);
@@ -183,8 +204,8 @@ function ideals(mount, trk) {
     (cil.rpm + mar.rpm) / 2 + lu.sc * 230 + lu.tr * 180 + (part('ela', mount.ela).rpm || 0);
 
   const lim = Math.min(
-    part('acc', mount.acc).lim,
-    (cil.alb || part('alb', mount.alb)).max + part('rin', mount.rin).giri + 300,
+    pezzo(mount, 'acc').lim,
+    pezzo(mount, 'alb').max + part('rin', mount.rin).giri + 300,
   );
 
   const use = Math.min(peak, lim - 250); // giri sfruttabili prima del limitatore
@@ -195,7 +216,7 @@ function ideals(mount, trk) {
     jet: carb.jet * air * (1 + (mar.m - 1) * 0.2),
     pil: carb.min * (0.5 + 0.5 * air),
     rc: cil.rc,
-    adv: part('acc', mount.acc).pvl && !T ? 20 : 17,
+    adv: pezzo(mount, 'acc').pvl && !T ? 20 : 17,
     mix: part('oil', mount.oil).mix,
     fp: 5 + trk.bump * 1,
     fd: 7 - trk.bump * 4,
@@ -256,21 +277,23 @@ function consigliaZav(m, a, trk, c) {
   );
 }
 
+// Le prestazioni di uno scooter. Con il campo us (js/usura.js) conta anche il consumo dei pezzi
 function calc(mount, a, trk) {
-  if (is4(mount.m)) {
-    return calc4(mount, a, trk);
-  }
+  const c = is4(mount.m) ? calc4(mount, a, trk) : calc2(mount, a, trk);
+  return mount.us ? Usura.applica(c, mount.us) : c;
+}
 
+function calc2(mount, a, trk) {
   const MD = MODELLI[mount.m] || MODELLI.zip;
   const kc = CIRC / MD.ci;
   const lu = mount.lu || LU0;
-  const q = k => part(k, mount[k]);
+  const q = k => pezzo(mount, k);
   const I = ideals(mount, trk);
   const cil = q('cil');
   const mar = q('mar');
   const carb = q('carb');
   const acc = q('acc');
-  const alb = cil.alb || q('alb');
+  const alb = q('alb');
   const va = q('var');
   const fri = q('fri');
   const ela = q('ela');
@@ -411,7 +434,7 @@ function calc(mount, a, trk) {
     // temperatura oltre la quale il velo d'olio cede e il pistone grippa
     Math.min(0, eMax + 0.03) * 50;
 
-  const M0 = MD.dk + q('peso').kg + (q('aer').kg || 0) + pesoPil(mount);
+  const M0 = MD.dk + q('peso').kg + (q('aer').kg || 0) + (cil.kg || 0) + pesoPil(mount);
   const zv = q('zav').kg;
 
   const c = {
@@ -420,6 +443,7 @@ function calc(mount, a, trk) {
     lim,
     max,
     tmax,
+    cin: cil.cin,
     oil,
     dO,
     curve,
@@ -905,6 +929,7 @@ const GUASTI = {
   pist: ['Pistone bucato', 'Detonazione o contatto con la testa: il cielo del pistone ha ceduto.'],
   alb: ['Albero motore spezzato', 'Troppi giri per l’imbiellaggio: la biella ha ceduto.'],
   bie: ['Biella piegata', 'Troppa pressione per le bielle montate: una ha ceduto.'],
+  cin: ['Cinghia spezzata', 'Troppi cavalli per troppo tempo: la cinghia del variatore ha ceduto.'],
 };
 
 function sforzo(P, c, dt, race) {
@@ -912,7 +937,7 @@ function sforzo(P, c, dt, race) {
     return;
   }
 
-  P.usa = P.usa || { cal: 0, bat: 0, gir: 0, k: 0.85 + Math.random() * 0.3 };
+  P.usa = P.usa || { cal: 0, bat: 0, gir: 0, cin: 0, k: 0.85 + Math.random() * 0.3 };
   const u = P.usa;
   const o = P.temp - c.tmax;
   const g = P.rpm - c.max - 300;
@@ -933,7 +958,14 @@ function sforzo(P, c, dt, race) {
     u.gir += (clamp((P.bo - (c.b - c.car)) / 0.3, 0, 3) * dt) / 5;
   }
 
+  // la cinghia si scalda a pieni cavalli e si riprende appena si chiude il gas
+  if (c.cin) {
+    const cv = c.curve(P.rpm) * P.thr;
+    u.cin = Math.max(0, u.cin + (cv > c.cin ? (cv / c.cin - 1) / 9 : -0.16) * dt);
+  }
+
   for (const [k, w, m] of [
+    ['cin', 'n', 'Puzza di cinghia: chiudi un attimo il gas!'],
     ['cal', 'c', 'Il motore si indurisce: chiudi il gas!'],
     ['bat', 'b', 'Batte in testa: chiudi il gas!'],
     [
@@ -948,6 +980,13 @@ function sforzo(P, c, dt, race) {
     }
   }
 
+  // i picchi della gara, per l'usura
+  u.max ||= {};
+
+  for (const k of ['cal', 'bat', 'gir', 'cin']) {
+    u.max[k] = Math.max(u.max[k] || 0, u[k]);
+  }
+
   P.duro = clamp(1 - Math.max(0, u.cal - 0.4) * 0.35, 0.7, 1);
 
   const t =
@@ -959,7 +998,11 @@ function sforzo(P, c, dt, race) {
         ? 'grip'
         : u.bat > u.k
           ? 'pist'
-          : 0;
+          : u.cin > u.k
+            ? 'cin'
+            : P.cede && P.s > P.cede.s
+              ? P.cede.t
+              : 0;
 
   if (t) {
     P.rotto = t;
@@ -978,12 +1021,15 @@ const costoGuasto = m => {
 
   const cil = part('cil', m.cil);
   const alb = part('alb', m.alb);
+  // nei motori a più cilindri se ne rovina uno solo
+  const costo = cil.ric || cil.price;
 
   const x =
     {
-      grip: Math.max(60, cil.price * 0.35),
-      pist: Math.max(80, cil.price * 0.45),
-      alb: Math.max(130, (cil.alb ? cil.price * 0.45 : alb.price * 0.9) + cil.price * 0.15),
+      grip: Math.max(60, costo * 0.35),
+      pist: Math.max(80, costo * 0.45),
+      alb: Math.max(130, (cil.alb ? costo * 0.45 : alb.price * 0.9) + costo * 0.15),
+      cin: 95,
     }[m.rotto] || 0;
 
   return Math.round(x / 5) * 5;
@@ -1152,15 +1198,11 @@ function advice(mount, a, trk) {
     o.push('Gomme troppo sgonfie per questa strada.');
   }
 
-  if (
-    part('cil', mount.cil).cc &&
-    part('cil', mount.cil).p > 22 &&
-    part('carb', mount.carb).cap < 31
-  ) {
+  if (part('cil', mount.cil).cc && part('cil', mount.cil).p > 22 && pezzo(mount, 'carb').cap < 31) {
     o.push('Il carburatore strozza questo cilindro: monta almeno il 28.');
   }
 
-  if (part('carb', mount.carb).big && (part('cil', mount.cil).cc || 70) < 100) {
+  if (pezzo(mount, 'carb').big && (part('cil', mount.cil).cc || 70) < 100) {
     o.push('Questo carburatore è troppo grande per il cilindro: tienilo per i 100 cc e oltre.');
   }
 

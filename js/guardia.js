@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 62;
+const VERSIONE_REGOLE = 64;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -210,6 +210,8 @@ const Guardia = {
       }
     }
 
+    salvataggio.usura = Usura.correggi(salvataggio.usura);
+    salvataggio.tracce = MyChron.correggiTracce(salvataggio.tracce);
     this.correggiRecord();
   },
 
@@ -217,6 +219,11 @@ const Guardia = {
   // aria né attrito
   potenzaMassima(modello) {
     const tipoMotore = famiglia(modello || 'zip');
+    // il 4 cilindri Cristofolini
+    if (modello === 'phantom') {
+      return 105;
+    }
+
     return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
   },
 
@@ -238,7 +245,7 @@ const Guardia = {
 
           const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
             ? tempoFatto.m
-            : tempoFatto.cc >= 300
+            : cilindrataMaxi(tempoFatto.cc)
               ? 'tmax560'
               : 'zip';
           const potenza = this.potenzaMassima(modello);
@@ -264,7 +271,7 @@ const Guardia = {
       const parti = chiave.split('_');
       const cilindrata = +parti.at(-1);
       const distanza = +parti.at(-2);
-      const modello = cilindrata >= 300 ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
+      const modello = cilindrataMaxi(cilindrata) ? (cilindrata > 300 ? 'tmax560' : 'sh300') : 'zip';
 
       if (!(secondi >= this.tempoMinimo(distanza, this.potenzaMassima(modello), modello))) {
         delete salvataggio.drag[chiave];
@@ -281,15 +288,22 @@ const Guardia = {
 
   velocitaMassima(modello) {
     const tipoMotore = famiglia(modello);
+    if (modello === 'phantom') {
+      return 270;
+    }
+
     return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;
   },
+
+  // la strumentazione non conta: dichiararla cambierebbe il formato per chi ha versioni precedenti
+  tipiGara: () => Object.keys(PARTS).filter(tipo => tipo !== 'cro'),
 
   // --- online: scooter dichiarato, in numeri. Le posizioni valgono solo a parità di versione
   codifica(montaggio, regolazioni, idGara) {
     return {
       r: idGara,
       m: montaggio.m,
-      p: Object.keys(PARTS).map(tipo =>
+      p: this.tipiGara().map(tipo =>
         PARTS[tipo].items.findIndex(pezzo => pezzo.id === montaggio[tipo]),
       ),
       a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
@@ -307,7 +321,7 @@ const Guardia = {
       return null;
     }
 
-    const tipi = Object.keys(PARTS);
+    const tipi = this.tipiGara();
     const vociRegolazione = Object.keys(ADJ);
     const vociLuci = Object.keys(LUCI);
 
@@ -525,6 +539,7 @@ const Guardia = {
       MONTAGGIO_INIZIALE,
       BUONI,
       GUASTI,
+      USURA,
     ].forEach(congela);
     Object.freeze(Guardia);
   },

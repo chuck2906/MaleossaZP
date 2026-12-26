@@ -83,6 +83,7 @@ const Net = {
         l: okTeam(aspetto.l),
         te: okTeam(aspetto.te),
         zv: aspetto.zv || 0,
+        mc: aspetto.mc ? 1 : 0,
       },
       ho: host ? Date.now() : 0,
       vg: VERSIONE_REGOLE,
@@ -109,7 +110,9 @@ const Net = {
       me: voce.sameTab,
       ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
       look: {
-        cc: [94, 100, 115, 125, 180, 300, 500, 560].includes(aspetto.cc) ? aspetto.cc : 70,
+        cc: [80, 94, 95, 100, 115, 125, 160, 180, 300, 344, 500, 560].includes(aspetto.cc)
+          ? aspetto.cc
+          : 70,
         m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',
         f: aspetto.f === 2 ? 2 : 1,
         r: aspetto.r === 2 ? 2 : 1,
@@ -124,6 +127,7 @@ const Net = {
         l: okTeam(aspetto.l),
         te: okTeam(aspetto.te),
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
+        mc: aspetto.mc === 1 ? 1 : 0,
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
       },

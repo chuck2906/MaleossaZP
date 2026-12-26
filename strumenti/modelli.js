@@ -22,6 +22,7 @@ const SCOOTER_3D = [
   'HondaSH300',
   'YamahaTMAX500',
   'YamahaTMAX560',
+  'MalagutiPhantom',
 ];
 const TROPPI = 150000; // triangoli di una cartella oltre i quali si avvisa
 const CASI = [
@@ -33,6 +34,10 @@ const CASI = [
   'davanti2',
   'dietro1',
   'dietro2',
+  'mychron',
+  'senza-mychron',
+  'monocilindrico',
+  'bicilindrico',
 ];
 
 // prima parola del nome del materiale -> materiale del gioco. Con uv: 1 la mappa UV è obbligatoria,

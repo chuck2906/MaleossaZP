@@ -28,7 +28,7 @@ const BUONI = {
   '5dc56b799b9c1e7fefa7fd0adb9442af1fd3a934fe03eca3896ece9ef81457cf': 5000,
 };
 
-// codice personale del proprietario: porta i suoi due scooter
+// codice personale del proprietario: porta i suoi scooter
 const PROPRIETARIO = '5e0939ca79222d595f80811a9dfa639cfc23125a872376c5d880da451dbf2d22';
 
 const impronta = async t =>
@@ -110,8 +110,8 @@ Object.assign(AZIONI, {
 
     if (h === PROPRIETARIO) {
       UI.messaggioCodice = scooterMiei()
-        ? 'I tuoi due scooter sono in Garage, messi a punto.'
-        : 'Garage pieno: vendi uno o due scooter e riscrivi il codice.';
+        ? 'I tuoi tre scooter sono in Garage, messi a punto.'
+        : 'Garage pieno: vendi qualche scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();
       return;

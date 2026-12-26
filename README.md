@@ -20,6 +20,8 @@ Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 
 Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
 
+I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cristofolini": 70, 80, 95,5 e 125 cc e bicilindrico 160. Codici, misure, fasature e prezzi dei kit KC vengono dai listini; cavalli, carter e prezzi dei motori finiti sono stimati. Il 4 cilindri è un esemplare unico su Malaguti Phantom F12 e nel gioco è uno scooter a sé (livrea e misure in `js/phantom.js`, forma in `parts/MalagutiPhantom`), in Garage, Concessionaria, a 90.000 €: il suo motore non si vende separato e non va su altri modelli. I motori completi portano con sé i loro pezzi (campo `suo` in `js/data.js`).
+
 ## Strade
 
 Due sono ad Altofonte (PA), ricostruite dal luogo reale:
@@ -53,7 +55,7 @@ Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor 
 
 ## Modelli 3D
 
-Scooter e oggetti del paesaggio sono file `.glb` in `parts/`, una cartella per scooter (`PiaggioZip`, `PiaggioFree`, `ApriliaScarabeo`, `PiaggioSfera`, `GileraRunner`, `HondaSH300`, `YamahaTMAX500`, `YamahaTMAX560`), più `Paesaggio` (alberi, spettatori, lampioni, semaforo, guardrail…), `PonteAPonte` e `Linea` (case, cavalcavia, gallerie). Si modificano con [Blender](https://www.blender.org).
+Scooter e oggetti del paesaggio sono file `.glb` in `parts/`, una cartella per scooter (`PiaggioZip`, `PiaggioFree`, `ApriliaScarabeo`, `PiaggioSfera`, `GileraRunner`, `HondaSH300`, `YamahaTMAX500`, `YamahaTMAX560`, `MalagutiPhantom`), più `Paesaggio` (alberi, spettatori, lampioni, semaforo, guardrail…), `PonteAPonte` e `Linea` (case, cavalcavia, gallerie). Si modificano con [Blender](https://www.blender.org).
 
 1. Doppio clic su `blender.cmd` e si sceglie la cartella, oppure `node strumenti/blender.js PiaggioFree`. Si apre lo scooter intero: ogni raccolta è un file.
 2. Si modificano i pezzi. Una raccolta nuova diventa un pezzo nuovo, con il nome della raccolta.
@@ -65,14 +67,16 @@ Per togliere un pezzo si cancella il suo file. Svuotare la raccolta in Blender n
 
 Il nome del file dice come si comporta il pezzo:
 
-| Nome                                      | Effetto                               |
-| ----------------------------------------- | ------------------------------------- |
-| `sterzo-…`                                | gira con il manubrio                  |
-| `ruota-anteriore-…`, `ruota-posteriore-…` | gira con la ruota                     |
-| `…__turbo`, `…__senza-turbo`              | si vede solo con o senza il kit turbo |
-| `…__targa`, `…__senza-targa`              | si vede solo con o senza la targa     |
-| `…__davanti1`, `…__davanti2`              | frontale 1 o 2 dello Zip              |
-| `…__dietro1`, `…__dietro2`                | posteriore 1 o 2 dello Zip            |
+| Nome                                      | Effetto                                      |
+| ----------------------------------------- | -------------------------------------------- |
+| `sterzo-…`                                | gira con il manubrio                         |
+| `ruota-anteriore-…`, `ruota-posteriore-…` | gira con la ruota                            |
+| `…__turbo`, `…__senza-turbo`              | si vede solo con o senza il kit turbo        |
+| `…__targa`, `…__senza-targa`              | si vede solo con o senza la targa            |
+| `…__davanti1`, `…__davanti2`              | frontale 1 o 2 dello Zip                     |
+| `…__dietro1`, `…__dietro2`                | posteriore 1 o 2 dello Zip                   |
+| `…__mychron`, `…__senza-mychron`          | si vede solo con o senza il MyChron          |
+| `…__bicilindrico`, `…__monocilindrico`    | Zip con o senza il bicilindrico Cristofolini |
 
 Le condizioni si sommano con `_`: `presa__turbo_targa`. In Blender le varianti che si sovrappongono partono nascoste, come tutti gli oggetti di `Paesaggio` tranne il primo: si accendono con l’occhio accanto al nome.
 
@@ -90,6 +94,8 @@ Restano disegnati dal codice: livree e adesivi, pilota, terreno, asfalto e righe
 
 Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
 
+Sotto c’è la sezione “Tempi dei giocatori” (`js/classifica.js`): i giochi aperti nello stesso momento si passano i tempi direttamente, senza server né database, e ognuno ne conserva una copia. Le schede sono firmate con una chiave che resta sul dispositivo di chi gioca; montaggio e regolazioni non viaggiano. Chi non vuole comparire sceglie “Non partecipo”.
+
 ## Statistiche
 
 Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. Nomi dei giocatori e codici delle stanze non vengono inviati.
@@ -100,7 +106,9 @@ Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.co
 
 Librerie: [three.js](https://threejs.org) e [PeerJS](https://peerjs.com), entrambe con licenza MIT.
 
-Officina: `js/officina.js` mostra un riepilogo con i consigli, le zone dello scooter e una scheda per pezzo. L’effetto di ogni ricambio (`Stima`) è il tempo previsto sulla strada e sulla distanza scelte, con le regolazioni rifatte dal meccanico; sulle strade con curve vale il tratto più corto.
+Officina: `js/officina.js` ha quattro pagine. Ispezione mostra lo scooter di fianco con la condizione di ogni pezzo (`Garage.vetrina` in `js/game.js`, posizioni in `PUNTI`) e il tagliando con il suo costo. Componenti confronta il pezzo montato con i ricambi e apre la scheda tecnica (testi in `js/ricambi.js`). Poi Regolazioni ed Estetica. L’effetto di ogni ricambio (`Stima`) è il tempo previsto sulla strada e sulla distanza scelte, con le regolazioni rifatte dal meccanico; sulle strade con curve vale il tratto più corto.
+
+Usura: `js/usura.js`. La condizione di ogni pezzo sta in `salvataggio.usura` e cala a fine gara, solo contro avversari. Toglie potenza, rendimento, presa e tenuta dentro `calc`, tramite il campo `us` del montaggio. Regolazioni automatiche, limiti dell’antitrucco e dati mandati online usano invece lo scooter senza usura. Sotto il 75% il pezzo entra nel tagliando, sotto il 20% può cedere in gara. La lucidatura vale solo per i cilindri e riporta al 90%.
 
 Team corsa: `js/team.js` disegna stemmi, livree dello Zip e toppa del pilota, e dà il nome al meccanico. Il team viaggia nello stato della stanza (`te`), i punti squadra li tiene il direttore di gara (`tp`).
 
@@ -116,6 +124,10 @@ Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.
 
 Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERSIONE_REGOLE` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. In una stanza si entra solo con la stessa versione del gioco (`VERSIONE_GIOCO`, il numero passato a `strumenti/pacchetto.js`): chi ne ha una vecchia legge di riavviarlo. Il salvataggio ha un sigillo e una copia di riserva; il vecchio formato `zip26`, senza sigillo, si recupera una volta sola con un tetto ai soldi (`js/recupero.js`). `js/blinda.js` va per primo nel pacchetto e blocca le funzioni di base del browser (`JSON`, `Math`, array, `crypto`), che dalla console si potevano sostituire per cambiare i dati. Puntata, quota e avversari si fissano alla partenza (`biglietto` in `js/drag.js`). Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 
+Telegram: l'invito al canale con gli annunci delle uscite è nella home (`CANALE` in `js/ui.js`) e nell'avviso iniziale (`index.html`).
+
 Codici: `js/codici.js` riconosce i buoni dalla loro impronta SHA-256. Senza server ogni buono vale dieci volte per browser (`VOLTE`). Lì c’è anche il bonus dato una volta a tutti (`BONUS`).
 
 Impennata: `leva()` in `js/engine.js` calcola il baricentro con pilota e zavorra, `player()` in `js/drag.js` fa salire l’anteriore quando la spinta supera la soglia. Geometrie e masse sono stime.
+
+Strumentazione: `js/mychron.js` è l'AiM MyChron6 2T, con misure, tasti, LED e colori dalla scheda tecnica AiM. Si compra in Officina, Componenti. Sugli scooter 50, sul Runner 125 e sul Phantom prende il posto dello strumento originale, che non viene disegnato (pezzo `sterzo-sede-mychron` di `parts/`); su SH e TMAX sta su una staffa. Nella visuale dal manubrio sostituisce anche il cruscotto disegnato (`MyChron.visuale`). Il distacco dal record usa 40 rilievi per gara, in `salvataggio.tracce`. Non cambia le prestazioni e resta fuori dai dati dichiarati online (`Guardia.tipiGara`).

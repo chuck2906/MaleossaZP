@@ -42,6 +42,7 @@
     }
 
     avviaCloud();
+    Classifica.avvia().catch(() => {});
 
     if (ripreso) {
       UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');

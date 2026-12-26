@@ -306,7 +306,7 @@ function diSerie(tipo, modello) {
     (modello &&
       modello !== 'zip' &&
       PARTS[tipo].items.find(
-        pezzo => (pezzo.f || pezzo.r) && !pezzo.price && perMod(tipo, pezzo, modello),
+        pezzo => (pezzo.f || pezzo.r || pezzo.per) && !pezzo.price && perMod(tipo, pezzo, modello),
       )) ||
     PARTS[tipo].items[0]
   ).id;
@@ -343,18 +343,26 @@ function usaScooter(indice) {
 }
 
 function coloreCerchi(modello) {
-  return modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0';
+  return (
+    MODELLI[modello].rim ||
+    (modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0')
+  );
 }
 
 function nuovoScooter(modello, daUsare) {
   const montaggio = { m: modello, pil: { ...PIL0, ...salvataggio.mount.pil } };
 
   for (const tipo in PARTS) {
-    montaggio[tipo] = diSerie(tipo, modello);
+    montaggio[tipo] = MODELLI[modello].mount?.[tipo] || diSerie(tipo, modello);
 
     if (!salvataggio.owned[tipo].includes(montaggio[tipo])) {
       salvataggio.owned[tipo].push(montaggio[tipo]);
     }
+  }
+
+  // lo scooter appena consegnato ha i pezzi nuovi
+  for (const tipo of Usura.tipi(montaggio)) {
+    Usura.imposta(montaggio, tipo, 1);
   }
 
   salvataggio.garage.push({
@@ -419,6 +427,12 @@ const MIEI = {
     cl: 9600,
     mount: { car: 'fire', carb: 'c30' },
   },
+  tcr4: {
+    m: 'phantom',
+    n: 'Phantom 4 cilindri',
+    c: MODELLI.phantom.c,
+    mount: { car: 'fire' },
+  },
 };
 
 const MONTAGGIO_MIO = {
@@ -445,6 +459,12 @@ function regolaMio(scooter) {
   scooter.adj = {};
 
   for (const percorso of RETTI) {
+    // il 4 cilindri non ha misure segrete: lo regola il meccanico
+    if (!T) {
+      scooter.adj[percorso.id] = autoSetup(scooter.mount, percorso);
+      continue;
+    }
+
     scooter.adj[percorso.id] = {
       ...baseSetup(scooter.mount, percorso),
       vc: +(Math.round(camera(cilindro, T.rc, T.sq) / 0.05) * 0.05).toFixed(2),
@@ -470,7 +490,7 @@ function scooterMiei() {
   }
 
   for (const id of mancano) {
-    nuovoScooter('zip');
+    nuovoScooter(MIEI[id].m || 'zip');
     const scooter = salvataggio.garage.at(-1);
     Object.assign(scooter, { mio: id, n: MIEI[id].n });
     scooter.look.c = [...MIEI[id].c];
@@ -478,7 +498,7 @@ function scooterMiei() {
 
   for (const id in MIEI) {
     const scooter = trova(id);
-    const [sc, la, tr, bo] = taratura(part('cil', id)).mm;
+    const [sc, la, tr, bo] = taratura(part('cil', id))?.mm || [0, 0, 0, 0];
     const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil: id };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
     delete scooter.mount.rotto;
@@ -719,9 +739,11 @@ const senzaTarga = montaggio => (montaggio.aer && montaggio.aer !== 'orig' ? 1 :
 const aspettoPilota = () => ({
   ...salvataggio.look,
   m: salvataggio.mount.m,
+  cc: classe(),
   tb: salvataggio.mount.tur && salvataggio.mount.tur !== 'no' ? 1 : 0,
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
+  mc: MyChron.montato() ? 1 : 0,
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
@@ -789,7 +811,7 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  if (garage && (tipo === 'aer' || tipo === 'tur' || tipo === 'zav')) {
+  if (garage && ['aer', 'tur', 'zav', 'cro'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -866,6 +888,9 @@ const app = document.getElementById('app');
 const AVVISO_SALVATAGGIO =
   'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
   'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.';
+
+// canale con gli annunci delle uscite; lo stesso indirizzo è nell'avviso iniziale di index.html
+const CANALE = 'https://t.me/maleossazp';
 
 const pulsante = (azione, testo, classe = '', dato = '') =>
   `<button class="${classe}" data-a="${azione}"${dato !== '' ? ` data-v="${esc(dato)}"` : ''}>${testo}</button>`;
@@ -974,7 +999,9 @@ const UI = {
       ) +
       `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
-      `${pulsante('go', 'Opzioni', '', 'opzioni')}</nav><footer>` +
+      `${pulsante('go', 'Opzioni', '', 'opzioni')}` +
+      `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
+      `<small>Nuovi veicoli, ricambi e tracciati</small></a></nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
       `legami con le marche citate.</footer></section>`
     );
@@ -990,7 +1017,11 @@ const UI = {
       salvataggio.garage
         .map((scooter, indice) => {
           const cilindro = part('cil', scooter.mount.cil);
-          const prestazioni = calc(scooter.mount, baseSetup(scooter.mount, DRAGDEF), DRAGDEF);
+          const prestazioni = calc(
+            Usura.monta(scooter.mount),
+            baseSetup(scooter.mount, DRAGDEF),
+            DRAGDEF,
+          );
           const inUso = indice === salvataggio.sc;
           return (
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
@@ -1035,7 +1066,7 @@ const UI = {
         .filter(([, modello]) => modello.price)
         .map(
           ([id, modello]) =>
-            `<li><span>${modello.n}<small>${modello.d} Di serie, ${modello.cc || 50} cc.</small></span>` +
+            `<li><span>${modello.n}<small>${modello.d} ${modello.mount ? 'Pronto gara' : 'Di serie'}, ${modello.cc || 50} cc.</small></span>` +
             `${pulsante('vedi', 'Guarda', '', id)}` +
             pulsante(
               'prendi',
@@ -1213,7 +1244,7 @@ const UI = {
       `viene salvato.</p>` +
       scelte(
         'tcc',
-        [50, 70, 94, 100, 115, 125, 180, 300, 500, 560].map(cc => [
+        [50, 70, 80, 94, 95, 100, 115, 125, 160, 180, 300, 344, 500, 560].map(cc => [
           cc,
           cc + ' cc' + (timbri[cc] ? ' ✓' : ''),
         ]),
@@ -1296,7 +1327,11 @@ const UI = {
     const lavorazioni = salvataggio.mount.lu || LU0;
     return (
       `<p class="fine">Lavori su: <b>` +
-      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.</p>` +
+      `${part('cil', salvataggio.mount.cil).name}</b>. Ogni cilindro conserva la sua lavorazione.` +
+      (part('cil', salvataggio.mount.cil).pronto
+        ? ' Questo esce già con le luci a misura di gara: allargarle ancora toglie cavalli.'
+        : '') +
+      `</p>` +
       `<div id="fasi">${this.fasi()}</div>` +
       Object.entries(LUCI)
         .map(
@@ -1325,7 +1360,7 @@ const UI = {
     const cilindro = part('cil', salvataggio.mount.cil);
     const formatta = (numero, decimali = 2) => numero.toFixed(decimali).replace('.', ',');
 
-    if (this.zonaAperta === 'testa') {
+    if (this.reparto === 'testa') {
       const rapporto = compressione(cilindro, regolazioni, salvataggio.mount.lu || LU0);
       return (
         `<div><b>${formatta(rapporto.rc, 1)}:1</b>compressione geometrica</div>` +
@@ -1333,13 +1368,17 @@ const UI = {
           ? `<div><b>${formatta(ideals4(salvataggio.mount, percorsoDi(this.stradaRegolazioni), regolazioni).rcMax, 1)}:1</b>limite prima che ` +
             `detoni</div>`
           : `<div><b>${formatta(rapporto.eff, 1)}:1</b>effettiva, a scarico chiuso</div>`) +
-        `<div><b>${formatta(rapporto.vs, 1)}</b>cc di cilindrata</div><div><b>` +
+        `<div><b>${formatta(rapporto.vs * (cilindro.f ? 1 : cilindro.n || 1), 1)}</b>cc di cilindrata</div><div><b>` +
         `${formatta(rapporto.vt)}</b>cc sopra il pistone</div>`
       );
     }
 
-    if (this.zonaAperta === 'assetto') {
-      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    if (this.reparto === 'assetto') {
+      const prestazioni = calc(
+        Usura.monta(salvataggio.mount),
+        regolazioni,
+        percorsoDi(this.stradaRegolazioni),
+      );
       const forza = spinta(prestazioni);
       const interasse = 1.2 * (1 + (MODELLI[salvataggio.mount.m].wl - 1) * 0.6);
       return (
@@ -1357,8 +1396,12 @@ const UI = {
       );
     }
 
-    if (this.zonaAperta === 'turbo') {
-      const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    if (this.reparto === 'turbo') {
+      const prestazioni = calc(
+        Usura.monta(salvataggio.mount),
+        regolazioni,
+        percorsoDi(this.stradaRegolazioni),
+      );
       const turbo = prestazioni.tur;
       const tenutaBielle = part('rin', salvataggio.mount.rin).bar + (cilindro.bar || 0) * 0.5;
       return turbo
@@ -1371,7 +1414,11 @@ const UI = {
             'centralina e compressione.</p>';
     }
 
-    const prestazioni = calc(salvataggio.mount, regolazioni, percorsoDi(this.stradaRegolazioni));
+    const prestazioni = calc(
+      Usura.monta(salvataggio.mount),
+      regolazioni,
+      percorsoDi(this.stradaRegolazioni),
+    );
     const riduzione = ([x, y]) => formatta(y / x);
     const tipoMotore = famiglia(salvataggio.mount.m);
     const velocitaA = riduzioneCambio =>
@@ -1476,7 +1523,7 @@ const UI = {
     const ctx = tela.getContext('2d');
     ctx.scale(densita, densita);
     const prestazioni = calc(
-      salvataggio.mount,
+      Usura.monta(salvataggio.mount),
       regolazioniDi(this.stradaRegolazioni),
       percorsoDi(this.stradaRegolazioni),
     );
@@ -1605,7 +1652,10 @@ const UI = {
         pulsante('go', salvataggio.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
         `</div>\n      ` +
         `<h3>Colori</h3><div class="cols">` +
-        ['Scudo', 'Fianchi', 'Pedana']
+        (salvataggio.mount.m === 'phantom'
+          ? ['Fondo', 'Fiammate', 'Fascia']
+          : ['Scudo', 'Fianchi', 'Pedana']
+        )
           .map(
             (nome, indice) =>
               `<label>${nome}<input type="color" id="col${indice}" data-i="col" data-k="${indice}" ` +
@@ -1864,6 +1914,7 @@ const UI = {
     const costo = Math.min(salvataggio.money, costoGuasto(salvataggio.mount));
     salvataggio.money -= costo;
     delete salvataggio.mount.rotto;
+    Usura.dopoGuasto(salvataggio.mount, guasto);
     salva();
     return costo;
   },
@@ -1880,7 +1931,7 @@ const UI = {
         `<h3>${mecc()} dice</h3><ul>${
           rischi(
             calc(
-              salvataggio.mount,
+              Usura.monta(salvataggio.mount),
               regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
               percorsoDi(this.stradaRegolazioni || prossimaStrada()),
             ),
@@ -2003,7 +2054,7 @@ const UI = {
     Snd.tipo(voce());
     UI.bo = 0;
     const prestazioni = calc(
-      salvataggio.mount,
+      Usura.monta(salvataggio.mount),
       regolazioniDi(this.stradaRegolazioni || prossimaStrada()),
       percorsoDi(this.stradaRegolazioni || prossimaStrada()),
     );
@@ -2097,6 +2148,7 @@ const AZIONI = {
       r: 1,
       tb: 0,
       np: 0,
+      mc: 0,
       c: (premio ? TROFEI : MODELLI)[modello].c,
       rim: coloreCerchi(modello),
     });
@@ -2125,7 +2177,7 @@ const AZIONI = {
     salva();
     garage.refresh();
     UI.ridisegna();
-    UI.toast(modello.n + ' in garage, pronto da configurare');
+    UI.toast(modello.n + ' in garage, pronto ' + (modello.mount ? 'gara' : 'da configurare'));
   },
 
   go(pagina) {
@@ -2137,7 +2189,7 @@ const AZIONI = {
 
     if (pagina === 'officina') {
       UI.zonaAperta = '';
-      UI.pezzoAperto = UI.cilindroInAttesa = null;
+      UI.pezzoAperto = UI.cilindroInAttesa = UI.schedaTecnica = null;
     }
 
     UI.ripresaDopoGuasto = null;
@@ -2147,8 +2199,8 @@ const AZIONI = {
 
   setupfor(strada) {
     UI.stradaRegolazioni = strada;
-    UI.zonaAperta = '';
-    UI.pezzoAperto = UI.cilindroInAttesa = null;
+    UI.zonaAperta = 'regolazioni';
+    UI.pezzoAperto = UI.cilindroInAttesa = UI.schedaTecnica = null;
     UI.go('officina');
   },
 
@@ -2215,9 +2267,14 @@ const AZIONI = {
   },
 
   lucigara() {
-    impostaLuci(Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])));
+    const pronto = part('cil', salvataggio.mount.cil).pronto;
+    impostaLuci(
+      pronto
+        ? { ...LU0 }
+        : Object.fromEntries(Object.entries(LUCI).map(([voce, luce]) => [voce, luce.best])),
+    );
     UI.ridisegna();
-    UI.toast('Luci lavorate per la gara');
+    UI.toast(pronto ? 'Le luci sono già a misura di gara' : 'Luci lavorate per la gara');
   },
 
   luciserie() {
@@ -2786,6 +2843,7 @@ const CAMPI = {
     timerColori = setTimeout(() => {
       garage.refresh();
       salva();
+      Classifica.aggiornaMia();
     }, 300);
   },
 

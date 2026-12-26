@@ -366,10 +366,6 @@ class Regia {
     }
 
     if (c.k === 'via') {
-      if (!r.net) {
-        HUD.msg('Tieni freno e gas, lascia il freno al verde', '');
-      }
-
       this.chiudi();
     } else if (c.t > 0.6) {
       this.chiudi();
@@ -514,7 +510,7 @@ class Regia {
       }
 
       // miscela bruciata allo scarico, solo due tempi e solo da fermo o quasi
-      if (!(b.c?.t4 || b.cc >= 300) && b.v < 5) {
+      if (!(b.c?.t4 || cilindrataMaxi(b.cc)) && b.v < 5) {
         e.s += dt * (2.5 + 8 * b.thr) * q;
 
         while (e.s > 1) {

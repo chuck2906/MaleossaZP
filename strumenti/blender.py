@@ -17,7 +17,7 @@ import numpy
 CARTELLA = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 
 # varianti che occupano lo stesso posto di un altro pezzo: partono nascoste
-VARIANTI = re.compile(r"__.*(davanti2|dietro2|senza-turbo|senza-targa)")
+VARIANTI = re.compile(r"__.*(davanti2|dietro2|senza-turbo|senza-targa|bicilindrico|(?<!senza-)mychron)")
 firme = {}
 
 

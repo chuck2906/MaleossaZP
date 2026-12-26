@@ -1436,7 +1436,7 @@ class Scooter {
 
   build(l) {
     const fm = l.m === 'runner125' ? 'runner' : l.m;
-    const mx = MAXI[fm];
+    const mx = fm === 'phantom' ? PHANTOM : MAXI[fm];
     const mo = mx || FORME[fm] ? fm : null;
     this.buildFine(mx || PIC[mo || 'zip'], mo || 'zip', mo ? { ...l, f: mo, r: mo } : l);
   }
@@ -1468,7 +1468,8 @@ class Scooter {
       this.tex.dispose();
     }
 
-    this.tex = (P ? atlasPic : atlasFine)(look, this.o.tex || 1024);
+    const atlante = mx === PHANTOM ? atlasPhantom : P ? atlasPic : atlasFine;
+    this.tex = atlante(look, this.o.tex || 1024);
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({
@@ -1552,6 +1553,12 @@ class Scooter {
 
       return dove;
     };
+
+    this.mychron = null;
+
+    if (look.mc) {
+      MyChron.monta(this, look.m);
+    }
 
     const rim = (this.rimM =
       this.rimM ||
