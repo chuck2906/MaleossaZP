@@ -440,7 +440,10 @@ class Drag {
     ['Tempo', '150 m', 'Record'].forEach((t, i) => (this.dt[i].textContent = t));
     document.body.classList.add('drag');
     Snd.init();
-    Snd.tipo(voce());
+    Snd.tipo(
+      voce(),
+      this.riv.map(b => b.cc),
+    );
 
     if (this.omb) {
       this.omb.lega(this.g, () => this.bikes.map(b => b.sc.root), this.T, this.dist);
