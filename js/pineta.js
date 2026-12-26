@@ -15,7 +15,8 @@ Object.assign(Drag.prototype, {
     this.asfaltoL(K);
     this.bordiL(K);
     this.gallerieL(K);
-    this.caseL(K);
+    K.strutture('Linea', ['imbocco-galleria']);
+    this.autoL(K);
     this.verdeL(K);
   },
 
@@ -544,100 +545,52 @@ Object.assign(Drag.prototype, {
     }
 
     ra.mesh(zn, g, 1, q > 0);
-    const G = new Geo();
-    G.add(box(0.055, 0.98, 0.1), '#b9bcba', M(0, 0.28, 0));
-    G.add(box(0.1, 0.2, 0.1), '#a4a9a9', M(0, 0.6, -0.07));
-    const P = [];
-
-    for (const [a, b] of tr) {
-      for (let v = a; v < b; v += 4) {
-        P.push(v);
-      }
-    }
-
-    const im = new THREE.InstancedMesh(
-      G.build(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.6 }),
-      P.length,
+    const P = tr.flatMap(([a, b]) =>
+      Array.from({ length: Math.ceil((b - a) / 4) }, (_, i) => a + i * 4),
     );
-
-    const m = new THREE.Matrix4();
-    P.forEach((v, i) => {
-      const p = T.at(v, -3.5);
-      m.makeRotationY(-p.h + Math.PI).setPosition(p.x, p.y, p.z);
-      im.setMatrixAt(i, m);
-    });
-    im.frustumCulled = false;
-    im.castShadow = q > 0;
-    g.add(im);
-
-    const ca = new THREE.InstancedMesh(
-      box(0.02, 0.1, 0.09),
-      new THREE.MeshBasicMaterial({ color: '#ffe2b0' }),
-      Math.ceil(P.length / 3),
+    K.fila(
+      'guardrail-montante',
+      P.map(v => K.posto(v, -3.5, Math.PI)),
     );
-
-    for (let i = 0; i < ca.count; i++) {
-      const p = T.at(P[i * 3], -3.33);
-      m.makeRotationY(-p.h).setPosition(p.x, p.y + 0.6, p.z);
-      ca.setMatrixAt(i, m);
-    }
-
-    ca.frustumCulled = false;
-    g.add(ca);
+    K.fila(
+      'catarifrangente',
+      P.filter((_, i) => i % 3 === 0).map(v => K.posto(v, -3.33, 0, 0.6)),
+      { mat: { variabile1: new THREE.MeshBasicMaterial({ color: '#ffe2b0' }) }, ombra: 0 },
+    );
     // sassi e roccia affiorante
-    const ro = new THREE.IcosahedronGeometry(1, 1);
-    const A = ro.attributes.position;
-    const rr = mulberry(9);
-    const seen = {};
-
-    for (let i = 0; i < A.count; i++) {
-      const k = [A.getX(i), A.getY(i), A.getZ(i)].map(v => v.toFixed(2)).join();
-      const f = (seen[k] ||= 0.72 + rr() * 0.5);
-      A.setXYZ(i, A.getX(i) * f, A.getY(i) * f * 0.75, A.getZ(i) * f);
-    }
-
-    ro.computeVertexNormals();
-    const n = [90, 220, 380][q];
-    const ir = new THREE.InstancedMesh(ro, K.La('#fff', { flatShading: true }), n);
     const Qt = new THREE.Quaternion();
     const V = new THREE.Vector3();
     const Z = new THREE.Vector3();
-    const c = new THREE.Color();
+    K.fila(
+      'sasso',
+      Array.from({ length: [90, 220, 380][q] }, () => {
+        let s;
+        let d;
 
-    for (let i = 0; i < n; i++) {
-      let s;
-      let d;
+        do {
+          s = R(-150, 725);
+          d = rnd() < 0.8 ? T.mens(s, 1) + R(0.1, 3.4) : -T.mens(s, -1) - R(-0.4, 2.5);
+        } while (s > -14 && s < 48);
 
-      do {
-        s = R(-150, 725);
-        d = rnd() < 0.8 ? T.mens(s, 1) + R(0.1, 3.4) : -T.mens(s, -1) - R(-0.4, 2.5);
-      } while (s > -14 && s < 48);
-
-      const p = T.at(s, d);
-      const k = rnd() < 0.12 ? R(0.4, 0.85) : R(0.07, 0.3);
-      m.compose(
-        V.set(p.x, T.pendio(p.x, p.z, { s, d }) + k * 0.1, p.z),
-        Qt.setFromEuler(new THREE.Euler(R(-0.4, 0.4), rnd() * 6.3, R(-0.4, 0.4))),
-        Z.set(k * R(0.8, 1.5), k, k * R(0.8, 1.3)),
-      );
-      ir.setMatrixAt(i, m);
-      ir.setColorAt(i, c.set(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]));
-    }
-
-    ir.castShadow = q > 0;
-    ir.receiveShadow = true;
-    ir.frustumCulled = false;
-    g.add(ir);
+        const p = T.at(s, d);
+        const k = rnd() < 0.12 ? R(0.4, 0.85) : R(0.07, 0.3);
+        return new THREE.Matrix4().compose(
+          V.set(p.x, T.pendio(p.x, p.z, { s, d }) + k * 0.1, p.z),
+          Qt.setFromEuler(new THREE.Euler(R(-0.4, 0.4), rnd() * 6.3, R(-0.4, 0.4))),
+          Z.set(k * R(0.8, 1.5), k, k * R(0.8, 1.3)),
+        );
+      }),
+      {
+        colori: {
+          variabile1: () => C3(['#b9a78c', '#a58f73', '#c9b9a0', '#9c7a5c'][(rnd() * 4) | 0]),
+        },
+      },
+    );
   },
 
-  // --- gallerie della ferrovia: imbocco in pietra con arco a tutto sesto, dentro è buio
-  gallerieL(K) {
-    const { T, g, q, tex, noise, rnd, R } = K;
-    const Ra = 2.95;
-    const y0 = 2.35;
-
-    const pie = tex(512, 512, (x, w, h) => {
+  // conci di pietra
+  pietraK({ tex, noise, rnd, R }) {
+    return tex(512, 512, (x, w, h) => {
       x.fillStyle = '#8f836f';
       x.fillRect(0, 0, w, h);
 
@@ -668,16 +621,13 @@ Object.assign(Drag.prototype, {
         x.fillRect(px, 0, R(3, 16), h * 0.7);
       }
     });
+  },
 
-    const ma = K.La('#fff', { map: pie, side: THREE.DoubleSide });
-    const ar = K.La('#e2d5bb', { map: K.con, side: THREE.DoubleSide });
-
-    const arco = (o, r) => {
-      o.moveTo(-r, -0.6);
-      o.lineTo(-r, y0);
-      o.absarc(0, y0, r, Math.PI, 0, true);
-      o.lineTo(r, -0.6);
-    };
+  // --- gallerie della ferrovia: l'imbocco è un modello 3D (parts/Linea), dentro è buio
+  gallerieL(K) {
+    const { T, g, tex } = K;
+    const Ra = 2.95;
+    const y0 = 2.35;
 
     const bu = tex(256, 32, (x, w, h) => {
       const l = x.createLinearGradient(0, 0, w, 0);
@@ -703,65 +653,9 @@ Object.assign(Drag.prototype, {
       [LINEA.gal[0], -1],
     ]) {
       const p = T.at(s);
-      const A = new THREE.Group();
+      const A = K.metti('imbocco-galleria', { cartella: 'Linea', ombra: 1 });
       A.position.set(p.x, p.y, p.z);
-      A.rotation.y = -p.h - (e * Math.PI) / 2;
-      g.add(A); // asse x del gruppo = traverso, z = verso chi arriva
-      const W = 8.5;
-      const H = 7.7;
-      const sh = new THREE.Shape();
-      sh.moveTo(-W, -0.6);
-      sh.lineTo(-Ra, -0.6);
-      sh.lineTo(-Ra, y0);
-      sh.absarc(0, y0, Ra, Math.PI, 0, true);
-      sh.lineTo(Ra, -0.6);
-      sh.lineTo(W, -0.6);
-      sh.lineTo(W, H - 2);
-      sh.lineTo(W - 2.2, H);
-      sh.lineTo(-W + 2.2, H);
-      sh.lineTo(-W, H - 2);
-
-      const G = new THREE.ExtrudeGeometry(sh, {
-        depth: 0.9,
-        bevelEnabled: false,
-        curveSegments: q ? 20 : 10,
-      });
-
-      const U = G.attributes.uv;
-
-      for (let i = 0; i < U.count; i++) {
-        U.setXY(i, U.getX(i) / 4, U.getY(i) / 4);
-      }
-
-      const mu = new THREE.Mesh(G, ma);
-      mu.position.z = -0.3;
-      const an = new THREE.Shape();
-      arco(an, Ra + 0.62);
-      an.lineTo(Ra, -0.6);
-      an.lineTo(Ra, y0);
-      an.absarc(0, y0, Ra, 0, Math.PI, false);
-      an.lineTo(-Ra, -0.6);
-
-      const ri = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(an, {
-          depth: 0.16,
-          bevelEnabled: false,
-          curveSegments: q ? 20 : 10,
-        }),
-        ar,
-      );
-
-      ri.position.z = 0.6;
-      const cg = new THREE.Mesh(boxT(W * 2 - 4, 0.34, 1.3), ar);
-      cg.position.set(0, H + 0.1, 0.15);
-      const ch = new THREE.Mesh(boxT(0.62, 1, 0.34), ar);
-      ch.position.set(0, y0 + Ra + 0.36, 0.72);
-
-      for (const o of [mu, ri, cg, ch]) {
-        o.castShadow = o.receiveShadow = true;
-        A.add(o);
-      }
-
+      A.rotation.y = -p.h - (e * Math.PI) / 2; // asse x del gruppo = traverso, z = verso chi arriva
       const F = K.fr(...(e > 0 ? [s - 0.2, T.N * 5 - 5 - T.A] : [-T.A, s + 0.2]), 4);
       const pr = [];
 
@@ -808,124 +702,27 @@ Object.assign(Drag.prototype, {
     }
   },
 
-  // --- case dalla mappa, il casello accanto alla partenza e le auto parcheggiate nello spiazzo
-  caseL(K) {
-    const { T, g, q, rnd, R, La } = K;
-    const D = LINEA;
-    const H = [];
+  // --- le auto parcheggiate nello spiazzo della partenza
+  autoL(K) {
+    const { T } = K;
 
-    for (let i = 0; i < D.case.length; i += 5) {
-      const [x, z, l, w, a] = D.case.slice(i, i + 5);
-      H.push([x, z, l, w, -a / 100, T.loc(x, z)]);
-    }
-
-    const pu = (s, d, l, w, h, pi) => {
-      const p = T.at(s, d);
-      H.push([p.x, p.z, l / 0.96, w / 0.96, -p.h, { s, d }, h, pi]);
-    };
-
-    pu(6, 9.4, 13.4, 10.6, 4.3, '#c98468');
-    pu(32, 18.6, 15, 8, 3, '#e9e6df');
-    this.caseSu(K, H);
-
-    // auto: profilo estruso, vetri scuri, ruote
-    const pro = (P, l, c, o) => {
-      const s = new THREE.Shape();
-      P.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
-
-      const G = new THREE.ExtrudeGeometry(s, {
-        depth: l,
-        bevelEnabled: true,
-        bevelSize: 0.05,
-        bevelThickness: 0.06,
-        bevelSegments: q ? 2 : 1,
-      });
-
-      G.translate(0, 0, -l / 2);
-      return [G, c, o];
-    };
-
-    const auto = c => {
-      const G = new Geo();
-
-      for (const [o, k] of [
-        pro(
-          [
-            [-1.95, 0.3],
-            [-2, 0.62],
-            [-1.9, 0.92],
-            [-1.75, 0.98],
-            [1, 0.9],
-            [1.75, 0.74],
-            [1.98, 0.55],
-            [1.95, 0.3],
-          ],
-          1.56,
-          c,
-        ),
-        pro(
-          [
-            [-1.7, 0.95],
-            [-1.45, 1.36],
-            [-1.1, 1.45],
-            [0.1, 1.43],
-            [0.5, 1.3],
-            [1.08, 0.92],
-          ],
-          1.3,
-          c,
-        ),
-        pro(
-          [
-            [-1.55, 0.98],
-            [-1.36, 1.3],
-            [0.42, 1.27],
-            [0.92, 0.96],
-          ],
-          1.44,
-          '#161b20',
-        ),
-      ]) {
-        G.add(o, k);
-      }
-
-      G.add(box(0.1, 0.36, 1.18), '#161b20', M(0.83, 1.12, 0, 0, 0, 0.93));
-      G.add(box(0.1, 0.3, 1.1), '#161b20', M(-1.6, 1.16, 0, 0, 0, -0.56));
-
-      for (const x of [-1.25, 1.22]) {
-        for (const z of [-0.74, 0.74]) {
-          G.add(cyl(0.31, 0.31, 0.2, q ? 16 : 10), '#15161a', M(x, 0.31, z, Math.PI / 2));
-          G.add(cyl(0.18, 0.18, 0.22, 8), '#a9adb0', M(x, 0.31, z, Math.PI / 2));
-        }
-      }
-
-      for (const z of [-0.6, 0.6]) {
-        G.add(box(0.06, 0.13, 0.32), '#f3f1e6', M(1.96, 0.66, z));
-        G.add(box(0.06, 0.14, 0.26), '#a5181a', M(-1.98, 0.7, z));
-      }
-
-      G.add(box(0.05, 0.12, 0.42), '#f2f2ee', M(1.99, 0.42, 0));
-      return G.build();
-    };
-
-    const vm = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      metalness: 0.25,
-      roughness: 0.38,
-    });
-
-    for (const [s, d, c, r] of [
+    for (const [s, d, colore, giro] of [
       [-12, -13.6, '#1c1f26', 0.08],
       [-8.4, -13.9, '#2a2f38', -0.05],
       [-1.9, -14, '#e9e9e6', 0.03],
       [1, -13.7, '#dfe0de', -0.04],
     ]) {
       const p = T.at(s, d);
-      const m = new THREE.Mesh(auto(c), vm);
+      const vernice = new THREE.MeshStandardMaterial({
+        color: colore,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        metalness: 0.25,
+        roughness: 0.38,
+      });
+      const m = K.metti('auto', { mat: { variabile1: vernice }, ombra: 1 });
       m.position.set(p.x, T.ground(p.x, p.z, { s, d }) + 0.02, p.z);
-      m.rotation.y = -p.h - Math.PI / 2 + r;
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
+      m.rotation.y = -p.h - Math.PI / 2 + giro;
     }
   },
 
@@ -1093,10 +890,8 @@ Object.assign(Drag.prototype, {
       return [p.x, p.z, 0, 0, { s: v, d }];
     };
 
-    const ce = new Geo();
-    VERDE.croce(ce, 6, 1.7, 1.25, 3, -0.08, [1, 1, 1], 0.4);
     pianta(
-      ce.build(),
+      'cespuglio',
       Array.from({ length: [170, 430, 720][q] }, () => lat(-160, 725, 0.5, 9)),
       () => R(0.35, 1.15),
       c => c.setHSL(R(0.12, 0.24), R(0.1, 0.28), R(0.58, 0.9)),
@@ -1104,9 +899,7 @@ Object.assign(Drag.prototype, {
     );
 
     {
-      const mc = new Geo();
       const v = [];
-      VERDE.croce(mc, 6, 3.4, 2.1, 2, -0.2, [1, 1, 1], 0.5);
 
       for (let i = 0; i < [300, 650, 1000][q]; i++) {
         const s = R(-150, 820);
@@ -1122,7 +915,7 @@ Object.assign(Drag.prototype, {
       }
 
       const im = pianta(
-        mc.build(),
+        'macchia',
         v,
         () => R(0.4, 1.05),
         c => c.setHSL(R(0.14, 0.27), R(0.1, 0.28), R(0.4, 0.78)),
@@ -1135,33 +928,14 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const er = new Geo();
-    VERDE.croce(er, 3, 0.95, 0.62, 2, -0.05, [1, 1, 1], 0);
     pianta(
-      er.build(),
+      'erba',
       Array.from({ length: [700, 2600, 5000][q] }, () => lat(-90, 728, -0.7, 5.5)),
       () => R(0.45, 1.25),
       c => c.setHSL(R(0.09, 0.17), R(0.1, 0.32), R(0.6, 0.96)),
       0,
     );
     // edera sugli imbocchi
-    const ri = new Geo();
-    const [u, v, w, h] = VERDE.uv(7);
-
-    for (const [i, j] of [
-      [-1, 0],
-      [1, 0],
-      [1, 1],
-      [-1, 0],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      ri.p.push(i * 0.9, -1.9 * (1 - j) + 0.22, 0.12 * (1 - j));
-      ri.n.push(0, 0.45, 0.9);
-      ri.u.push(u + w * (0.02 + (0.45 * (i + 1)) / 2), v + h * j);
-      ri.c.push(...[1, 1, 1].map(x => x * (0.72 + 0.3 * j)));
-    }
-
     const S = [];
 
     for (const [s, e] of [
@@ -1175,20 +949,20 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const im = new THREE.InstancedMesh(ri.build(), mat, S.length);
-    S.forEach(([s, e, z], i) => {
-      const p = T.at(s - e * 0.78, z);
-      const k = R(0.55, 1.25);
-      m.compose(
-        Po.set(p.x, p.y + (Math.abs(z) > 6 ? 6.4 : 7.75), p.z),
-        Qt.setFromAxisAngle(_up, -p.h - (e * Math.PI) / 2),
-        Sc.set(R(0.8, 1.5), k, 1),
-      );
-      im.setMatrixAt(i, m);
-      im.setColorAt(i, cc.setHSL(R(0.18, 0.27), R(0.08, 0.22), R(0.55, 0.9)));
-    });
-    im.frustumCulled = false;
-    g.add(im);
+    K.copie(
+      'rampicante',
+      S.map(([s, e, z]) => {
+        const p = T.at(s - e * 0.78, z);
+        const k = R(0.55, 1.25);
+        return new THREE.Matrix4().compose(
+          Po.set(p.x, p.y + (Math.abs(z) > 6 ? 6.4 : 7.75), p.z),
+          Qt.setFromAxisAngle(_up, -p.h + (e * Math.PI) / 2),
+          Sc.set(R(0.8, 1.5), k, 1),
+        );
+      }),
+      mat,
+      () => cc.setHSL(R(0.18, 0.27), R(0.08, 0.22), R(0.55, 0.9)),
+    );
   },
 
   // pubblico: fitto nello spiazzo della partenza, sulla scarpata e dietro il guardrail

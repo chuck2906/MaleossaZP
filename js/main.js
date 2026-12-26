@@ -6,8 +6,9 @@
     Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
-    // la foto dell'asfalto arriva mentre si guarda il menu
+    // la foto dell'asfalto e i modelli della strada arrivano mentre si guarda il menu
     Foto.prendi(strada(UI.scelteGara.strada).asfalto);
+    Modelli.tutti(Modelli.dellaStrada(UI.scelteGara.strada)).catch(() => {});
     Input.init();
     const dono = regalo();
 
@@ -110,12 +111,13 @@
     document.getElementById('loadt').textContent =
       'Non riesco a caricare la grafica 3D. Controlla la connessione e ricarica.';
   } else {
-    Promise.race([
+    const caratteri = Promise.race([
       document.fonts.load('italic 800 40px "Saira Extra Condensed"'),
       new Promise(r => setTimeout(r, 2500)),
-    ])
-      .catch(() => {})
-      .then(() => {
+    ]).catch(() => {});
+
+    Promise.all([Modelli.prendi(Modelli.di(salvataggio.mount.m)), caratteri]).then(
+      () => {
         try {
           boot();
         } catch (e) {
@@ -124,6 +126,12 @@
           document.getElementById('loadt').textContent =
             'Il 3D non si avvia su questo dispositivo: serve un browser con WebGL attivo.';
         }
-      });
+      },
+      e => {
+        console.error(e);
+        document.getElementById('loadt').textContent =
+          'Non riesco a caricare lo scooter. Controlla la connessione e ricarica.';
+      },
+    );
   }
 }

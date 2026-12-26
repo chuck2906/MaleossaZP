@@ -6,6 +6,7 @@ const http = require('http');
 const path = require('path');
 const { exec, spawnSync } = require('child_process');
 const { FILE, componi, versione } = require('./pacchetto.js');
+const Modelli = require('./modelli.js');
 const Piste = require('./piste.js');
 const R = path.join(__dirname, '..');
 const PORTA = +process.env.PORTA || 8770;
@@ -126,6 +127,15 @@ const server = http.createServer(async (richiesta, risposta) => {
     if (richiesta.method === 'GET' && Object.hasOwn(GET, pathname)) {
       const [dati, est] = GET[pathname]();
       return manda(200, dati, TIPI[est]);
+    }
+
+    // modelli 3D preparati al momento da parts/: basta ricaricare per vedere una modifica
+    const modello = /^\/modelli\/(\w+)\.bin$/.exec(pathname)?.[1];
+
+    if (richiesta.method === 'GET' && Modelli.cartelle().includes(modello)) {
+      const { dati, errori } = Modelli.pronto(modello);
+      errori.forEach(e => console.error('Modello 3D da correggere: ' + e));
+      return manda(200, dati, 'application/octet-stream');
     }
 
     if (richiesta.method === 'GET' && LIBERI.test(pathname)) {

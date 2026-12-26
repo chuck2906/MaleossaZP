@@ -2,9 +2,11 @@
 // del browser non si raggiungono più soldi, catalogo e gara.
 // Uso: node strumenti/pacchetto.js [versione]. Va lanciato prima di ogni pubblicazione, il sito
 // carica solo gioco.js.
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const Piste = require('./piste.js');
+const Modelli = require('./modelli.js');
 const R = path.join(__dirname, '..');
 
 const FILE = [
@@ -33,6 +35,7 @@ const FILE = [
   'regia',
   'drag',
   'foto',
+  'modelli',
   'scena',
   'pineta',
   'paesaggio',
@@ -65,10 +68,22 @@ function componi(v, piste, file = FILE.map(f => 'js/' + f + '.js')) {
   );
 }
 
+// Versione per "auto": sale di uno rispetto all'ultimo commit, e resta quella finché non se ne fa un
+// altro. Senza git sale ogni volta
+function prossima() {
+  const git = spawnSync('git', ['show', 'HEAD:index.html'], { cwd: R, encoding: 'utf8' });
+  const inviata = git.status === 0 && /\?v=(\d+)/.exec(git.stdout)?.[1];
+  return inviata && +versione() > +inviata ? versione() : String(+versione() + 1);
+}
+
+// a capo di Windows o di Linux: per git è lo stesso file
+const uguali = (a, b) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+
 module.exports = { FILE, componi, versione };
 
 if (require.main === module) {
-  const v = process.argv[2] || versione();
+  const auto = process.argv[2] === 'auto';
+  const v = auto ? prossima() : process.argv[2] || versione();
 
   if (!/^\d+$/.test(v)) {
     throw Error('La versione deve essere un numero: ' + v);
@@ -81,11 +96,43 @@ if (require.main === module) {
     process.exit(1);
   }
 
+  const modelli = Object.fromEntries(Modelli.cartelle().map(c => [c, Modelli.prepara(c)]));
+  const rotti = [
+    ...Modelli.mancanti().map(c => `manca la cartella parts/${c}`),
+    ...Object.values(modelli).flatMap(m => m.errori),
+  ];
+
+  if (rotti.length) {
+    console.error('Modelli 3D da correggere, niente è stato toccato:\n- ' + rotti.join('\n- '));
+    process.exit(1);
+  }
+
+  for (const [nome, { triangoli }] of Object.entries(modelli)) {
+    if (triangoli > Modelli.TROPPI) {
+      console.warn(`Attenzione: ${nome} ha ${triangoli} triangoli, sui telefoni può andare piano`);
+    }
+  }
+
+  const cambiate = Modelli.cambiate(modelli);
+  const gioco = path.join(R, 'gioco.js');
+
+  if (
+    auto &&
+    !cambiate.length &&
+    uguali(fs.readFileSync(gioco, 'utf8'), componi(versione(), pubblicate))
+  ) {
+    console.log(`Niente di nuovo: la versione ${versione()} è già aggiornata`);
+    process.exit(0);
+  }
+
+  Modelli.scrivi(modelli);
+
   const f = path.join(R, 'index.html');
-  fs.writeFileSync(path.join(R, 'gioco.js'), componi(v, pubblicate));
+  fs.writeFileSync(gioco, componi(v, pubblicate));
   fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\?v=\d+/g, '?v=' + v));
   console.log(
     `Versione ${v}, piste: ${pubblicate.map(p => p.name).join(', ')}` +
       (bozze.length ? `. Bozze lasciate fuori: ${bozze.map(p => p.name).join(', ')}` : ''),
   );
+  console.log('Modelli 3D cambiati: ' + (cambiate.join(', ') || 'nessuno'));
 }

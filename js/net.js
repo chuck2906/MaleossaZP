@@ -138,6 +138,8 @@ const Net = {
     const direttore = this.piloti
       .filter(pilota => pilota.ho)
       .sort((primo, secondo) => primo.ho - secondo.ho)[0];
+    // gli scooter degli altri arrivano mentre si aspetta la partenza
+    Modelli.tutti(this.piloti.map(pilota => Modelli.di(pilota.look))).catch(() => {});
     this.isHost = direttore ? direttore.me : false;
     this.direttore = direttore;
     Chat.leggi(this.piloti);

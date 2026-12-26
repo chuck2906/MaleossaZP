@@ -18,7 +18,7 @@ Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 
 ## Scooter
 
-Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`, 3D in `js/maxi3d.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
+Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
 
 ## Strade
 
@@ -51,6 +51,41 @@ Ogni pista è un file in `piste/`. Il nome del file è l’`id`, che finisce nei
 
 Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor si cambiano solo testi, traguardi, clima e asfalto.
 
+## Modelli 3D
+
+Scooter e oggetti del paesaggio sono file `.glb` in `parts/`, una cartella per scooter (`PiaggioZip`, `PiaggioFree`, `ApriliaScarabeo`, `PiaggioSfera`, `GileraRunner`, `HondaSH300`, `YamahaTMAX500`, `YamahaTMAX560`), più `Paesaggio` (alberi, spettatori, lampioni, semaforo, guardrail…), `PonteAPonte` e `Linea` (case, cavalcavia, gallerie). Si modificano con [Blender](https://www.blender.org).
+
+1. Doppio clic su `blender.cmd` e si sceglie la cartella, oppure `node strumenti/blender.js PiaggioFree`. Si apre lo scooter intero: ogni raccolta è un file.
+2. Si modificano i pezzi. Una raccolta nuova diventa un pezzo nuovo, con il nome della raccolta.
+3. **Salva i pezzi cambiati**, nella barra sopra la vista 3D, riscrive solo i file toccati. Il normale Salva di Blender (Ctrl+S) crea un `.blend` che il gioco non legge.
+4. Con `editor.cmd` aperto, si guarda il risultato su `http://localhost:8770/prova.html`. Dopo un altro salvataggio basta ricaricare la pagina.
+5. Per pubblicare: doppio clic su `build_meshes.cmd`, oppure **Aggiorna il gioco** nell’editor. Poi commit e push, compresa la cartella `modelli/`. Se un file ha un errore dice quale e non cambia niente. Il numero di versione sale da solo, una volta per commit.
+
+Per togliere un pezzo si cancella il suo file. Svuotare la raccolta in Blender non basta.
+
+Il nome del file dice come si comporta il pezzo:
+
+| Nome                                      | Effetto                               |
+| ----------------------------------------- | ------------------------------------- |
+| `sterzo-…`                                | gira con il manubrio                  |
+| `ruota-anteriore-…`, `ruota-posteriore-…` | gira con la ruota                     |
+| `…__turbo`, `…__senza-turbo`              | si vede solo con o senza il kit turbo |
+| `…__targa`, `…__senza-targa`              | si vede solo con o senza la targa     |
+| `…__davanti1`, `…__davanti2`              | frontale 1 o 2 dello Zip              |
+| `…__dietro1`, `…__dietro2`                | posteriore 1 o 2 dello Zip            |
+
+Le condizioni si sommano con `_`: `presa__turbo_targa`. In Blender le varianti che si sovrappongono partono nascoste, come tutti gli oggetti di `Paesaggio` tranne il primo: si accendono con l’occhio accanto al nome.
+
+La prima parola del nome del materiale dice quale materiale del gioco usare, il resto è libero (`metallo (grigio 2)`). Il colore resta quello scelto in Blender.
+
+- **Scooter**: `livrea` e `decalcomanie` prendono i disegni del gioco e vogliono la mappa UV originale; `vernice1`, `vernice2` e `vernice3` i colori scelti dal giocatore; `cerchio` il colore dei cerchi. Poi `plastica`, `gomma`, `battistrada`, `sella`, `metallo`, `luce`, `lente`, `cristallo`, `vetro`.
+- **Paesaggio**: `foglie`, `tinta`, `lucido`, `metallo`, `calcestruzzo`, `facciata`, `tegole`, `pietra`, `intonaco`, `zinco`, `giunto`, `scritta`, `lampada`. Il gioco colora a caso `variabile1` e `variabile2`, per esempio le maglie degli spettatori.
+- **Altri nomi**: il pezzo resta come in Blender, con colore, metallo, ruvidità, trasparenza, luce propria e immagine del colore.
+
+Le immagini in `parts/*/immagini/` sono anteprime per Blender: cambiarle non cambia il gioco. Unità in metri, origine a terra sotto il perno della ruota posteriore. Spostare una ruota non sposta il suo perno, che sta nelle misure `R`, `wb` e `fx` del codice.
+
+Restano disegnati dal codice: livree e adesivi, pilota, terreno, asfalto e righe, nastro del guardrail, muretti e case messe con l’editor, perché dipendono dalla strada o dal giocatore. Le prestazioni non cambiano con la forma dei pezzi.
+
 ## Migliori tempi
 
 Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
@@ -75,7 +110,9 @@ Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`.
 
 Piste: `strumenti/piste.js` controlla i file di `piste/` e `strumenti/pacchetto.js` li mette in `gioco.js`, tranne le bozze. Se una pista ha errori il pacchetto non si genera. `js/libera.js` ricava il tracciato dai punti (lo usano gioco, editor e controlli), `js/paesaggio.js` costruisce la scena, `js/foto.js` carica le foto dell’asfalto. Se le foto mancano resta l’asfalto disegnato dal codice.
 
-Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.prettierrc.json`. Prima di rigenerare `gioco.js` si lancia `npx prettier@3 --write .`, che salta `gioco.js`, `lib/` e `piste/`.
+Modelli 3D: `strumenti/modelli.js` legge i `.glb` di `parts/` (`strumenti/glb.js`), li compatta in `modelli/<Cartella>.bin` e prepara una versione leggera per gli avversari (`strumenti/alleggerisci.js`). `js/modelli.js` carica solo le cartelle che servono e mette gli oggetti sulla strada. Se un file ha errori il pacchetto non si genera. `strumenti/blender.py` è la parte che gira dentro Blender.
+
+Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.prettierrc.json`. Prima di rigenerare `gioco.js` si lancia `npx prettier@3 --write .`, che salta `gioco.js`, `lib/`, `piste/`, `parts/` e `modelli/`.
 
 Sicurezza: `js/guardia.js` riporta nei limiti pezzi e regolazioni, scarta tempi e velocità impossibili e blocca catalogo e regole a fine caricamento. Online ogni pilota dichiara il suo scooter (`cf`) e gli altri ricalcolano il tempo migliore possibile: chi va più forte è squalificato. `VERSIONE_REGOLE` va alzato quando cambiano fisica o catalogo, perché chi ha regole diverse non può correre insieme. In una stanza si entra solo con la stessa versione del gioco (`VERSIONE_GIOCO`, il numero passato a `strumenti/pacchetto.js`): chi ne ha una vecchia legge di riavviarlo. Il salvataggio ha un sigillo e una copia di riserva; il vecchio formato `zip26`, senza sigillo, si recupera una volta sola con un tetto ai soldi (`js/recupero.js`). `js/blinda.js` va per primo nel pacchetto e blocca le funzioni di base del browser (`JSON`, `Math`, array, `crypto`), che dalla console si potevano sostituire per cambiare i dati. Puntata, quota e avversari si fissano alla partenza (`biglietto` in `js/drag.js`). Il codice gira sul dispositivo di chi gioca, quindi senza un server i soldi in cassa si possono solo proteggere, non garantire.
 
