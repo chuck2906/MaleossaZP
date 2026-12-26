@@ -1849,6 +1849,15 @@ const UI = {
     this.messaggioRete = 'Collegamento in corso…';
     this.daAggiornare = false;
     this.ridisegna();
+
+    // con una versione vecchia non si entra: ci si aggiorna e si ritrova il codice già scritto
+    if (
+      (await Aggiorna.controlla(host ? '' : '#' + code.toUpperCase())) ||
+      tentativo !== this.tentativoRete
+    ) {
+      return;
+    }
+
     P2P.dice = testo => {
       if (Net.collegamento && Net.piloti.length) {
         return this.toast(testo);

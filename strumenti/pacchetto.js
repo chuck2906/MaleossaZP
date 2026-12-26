@@ -46,6 +46,7 @@ const FILE = [
   'guardia',
   'recupero',
   'classifica',
+  'aggiorna',
   'main',
 ];
 

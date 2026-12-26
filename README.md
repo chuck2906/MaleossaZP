@@ -118,6 +118,8 @@ Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`.
 
 Piste: `strumenti/piste.js` controlla i file di `piste/` e `strumenti/pacchetto.js` li mette in `gioco.js`, tranne le bozze. Se una pista ha errori il pacchetto non si genera. `js/libera.js` ricava il tracciato dai punti (lo usano gioco, editor e controlli), `js/paesaggio.js` costruisce la scena, `js/foto.js` carica le foto dell’asfalto. Se le foto mancano resta l’asfalto disegnato dal codice.
 
+Aggiornamento: `js/aggiorna.js` ricarica da sola una pagina rimasta aperta quando è uscita una versione nuova. Controlla all’avvio, quando si torna sul gioco dopo mezzo minuto e prima di entrare in una stanza; mai durante una gara o dentro una stanza.
+
 Modelli 3D: `strumenti/modelli.js` legge i `.glb` di `parts/` (`strumenti/glb.js`), li compatta in `modelli/<Cartella>.bin` e prepara una versione leggera per gli avversari (`strumenti/alleggerisci.js`). `js/modelli.js` carica solo le cartelle che servono e mette gli oggetti sulla strada. Se un file ha errori il pacchetto non si genera. `strumenti/blender.py` è la parte che gira dentro Blender.
 
 Stile del codice: lo decide [Prettier](https://prettier.io), con le regole in `.prettierrc.json`. Prima di rigenerare `gioco.js` si lancia `npx prettier@3 --write .`, che salta `gioco.js`, `lib/`, `piste/`, `parts/` e `modelli/`.
