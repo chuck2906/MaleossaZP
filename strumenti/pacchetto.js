@@ -16,6 +16,7 @@ const FILE = [
   'scooter',
   'saetta',
   'maxi3d',
+  'phantom',
   'luce',
   'effetti',
   'track',

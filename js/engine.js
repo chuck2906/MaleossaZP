@@ -20,7 +20,9 @@ const inFam = (k, i, F) =>
       : ['aer', 'ben', 'zav'].includes(k);
 
 const famCil = c => (c.f ? c.f[0] : c.r ? 'r' : 'z');
-const perMod = (k, i, m) => inFam(k, i, famiglia(m)) && (!i.per || i.per === m);
+// per: pezzo di un modello solo. Il Phantom prende soltanto il suo motore
+const perMod = (k, i, m) =>
+  inFam(k, i, famiglia(m)) && (i.per ? i.per === m : k !== 'cil' || m !== 'phantom');
 
 // SH e TMAX, dalla cilindrata: il 4 cilindri a due tempi da 344 cc non è uno di loro
 const cilindrataMaxi = cc => cc === 300 || cc >= 500;

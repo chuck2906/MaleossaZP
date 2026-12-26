@@ -217,8 +217,8 @@ const Guardia = {
   // aria né attrito
   potenzaMassima(modello) {
     const tipoMotore = famiglia(modello || 'zip');
-    // lo Zip può montare il 4 cilindri Cristofolini
-    if ((modello || 'zip') === 'zip') {
+    // il 4 cilindri Cristofolini
+    if (modello === 'phantom') {
       return 105;
     }
 
@@ -286,8 +286,8 @@ const Guardia = {
 
   velocitaMassima(modello) {
     const tipoMotore = famiglia(modello);
-    if ((modello || 'zip') === 'zip') {
-      return 260;
+    if (modello === 'phantom') {
+      return 270;
     }
 
     return tipoMotore === 'z' || tipoMotore === 'r' ? 230 : tipoMotore === 'sh' ? 270 : 340;

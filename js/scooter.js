@@ -1611,7 +1611,7 @@ class Scooter {
 
   build(l) {
     const fm = l.m === 'runner125' ? 'runner' : l.m;
-    const mx = MAXI[fm];
+    const mx = fm === 'phantom' ? PHANTOM : MAXI[fm];
     const mo = mx || FORME[fm] ? fm : null;
     this.buildFine(mx || PIC[mo || 'zip'], mo || 'zip', mo ? { ...l, f: mo, r: mo } : l);
   }
@@ -1621,7 +1621,12 @@ class Scooter {
     const lo = !!this.o.lo;
     const m = matF();
     const P = !!mx.pic;
-    const G = P ? geoPic(look, lo, !!look.tb) : geoFine(mo, lo, !!look.tb, !!look.np);
+    const ph = mx === PHANTOM;
+    const G = ph
+      ? geoPhantom(lo)
+      : P
+        ? geoPic(look, lo, !!look.tb)
+        : geoFine(mo, lo, !!look.tb, !!look.np);
     const C = look.c;
     this.R = mx.R;
     this.wb = mx.wb;
@@ -1633,7 +1638,7 @@ class Scooter {
       this.tex.dispose();
     }
 
-    this.tex = (P ? atlasPic : atlasFine)(look, this.o.tex || 1024);
+    this.tex = (ph ? atlasPhantom : P ? atlasPic : atlasFine)(look, this.o.tex || 1024);
 
     const vern = () =>
       new THREE.MeshPhysicalMaterial({

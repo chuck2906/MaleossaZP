@@ -306,7 +306,7 @@ function diSerie(tipo, modello) {
     (modello &&
       modello !== 'zip' &&
       PARTS[tipo].items.find(
-        pezzo => (pezzo.f || pezzo.r) && !pezzo.price && perMod(tipo, pezzo, modello),
+        pezzo => (pezzo.f || pezzo.r || pezzo.per) && !pezzo.price && perMod(tipo, pezzo, modello),
       )) ||
     PARTS[tipo].items[0]
   ).id;
@@ -343,14 +343,17 @@ function usaScooter(indice) {
 }
 
 function coloreCerchi(modello) {
-  return modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0';
+  return (
+    MODELLI[modello].rim ||
+    (modello === 'zip' || isRun(modello) || is4(modello) ? '#17181a' : '#c9ccd0')
+  );
 }
 
 function nuovoScooter(modello, daUsare) {
   const montaggio = { m: modello, pil: { ...PIL0, ...salvataggio.mount.pil } };
 
   for (const tipo in PARTS) {
-    montaggio[tipo] = diSerie(tipo, modello);
+    montaggio[tipo] = MODELLI[modello].mount?.[tipo] || diSerie(tipo, modello);
 
     if (!salvataggio.owned[tipo].includes(montaggio[tipo])) {
       salvataggio.owned[tipo].push(montaggio[tipo]);
@@ -420,8 +423,9 @@ const MIEI = {
     mount: { car: 'fire', carb: 'c30' },
   },
   tcr4: {
-    n: 'TCR 4 cilindri',
-    c: ['#ffffff', '#c8102e', '#101820'],
+    m: 'phantom',
+    n: 'Phantom 4 cilindri',
+    c: MODELLI.phantom.c,
     mount: { car: 'fire' },
   },
 };
@@ -481,7 +485,7 @@ function scooterMiei() {
   }
 
   for (const id of mancano) {
-    nuovoScooter('zip');
+    nuovoScooter(MIEI[id].m || 'zip');
     const scooter = salvataggio.garage.at(-1);
     Object.assign(scooter, { mio: id, n: MIEI[id].n });
     scooter.look.c = [...MIEI[id].c];
@@ -1047,7 +1051,7 @@ const UI = {
         .filter(([, modello]) => modello.price)
         .map(
           ([id, modello]) =>
-            `<li><span>${modello.n}<small>${modello.d} Di serie, ${modello.cc || 50} cc.</small></span>` +
+            `<li><span>${modello.n}<small>${modello.d} ${modello.mount ? 'Pronto gara' : 'Di serie'}, ${modello.cc || 50} cc.</small></span>` +
             `${pulsante('vedi', 'Guarda', '', id)}` +
             pulsante(
               'prendi',
@@ -1621,7 +1625,10 @@ const UI = {
         pulsante('go', salvataggio.team ? 'Il tuo team' : 'Scegli il team', '', 'team') +
         `</div>\n      ` +
         `<h3>Colori</h3><div class="cols">` +
-        ['Scudo', 'Fianchi', 'Pedana']
+        (salvataggio.mount.m === 'phantom'
+          ? ['Fondo', 'Fiammate', 'Fascia']
+          : ['Scudo', 'Fianchi', 'Pedana']
+        )
           .map(
             (nome, indice) =>
               `<label>${nome}<input type="color" id="col${indice}" data-i="col" data-k="${indice}" ` +
@@ -2112,7 +2119,7 @@ const AZIONI = {
     salva();
     garage.refresh();
     UI.ridisegna();
-    UI.toast(modello.n + ' in garage, pronto da configurare');
+    UI.toast(modello.n + ' in garage, pronto ' + (modello.mount ? 'gara' : 'da configurare'));
   },
 
   go(pagina) {

@@ -3908,7 +3908,7 @@ function ruotaFine(fr, lo, mo) {
     return wheelG[key];
   }
 
-  const MO = MAXI[mo] || PIC[mo];
+  const MO = mo === 'phantom' ? PHANTOM : MAXI[mo] || PIC[mo];
   const R = MO.R[fr ? 0 : 1];
   const w = MO.w[fr ? 0 : 1];
   const rr = MO.rr;
@@ -4045,7 +4045,7 @@ function ruotaFine(fr, lo, mo) {
   }
 
   const met = new Geo();
-  const ro = MO.dr || (fr ? 0.134 : 0.12);
+  const ro = MO.dr || (fr ? MO.df || 0.134 : 0.12);
   const ri = ro - 0.044;
   const dz = MO.dz || 0.064;
   const lati = fr ? (MO.disc < 2 ? [-1] : [-1, 1]) : MO.dr ? [] : [1];
@@ -4151,6 +4151,11 @@ function ruotaFine(fr, lo, mo) {
         verso([c * (ri + 0.003), d * (ri + 0.003), z + 0.002], [0, 0, s]),
       );
     }
+  }
+
+  // gomme da pista: niente disegno
+  if (MO.liscia) {
+    T.u.fill(0);
   }
 
   const bd = B.build();
@@ -5318,8 +5323,8 @@ function geoPic(look, lo, tb) {
   const mo = look.f;
   const sh = mo === 'sh300';
   const zip = !FORME[mo] && !sh;
-  // cilindri dei motori Cristofolini, che si riconoscono dalla cilindrata
-  const cil = zip ? { 160: 2, 344: 4 }[look.cc] || 1 : 1;
+  // il bicilindrico Cristofolini si riconosce dalla cilindrata
+  const cil = zip && look.cc === 160 ? 2 : 1;
   const f = mo;
   const ro = look.r;
 
@@ -6964,21 +6969,15 @@ function geoPic(look, lo, tb) {
         }
       }
     } else {
-      // espansioni: una di serie, due o quattro con i Cristofolini. dx, dy: spostamento; s: lato
-      const file = [
-        [0, 0, 1],
-        [0, 0, -1],
-        [0.03, 0.085, 1],
-        [0.03, 0.085, -1],
-      ].slice(0, cil);
+      // espansioni: una di serie, una per lato con il bicilindrico Cristofolini
       const tinta = cil > 1 ? '#a9a39a' : '#8a8078';
 
-      for (const [dx, dy, s] of file) {
+      for (const s of [1, -1].slice(0, cil)) {
         // sul lato sinistro sta più in fuori: dentro c'è la trasmissione
-        const largo = s < 0 ? 0.052 : dy ? 0.012 : 0;
+        const largo = s < 0 ? 0.052 : 0;
         const Q = ([x, y, z, ...resto]) => [
-          x + dx,
-          y + dy,
+          x,
+          y,
           s * (z + largo * clamp((z - 0.03) / 0.09, 0, 1)),
           ...resto,
         ];
@@ -7034,9 +7033,8 @@ function geoPic(look, lo, tb) {
       // più cilindri: canne con testa in ergal e candela, e i carburatori con il loro cornetto
       for (let i = 0; cil > 1 && i < cil; i++) {
         const s = i % 2 ? -1 : 1;
-        const alto = i > 1;
-        const o = [PX(500), PY(alto ? 585 : 615), s * 0.075];
-        const d = U3.uni(alto ? [0.55, 0.85, s * 0.1] : [1, 0.12, s * 0.1]);
+        const o = [PX(500), PY(615), s * 0.075];
+        const d = U3.uni([1, 0.12, s * 0.1]);
         A.metal.add(
           tornio(
             [
@@ -7057,7 +7055,7 @@ function geoPic(look, lo, tb) {
           '#b9bec2',
           verso(o, d),
         );
-        const c = [PX(alto ? 440 : 405), PY(alto ? 560 : 585), s * 0.085];
+        const c = [PX(405), PY(585), s * 0.085];
         const e = U3.uni([-0.55, 0.75, s * 0.35]);
         A.metal.add(
           tornio(

@@ -20,7 +20,7 @@ Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 
 Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`, 3D in `js/maxi3d.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
 
-I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cristofolini": 70, 80, 95,5 e 125 cc, bicilindrico 160 e 4 cilindri. Codici, misure, fasature e prezzi dei kit KC vengono dai listini; cavalli, carter e prezzi dei motori finiti sono stimati. Il 4 cilindri vero è un esemplare unico su Malaguti Phantom: sullo Zip esiste solo nel gioco. I motori completi portano con sé i loro pezzi (campo `suo` in `js/data.js`).
+I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cristofolini": 70, 80, 95,5 e 125 cc e bicilindrico 160. Codici, misure, fasature e prezzi dei kit KC vengono dai listini; cavalli, carter e prezzi dei motori finiti sono stimati. Il 4 cilindri è un esemplare unico su Malaguti Phantom F12 e nel gioco è uno scooter a sé (`js/phantom.js`), in Garage, Concessionaria, a 90.000 €: il suo motore non si vende separato e non va su altri modelli. I motori completi portano con sé i loro pezzi (campo `suo` in `js/data.js`).
 
 ## Strade
 

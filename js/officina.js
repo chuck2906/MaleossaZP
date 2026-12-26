@@ -328,11 +328,11 @@ Object.assign(UI, {
           ) +
           `</li>`
         : '') +
-      (z === 'motore' && famiglia(m.m) === 'z'
+      (z === 'motore' && famiglia(m.m) === 'z' && m.m !== 'phantom'
         ? `<li>` +
           pulsante(
             'pz',
-            `<span>Motori Cristofolini<small>Configurazioni complete, fino al 4 cilindri</small></span>`,
+            `<span>Motori Cristofolini<small>Configurazioni complete, dal 70 al bicilindrico</small></span>`,
             '',
             'tcr',
           ) +
