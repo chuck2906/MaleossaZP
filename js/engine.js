@@ -730,7 +730,7 @@ function passo(c, X, u, h) {
     const molle =
       rd > c.clutch ? ((f.K * (rd * rd - c.clutch * c.clutch) * X.rap) / c.lo) * fade : 0;
 
-    if (molle && !X.tiene && siBrucia(c, X, thr, u.pow)) {
+    if (molle && !X.salva && siBrucia(c, X, thr, u.pow)) {
       X.brucia = 1;
     }
 

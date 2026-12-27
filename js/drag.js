@@ -21,9 +21,12 @@ function scooterSfidante(sfidante) {
 
   if (!cacheScooterSfidanti[chiave]) {
     const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
-    cacheScooterSfidanti[chiave] = frizioneSana(
-      calc(montaggio, autoSetup(montaggio, percorso), percorso),
-    );
+    // con le misure sue tiene anche il peso in avanti, come i giocatori più bravi
+    const suo = sfidante.adj?.[percorso.id];
+    cacheScooterSfidanti[chiave] = {
+      ...frizioneSana(calc(montaggio, suo || autoSetup(montaggio, percorso), percorso)),
+      avanti: suo ? 1 : 0,
+    };
   }
 
   return cacheScooterSfidanti[chiave];
@@ -189,7 +192,12 @@ function tempoSfidante(prestazioni, resa, distanza) {
   }
 
   const stato = inizio(prestazioni);
-  const comandi = { thr: 1, aiuto: 0, pow: resa * condizioni.dens };
+  const comandi = {
+    thr: 1,
+    aiuto: 0,
+    peso: prestazioni.avanti || 0,
+    pow: resa * condizioni.dens,
+  };
   const limite = percorso.curve && limiteInCurva(tracciato, prestazioni, condizioni);
   let spazio = 0;
   let secondi = 0;
@@ -229,9 +237,13 @@ function quota(sfidante, prestazioniMie) {
     mioScooter = frizioneSana(mioScooter);
   }
 
+  if (sfidante.adj) {
+    mioScooter = { ...mioScooter, avanti: 1 };
+  }
+
   const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
   const tempoSuo =
-    tempoSfidante(scooterSfidante(sfidante), sfidante.k * (sfidante.forza || 1), distanza) +
+    tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) +
     (sfidante.riflessi ? sfidante.riflessi + 0.03 : 0.27) +
     (1 - sfidante.k) * 2;
   const probabilita = 1 / (1 + Math.exp((tempoMio - tempoSuo) / (0.35 + 0.0011 * distanza)));
@@ -452,7 +464,7 @@ class Drag {
         );
 
         b.c = scooterSfidante(r);
-        b.k = r.k * (r.forza || 1) * (1 + (this.rnd() - 0.5) * 0.03);
+        b.k = r.k * (1 + (this.rnd() - 0.5) * 0.03);
         b.react =
           (r.riflessi || 0.2) +
           (r.pausa || (1 - r.k) * 2) +
@@ -501,7 +513,7 @@ class Drag {
     this.bikes.push(...this.riv);
     this.R = this.riv[0];
     this.capo &&= !!this.R;
-    this.P.tiene = this.capo;
+    this.P.salva = this.capo;
     this.riv.forEach((b, i) => {
       b.cs = i ? 0 : -this.cor;
       b.margine = this.margine + i * 0.9;
@@ -1485,7 +1497,15 @@ class Drag {
     suStrada(
       b.c,
       b,
-      { thr, fermo, aiuto: 0, lim: b.lim, pow: b.k * b.va.p * this.met.dens, pausa: b.pausa },
+      {
+        thr,
+        fermo,
+        aiuto: 0,
+        peso: b.c.avanti || 0,
+        lim: b.lim,
+        pow: b.k * b.va.p * this.met.dens,
+        pausa: b.pausa,
+      },
       this.met,
       this.T.grade(b.s),
       b.v > 1 ? this.soffia(b) : 0,

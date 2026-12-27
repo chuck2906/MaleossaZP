@@ -481,9 +481,14 @@ const MIEI = {
     c: MODELLI.phantom.c,
     mount: { car: 'fire' },
   },
+  tmax: {
+    m: 'tmax560',
+    n: 'TMAX da record',
+    c: ['#101114', '#ff3b12', '#d9a520'],
+  },
 };
 
-// il codice di sempre porta questi, quello dell'Ottica Vaccaro solo il suo
+// il codice di sempre porta questi, gli altri due codici uno scooter solo
 const MIEI_BASE = ['l115', 's6rt', 'tcr4'];
 const cilindroMio = id => MIEI[id].cil || id;
 
@@ -506,6 +511,11 @@ const MONTAGGIO_MIO = {
 };
 
 function regolaMio(scooter) {
+  if (scooter.mio === 'tmax') {
+    scooter.adj = structuredClone(TMAX_RECORD.adj);
+    return;
+  }
+
   const cilindro = part('cil', cilindroMio(scooter.mio));
   const T = taratura(cilindro);
   scooter.adj = {};
@@ -551,16 +561,16 @@ function scooterMiei(quali = MIEI_BASE) {
 
   for (const id of quali) {
     const scooter = trova(id);
-    const cil = cilindroMio(id);
+    const cil = id === 'tmax' ? TMAX_RECORD.mount.cil : cilindroMio(id);
     const [sc, la, tr, bo] = taratura(part('cil', cil))?.mm || [0, 0, 0, 0];
-    const pezzi = { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
+    const pezzi = id === 'tmax' ? TMAX_RECORD.mount : { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
     delete scooter.mount.rotto;
     scooter.luci = { ...scooter.luci, [cil]: { sc, la, tr, bo } };
 
     for (const tipo in pezzi) {
-      if (!salvataggio.owned[tipo].includes(pezzi[tipo])) {
-        salvataggio.owned[tipo].push(pezzi[tipo]);
+      if (!salvataggio.owned[tipo]?.includes(pezzi[tipo])) {
+        (salvataggio.owned[tipo] ||= []).push(pezzi[tipo]);
       }
     }
 
