@@ -1,0 +1,99 @@
+// Regole del database della classifica (js/classifica.js). Vanno incollate a mano nella console di
+// Firebase: Firestore Database, Regole, Pubblica. Un modello nuovo nel gioco va aggiunto anche in
+// potenza(), altrimenti i suoi tempi vengono rifiutati.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function sono(chi) {
+      return request.auth != null && request.auth.uid == chi;
+    }
+
+    function bloccato(nick) {
+      let elenco = /databases/$(database)/documents/gestione/bloccati;
+      return exists(elenco) && nick in get(elenco).data.nomi;
+    }
+
+    // CV massimi di ogni modello, come Guardia.potenzaMassima
+    function potenza(m) {
+      return {
+        'zip': 75, 'free': 75, 'scarabeo': 75, 'sfera': 75,
+        'runner125': 75, 'runner': 75, 'phantom': 105,
+        'sh300': 135, 'tmax500': 200, 'tmax560': 200,
+        'small': 75, 'large': 100
+      }.get(m, 0);
+    }
+
+    function velocita(m) {
+      return m in ['sh300', 'phantom'] ? 270 : m in ['tmax500', 'tmax560'] ? 340 : 230;
+    }
+
+    // Il tempo che nemmeno tutta la potenza a terra può battere, come Guardia.tempoMinimo:
+    // 0.97³ × 9 × massa / (8 × 735.5)
+    function possibile(d) {
+      let massa = d.m in ['sh300', 'tmax500', 'tmax560'] ? 0.2792 : 0.1647;
+      return d.t * d.t * d.t * d.cv * 1.06 >= massa * d.x * d.x;
+    }
+
+    function valida(tab, chi, d) {
+      return d.keys().hasOnly(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q'])
+        && d.keys().hasAll(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q'])
+        && d.n == get(/databases/$(database)/documents/utenti/$(chi)).data.n
+        && d.s is string && d.s.matches('^[a-z0-9-]{2,16}$')
+        && d.x is int && d.x >= 100 && d.x <= 2000
+        && d.m is string
+        && tab in [d.s + '_' + string(d.x) + '_' + d.m, d.s + '_' + string(d.x) + '_tutti']
+        && d.cc is int && d.cc > 0 && d.cc < 1000
+        && d.cv is number && d.cv > 0 && d.cv <= potenza(d.m)
+        && d.v is number && d.v >= 0 && d.v <= velocita(d.m)
+        && d.t is number && d.t > 0 && d.t < 900 && possibile(d)
+        && d.d is int && d.d <= request.time.toMillis() + 86400000
+        && d.q == request.time;
+    }
+
+    // Nickname prenotati: chi si registra scrive insieme nick/ e utenti/, una volta sola. Nessuno li
+    // può cambiare o cancellare, tranne chi gestisce il gioco dalla console. Mai l'email qui dentro
+    match /nick/{nick} {
+      allow get: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['u', 'n'])
+        && request.resource.data.u == request.auth.uid
+        && request.resource.data.n.matches('^[A-Za-z0-9][A-Za-z0-9_]{1,14}[A-Za-z0-9]$')
+        && request.resource.data.n.lower() == nick
+        && !exists(/databases/$(database)/documents/utenti/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)).data.n
+          == request.resource.data.n;
+    }
+
+    match /utenti/{chi} {
+      allow get: if sono(chi);
+      allow create: if sono(chi)
+        && request.resource.data.keys().hasOnly(['n'])
+        && getAfter(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())).data
+          == {'u': chi, 'n': request.resource.data.n};
+    }
+
+    match /classifica/{tab}/tempi/{chi} {
+      allow get: if true;
+      allow list: if request.query.limit <= 20;
+      allow create: if sono(chi) && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
+      allow update: if sono(chi) && valida(tab, chi, request.resource.data)
+        && request.resource.data.t < resource.data.t && !bloccato(request.resource.data.n.lower());
+      allow delete: if sono(chi);
+    }
+
+    // progressi di ogni giocatore (js/nuvola.js): li legge e li scrive solo lui
+    match /salvataggi/{chi} {
+      allow get, delete: if sono(chi);
+      allow create, update: if sono(chi)
+        && request.resource.data.keys().hasOnly(['j', 'g', 'q'])
+        && request.resource.data.j is string && request.resource.data.j.size() < 400000
+        && request.resource.data.g is int
+        && request.resource.data.q == request.time;
+    }
+
+    // nickname da nascondere: si scrive solo dalla console, campo nomi, tutto minuscolo
+    match /gestione/bloccati {
+      allow get: if true;
+    }
+  }
+}

@@ -68,9 +68,9 @@ const Recupero = {
 
   // Non si perde niente: soldi sommati, garage, ricambi e record messi insieme. I controlli su pezzi
   // e tempi li rifà Guardia alla ricarica della pagina
-  unisci() {
-    const vecchio = this.vecchio;
-    const ora = salvataggio;
+  // Serve anche a js/nuvola.js. somma: falso se sono due copie degli stessi progressi, e allora soldi
+  // e buoni usati non si contano due volte. fuori: scooter che non entrano in garage
+  unisci(vecchio = this.vecchio, ora = salvataggio, somma = true) {
     const lista = x => (Array.isArray(x) ? x : []);
     const unione = (a, b) => [...new Set([...lista(a), ...lista(b)])];
     const posseduti = { ...vecchio.owned };
@@ -78,8 +78,11 @@ const Recupero = {
     // i salvataggi più vecchi non avevano carter e olio fra i ricambi
     posseduti.car ||= lista(posseduti.cil).map(id => part('cil', id).car || 'orig');
     posseduti.oil ||= ['m71'];
-    const nuovi = ora.garage.filter(x => !this.diSerie(x));
-    const garage = [...this.scooter(vecchio), ...nuovi].slice(0, 14);
+    const uguali = (a, b) =>
+      a.mio || b.mio ? a.mio === b.mio : JSON.stringify(a.mount) === JSON.stringify(b.mount);
+    const vecchi = this.scooter(vecchio);
+    const nuovi = ora.garage.filter(x => !this.diSerie(x) && !vecchi.some(y => uguali(x, y)));
+    const garage = [...vecchi, ...nuovi].slice(0, 14);
     const tempi = {};
     const codici = {};
 
@@ -90,7 +93,9 @@ const Recupero = {
 
       for (const [h, x] of Object.entries(dati.codici || {})) {
         const [quando, volte] = Array.isArray(x) ? x : [x, 1];
-        codici[h] = [+quando || 0, Math.min(VOLTE, (codici[h]?.[1] || 0) + (volte | 0 || 1))];
+        const prima = codici[h]?.[1] || 0;
+        const qui = volte | 0 || 1;
+        codici[h] = [+quando || 0, Math.min(VOLTE, somma ? prima + qui : Math.max(prima, qui))];
       }
     }
 
@@ -104,7 +109,7 @@ const Recupero = {
     return {
       ...vecchio,
       ...ora,
-      money: ora.money + vecchio.money,
+      money: somma ? ora.money + vecchio.money : Math.max(ora.money, vecchio.money),
       name: ora.name === 'Pilota' ? vecchio.name : ora.name,
       num: ora.name === 'Pilota' ? vecchio.num : ora.num,
       team: ora.team || vecchio.team,
@@ -130,6 +135,7 @@ const Recupero = {
       drag,
       codici,
       da26: 1,
+      fuori: Math.max(0, vecchi.length + nuovi.length - garage.length),
     };
   },
 };
@@ -141,7 +147,7 @@ Object.assign(AZIONI, {
     }
 
     try {
-      const testo = JSON.stringify(Recupero.unisci());
+      const testo = JSON.stringify({ ...Recupero.unisci(), fuori: undefined });
       localStorage.setItem('zip27', sigillo(testo) + testo);
       location.reload();
     } catch (e) {

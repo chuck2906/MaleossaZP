@@ -48,7 +48,9 @@ const FILE = [
   'paesaggio',
   'guardia',
   'recupero',
+  'conto',
   'classifica',
+  'nuvola',
   'aggiorna',
   'main',
 ];

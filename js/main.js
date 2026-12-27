@@ -3,6 +3,7 @@
   const cv = document.getElementById('view');
 
   const boot = () => {
+    Conto.avvia();
     Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
@@ -26,7 +27,7 @@
 
     {
       const a = document.getElementById('avviso');
-      document.getElementById('avvisot').textContent = AVVISO_SALVATAGGIO;
+      document.getElementById('avvisot').textContent = avvisoSalvataggio();
 
       {
         if (dono) {
@@ -37,12 +38,24 @@
         }
       }
 
-      a.hidden = false;
-      a.querySelector('button').focus();
+      const registra = a.querySelector('[data-a=registra]');
+
+      if (Conto.nick) {
+        document.getElementById('avvisoh').textContent = 'Ciao ' + Conto.nick;
+      } else if (Conto.attivo) {
+        registra.hidden = false;
+        a.querySelector('[data-a=capito]').className = '';
+        a.querySelector('[data-a=capito]').textContent = 'Dopo';
+      }
+
+      // non si ripete quando la pagina si riapre con i progressi salvati online
+      a.hidden = !!Conto.dati.preso && !dono;
+      a.querySelector('button:not([hidden])').focus();
     }
 
     avviaCloud();
-    Classifica.avvia().catch(() => {});
+    Classifica.avvia();
+    Nuvola.avvia();
     Aggiorna.avvia();
 
     if (ripreso) {

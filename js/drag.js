@@ -2737,7 +2737,11 @@ Object.assign(UI, {
       (gara?.posto
         ? `<p>` +
           (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +
-          ` con ${voce()} cc su questa distanza.</p>`
+          ` con ${voce()} cc su questa distanza.` +
+          (gara.posto === 1 && Conto.attivo && !Conto.nick
+            ? ' Per metterlo nella classifica di tutti, registra il tuo nickname dal menu.'
+            : '') +
+          `</p>`
         : '') +
       (gara?.met ? `<p class="fine">${meteo(gara.met)}</p>` : '')
     );

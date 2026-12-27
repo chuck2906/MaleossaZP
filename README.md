@@ -269,13 +269,23 @@ Il gioco moltiplica la foto per il colore del pezzo: una foto chiara e poco satu
 
 ## Migliori tempi
 
-Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati solo nel browser di chi gioca.
+Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati nel browser e, per chi ha un nickname, anche online.
 
-Sotto c’è la sezione “Tempi dei giocatori” (`js/classifica.js`): i giochi aperti nello stesso momento si passano i tempi direttamente, senza server né database, e ognuno ne conserva una copia. Le schede sono firmate con una chiave che resta sul dispositivo di chi gioca; montaggio e regolazioni non viaggiano. Chi non vuole comparire sceglie “Non partecipo”.
+Sotto c’è la “Classifica di tutti” (`js/classifica.js`), su Firestore: i dieci più veloci per strada, distanza e modello, con il tempo migliore di ognuno. La leggono tutti; ci entra chi ha registrato un nickname. Montaggio e regolazioni non viaggiano. Chi sceglie “Non partecipo” viene tolto.
+
+## Nickname e progressi online
+
+Ci si registra con nickname, email e password (`js/conto.js`, Firebase Authentication) e si rientra con email e password. Il nickname è unico e non si cambia. L’email serve solo per entrare e per recuperare la password: resta in Authentication, non finisce nei dati che i giocatori possono leggere.
+
+Con il nickname si salvano online anche garage, motori, ricambi, soldi, tempi e record (`js/nuvola.js`). Li legge e li scrive solo il loro giocatore. Chi giocava già non perde niente: alla registrazione parte quello che ha nel browser, e una copia resta sempre lì. Se due dispositivi hanno progressi diversi il gioco chiede quali tenere, o li unisce. Un garage appena iniziato non sostituisce mai da solo quello online.
+
+Le regole del database sono in `strumenti/firestore.rules` e vanno incollate a mano nella console di Firebase (Firestore Database > Regole > Pubblica). Modelli e potenze massime sono scritti anche lì: un modello nuovo va aggiunto.
+
+Per nascondere un nickname dalla classifica: raccolta `gestione`, documento `bloccati`, campo `nomi` (elenco di testi in minuscolo). Password dimenticata: “Password dimenticata” nel gioco manda l’email per sceglierne un’altra. Per liberare un nickname si cancellano l’utente in Authentication e i documenti in `nick`, `utenti` e `salvataggi`.
 
 ## Statistiche
 
-Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. Nomi dei giocatori e codici delle stanze non vengono inviati.
+Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. A GoatCounter non arrivano nomi dei giocatori né codici delle stanze.
 
 ## Pubblicazione
 

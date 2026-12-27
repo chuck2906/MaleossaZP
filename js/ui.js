@@ -74,16 +74,22 @@ const sigillo = testo => {
   return impasto(testo.length * 31 + 7919) + impasto(0x6d5a56a9);
 };
 
-const leggiSalvataggio = chiave => {
+const apriSigillo = contenuto => {
   try {
-    const contenuto = localStorage.getItem(chiave);
-
     if (!contenuto || contenuto.slice(0, 28) !== sigillo(contenuto.slice(28))) {
       return null;
     }
 
     const dati = JSON.parse(contenuto.slice(28));
     return dati && dati.v === 1 ? dati : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+const leggiSalvataggio = chiave => {
+  try {
+    return apriSigillo(localStorage.getItem(chiave));
   } catch (e) {
     return null;
   }
@@ -736,7 +742,14 @@ let garage = null;
 let cloud = null;
 let timerCloud = 0;
 
+let dopoSalva = null; // js/nuvola.js: copia online
+let fermaSalva = false; // la pagina si sta riaprendo con altri progressi
+
 function salva() {
+  if (fermaSalva) {
+    return;
+  }
+
   riponiScooter();
   salvataggio.at = Date.now();
   const testo = JSON.stringify(salvataggio);
@@ -744,6 +757,8 @@ function salva() {
   try {
     localStorage.setItem('zip27', sigillo(testo) + testo);
   } catch (e) {}
+
+  dopoSalva?.();
 
   if (cloud) {
     clearTimeout(timerCloud);
@@ -994,9 +1009,15 @@ const serveCarter = cilindro => {
 const euro = importo => importo.toLocaleString('it-IT') + ' €';
 const app = document.getElementById('app');
 
-const AVVISO_SALVATAGGIO =
-  'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
-  'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.';
+const avvisoSalvataggio = () =>
+  Conto.nick
+    ? `Garage, motori, ricambi, soldi e tempi sono salvati anche online con il nickname ` +
+      `${Conto.nick}. Li ritrovi su qualsiasi dispositivo con email e password.`
+    : 'I progressi sono salvati solo in questo browser. Se cancelli la cronologia con i ' +
+      'dati dei siti, perdi tutto: soldi, scooter, ricambi e record.' +
+      (Conto.attivo
+        ? ' Registra un nickname: quello che hai già resta com’è e viene salvato anche online.'
+        : '');
 
 // canale con gli annunci delle uscite; lo stesso indirizzo è nell'avviso iniziale di index.html
 const CANALE = 'https://t.me/maleossazp';
@@ -1105,6 +1126,18 @@ const UI = {
           `</small>`,
         '',
         'team',
+      ) +
+      pulsante(
+        'go',
+        `Nickname<small>` +
+          (Nuvola.scelta
+            ? 'Scegli quali progressi tenere'
+            : Conto.nick
+              ? esc(Conto.nick)
+              : 'Salva garage e tempi') +
+          `</small>`,
+        '',
+        'nick',
       ) +
       `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
@@ -1346,10 +1379,15 @@ const UI = {
       `marcia meno, X frizione</dd><dt>Telefono</dt>` +
       `<dd>Joystick a sinistra: di lato piega, su peso avanti, giù peso indietro. Pulsanti ` +
       `a destra; le marce a sinistra, sopra il joystick. Meglio in orizzontale</dd></dl>\n      ` +
-      `<h3>Salvataggio</h3><p>${AVVISO_SALVATAGGIO} Anche in navigazione privata non resta nulla dopo ` +
-      `la chiusura.</p><div class="row">` +
+      `<h3>Salvataggio</h3><p>${esc(avvisoSalvataggio())}` +
+      (Conto.nick ? '' : ' Anche in navigazione privata non resta nulla dopo la chiusura.') +
+      `</p><div class="row">` +
       (this.confermaReset
-        ? pulsante('reset', 'Conferma: cancella tutto', 'bad') + pulsante('unsure', 'Annulla')
+        ? pulsante(
+            'reset',
+            Conto.nick ? 'Conferma: cancella tutto, anche online' : 'Conferma: cancella tutto',
+            'bad',
+          ) + pulsante('unsure', 'Annulla')
         : pulsante('sure', 'Ricomincia da zero')) +
       `</div></div></section>`
     );
@@ -1804,8 +1842,7 @@ const UI = {
           .join('') +
         `<label>Cerchi<input type="color" id="colr" data-i="rim" ` +
         `value="${aspetto.rim || '#17181a'}"></label></div>\n      <h3>Pilota</h3>` +
-        `<div class="cols"><label>Nome<input id="pname" data-i="name" maxlength="16" ` +
-        `value="${esc(salvataggio.name)}" autocomplete="off"></label><label>Numero` +
+        `<div class="cols">${Conto.campo('pname', 'Nome')}<label>Numero` +
         `<input id="pnum" data-i="num" type="number" min="1" max="999" ` +
         `value="${salvataggio.num}"></label></div>`)
     );
@@ -1828,9 +1865,7 @@ const UI = {
         `<section class="panel">${intestazione('Online')}<div class="scroller">` +
         `<p>Crea una stanza e passa il codice agli amici, oppure entra nella loro. Si corre ` +
         `in due o in tre insieme, con tabellone fino a dodici piloti, ognuno con il proprio ` +
-        `scooter.</p><div class="cols"><label>Il tuo nome` +
-        `<input id="onn" data-i="name" maxlength="16" value="${esc(salvataggio.name)}" ` +
-        `autocomplete="off"></label></div><p>` +
+        `scooter.</p><div class="cols">${Conto.campo('onn', 'Il tuo nome')}</div><p>` +
         (salvataggio.team
           ? stemmaImg(okTeam(salvataggio.team), 40) +
             ' Corri per <b>' +
@@ -2389,6 +2424,11 @@ const AZIONI = {
     document.getElementById('avviso').hidden = true;
   },
 
+  registra() {
+    AZIONI.capito();
+    UI.go('nick');
+  },
+
   testrun() {
     const scelteGara = UI.scelteGara;
 
@@ -2583,6 +2623,8 @@ const AZIONI = {
     salvataggio = nuovoSalvataggio();
     salvataggio.codici = codici || {};
     salvataggio.da26 = 1;
+    Conto.dati.azz = 1;
+    Conto.conserva();
     sistemaGarage();
     regalo();
     salva();
@@ -3003,12 +3045,15 @@ const CAMPI = {
   },
 
   name(campo) {
+    if (Conto.nick) {
+      return;
+    }
+
     salvataggio.name = campo.value.trim().slice(0, 16) || 'Pilota';
     clearTimeout(timerColori);
     timerColori = setTimeout(() => {
       garage.refresh();
       salva();
-      Classifica.aggiornaMia();
     }, 300);
   },
 
