@@ -9,6 +9,7 @@ const MOTIVI_STOP = [
   'Ritirato',
   'Motore rotto',
   'Valori non validi',
+  'Frizione bruciata',
 ];
 
 // Sfidanti a soldi: stesso modello di motore e trasmissione del giocatore, regolati dal meccanico
@@ -20,7 +21,9 @@ function scooterSfidante(sfidante) {
 
   if (!cacheScooterSfidanti[chiave]) {
     const montaggio = { ...MONTAGGIO_INIZIALE, ...sfidante.m };
-    cacheScooterSfidanti[chiave] = calc(montaggio, autoSetup(montaggio, percorso), percorso);
+    cacheScooterSfidanti[chiave] = frizioneSana(
+      calc(montaggio, autoSetup(montaggio, percorso), percorso),
+    );
   }
 
   return cacheScooterSfidanti[chiave];
@@ -218,8 +221,14 @@ function tempoSfidante(prestazioni, resa, distanza) {
 function quota(sfidante, prestazioniMie) {
   const percorso = strada(UI.scelteGara.strada);
   const distanza = distPer(percorso, UI.scelteGara.distanza);
-  const mioScooter =
+  let mioScooter =
     prestazioniMie || calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
+
+  // una frizione che si brucia non deve far salire la quota
+  if (mioScooter.P > mioScooter.regge * BRUCIA) {
+    mioScooter = frizioneSana(mioScooter);
+  }
+
   const tempoMio = tempoSfidante(mioScooter, 0.97, distanza) + 0.42 + (mioScooter.tur ? 0.12 : 0);
   const tempoSuo =
     tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) + 0.27 + (1 - sfidante.k) * 2;
@@ -1132,7 +1141,7 @@ class Drag {
 
     if (P.rotto && !P.lost) {
       P.lost = 1;
-      this.why = 'Motore rotto';
+      this.why = P.rotto === 'fri' ? 'Frizione bruciata' : 'Motore rotto';
     }
 
     if (this.t < 0 && P.s > 0.3 && !this.foul) {
@@ -2229,15 +2238,11 @@ Object.assign(UI, {
     );
   },
 
-  // scooter a marce: prima della gara si dice se i cavalli sono troppi per i pezzi montati
+  // prima della gara si dice se i cavalli sono troppi per i pezzi montati
   avvisoRotture(percorso) {
     const { mount } = salvataggio;
-
-    if (!conMarce(mount.m)) {
-      return '';
-    }
-
-    const rotture = Marce.rischi(calc(Usura.monta(mount), regolazioniDi(percorso.id), percorso));
+    const c = calc(Usura.monta(mount), regolazioniDi(percorso.id), percorso);
+    const rotture = [...rischiFrizione(c), ...(c.marce ? Marce.rischi(c) : [])];
     return rotture.length
       ? `<ul class="avviso">${rotture.map(r => `<li>${r}</li>`).join('')}</ul>`
       : '';

@@ -40,7 +40,7 @@ const USURA = {
     sf: ['cin'],
   },
   rul: { n: 'Rulli', gara: 0.016, via: 0.3, resa: 0.02, base: 25, base4: 30, peso: 0.5 },
-  fri: { n: 'Frizione', gara: 0.013, via: 0.8, presa: 0.22, base: 60, peso: 1 },
+  fri: { n: 'Frizione', gara: 0.013, via: 0.8, presa: 0.22, base: 60, peso: 1, sf: ['fri'] },
   gom: { n: 'Gomme', gara: 0.02, via: 0.6, tenuta: 0.12, base: 80, peso: 1 },
   // la crociera, solo per chi ha le marce
   var: { n: 'Crociera', gara: 0.012, via: 0.4, guasto: 'cro', base: 45, peso: 1, sf: ['cro'] },
@@ -115,6 +115,7 @@ const Usura = {
       curve: giri => curve(giri) * cv,
       eff: c.eff * resta('resa'),
       mor: c.mor * resta('presa'),
+      regge: c.regge * resta('presa'),
       grip: c.grip * resta('tenuta'),
     };
   },
@@ -224,7 +225,7 @@ const Usura = {
     if (guasto === 'grip' || guasto === 'pist') {
       this.imposta(m, 'cil', Math.max(LUCIDATO, this.di(m, 'cil')));
     } else {
-      const k = { cin: 'cin', cro: 'var' }[guasto] || 'alb';
+      const k = { cin: 'cin', cro: 'var', fri: 'fri' }[guasto] || 'alb';
 
       if (this.tipi(m).includes(k)) {
         this.imposta(m, k, 1);

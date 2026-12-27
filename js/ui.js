@@ -886,6 +886,12 @@ function cambiaRegolazione(voce, nuovoValore) {
 
 function montaPezzo(tipo, id) {
   const prima = { ...salvataggio.mount };
+
+  // frizione bruciata: montarne un'altra risolve il guasto
+  if (tipo === 'fri' && id !== prima.fri && prima.rotto === 'fri') {
+    delete salvataggio.mount.rotto;
+  }
+
   salvataggio.mount[tipo] = id;
 
   if (tipo === 'cil') {
@@ -2076,7 +2082,7 @@ const UI = {
 
     this.ripresaDopoGuasto = ripresa;
     this.mostraRisultato(
-      'Motore da riparare',
+      salvataggio.mount.rotto === 'fri' ? 'Frizione da cambiare' : 'Motore da riparare',
       this.avaria() +
         `<h3>${mecc()} dice</h3><ul>${
           rischi(

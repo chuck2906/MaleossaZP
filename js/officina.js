@@ -31,8 +31,20 @@ const nomePz = k =>
   (is4(salvataggio.mount.m)
     ? ETICHETTE_4T[k]
     : conMarce(salvataggio.mount.m) && ETICHETTE_MARCE[k]) || PARTS[k].label;
+
+// i pezzi di un motore completo. Chi ha già montato una frizione altrettanto forte tiene la sua
+function pezziConfigurazione(x) {
+  const { m, fri } = salvataggio.mount;
+  const mia = part('fri', fri);
+  const basta = x.mount.fri && perMod('fri', mia, m) && mia.cv >= part('fri', x.mount.fri).cv;
+  return basta ? { ...x.mount, fri } : x.mount;
+}
+
 const costoConfigurazione = x =>
-  Object.entries(x.mount).reduce((s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price), 0);
+  Object.entries(pezziConfigurazione(x)).reduce(
+    (s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price),
+    0,
+  );
 
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
 const percento = v => Math.round(v * 100) + '%';
@@ -332,7 +344,7 @@ Object.assign(UI, {
 
   guastoOfficina() {
     return salvataggio.mount.rotto
-      ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
+      ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara', 'main')}</div>`
       : '';
   },
 
@@ -519,7 +531,7 @@ Object.assign(UI, {
       perso.push(virg(n.P - o.P, 1) + ' CV');
     }
 
-    if (o.t - n.t >= 0.01) {
+    if (o.t < 120 && o.t - n.t >= 0.01) {
       perso.push(virg(o.t - n.t) + ' s');
     }
 
@@ -718,8 +730,9 @@ Object.assign(UI, {
       this.completi()
         .map(x => {
           const costo = costoConfigurazione(x);
-          const su = Object.entries(x.mount).every(([k, id]) => m[k] === id);
-          const c = Stima.di(Usura.monta({ ...m, ...x.mount, rotto: undefined, lu: { ...LU0 } }));
+          const pezzi = pezziConfigurazione(x);
+          const su = Object.entries(pezzi).every(([k, id]) => m[k] === id);
+          const c = Stima.di(Usura.monta({ ...m, ...pezzi, rotto: undefined, lu: { ...LU0 } }));
           return (
             `<li class="${su ? 'on' : ''}"><span>${marce ? '' : '<i class="tcr">TCR</i>'}${x.n}<small>${x.d}</small>` +
             `<small class="eff">${virg(c.P, 1)} CV, ${virg(c.t)} s sui ` +
@@ -1045,6 +1058,26 @@ Object.assign(UI, {
       };
     }
 
+    if (n.c.P > n.c.regge * BRUCIA) {
+      return {
+        titolo: 'La frizione si brucia',
+        frase: `Regge ${virg(n.c.regge, 0)} CV, il motore ne dà ${virg(n.P, 0)}.`,
+        tono: 'peg',
+        metri: -60,
+        breve: 'La frizione si brucia: troppi cavalli',
+      };
+    }
+
+    if (o.c.P > o.c.regge * BRUCIA && n.t < 120) {
+      return {
+        titolo: 'Miglioramento elevato',
+        frase: `La frizione non si brucia più: regge ${virg(n.c.regge, 0)} CV, il motore ne dà ${virg(n.P, 0)}.`,
+        tono: 'meg',
+        metri: 60,
+        breve: `La frizione non si brucia più, ${virg(n.t)} s`,
+      };
+    }
+
     if (n.t > 120 && o.t < 120) {
       return {
         titolo: 'Non utilizzabile da solo',
@@ -1241,7 +1274,7 @@ Object.assign(UI, {
     const L = [];
 
     if (m.rotto) {
-      this.cons('<p>Riparare prima il motore.</p>');
+      this.cons('<p>Prima ripara il guasto.</p>');
       return;
     }
 
@@ -1705,16 +1738,23 @@ Object.assign(AZIONI, {
 
     salvataggio.money -= costo;
 
-    for (const [k, v] of Object.entries(x.mount)) {
+    const pezzi = pezziConfigurazione(x);
+
+    for (const [k, v] of Object.entries(pezzi)) {
       if (!posseduto(k, v)) {
         salvataggio.owned[k].push(v);
       }
     }
 
-    Object.assign(salvataggio.mount, x.mount, {
+    Object.assign(salvataggio.mount, pezzi, {
       lu: { ...LU0, ...salvataggio.luci[x.mount.cil] },
     });
     sistemaMontaggio();
+
+    if (salvataggio.mount.rotto === 'fri' && pezzi.fri) {
+      delete salvataggio.mount.rotto;
+    }
+
     // motore nuovo, regolazioni nuove: le rifà il meccanico
     salvataggio.adj = {};
     salva();

@@ -274,7 +274,7 @@ function motoriSmall(aggiungi) {
     name: 'Falc Racing',
     note: 'Per i motori più potenti. Tenuta stimata.',
     bite: 1.05,
-    cv: 52,
+    cv: 70,
     price: 345,
   });
 
@@ -654,7 +654,7 @@ function motoriSmall(aggiungi) {
         mar: { name: 'Espansione TM', note: '', m: 1, rpm: 12600 },
         carb: { name: 'Dell’Orto VHSH 30', note: '', cap: 85, jet: 158, min: 54 },
         acc: { name: 'Accensione TM', note: '', m: 1, lim: 14700, vol: 0.0016 },
-        fri: { name: 'Frizione TM', note: '', bite: 1.05, cv: 60 },
+        fri: { name: 'Frizione TM', note: '', bite: 1.05, cv: 66 },
         var: {
           name: 'Sei marce TM',
           note: 'Innesti frontali.',
@@ -902,7 +902,6 @@ const Marce = {
     const o = [];
 
     for (const [regge, nome, cosa, rimedio] of [
-      [c.dischi, 'frizione', 'slitta', 'Servono dischi e molle rinforzati'],
       [c.crociera, 'crociera', 'salta', 'Serve una crociera rinforzata'],
       [c.imbiellaggio, 'albero motore', 'si rompe', 'Serve un albero da corsa'],
     ]) {
@@ -1177,6 +1176,13 @@ const Marce = {
                 Math.max(r > giusti * 0.9 ? 0.6 * f.T : 0, Te + (r - tenuti) * GIRO * f.Ie * 14),
             );
     }
+
+    // oltre la potenza che regge slitta, molto oltre si brucia
+    if (cap > 0 && siBrucia(c, X, thr, u.pow)) {
+      X.brucia = 1;
+    }
+
+    cap = X.brucia ? 0 : Math.min(cap, tettoFrizione(c, f, u.pow));
 
     // k: radianti di albero per metro di strada
     const k = (rap * 2 * Math.PI) / CIRC;

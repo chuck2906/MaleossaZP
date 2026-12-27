@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 65;
+const VERSIONE_REGOLE = 66;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -419,7 +419,8 @@ const Guardia = {
   // tutte a favore, motore in giornata sì, curve ignorate.
   // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa
   limiteScooter(montaggio, regolazioni, percorso, distanza, condizioni) {
-    const prestazioni = calc(montaggio, regolazioni, percorso);
+    // chi apre meno il gas può non far slittare la frizione: il limite non ne tiene conto
+    const prestazioni = frizioneSana(calc(montaggio, regolazioni, percorso));
     const tracciato = via3d(percorso);
     const ventoMigliore = condizioni.w - (0.5 + Math.abs(condizioni.w) * 0.3) * 1.65;
     let tempoMigliore = 1e9;
