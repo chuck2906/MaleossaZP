@@ -13,6 +13,9 @@ const ZONE = {
 
 const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
+// Dove si lavora su ciò che porta la potenza a terra il banco mostra quanta ne arriva
+const conResa = zona => zona === 'trasmissione';
+const resaVista = c => virg(resaTrasmissione(c) * 100, 1) + '%';
 // regolazioni sempre in vista, le altre sono "fini"
 const BASE = new Set(['jet', 'mix', 'vc', 'sq', 'rol', 'zp', 'zs', 'bst', 'pf', 'pr']);
 // pagine dell'officina che non sono un pezzo del catalogo
@@ -31,8 +34,20 @@ const nomePz = k =>
   (is4(salvataggio.mount.m)
     ? ETICHETTE_4T[k]
     : conMarce(salvataggio.mount.m) && ETICHETTE_MARCE[k]) || PARTS[k].label;
+
+// i pezzi di un motore completo. Chi ha già montato una frizione altrettanto forte tiene la sua
+function pezziConfigurazione(x) {
+  const { m, fri } = salvataggio.mount;
+  const mia = part('fri', fri);
+  const basta = x.mount.fri && perMod('fri', mia, m) && mia.cv >= part('fri', x.mount.fri).cv;
+  return basta ? { ...x.mount, fri } : x.mount;
+}
+
 const costoConfigurazione = x =>
-  Object.entries(x.mount).reduce((s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price), 0);
+  Object.entries(pezziConfigurazione(x)).reduce(
+    (s, [k, id]) => s + (posseduto(k, id) ? 0 : part(k, id).price),
+    0,
+  );
 
 const virg = (v, d = 2) => v.toFixed(d).replace('.', ',');
 const percento = v => Math.round(v * 100) + '%';
@@ -253,6 +268,7 @@ Object.assign(UI, {
     const c = A.c;
     const tecnica = k && this.schedaTecnica && !SCHEDE_SPECIALI[k];
     const banco = k ? k === 'luci' : z !== 'estetica';
+    const zona = this.zonaBanco();
 
     return (
       `<section class="panel wide off">` +
@@ -266,10 +282,14 @@ Object.assign(UI, {
       (banco
         ? `<div class="bench${this.graf ? ' graf' : ''}">` +
           `<canvas id="dyno" height="150"></canvas><div class="nums"><div><b id="n-p">` +
-          `${virg(c.P, 1)}</b>CV alla ruota</div><div><b id="n-a">` +
+          `${virg(picco(c), 1)}</b>CV alla ruota</div>` +
+          `<div><b id="n-a">` +
           `${this.scatto(c)}</b>s sui ${Stima.dist(D)} m</div><div><b id="n-v">` +
-          `${Math.round(perf(c).vmax)}</b>km/h max</div><div><b id="n-t">` +
-          `${Math.round(c.heat)}</b>°C a regime</div></div></div>`
+          `${Math.round(perf(c).vmax)}</b>km/h max</div>` +
+          (conResa(zona)
+            ? `<div><b id="n-r">${resaVista(c)}</b>resa a terra</div>`
+            : `<div><b id="n-t">${Math.round(c.heat)}</b>°C a regime</div>`) +
+          `</div></div>`
         : '') +
       `<div class="scroller">` +
       this.guastoOfficina() +
@@ -306,6 +326,11 @@ Object.assign(UI, {
     );
   },
 
+  // gruppo di regolazioni aperto: decide se il banco mostra la resa della trasmissione
+  zonaBanco() {
+    return !this.pezzoAperto && this.zonaAperta === 'regolazioni' ? this.reparto : 'motore';
+  },
+
   testata(titolo, indietro) {
     return (
       `<header>${pulsante(indietro || 'go', 'Indietro', 'back', indietro ? '' : 'home')}` +
@@ -332,7 +357,7 @@ Object.assign(UI, {
 
   guastoOfficina() {
     return salvataggio.mount.rotto
-      ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara il motore', 'main')}</div>`
+      ? this.avaria() + `<div class="row">${pulsante('ripara', 'Ripara', 'main')}</div>`
       : '';
   },
 
@@ -515,11 +540,19 @@ Object.assign(UI, {
     const n = Stima.di(senza);
     const perso = [];
 
-    if (n.P - o.P >= 0.05) {
-      perso.push(virg(n.P - o.P, 1) + ' CV');
+    const cv = picco(n.c) - picco(o.c);
+    // cinghia, rulli e frizione consumati non tolgono cavalli: ne arrivano meno a terra
+    const resa = (resaTrasmissione(n.c) - resaTrasmissione(o.c)) * 100;
+
+    if (cv >= 0.05) {
+      perso.push(virg(cv, 1) + ' CV');
     }
 
-    if (o.t - n.t >= 0.01) {
+    if ((USURA[k].resa || USURA[k].presa) && resa >= 0.05) {
+      perso.push(`${virg(resa, 1)}% di resa`);
+    }
+
+    if (o.t < 120 && o.t - n.t >= 0.01) {
       perso.push(virg(o.t - n.t) + ' s');
     }
 
@@ -718,11 +751,12 @@ Object.assign(UI, {
       this.completi()
         .map(x => {
           const costo = costoConfigurazione(x);
-          const su = Object.entries(x.mount).every(([k, id]) => m[k] === id);
-          const c = Stima.di(Usura.monta({ ...m, ...x.mount, rotto: undefined, lu: { ...LU0 } }));
+          const pezzi = pezziConfigurazione(x);
+          const su = Object.entries(pezzi).every(([k, id]) => m[k] === id);
+          const c = Stima.di(Usura.monta({ ...m, ...pezzi, rotto: undefined, lu: { ...LU0 } }));
           return (
             `<li class="${su ? 'on' : ''}"><span>${marce ? '' : '<i class="tcr">TCR</i>'}${x.n}<small>${x.d}</small>` +
-            `<small class="eff">${virg(c.P, 1)} CV, ${virg(c.t)} s sui ` +
+            `<small class="eff">${virg(picco(c.c), 1)} CV, ${virg(c.t)} s sui ` +
             `${Stima.dist(percorsoDi(this.stradaRegolazioni))} m</small>` +
             (salvataggio.money < costo
               ? `<small class="manca">Ti mancano ${euro(costo - salvataggio.money)}</small>`
@@ -990,7 +1024,8 @@ Object.assign(UI, {
       `${pulsante('scorri', '<span aria-hidden="true">›</span>', '" aria-label="Alternativa successiva', '1')}</div>` +
       `<dl class="tab"><dt></dt><dd><b>Attuale</b></dd><dd><b>Nuovo</b></dd>` +
       riga('Tempo', tempoDi(o), tempoDi(n)) +
-      riga('Potenza', virg(o.P, 1) + ' CV', virg(n.P, 1) + ' CV') +
+      riga('Potenza', virg(picco(o.c), 1) + ' CV', virg(picco(n.c), 1) + ' CV') +
+      (conResa(zonaDi(k)) ? riga('Resa trasmissione', resaVista(o.c), resaVista(n.c)) : '') +
       riga('Velocità massima', vmax(o.c), vmax(n.c)) +
       riga('Temperatura', Math.round(o.T) + ' °C', Math.round(n.T) + ' °C') +
       (Usura.tipi(m).includes(k)
@@ -1042,6 +1077,26 @@ Object.assign(UI, {
         tono: '',
         metri: 0,
         breve: 'Non modifica le prestazioni',
+      };
+    }
+
+    if (picco(n.c) > n.c.regge * BRUCIA) {
+      return {
+        titolo: 'La frizione si brucia',
+        frase: `Regge ${virg(n.c.regge, 0)} CV, il motore ne dà ${virg(picco(n.c), 0)}.`,
+        tono: 'peg',
+        metri: -60,
+        breve: 'La frizione si brucia: troppi cavalli',
+      };
+    }
+
+    if (picco(o.c) > o.c.regge * BRUCIA && n.t < 120) {
+      return {
+        titolo: 'Miglioramento elevato',
+        frase: `La frizione non si brucia più: regge ${virg(n.c.regge, 0)} CV, il motore ne dà ${virg(picco(n.c), 0)}.`,
+        tono: 'meg',
+        metri: 60,
+        breve: `La frizione non si brucia più, ${virg(n.t)} s`,
       };
     }
 
@@ -1241,7 +1296,7 @@ Object.assign(UI, {
     const L = [];
 
     if (m.rotto) {
-      this.cons('<p>Riparare prima il motore.</p>');
+      this.cons('<p>Prima ripara il guasto.</p>');
       return;
     }
 
@@ -1408,7 +1463,8 @@ Object.assign(UI, {
       }
     };
 
-    set('n-p', virg(A.c.P, 1));
+    set('n-p', virg(picco(A.c), 1));
+    set('n-r', resaVista(A.c));
     set('n-v', Math.round(perf(A.c).vmax));
     set('n-a', this.scatto(A.c));
     set('n-t', Math.round(A.c.heat));
@@ -1705,16 +1761,23 @@ Object.assign(AZIONI, {
 
     salvataggio.money -= costo;
 
-    for (const [k, v] of Object.entries(x.mount)) {
+    const pezzi = pezziConfigurazione(x);
+
+    for (const [k, v] of Object.entries(pezzi)) {
       if (!posseduto(k, v)) {
         salvataggio.owned[k].push(v);
       }
     }
 
-    Object.assign(salvataggio.mount, x.mount, {
+    Object.assign(salvataggio.mount, pezzi, {
       lu: { ...LU0, ...salvataggio.luci[x.mount.cil] },
     });
     sistemaMontaggio();
+
+    if (salvataggio.mount.rotto === 'fri' && pezzi.fri) {
+      delete salvataggio.mount.rotto;
+    }
+
     // motore nuovo, regolazioni nuove: le rifà il meccanico
     salvataggio.adj = {};
     salva();

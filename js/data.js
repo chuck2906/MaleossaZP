@@ -476,7 +476,7 @@ const CORSA = {
 };
 
 // Le configurazioni di Cristofolini per il motore dello Zip SP: ciò che vendono insieme, con
-// carburatore, variatore e radiatore adatti. Il resto dello scooter non cambia
+// carburatore, variatore, frizione e radiatore adatti. Il resto dello scooter non cambia
 const CONFIGURAZIONI = [
   {
     id: 'tcr70',
@@ -489,6 +489,7 @@ const CONFIGURAZIONI = [
       mar: 'tcrex',
       carb: 'c28',
       var: 'hs',
+      fri: 'delta',
       raf: 'race',
     },
   },
@@ -496,25 +497,49 @@ const CONFIGURAZIONI = [
     id: 'tcr80',
     n: 'TCR 80 cc',
     d: 'Il kit storico, 47,6 × 45, con espansione TCR e carburatore da 28.',
-    mount: { cil: 'tcr80', car: 'cone', mar: 'tcrex', carb: 'c28', var: 'hs', raf: 'race' },
+    mount: {
+      cil: 'tcr80',
+      car: 'cone',
+      mar: 'tcrex',
+      carb: 'c28',
+      var: 'hs',
+      fri: 'delta',
+      raf: 'race',
+    },
   },
   {
     id: 'tcr95',
     n: 'Maxi kit 95,5 cc',
     d: 'KC015: 52 × 45, 6 travasi, testa in ergal, albero biella 90.',
-    mount: { cil: 'tcr95', car: 'rcone', mar: 'tcrex', carb: 'c30', var: 'hs', raf: 'race' },
+    mount: {
+      cil: 'tcr95',
+      car: 'rcone',
+      mar: 'tcrex',
+      carb: 'c30',
+      var: 'hs',
+      fri: 'delta',
+      raf: 'race',
+    },
   },
   {
     id: 'tcr125',
     n: 'Maxi kit 125 cc',
     d: 'KC021: alesaggio 54, biella 110, carter TCR dal pieno ed espansione sua.',
-    mount: { cil: 'tcr125', car: 'tcrcnc', carb: 'v39', lam: 'vf3', var: 'hs', raf: 'race' },
+    mount: {
+      cil: 'tcr125',
+      car: 'tcrcnc',
+      carb: 'v39',
+      lam: 'vf3',
+      var: 'hs',
+      fri: 'stc',
+      raf: 'race',
+    },
   },
   {
     id: 'tcr2',
     n: 'Bicilindrico 160 cc',
     d: 'KC009: due cilindri da 80 cc, oltre 50 CV.',
-    mount: { cil: 'tcr2', var: 'hs', raf: 'max' },
+    mount: { cil: 'tcr2', var: 'hs', fri: 'stc', raf: 'max' },
   },
 ];
 
@@ -1090,6 +1115,13 @@ const PARTS = {
             rpm: 12600,
           },
           acc: { b: 'tcr', name: 'Due rotori e quattro centraline', note: '', m: 1, lim: 14600 },
+          fri: {
+            b: 'tcr',
+            name: 'Frizione rinforzata TCR',
+            note: 'Compresa nel motore.',
+            bite: 1.02,
+            cv: 118,
+          },
         },
       },
       // Runner: 172 da listino, il 210 è un vecchio kit fuori produzione con prezzo stimato
@@ -1691,25 +1723,28 @@ const PARTS = {
       { r: 1, id: 'rovr', name: 'Malossi Overrange', eff: 0.89, lo: 2.7, hi: 0.74, price: 310 },
     ],
   },
+  // cv: potenza che la frizione trasmette senza slittare. Oltre BRUCIA volte tanto si brucia
+  // (js/engine.js). La più forte di ogni famiglia regge il motore più potente che ci va, con margine
   fri: {
     label: 'Frizione',
     tab: 'trasmissione',
     items: [
-      { id: 'orig', name: 'Originale', bite: 0.8, price: 0 },
-      { st: 1, id: 'fly', name: 'Malossi Fly Clutch', bite: 0.92, price: 110 },
-      { b: 'pol', st: 1, id: 'sc3', name: 'Polini Speed Clutch 3G', bite: 0.94, price: 66 },
-      { b: 'top', st: 1, id: 'tfr', name: 'Top TPR GP da 107 mm', bite: 0.93, price: 67 },
-      { id: 'delta', name: 'Malossi MHR Delta Clutch', bite: 1, price: 240 },
+      { id: 'orig', name: 'Originale', bite: 0.8, cv: 12, price: 0 },
+      { st: 1, id: 'fly', name: 'Malossi Fly Clutch', bite: 0.95, cv: 28, price: 110 },
+      { b: 'pol', st: 1, id: 'sc3', name: 'Polini Speed Clutch 3G', bite: 0.92, cv: 22, price: 66 },
+      { b: 'top', st: 1, id: 'tfr', name: 'Top TPR GP da 107 mm', bite: 0.93, cv: 24, price: 67 },
+      { id: 'delta', name: 'Malossi MHR Delta Clutch', bite: 1, cv: 46, price: 240 },
       {
         x: 'lmr',
         id: 'stc',
         name: 'Reveno STC 50 2T',
         note: 'Dal catalogo LMR.',
         bite: 1.02,
+        cv: 66,
         price: 330,
       },
-      { r: 1, id: 'rorig', name: 'Originale', bite: 0.85, price: 0 },
-      { r: 1, id: 'rdel', name: 'Malossi Delta Clutch', bite: 1, price: 240 },
+      { r: 1, id: 'rorig', name: 'Originale', bite: 0.85, cv: 28, price: 0 },
+      { r: 1, id: 'rdel', name: 'Malossi Delta Clutch', bite: 1, cv: 62, price: 240 },
     ],
   },
   gom: {

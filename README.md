@@ -24,6 +24,10 @@ Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i
 
 I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cristofolini": 70, 80, 95,5 e 125 cc e bicilindrico 160. Codici, misure, fasature e prezzi dei kit KC vengono dai listini; cavalli, carter e prezzi dei motori finiti sono stimati. Il 4 cilindri è un esemplare unico su Malaguti Phantom F12 e nel gioco è uno scooter a sé (livrea e misure in `js/phantom.js`, forma in `parts/MalagutiPhantom`), in Garage, Concessionaria, a 90.000 €: il suo motore non si vende separato e non va su altri modelli. I motori completi portano con sé i loro pezzi (campo `suo` in `js/data.js`).
 
+Ogni frizione ha i cavalli che regge (`cv` nel catalogo). Oltre slitta e si perde velocità; oltre 1,4 volte tanto (`BRUCIA` in `js/engine.js`) si brucia all’istante e la gara finisce. La più forte di ogni scooter regge con margine il motore più potente che ci si può montare. L’avviso è in Officina e nella pagina della gara.
+
+Tutti i cavalli scritti nel gioco sono alla ruota, dopo una perdita fissa del 12% (`PERDITA` in `js/engine.js`): catalogo, Garage, Officina, classifica e avvisi. Quanta potenza arriva davvero a terra con variatore, rulli, cinghia, rapporti e frizione montati è la resa della trasmissione (`resaTrasmissione`), che l’Officina mostra dove si lavora sulla trasmissione.
+
 ## Scooter a marce
 
 Smallframe 50 e Largeframe 125 (`js/marce.js`) hanno primaria, 4 rapporti e frizione, separati dal variatore degli altri scooter. Il gioco simula ogni passo della cambiata: leva tirata, marcia che entra, dischi che si chiudono, giri che calano. Quanto aiuta lo decide l'opzione "Aiuti alla guida":

@@ -274,7 +274,7 @@ function motoriSmall(aggiungi) {
     name: 'Falc Racing',
     note: 'Per i motori più potenti. Tenuta stimata.',
     bite: 1.05,
-    cv: 52,
+    cv: 70,
     price: 345,
   });
 
@@ -654,7 +654,7 @@ function motoriSmall(aggiungi) {
         mar: { name: 'Espansione TM', note: '', m: 1, rpm: 12600 },
         carb: { name: 'Dell’Orto VHSH 30', note: '', cap: 85, jet: 158, min: 54 },
         acc: { name: 'Accensione TM', note: '', m: 1, lim: 14700, vol: 0.0016 },
-        fri: { name: 'Frizione TM', note: '', bite: 1.05, cv: 60 },
+        fri: { name: 'Frizione TM', note: '', bite: 1.05, cv: 66 },
         var: {
           name: 'Sei marce TM',
           note: 'Innesti frontali.',
@@ -933,7 +933,7 @@ function motoriLarge(aggiungi) {
     name: 'SIP Race Supersport',
     note: 'La frizione dei motori BFA. Tenuta e prezzo stimati.',
     bite: 1.06,
-    cv: 60,
+    cv: 72,
     price: 620,
   });
 
@@ -1372,7 +1372,7 @@ const Marce = {
 
       return giri;
     });
-    const regge = (c.dischi * CV) / 0.88 / (f.rs * GIRO);
+    const regge = (c.dischi * CV) / PERDITA / (f.rs * GIRO);
     d = { rap, cambi, tieni: 1.5 * c.mor * regge, ultima: rap.length - 1 };
     this.memoria.set(c, d);
     return d;
@@ -1387,16 +1387,15 @@ const Marce = {
     const o = [];
 
     for (const [regge, nome, cosa, rimedio] of [
-      [c.dischi, 'frizione', 'slitta', 'Servono dischi e molle rinforzati'],
       [c.crociera, 'crociera', 'salta', 'Serve una crociera rinforzata'],
       [c.imbiellaggio, 'albero motore', 'si rompe', 'Serve un albero da corsa'],
     ]) {
-      const troppo = c.P / regge;
+      const troppo = picco(c) / regge;
 
       if (troppo > 1.12) {
         o.push(
           `<b>Così ${nome === 'albero motore' ? 'l’' : 'la '}${nome} ${cosa}:</b> il motore dà ` +
-            `${quanti(c.P)}, regge fino a ${quanti(regge)}. ${rimedio}.`,
+            `${quanti(picco(c))}, regge fino a ${quanti(regge)}. ${rimedio}.`,
         );
       } else if (troppo > 1) {
         o.push(`${maiuscola(nome)} al limite: regge fino a ${quanti(regge)}.`);
@@ -1662,6 +1661,13 @@ const Marce = {
                 Math.max(r > giusti * 0.9 ? 0.6 * f.T : 0, Te + (r - tenuti) * GIRO * f.Ie * 14),
             );
     }
+
+    // oltre la potenza che regge slitta, molto oltre si brucia
+    if (cap > 0 && siBrucia(c, X, thr, u.pow)) {
+      X.brucia = 1;
+    }
+
+    cap = X.brucia ? 0 : Math.min(cap, tettoFrizione(c, f, u.pow));
 
     // k: radianti di albero per metro di strada
     const k = (rap * 2 * Math.PI) / CIRC;

@@ -1,6 +1,10 @@
 // Modello del motore 2 tempi (i 4 tempi sono in js/maxi.js), della trasmissione CVT e dell'assetto.
 const G = 9.81;
 const CV = 735.5;
+// il catalogo e c.P sono in CV dopo una perdita fissa fra albero motore e ruota: diviso questo
+// numero si ha la potenza al motore. È la potenza scritta ovunque nel gioco. La perdita vera
+// dipende dalla trasmissione montata: resaTrasmissione()
+const PERDITA = 0.88;
 const CIRC = 1.31;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -465,6 +469,7 @@ function calc2(mount, a, trk) {
     I,
     clutch: a.cl,
     mor: fri.bite,
+    regge: fri.cv,
     cc: cil.cc || (cil.id === 'orig' ? 50 : 70),
     lo: va.lo * fin * kc,
     hi: va.hi * fin * kc,
@@ -507,8 +512,42 @@ const GIRO = Math.PI / 30;
 // metri di cui il pilota sposta il baricentro andando tutto avanti o tutto indietro
 const CORPO = 0.08;
 const fisC = new WeakMap();
+// Quanto la frizione morde al via, uguale per tutte: molle più dure vogliono solo uno stacco più
+// alto, e ci pensa il meccanico. Una frizione più forte non aggancia prima: regge più cavalli
+const MORSO = 0.95;
+// oltre la potenza che regge (regge) una frizione slitta, oltre BRUCIA volte tanto si brucia
+const BRUCIA = 1.4;
+// per chi non deve pagarne le conseguenze: rivali, quote e limiti dell'antitrucco
+const frizioneSana = c => ({ ...c, regge: Infinity });
+const slittaFrizione = (c, pow = 1) => picco(c) * pow > c.regge;
+
+// Coppia massima che passa quando i cavalli sono troppi: quella dei cavalli che regge, al regime di
+// potenza. Slittando il motore sale oltre quel regime finché la sua coppia cala abbastanza
+const tettoFrizione = (c, f, pow) =>
+  slittaFrizione(c, pow) ? (c.regge * CV) / PERDITA / (f.rs * GIRO) : Infinity;
+
+// conta la potenza del motore per il gas aperto, a qualunque giro: è quella scritta in Officina
+const siBrucia = (c, X, gas, pow = 1) => X.brucia || picco(c) * gas * pow > c.regge * BRUCIA;
+
+// detto prima della gara. Il margine copre le giornate fredde, quando il motore rende di più
+function rischiFrizione(c) {
+  const quanti = v => virg(v, 1) + ' CV';
+  const troppo = picco(c) / c.regge;
+  const dati = `il motore dà ${quanti(picco(c))}, regge fino a ${quanti(c.regge)}`;
+  return troppo > BRUCIA * 0.95
+    ? [
+        `<b>Così la frizione si brucia:</b> ${dati} e oltre ${quanti(c.regge * BRUCIA)} cede ` +
+          `appena apri il gas. Montane una più forte.`,
+      ]
+    : troppo > 1
+      ? [`La frizione slitta: ${dati}. Con una più forte non perdi velocità.`]
+      : troppo > 0.95
+        ? [`Frizione al limite: ${dati}.`]
+        : [];
+}
+
 // Nm a gas aperto, riferiti alla ruota
-const coppia = (c, r) => (c.curve(r) * CV) / 0.88 / (Math.max(r, 900) * GIRO);
+const coppia = (c, r) => (c.curve(r) * CV) / PERDITA / (Math.max(r, 900) * GIRO);
 
 function costanti(c) {
   let f = fisC.get(c.curve);
@@ -525,7 +564,7 @@ function costanti(c) {
   f = {
     T,
     rs,
-    K: (c.mor * T) / (rs * rs - r0 * r0),
+    K: (MORSO * T) / (rs * rs - r0 * r0),
     Ie: c.vol || (c.t4 ? 0.0065 + 0.000022 * c.cc : 0.0012 + 0.00001 * c.cc),
     // calore che la frizione assorbe: sopra i 20 CV è quella maggiorata, in proporzione alla potenza
     Cf: c.t4 ? 1500 : (c.marce ? 230 : 420) * Math.max(1, c.P / 20),
@@ -552,6 +591,7 @@ const inizio = (c, o = {}) =>
     wv: 0,
     su: 0,
     cal: 0,
+    brucia: 0,
     sfr: 1,
     Fr: 0,
     a: 0,
@@ -565,6 +605,76 @@ const equilibrio = (c, peso = 0) => Math.PI / 2 - Math.atan2(c.gh, c.gx + CORPO 
 const soglia = (c, q, peso = 0) =>
   G / Math.tan(Math.atan2(c.gh, c.gx + CORPO * peso) + Math.max(0, q));
 
+// Quanta potenza del motore arriva a terra con cinghia e variatore. w: giri della ruota
+const rendimento = (c, w, rap) =>
+  c.eff *
+  // una frizione migliore trascina meno a vuoto
+  (1 - 0.02 * clamp(1.06 - c.mor, 0, 1)) *
+  (1 -
+    0.05 * Math.pow(clamp((w * c.hi) / c.shift, 0, 1), 6) -
+    // la cinghia piegata stretta sulla puleggia motrice, a rapporto corto, perde di più
+    ((c.t4 ? 0.045 : 0.1) * (rap - c.hi)) / (c.lo - c.hi));
+
+// Potenza di picco nella scala di c.P. È più bassa di c.P se il limitatore taglia prima del picco
+function picco(c) {
+  const f = costanti(c);
+
+  if (f.picco == null) {
+    f.picco = c.curve(c.peak);
+
+    for (let r = 1500; r <= c.lim + 250; r += 50) {
+      f.picco = Math.max(f.picco, c.curve(r));
+    }
+  }
+
+  return f.picco;
+}
+
+// Quanta della potenza di picco del motore arriva a terra con la trasmissione montata, da 0 a 1
+const resaTrasmissione = c => (potenzaRuota(c).P * PERDITA) / picco(c);
+
+// Potenza di picco alla ruota, in CV, come su un banco a rulli: gas aperto e velocità che sale,
+// con il variatore che lavora o in una marcia sola. giri: a quale regime si misura
+function potenzaRuota(c) {
+  const f = costanti(c);
+  const tetto = tettoFrizione(c, f, 1);
+  const massimo = c.lim + 250;
+  let P = 0;
+  let giri = c.peak;
+
+  const prova = (r, resa) => {
+    const p = ((Math.min(coppia(c, r), tetto) * r * GIRO) / CV) * resa;
+
+    if (p > P) {
+      P = p;
+      giri = r;
+    }
+  };
+
+  if (c.marce) {
+    for (let r = 1500; r <= massimo; r += 25) {
+      prova(r, c.eff);
+    }
+
+    return { P, giri };
+  }
+
+  for (let r = 1500; r <= massimo; r += 25) {
+    // sotto il regime di cambiata il rapporto è il più corto, sopra il più lungo
+    const rap = r < c.shift ? c.lo : c.hi;
+    prova(r, rendimento(c, r / rap, rap));
+  }
+
+  if (c.shift <= massimo) {
+    for (let i = 0; i <= 40; i++) {
+      const rap = lerp(c.hi, c.lo, i / 40);
+      prova(c.shift, rendimento(c, c.shift / rap, rap));
+    }
+  }
+
+  return { P, giri };
+}
+
 // Un passo di h secondi. X: stato. u: thr gas, fermo ruota bloccata dal freno, fre frenata (m/s²),
 // peso -1..1, aiuto 0 pieni 1 medi 2 nessuno,
 // pow potenza relativa, ter variazione dell'aderenza, res resistenze (m/s²), ade(F) spinta massima
@@ -577,12 +687,7 @@ function passo(c, X, u, h) {
   const sh = c.shift * (0.72 + 0.28 * thr);
   const A = (2 * Math.PI) / CIRC;
 
-  const ew =
-    c.eff *
-    (1 -
-      0.05 * Math.pow(clamp((w * c.hi) / c.shift, 0, 1), 6) -
-      // la cinghia piegata stretta sulla puleggia motrice, a rapporto corto, perde di più
-      ((c.t4 ? 0.045 : 0.1) * (X.rap - c.hi)) / (c.lo - c.hi));
+  const ew = rendimento(c, w, X.rap);
 
   let r = X.att ? w * X.rap : X.rpm;
   let tb = 1;
@@ -613,23 +718,37 @@ function passo(c, X, u, h) {
   } else {
     // la coppia trasmessa cresce col quadrato dei giri delle masse, oltre lo stacco
     const rd = (r * c.lo) / X.rap;
-    const cap = rd > c.clutch ? ((f.K * (rd * rd - c.clutch * c.clutch) * X.rap) / c.lo) * fade : 0;
+    const molle =
+      rd > c.clutch ? ((f.K * (rd * rd - c.clutch * c.clutch) * X.rap) / c.lo) * fade : 0;
+
+    if (molle && siBrucia(c, X, thr, u.pow)) {
+      X.brucia = 1;
+    }
+
+    const cap = X.brucia ? 0 : Math.min(molle, tettoFrizione(c, f, u.pow));
+
+    // variatore: il rapporto si allunga quanto basta per tenere il motore al regime di cambiata
+    const wp = Math.max(1, ((X.v + X.a * h) / CIRC) * 60);
+    let k1 =
+      X.rap +
+      clamp(
+        clamp(sh / wp, c.hi, c.lo) - X.rap,
+        -X.rap * Math.max(2.5 * h, 0.02),
+        X.rap * Math.max(1.5 * h, 0.01),
+      );
 
     if (X.att) {
-      // variatore: il rapporto si allunga quanto basta per tenere il motore al regime di cambiata
-      const wp = Math.max(1, ((X.v + X.a * h) / CIRC) * 60);
-
-      const k1 =
-        X.rap +
-        clamp(
-          clamp(sh / wp, c.hi, c.lo) - X.rap,
-          -X.rap * Math.max(2.5 * h, 0.02),
-          X.rap * Math.max(1.5 * h, 0.01),
-        );
-
       const kp = (k1 - X.rap) / h;
       const al = A * (kp * X.v + X.rap * X.a);
-      const Tc = Te - f.Ie * al;
+      const senzaCambio = Te - f.Ie * A * X.rap * X.a;
+      let Tc = Te - f.Ie * al;
+
+      // allungando in fretta il rapporto il volano spinge più di quanto la frizione tenga: il
+      // variatore si muove solo fin dove la frizione regge
+      if (Tc > cap && senzaCambio <= cap) {
+        Tc = cap;
+        k1 = X.rap + (((senzaCambio - cap) / (f.Ie * A)) * h) / Math.max(1, X.v);
+      }
 
       if (Math.abs(Tc) > cap && !(Tc < 0 && cap > 0 && -Tc < cap * 1.2)) {
         X.att = 0;
@@ -644,7 +763,7 @@ function passo(c, X, u, h) {
     if (!X.att) {
       const rb = w * X.rap;
       const sg = r >= rb ? 1 : -1;
-      const d = cap ? (((2 * f.K * rd * c.lo) / X.rap / GIRO) * X.rap) / c.lo : 0;
+      const d = cap && cap === molle ? (((2 * f.K * rd * c.lo) / X.rap / GIRO) * X.rap) / c.lo : 0;
       const al = (Te - sg * cap) / (f.Ie + h * d);
       const Tc = cap ? Te - f.Ie * al : 0;
       F = Tc * X.rap * A * ew;
@@ -652,7 +771,9 @@ function passo(c, X, u, h) {
       X.rpm = Math.max(0, r + (al * h) / GIRO);
       X.sfr = X.rpm > 500 ? clamp(1 - rb / X.rpm, 0, 1) : 0;
 
-      if (thr > 0.05) {
+      if (cap && cap < molle) {
+        X.rap = k1;
+      } else if (thr > 0.05) {
         X.rap = clamp(X.rap * (1 - clamp((9 * (X.rpm - sh)) / sh, -3, 3) * h), c.hi, c.lo);
       }
 
@@ -824,7 +945,12 @@ function rapporti(c, trk, mod) {
   const q = pista(trk);
   const lm = Math.min(c.lim, c.max + 300);
   const cu = c.curve;
-  c = { ...c, curve: r => cu(r) * (r > lm ? Math.max(0, 1 - (r - lm) / 250) : 1) };
+  // i rapporti giusti sono quelli di una frizione che tiene
+  c = {
+    ...frizioneSana(c),
+    mor: 1,
+    curve: r => cu(r) * (r > lm ? Math.max(0, 1 - (r - lm) / 250) : 1),
+  };
 
   const L = coppie(mod)
     .slice()
@@ -941,6 +1067,8 @@ function rischi(c, trk) {
     o.push('Albero al limite: qualche centinaio di giri in più e si rompe.');
   }
 
+  o.push(...rischiFrizione(c));
+
   if (c.marce) {
     o.push(...Marce.rischi(c));
   }
@@ -971,6 +1099,7 @@ const GUASTI = {
   // scooter a marce
   cro: ['Crociera rotta', 'Troppi cavalli per la crociera montata: le marce non tengono più.'],
   tor: ['Albero motore spezzato', 'Troppi cavalli per l’albero montato: ha ceduto.'],
+  fri: ['Frizione bruciata', 'Troppi cavalli per la frizione montata: ne serve una più forte.'],
 };
 
 function sforzo(P, c, dt, race) {
@@ -1009,9 +1138,14 @@ function sforzo(P, c, dt, race) {
     Marce.sforzo(P, c, u, dt);
   }
 
+  if (P.v > 12 && P.sfr > 0.03 && slittaFrizione(c, P.pow)) {
+    u.fri = Math.min(1, (u.fri || 0) + dt);
+  }
+
   for (const [k, w, m] of [
     ['cro', 'r', 'La crociera gratta: tocca il freno!'],
     ['tor', 't', 'L’albero flette: tocca il freno!'],
+    ['fri', 'f', 'La frizione slitta: troppi cavalli!'],
     ['cin', 'n', 'Puzza di cinghia: tocca un attimo il freno!'],
     ['cal', 'c', 'Il motore si indurisce: tocca il freno!'],
     ['bat', 'b', 'Batte in testa: tocca il freno!'],
@@ -1030,14 +1164,15 @@ function sforzo(P, c, dt, race) {
   // i picchi della gara, per l'usura
   u.max ||= {};
 
-  for (const k of ['cal', 'bat', 'gir', 'cin', 'cro', 'tor']) {
+  for (const k of ['cal', 'bat', 'gir', 'cin', 'cro', 'tor', 'fri']) {
     u.max[k] = Math.max(u.max[k] || 0, u[k] || 0);
   }
 
   P.duro = clamp(1 - Math.max(0, u.cal - 0.4) * 0.35, 0.7, 1);
 
-  const t =
-    u.gir > u.k
+  const t = P.brucia
+    ? 'fri'
+    : u.gir > u.k
       ? c.car > 0.03 && g <= 0
         ? 'bie'
         : 'alb'
@@ -1083,6 +1218,7 @@ const costoGuasto = m => {
       cin: 95,
       cro: 90 + Usura.prezzo(m, 'var'),
       tor: 60 + Usura.prezzo(m, 'alb'),
+      fri: 30 + Usura.prezzo(m, 'fri'),
     }[m.rotto] || 0;
 
   return Math.round(x / 5) * 5;

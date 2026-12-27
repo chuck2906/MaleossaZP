@@ -50,8 +50,8 @@ const FUNZIONE = {
     fa: 'Regola il rapporto di trasmissione. Un’escursione più ampia dà più spinta in partenza e più velocità massima a parità di motore.',
   },
   fri: {
-    fa: 'Collega il motore alla ruota in partenza. Una presa maggiore trasmette più coppia senza slittare.',
-    extra: 'Migliora la presa in partenza',
+    fa: 'Collega il motore alla ruota in partenza. Ognuna regge una certa potenza: oltre slitta e si perde velocità, molto oltre si brucia.',
+    extra: 'Regge più cavalli',
   },
   gom: {
     fa: 'Trasmettono la potenza all’asfalto. Con molti cavalli una mescola più morbida limita il pattinamento.',
@@ -139,7 +139,8 @@ const DATI_TECNICI = {
   pieno: ['Pressione piena a', v => v + ' giri/min'],
   e: ['Rendimento', piuPercento],
   k: ['Tenuta alla coppia', piuPercento],
-  cv: ['Regge fino a', v => v + ' CV'],
+  // la cinghia dei maxi regge di più sul TMAX che sull'SH
+  cv: ['Regge fino a', v => Math.round(v[famiglia(salvataggio.mount.m)] ?? v) + ' CV'],
   rap: ['Marce', v => v.map(r => virg(r)).join(', ')],
   corsa: ['Corsa', v => virg(v, v % 1 ? 1 : 0) + ' mm'],
   inn: ['Innesto', v => virg(v * 1000, 0) + ' ms'],
@@ -151,6 +152,9 @@ const DATI_DIVERSI = {
   cil: { max: 0, k: 0, m: 0, bar: 0, cv: 0 },
   mar: { rpm: ['Regime di accordo', v => v + ' giri/min'] },
   oil: { m: 0 },
+  fri: {
+    cv: ['Regge fino a', v => `${Math.round(v)} CV, si brucia oltre ${Math.round(v * BRUCIA)}`],
+  },
   acc: { cv: ['Potenza in più', v => '+' + virg(v, 1) + ' CV'] },
   ic: { e: ['Efficienza', v => Math.round(v * 100) + '%'] },
   peso: { kg: ['Massa a vuoto', v => v + ' kg'] },

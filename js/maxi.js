@@ -619,7 +619,7 @@ for (const k of ['car', 'lam', 'alb']) {
         name: 'Frizione da gara in materiale sinterizzato',
         note: 'Per i turbo sopra i 70 CV.',
         bite: 1,
-        cv: 125,
+        cv: 138,
         price: 390,
       },
     ],
@@ -633,7 +633,7 @@ for (const k of ['car', 'lam', 'alb']) {
       name: 'Frizione rinforzata per turbo',
       note: 'Dischi, molle e campana in acciaio.',
       bite: 1,
-      cv: 170,
+      cv: 200,
       price: 520,
     },
   ]);
@@ -1326,7 +1326,6 @@ function calc4(m, a, trk) {
   const grip =
     MD.gr * q('gom').mu * q('forc').g * q('amm').g * clamp(sus, 0.86, 1) * clamp(pr, 0.85, 1);
 
-  const slitta = Math.max(0, Pm / tieni - 1);
   const lo = va.lo * cor.l;
   const hi = va.hi * rul.h * cor.h;
 
@@ -1371,13 +1370,12 @@ function calc4(m, a, trk) {
     kb,
     rc,
     prog,
-    slitta,
-    cv: Math.round(tieni),
     slC,
     cinCv,
     cap,
     clutch: a.cl,
-    mor: (fri.bite * cpa.pr) / (1 + slitta * 1.2),
+    mor: fri.bite * cpa.pr,
+    regge: tieni,
     cc: cil.cc,
     lo: lo * fin * kc,
     hi: hi * fin * kc,
@@ -1511,12 +1509,10 @@ function advice4(m, a, trk) {
     o.push('L’alimentazione strozza il motore: monta quella maggiorata.');
   }
 
-  if (c.slitta > 0.02) {
-    o.push(`La frizione slitta: regge ${c.cv} CV, tu ne hai ${Math.round(c.P)}.`);
-  }
+  o.push(...rischiFrizione(c));
 
   if (c.slC > 0.02) {
-    o.push(`La cinghia slitta: regge ${c.cinCv} CV, tu ne hai ${Math.round(c.P)}.`);
+    o.push(`La cinghia slitta: regge ${c.cinCv} CV, il motore ne dà ` + `${Math.round(c.P)}.`);
   }
 
   const d = c.shift - I.use;
@@ -1598,6 +1594,7 @@ const guasto4 = m => {
       pist: 220 * n + c.price * 0.45,
       alb: 520 + c.price * 0.2,
       bie: 260 * n + part('rin', m.rin).price * 0.6,
+      fri: 60 + Usura.prezzo(m, 'fri'),
     }[m.rotto] || 0;
 
   return Math.round(x / 10) * 10;

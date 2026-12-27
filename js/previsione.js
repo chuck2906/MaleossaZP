@@ -97,6 +97,7 @@ const Previsione = {
     const { c } = rivale;
     const X = (rivale.sim ||= inizio(c));
     Object.assign(X, stato.mo, {
+      brucia: 0,
       t: stato.t,
       s: stato.s,
       v: stato.v,

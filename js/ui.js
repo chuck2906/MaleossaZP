@@ -886,6 +886,12 @@ function cambiaRegolazione(voce, nuovoValore) {
 
 function montaPezzo(tipo, id) {
   const prima = { ...salvataggio.mount };
+
+  // frizione bruciata: montarne un'altra risolve il guasto
+  if (tipo === 'fri' && id !== prima.fri && prima.rotto === 'fri') {
+    delete salvataggio.mount.rotto;
+  }
+
   salvataggio.mount[tipo] = id;
 
   if (tipo === 'cil') {
@@ -1130,7 +1136,7 @@ const UI = {
           );
           return (
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
-            `${prestazioni.P.toFixed(1).replace('.', ',')} CV</em><small>` +
+            `${picco(prestazioni).toFixed(1).replace('.', ',')} CV</em><small>` +
             `${scooter.n ? MODELLI[scooter.mount.m].n + '. ' : ''}` +
             `${cilindro.name}, ${Math.round(prestazioni.mass - pesoPil(scooter.mount))} kg. ` +
             (scooter.mount.rotto ? '<b>' + GUASTI[scooter.mount.rotto][0] + '.</b> ' : '') +
@@ -1657,6 +1663,7 @@ const UI = {
       regolazioniDi(this.stradaRegolazioni),
       percorsoDi(this.stradaRegolazioni),
     );
+    const potenza = prestazioni.curve;
     const cavalliMax = Math.max(12, Math.ceil(prestazioni.P / 6) * 6);
     const quattroTempi = prestazioni.t4;
     const giriMin = quattroTempi || prestazioni.marce ? 1500 : 3000;
@@ -1703,8 +1710,8 @@ const UI = {
       ctx.stroke();
     };
 
-    linea(giri => (prestazioni.curve(giri) / giri) * prestazioni.peak * 0.62, '#ff9d1c', 2);
-    linea(prestazioni.curve, '#b9e51e', 3.5);
+    linea(giri => (potenza(giri) / giri) * prestazioni.peak * 0.62, '#ff9d1c', 2);
+    linea(potenza, '#b9e51e', 3.5);
     ctx.setLineDash([5, 4]);
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.5;
@@ -1730,7 +1737,7 @@ const UI = {
     if (giriAttuali) {
       ctx.fillStyle = '#ff3b12';
       ctx.beginPath();
-      ctx.arc(ascissa(giriAttuali), ordinata(prestazioni.curve(giriAttuali)), 6, 0, 7);
+      ctx.arc(ascissa(giriAttuali), ordinata(potenza(giriAttuali)), 6, 0, 7);
       ctx.fill();
     }
   },
@@ -2076,7 +2083,7 @@ const UI = {
 
     this.ripresaDopoGuasto = ripresa;
     this.mostraRisultato(
-      'Motore da riparare',
+      salvataggio.mount.rotto === 'fri' ? 'Frizione da cambiare' : 'Motore da riparare',
       this.avaria() +
         `<h3>${mecc()} dice</h3><ul>${
           rischi(
