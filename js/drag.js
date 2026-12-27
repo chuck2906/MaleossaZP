@@ -225,7 +225,7 @@ function quota(sfidante, prestazioniMie) {
     prestazioniMie || calc(Usura.monta(salvataggio.mount), regolazioniDi(percorso.id), percorso);
 
   // una frizione che si brucia non deve far salire la quota
-  if (mioScooter.P > mioScooter.regge * BRUCIA) {
+  if (picco(mioScooter) > mioScooter.regge * BRUCIA) {
     mioScooter = frizioneSana(mioScooter);
   }
 
@@ -2271,7 +2271,7 @@ Object.assign(UI, {
       `<small>` +
       (tempoFatto.m
         ? `${tempoFatto.n ? (MODELLI[tempoFatto.m]?.n || '') + ', ' : ''}` +
-          `${tempoFatto.cc} cc, ${formatta(tempoFatto.cv, 1)} CV, uscita a ${tempoFatto.v} ` +
+          `${tempoFatto.cc} cc, ${formatta(alMotore(tempoFatto.cv), 1)} CV, uscita a ${tempoFatto.v} ` +
           `km/h. ${new Date(tempoFatto.d).toLocaleDateString('it-IT')}`
         : tempoFatto.cc + ' cc') +
       `</small></span><em>${fmt(tempoFatto.t)}</em></li>`;

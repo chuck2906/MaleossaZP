@@ -887,7 +887,7 @@ const Marce = {
 
       return giri;
     });
-    const regge = (c.dischi * CV) / 0.88 / (f.rs * GIRO);
+    const regge = (c.dischi * CV) / PERDITA / (f.rs * GIRO);
     d = { rap, cambi, tieni: 1.5 * c.mor * regge, ultima: rap.length - 1 };
     this.memoria.set(c, d);
     return d;
@@ -898,19 +898,19 @@ const Marce = {
 
   // Troppi cavalli per i pezzi montati: cosa cede, detto prima della gara
   rischi(c) {
-    const quanti = v => virg(v, 1) + ' CV';
+    const quanti = v => virg(alMotore(v), 1) + ' CV';
     const o = [];
 
     for (const [regge, nome, cosa, rimedio] of [
       [c.crociera, 'crociera', 'salta', 'Serve una crociera rinforzata'],
       [c.imbiellaggio, 'albero motore', 'si rompe', 'Serve un albero da corsa'],
     ]) {
-      const troppo = c.P / regge;
+      const troppo = picco(c) / regge;
 
       if (troppo > 1.12) {
         o.push(
           `<b>Così ${nome === 'albero motore' ? 'l’' : 'la '}${nome} ${cosa}:</b> il motore dà ` +
-            `${quanti(c.P)}, regge fino a ${quanti(regge)}. ${rimedio}.`,
+            `${quanti(picco(c))}, regge fino a ${quanti(regge)}. ${rimedio}.`,
         );
       } else if (troppo > 1) {
         o.push(`${maiuscola(nome)} al limite: regge fino a ${quanti(regge)}.`);

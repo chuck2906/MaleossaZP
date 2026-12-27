@@ -1512,7 +1512,10 @@ function advice4(m, a, trk) {
   o.push(...rischiFrizione(c));
 
   if (c.slC > 0.02) {
-    o.push(`La cinghia slitta: regge ${c.cinCv} CV, tu ne hai ${Math.round(c.P)}.`);
+    o.push(
+      `La cinghia slitta: regge ${Math.round(alMotore(c.cinCv))} CV, il motore ne dà ` +
+        `${Math.round(alMotore(c.P))}.`,
+    );
   }
 
   const d = c.shift - I.use;

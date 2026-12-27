@@ -26,6 +26,8 @@ I motori Cristofolini (TCR) per lo Zip SP sono in Officina, Motore, "Motori Cris
 
 Ogni frizione ha i cavalli che regge (`cv` nel catalogo). Oltre slitta e si perde velocità; oltre 1,4 volte tanto (`BRUCIA` in `js/engine.js`) si brucia all’istante e la gara finisce. La più forte di ogni scooter regge con margine il motore più potente che ci si può montare. L’avviso è in Officina e nella pagina della gara.
 
+Nel catalogo i cavalli (`p`, `cap`, `cv`) sono dopo una perdita fissa del 12% (`PERDITA` in `js/engine.js`). Il gioco li mostra riportati al motore. L’Officina scrive la potenza di picco al motore quando si lavora sul motore, e quella di picco alla ruota (`potenzaRuota`) nelle regolazioni e nei pezzi di trasmissione e assetto: quest’ultima conta variatore, cinghia, rapporti e frizione.
+
 ## Scooter a marce
 
 Smallframe 50 e Largeframe 125 (`js/marce.js`) hanno primaria, 4 rapporti e frizione, separati dal variatore degli altri scooter. Il gioco simula ogni passo della cambiata: leva tirata, marcia che entra, dischi che si chiudono, giri che calano. Quanto aiuta lo decide l'opzione "Aiuti alla guida":

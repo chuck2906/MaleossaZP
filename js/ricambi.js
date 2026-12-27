@@ -113,13 +113,13 @@ const FUNZIONE = {
 const piuPercento = v => (v >= 1 ? '+' : '−') + virg(Math.abs(v - 1) * 100, 1) + '%';
 const DATI_TECNICI = {
   cc: ['Cilindrata', v => v + ' cc'],
-  p: ['Potenza base', v => virg(v, 1) + ' CV'],
+  p: ['Potenza base al motore', v => virg(alMotore(v), 1) + ' CV'],
   rpm: ['Regime di potenza', v => v + ' giri/min'],
   rc: ['Compressione', v => virg(v, 1) + ':1'],
   cool: ['Raffreddamento', v => '−' + v + ' °C'],
   max: ['Regime massimo', v => v + ' giri/min'],
   m: ['Resa', piuPercento],
-  cap: ['Alimenta fino a', v => virg(v, 1) + ' CV'],
+  cap: ['Alimenta fino a', v => virg(alMotore(v), 1) + ' CV'],
   jet: ['Getto di partenza', v => v],
   lim: ['Limitatore', v => (v > 20000 ? 'Assente' : v + ' giri/min')],
   heat: ['Temperatura', v => (v > 0 ? '+' : '−') + Math.abs(v) + ' °C'],
@@ -139,7 +139,11 @@ const DATI_TECNICI = {
   pieno: ['Pressione piena a', v => v + ' giri/min'],
   e: ['Rendimento', piuPercento],
   k: ['Tenuta alla coppia', piuPercento],
-  cv: ['Regge fino a', v => v + ' CV'],
+  // la cinghia dei maxi regge di più sul TMAX che sull'SH
+  cv: [
+    'Regge fino a',
+    v => Math.round(alMotore(v[famiglia(salvataggio.mount.m)] ?? v)) + ' CV al motore',
+  ],
   rap: ['Marce', v => v.map(r => virg(r)).join(', ')],
   corsa: ['Corsa', v => virg(v, v % 1 ? 1 : 0) + ' mm'],
   inn: ['Innesto', v => virg(v * 1000, 0) + ' ms'],
@@ -151,8 +155,14 @@ const DATI_DIVERSI = {
   cil: { max: 0, k: 0, m: 0, bar: 0, cv: 0 },
   mar: { rpm: ['Regime di accordo', v => v + ' giri/min'] },
   oil: { m: 0 },
-  fri: { cv: ['Regge fino a', v => `${v} CV, si brucia oltre ${Math.round(v * BRUCIA)}`] },
-  acc: { cv: ['Potenza in più', v => '+' + virg(v, 1) + ' CV'] },
+  fri: {
+    cv: [
+      'Regge fino a',
+      v =>
+        `${Math.round(alMotore(v))} CV al motore, si brucia oltre ${Math.round(alMotore(v * BRUCIA))}`,
+    ],
+  },
+  acc: { cv: ['Potenza in più', v => '+' + virg(alMotore(v), 1) + ' CV'] },
   ic: { e: ['Efficienza', v => Math.round(v * 100) + '%'] },
   peso: { kg: ['Massa a vuoto', v => v + ' kg'] },
   zav: { kg: ['Peso', v => v + ' kg'] },

@@ -470,7 +470,7 @@ const Classifica = {
 
     const voce = ({ nome, io, riga: [, , m, cc, cv, v, t, d] }, indice) =>
       `<li><b>${indice + 1}</b><span>${esc(nome)}${io ? ' (tu)' : ''}<small>` +
-      `${MODELLI[m].n}, ${Math.round(cc)} cc, ${decimale(cv)} CV, uscita a ${Math.round(v)} ` +
+      `${MODELLI[m].n}, ${Math.round(cc)} cc, ${decimale(alMotore(cv))} CV, uscita a ${Math.round(v)} ` +
       `km/h. ${new Date(d).toLocaleDateString('it-IT')}</small></span><em>${fmt(t)}</em></li>`;
 
     return (
