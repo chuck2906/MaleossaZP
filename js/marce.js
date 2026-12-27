@@ -18,7 +18,7 @@ Object.assign(MODELLI, {
     br: 0.8,
     ci: 1.3,
     d: 'Lamiera, motore laterale e quattro marce al manubrio. Compatto, stretto e leggero.',
-    c: ['#8fc7c0', '#f2ecdc', '#d9552b'],
+    c: ['#84a9f0', '#eef3f8', '#22356f'],
     rim: '#c9ccd0',
   },
   large: {

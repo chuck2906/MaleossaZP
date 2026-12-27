@@ -53,7 +53,7 @@ module.exports = S => {
   };
 
   // mezza sezione destra divisa in due: sotto e sopra la linea
-  const SCOCCA = curva(S.scocca);
+  const SCOCCA = S.scocca && curva(S.scocca);
 
   function sezione(k, stretta = 0, avanti = 0) {
     const [bx, by, tx, ty, w0, hm, zb, hs] = SCOCCA(k);
@@ -82,7 +82,7 @@ module.exports = S => {
   }
 
   const K = [...passi(0, 0.1, 3), ...passi(0.1, 0.92, 25).slice(1), ...passi(0.92, 1, 4).slice(1)];
-  const sezioni = [
+  const sezioni = S.scocca && [
     ...passi(90, 15, 4).map(g => {
       const a = g * F.GRADI;
       return sezione(0, 0.026 * (1 - Math.cos(a)), 0.026 * Math.sin(a));
@@ -330,7 +330,7 @@ module.exports = S => {
 
   // ---------- scudo e pedana: una sola lamiera piegata, dall'alto al piede della sella
   // percorso di mezzeria: x, y, mezza larghezza, quanto i bordi scappano indietro
-  const VIA = percorso(S.lamiera, 52);
+  const VIA = S.lamieraPronta || percorso(S.lamiera, 52);
 
   const lamiera = (v, u, su = 0) => {
     const i = Math.min(VIA.length - 2, Math.max(1, v));
@@ -340,7 +340,8 @@ module.exports = S => {
     const n = [-t[1], t[0], 0];
     const z = w * u;
     const scudo = liscio(0.29, 0.42, y);
-    const spina = 0.02 * scudo * Math.exp(-((z / 0.05) ** 2)) * liscio(0.93, 0.8, y);
+    const spina =
+      (S.nervatura ?? 0.02) * scudo * Math.exp(-((z / 0.05) ** 2)) * liscio(0.93, 0.8, y);
     const labbro = 0.006 * scudo * Math.pow(Math.abs(u), 14);
     const tunnel = 0.014 * (1 - scudo) * Math.exp(-((z / 0.04) ** 4));
     const cade = 0.012 * (1 - scudo) * Math.pow(Math.abs(u), 9);
@@ -364,6 +365,10 @@ module.exports = S => {
 
   function scudo() {
     const G = VIA.slice(0, fineScudo + 1).map((_, v) => COLONNE.map(u => lamiera(v, u)));
+    if (!S.cassetto) {
+      return [pezzo('vernice1', V1, rete(G), 38)];
+    }
+
     // cassettino dietro lo scudo, con lo sportello
     const cassetto = (() => {
       const A = passi(0, 1, 14).map(k => {
@@ -444,9 +449,12 @@ module.exports = S => {
     const G = righe.map((_, i) => COLONNE.map(u => lamiera(fineScudo + i, u)));
     const listello = z => {
       const V = VIA.map((_, i) => i).filter(
-        i => VIA[i][0] < 0.862 && VIA[i][0] > S.listelli && VIA[i][1] < 0.3,
+        i =>
+          VIA[i][0] > S.listelli &&
+          (S.listelliSu ? VIA[i][1] < S.listelliSu : VIA[i][0] < 0.862 && VIA[i][1] < 0.3),
       );
-      const P = V.map(v => lamiera(v, z / VIA[v][2], 0));
+      // un filo sotto la superficie: dove la lamiera risale non deve spuntare davanti
+      const P = V.map(v => lamiera(v, z / VIA[v][2], S.listelliSu ? -0.0018 : 0));
       const alza = (p, h, dz = 0) => [p[0], p[1] + h, p[2] + dz];
       const sez = [
         [-0.0105, 0],
@@ -485,7 +493,12 @@ module.exports = S => {
       14,
     );
     return [
-      pezzo('vernice1', V1, [rete(G), coppia(tubo(bordo(1), 0.0055, { lati: 8 }))], 40),
+      ...(S.bordoChiaro
+        ? [
+            pezzo('vernice1', V1, rete(G), 40),
+            pezzo('metallo (bordo)', '#d5d9dc', coppia(tubo(bordo(1), 0.0062, { lati: 8 })), 40),
+          ]
+        : [pezzo('vernice1', V1, [rete(G), coppia(tubo(bordo(1), 0.0055, { lati: 8 }))], 40)]),
       pezzo(
         'metallo (alluminio)',
         ALLUMINIO,
@@ -498,9 +511,10 @@ module.exports = S => {
         L.map(l => l[2]),
         40,
       ),
+      // con i listelli che risalgono lo scudo il centro è cromato, altrimenti è in gomma
       pezzo(
-        'gomma (nero)',
-        NERO,
+        S.listelliSu ? 'metallo (cromo)' : 'gomma (nero)',
+        S.listelliSu ? CROMO : NERO,
         L.map(l => l[1]),
         30,
       ),
@@ -530,7 +544,7 @@ module.exports = S => {
   }
 
   // ---------- calandra: la lama che copre lo sterzo davanti allo scudo, con le prese d'aria
-  const SPINA = curva(S.calandra);
+  const SPINA = S.calandra && curva(S.calandra);
   const spina = (y, u) => {
     const [x, w] = SPINA(y);
     // i bordi poggiano sulla lamiera dello scudo
@@ -790,12 +804,14 @@ module.exports = S => {
     });
     const mezzo = rete(G, { chiusa: true });
     const collo = botte(
-      [
-        [0.93, 0.9, 0.046],
-        [0.912, 0.898, 0.044],
-        [0.89, 0.904, 0.041],
-        [0.868, 0.915, 0.036],
-      ].map(([y, x, r]) =>
+      (
+        S.collo || [
+          [0.93, 0.9, 0.046],
+          [0.912, 0.898, 0.044],
+          [0.89, 0.904, 0.041],
+          [0.868, 0.915, 0.036],
+        ]
+      ).map(([y, x, r]) =>
         passi(0, 360, 30)
           .slice(0, -1)
           .map(g => [
@@ -1649,17 +1665,14 @@ module.exports = S => {
   }
 
   const pezzi = {
-    'scocca': scocca(),
-    'sottoscocca': sottoscocca(),
+    ...(S.scocca && { scocca: scocca(), sottoscocca: sottoscocca() }),
     ...(S.cofani && { cofani: cofani() }),
     'scudo': scudo(),
     'scudo-bordo': bordoscudo(),
     'pedana': pedana(),
-    'calandra': calandra(),
-    'sella': sella(),
-    'sottosella': sottosella(),
-    'fanale-posteriore': fanale(),
-    'portatarga__targa': targa(),
+    ...(S.calandra && { calandra: calandra() }),
+    ...(S.sella && { sella: sella(), sottosella: sottosella() }),
+    ...(S.fanale && { 'fanale-posteriore': fanale(), 'portatarga__targa': targa() }),
     'telaio': telaio(),
     'carter': carter(),
     'volano': volano(),
@@ -1672,15 +1685,22 @@ module.exports = S => {
     'sterzo-fari': faroAvanti(),
     'sterzo-strumenti__senza-mychron': strumenti(),
     'sterzo-sede-mychron__mychron': sedeMychron(),
-    'sterzo-parafango': parafango(),
+    ...(S.parafango && { 'sterzo-parafango': parafango() }),
     'sterzo-forcella': forcella(),
     'ruota-anteriore-gomma': M.gomma(ASSE, R, LARGA, S.fiancoChiaro),
     'ruota-anteriore-cerchio': M.cerchione(ASSE, LARGA),
-    'ruota-anteriore-disco': M.tamburo(ASSE, LARGA, -1),
+    'ruota-anteriore-disco': M.tamburo(ASSE, LARGA, S.forcellaDestra ? 1 : -1),
     'ruota-posteriore-gomma': M.gomma(DIETRO, R, LARGA, S.fiancoChiaro),
     'ruota-posteriore-cerchio': M.cerchione(DIETRO, LARGA),
     'ruota-posteriore-disco': M.tamburo(DIETRO, LARGA, 1),
   };
+
+  if (S.forcellaDestra) {
+    pezzi['sterzo-forcella'] = pezzi['sterzo-forcella'].map(q => ({
+      ...q,
+      forma: specchia(unisci(q.forma)),
+    }));
+  }
 
   // misure proprie di ogni telaio: passo, manubrio, motore
   const muovi = (nome, fn) => {
