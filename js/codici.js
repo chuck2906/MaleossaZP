@@ -38,6 +38,9 @@ const CODICE_OTTICA = 'ec37517e223ba732a9e9e1b73d66d1d232ccb401639c130a23c5d57a0
 // codice personale del TMAX da record
 const CODICE_TMAX = '55b2ce74d2bc4292b315a9a86c46fa2eba027347208598dd7ae219b738cf2486';
 
+// codice personale del secondo TMAX, senza un nome suo
+const CODICE_TMAX2 = '8ce04c63321928a3393c2c4234ab75093c939fe5b612712b8a0d424b0a4a7778';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -136,6 +139,15 @@ Object.assign(AZIONI, {
     if (h === CODICE_TMAX) {
       UI.messaggioCodice = scooterMiei(['tmax'])
         ? 'Il TMAX da record è in Garage, messo a punto e pronto a correre.'
+        : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
+
+    if (h === CODICE_TMAX2) {
+      UI.messaggioCodice = scooterMiei(['tmax2'])
+        ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
         : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();

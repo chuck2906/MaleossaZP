@@ -19148,10 +19148,35 @@ const MIEI = {
     m: 'tmax560',
     n: 'TMAX da record',
     c: ['#101114', '#ff3b12', '#d9a520'],
+    pronto: TMAX_RECORD,
+  },
+  // stessi pezzi, sulla Linea regolato per tenere il motore più fresco
+  tmax2: {
+    m: 'tmax560',
+    n: '',
+    c: ['#7a1fd1', '#1b1b1e', '#ff5a36'],
+    pronto: {
+      mount: TMAX_RECORD.mount,
+      adj: {
+        drag: TMAX_RECORD.adj.drag,
+        linea: {
+          ...TMAX_RECORD.adj.linea,
+          bst: 1.5,
+          jet: 178,
+          spi: 4,
+          adv: 17,
+          vc: 33.75,
+          zp: 3,
+          zs: 2,
+          rol: 19,
+          mol: 0,
+        },
+      },
+    },
   },
 };
 
-// il codice di sempre porta questi, gli altri due codici uno scooter solo
+// il codice di sempre porta questi, gli altri codici uno scooter solo
 const MIEI_BASE = ['l115', 's6rt', 'tcr4'];
 const cilindroMio = id => MIEI[id].cil || id;
 
@@ -19174,8 +19199,10 @@ const MONTAGGIO_MIO = {
 };
 
 function regolaMio(scooter) {
-  if (scooter.mio === 'tmax') {
-    scooter.adj = structuredClone(TMAX_RECORD.adj);
+  const { pronto } = MIEI[scooter.mio];
+
+  if (pronto) {
+    scooter.adj = structuredClone(pronto.adj);
     return;
   }
 
@@ -19224,9 +19251,10 @@ function scooterMiei(quali = MIEI_BASE) {
 
   for (const id of quali) {
     const scooter = trova(id);
-    const cil = id === 'tmax' ? TMAX_RECORD.mount.cil : cilindroMio(id);
+    const { pronto } = MIEI[id];
+    const cil = pronto ? pronto.mount.cil : cilindroMio(id);
     const [sc, la, tr, bo] = taratura(part('cil', cil))?.mm || [0, 0, 0, 0];
-    const pezzi = id === 'tmax' ? TMAX_RECORD.mount : { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
+    const pezzi = pronto ? pronto.mount : { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
     delete scooter.mount.rotto;
     scooter.luci = { ...scooter.luci, [cil]: { sc, la, tr, bo } };
@@ -24606,6 +24634,9 @@ const CODICE_OTTICA = 'ec37517e223ba732a9e9e1b73d66d1d232ccb401639c130a23c5d57a0
 // codice personale del TMAX da record
 const CODICE_TMAX = '55b2ce74d2bc4292b315a9a86c46fa2eba027347208598dd7ae219b738cf2486';
 
+// codice personale del secondo TMAX, senza un nome suo
+const CODICE_TMAX2 = '8ce04c63321928a3393c2c4234ab75093c939fe5b612712b8a0d424b0a4a7778';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -24704,6 +24735,15 @@ Object.assign(AZIONI, {
     if (h === CODICE_TMAX) {
       UI.messaggioCodice = scooterMiei(['tmax'])
         ? 'Il TMAX da record è in Garage, messo a punto e pronto a correre.'
+        : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
+
+    if (h === CODICE_TMAX2) {
+      UI.messaggioCodice = scooterMiei(['tmax2'])
+        ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
         : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();
