@@ -283,6 +283,16 @@ Le regole del database sono in `strumenti/firestore.rules` e vanno incollate a m
 
 Per nascondere un nickname dalla classifica: raccolta `gestione`, documento `bloccati`, campo `nomi` (elenco di testi in minuscolo). Password dimenticata: “Password dimenticata” nel gioco manda l’email per sceglierne un’altra. Per liberare un nickname si cancellano l’utente in Authentication e i documenti in `nick`, `utenti` e `salvataggi`.
 
+## Giocatori online e sfide
+
+Nella pagina Online chi è registrato vede chi altro ha il gioco aperto, con lo scooter e se è libero, e lo sfida con un tocco (`js/sfide.js`). Il gioco apre una stanza e ne manda il codice all’altro, che ha un minuto per accettare; la gara passa dalla stanza come sempre. Chi dirige una stanza può invitare allo stesso modo altri giocatori. “Non disturbare” toglie dall’elenco.
+
+Le schede di chi è online scadono da sole dopo poco più di due minuti e spariscono subito se si lascia il gioco. Letture e scritture sono distanziate per restare nei limiti gratuiti di Firestore.
+
+## Piazza
+
+La chat di tutti i giocatori registrati (`js/piazza.js`). I messaggi durano 15 minuti e non c’è un archivio: ogni giocatore ha 5 posti che riusa, e chi apre la Piazza cancella quelli scaduti. Toccando un nome si nascondono i suoi messaggi. Un nickname messo in `gestione/bloccati` non può scrivere né comparire.
+
 ## Statistiche
 
 Il sito conta visite e gare avviate con [GoatCounter](https://www.goatcounter.com), senza cookie. A GoatCounter non arrivano nomi dei giocatori né codici delle stanze.

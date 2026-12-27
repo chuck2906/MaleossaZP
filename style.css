@@ -675,6 +675,100 @@ input[type='color'] {
   font: 700 28px var(--t);
   letter-spacing: 0.12em;
 }
+#sfida {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  width: min(440px, 94vw);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--pap);
+  border-top: 6px solid var(--red);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+#sfida[hidden] {
+  display: none;
+}
+#sfida p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#sfida small,
+.presenti small {
+  display: block;
+  color: #5b574e;
+}
+.presenti {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.presenti li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.presenti em {
+  color: #5b574e;
+}
+#pzlog {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#pzlog li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+#pzlog button[data-a='pznome'] {
+  min-height: 0;
+  padding: 2px 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+#pzlog time {
+  margin-left: 8px;
+  color: #5b574e;
+  font-size: 13px;
+}
+#pzlog p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+#pzlog .me b {
+  color: var(--red);
+}
+#pzlog .nota {
+  color: #5b574e;
+  border: 0;
+}
+#pzmsg {
+  margin: 0;
+  padding: 0 16px;
+  font-size: 14px;
+}
+#pzform {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 2px solid var(--line);
+}
+#pzform input {
+  flex: 1;
+  min-width: 0;
+}
 #toast {
   position: fixed;
   left: 50%;

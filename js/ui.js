@@ -1066,6 +1066,10 @@ const UI = {
       this.dopo();
     }
 
+    if (pagina === 'piazza') {
+      Piazza.apri();
+    }
+
     const pannello = app.querySelector('.panel');
 
     if (pannello) {
@@ -1140,6 +1144,7 @@ const UI = {
         'nick',
       ) +
       `${pulsante('go', 'Migliori tempi', '', 'tempi')}${pulsante('go', 'Online', '', 'online')}` +
+      pulsante('go', 'Piazza<small>Chatta con tutti</small>', '', 'piazza') +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
       `${pulsante('go', 'Opzioni', '', 'opzioni')}` +
       `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
@@ -1863,6 +1868,7 @@ const UI = {
     if (!rete.collegamento) {
       return (
         `<section class="panel">${intestazione('Online')}<div class="scroller">` +
+        `${Sfide.sezione()}<h3>Stanza con gli amici</h3>` +
         `<p>Crea una stanza e passa il codice agli amici, oppure entra nella loro. Si corre ` +
         `in due o in tre insieme, con tabellone fino a dodici piloti, ognuno con il proprio ` +
         `scooter.</p><div class="cols">${Conto.campo('onn', 'Il tuo nome')}</div><p>` +
@@ -1884,7 +1890,7 @@ const UI = {
           : '') +
         (WEB
           ? `<div class="row">${pulsante('prete', 'Prova la connessione')}</div>` +
-            ('<p class="fine">Non serve un account. Chi crea la stanza può uscire un attimo per ' +
+            ('<p class="fine">Per le stanze non serve registrarsi. Chi crea la stanza può uscire un attimo per ' +
               'mandare il codice, poi deve tornare qui.</p>')
           : '<p class="fine">Da questa copia non si gioca online con gli amici. Apri il <a ' +
             'href="https://chuck2906.github.io/MaleossaZP/" target="_blank" rel="noopener">gioco ' +
@@ -1921,7 +1927,7 @@ const UI = {
         )
         .join('') +
       `</ul>\n      ` +
-      `${this.squadre()}${this.tabellone()}${this.posta()}` +
+      `${Sfide.nellaStanza()}${this.squadre()}${this.tabellone()}${this.posta()}` +
       (rete.tabellone && this.comandiDirettore()
         ? `<div class="row">${this.comandiDirettore()}</div>`
         : '') +
@@ -2299,6 +2305,11 @@ const UI = {
   },
 };
 
+const codiceStanza = () => {
+  const ALFABETO = 'abcdefghjklmnpqrstuvwxyz';
+  return Array.from({ length: 4 }, () => ALFABETO[(Math.random() * ALFABETO.length) | 0]).join('');
+};
+
 const AZIONI = {
   vendi(conferma) {
     if (!conferma) {
@@ -2633,14 +2644,7 @@ const AZIONI = {
   },
 
   host() {
-    const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let codice = '';
-
-    for (let i = 0; i < 4; i++) {
-      codice += ALFABETO[(Math.random() * ALFABETO.length) | 0];
-    }
-
-    UI.entraInStanza(codice.toLowerCase(), true);
+    UI.entraInStanza(codiceStanza(), true);
   },
 
   join() {
@@ -2655,6 +2659,7 @@ const AZIONI = {
   },
 
   leave() {
+    Sfide.ritira();
     Net.esci();
     UI.go('online');
   },

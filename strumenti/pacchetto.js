@@ -51,6 +51,8 @@ const FILE = [
   'conto',
   'classifica',
   'nuvola',
+  'sfide',
+  'piazza',
   'aggiorna',
   'main',
 ];

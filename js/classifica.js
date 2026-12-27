@@ -25,7 +25,7 @@ const Classifica = {
   },
 
   // --- Firestore senza librerie
-  async chiedi(percorso, corpo, permesso) {
+  async chiedi(percorso, corpo, permesso, { keepalive } = {}) {
     let risposta;
 
     try {
@@ -36,6 +36,7 @@ const Classifica = {
           ...(permesso && { authorization: 'Bearer ' + permesso }),
         },
         body: corpo && JSON.stringify(corpo),
+        keepalive,
         signal: AbortSignal.timeout?.(15000),
       });
     } catch (e) {
@@ -67,7 +68,7 @@ const Classifica = {
         k,
         typeof v === 'string'
           ? { stringValue: v }
-          : ['x', 'cc', 'd'].includes(k)
+          : ['x', 'cc', 'd', 'g'].includes(k)
             ? { integerValue: String(Math.round(v)) }
             : { doubleValue: v },
       ]),

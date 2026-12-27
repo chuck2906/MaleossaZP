@@ -295,6 +295,9 @@ const Conto = {
   },
 
   esci() {
+    Sfide.sparisci();
+    Sfide.presenti = null;
+    Piazza.chiudi();
     this.dati = { primo: this.dati.primo, imp: this.dati.imp };
     Nuvola.scelta = null;
     this.sospeso = null;

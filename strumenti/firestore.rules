@@ -8,6 +8,14 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == chi;
     }
 
+    function mioNome(chi, n) {
+      return n == get(/databases/$(database)/documents/utenti/$(chi)).data.n;
+    }
+
+    function scooter(d) {
+      return potenza(d.m) > 0 && d.cc is int && d.cc > 0 && d.cc < 1000;
+    }
+
     function bloccato(nick) {
       let elenco = /databases/$(database)/documents/gestione/bloccati;
       return exists(elenco) && nick in get(elenco).data.nomi;
@@ -89,6 +97,62 @@ service cloud.firestore {
         && request.resource.data.j is string && request.resource.data.j.size() < 400000
         && request.resource.data.g is int
         && request.resource.data.q == request.time;
+    }
+
+    // Chi ha il gioco aperto (js/sfide.js). Lo vede solo chi è registrato
+    match /online/{chi} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 30;
+      allow create, update: if sono(chi)
+        && request.resource.data.keys().hasOnly(['n', 'm', 'cc', 's', 'g', 'q'])
+        && scooter(request.resource.data)
+        && request.resource.data.s in ['libero', 'gara', 'stanza']
+        && request.resource.data.g is int
+        && request.resource.data.q == request.time
+        && ((resource != null && resource.data.n == request.resource.data.n)
+          || mioNome(chi, request.resource.data.n));
+      allow delete: if sono(chi);
+    }
+
+    // Una sfida alla volta per giocatore: quella di prima deve avere una risposta o un minuto
+    match /inviti/{a} {
+      allow get: if sono(a)
+        || (request.auth != null && (resource == null || resource.data.da == request.auth.uid));
+      allow create, update: if request.auth != null && request.auth.uid != a
+        && request.resource.data.keys().hasOnly(['da', 'n', 'c', 'm', 'cc', 'q'])
+        && scooter(request.resource.data)
+        && request.resource.data.da == request.auth.uid
+        && request.resource.data.c.matches('^[a-z]{4}$')
+        && request.resource.data.q == request.time
+        && (resource == null || 'r' in resource.data
+          || resource.data.q < request.time - duration.value(60, 's'))
+        && mioNome(request.auth.uid, request.resource.data.n)
+        && !bloccato(request.resource.data.n.lower())
+        && exists(/databases/$(database)/documents/online/$(a));
+      allow update: if sono(a)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
+        && request.resource.data.r in ['si', 'no'];
+      allow delete: if sono(a) || (request.auth != null && resource.data.da == request.auth.uid);
+    }
+
+    // Messaggi della Piazza (js/piazza.js): 5 posti a testa, che chiunque sia registrato può cancellare
+    // dopo 15 minuti
+    match /piazza/{posto} {
+      allow list: if request.auth != null && request.query.limit <= 50;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['u', 'n', 't', 'q'])
+        && request.resource.data.u == request.auth.uid
+        && posto in [request.auth.uid + '_0', request.auth.uid + '_1', request.auth.uid + '_2',
+          request.auth.uid + '_3', request.auth.uid + '_4']
+        && request.resource.data.t is string
+        && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 330
+        && request.resource.data.q == request.time
+        && (resource == null || resource.data.q < request.time - duration.value(8, 's'))
+        && mioNome(request.auth.uid, request.resource.data.n)
+        && !bloccato(request.resource.data.n.lower());
+      allow delete: if request.auth != null && (resource == null
+        || resource.data.u == request.auth.uid
+        || resource.data.q < request.time - duration.value(15, 'm'));
     }
 
     // nickname da nascondere: si scrive solo dalla console, campo nomi, tutto minuscolo
