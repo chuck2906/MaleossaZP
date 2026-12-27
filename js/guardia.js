@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 71;
+const VERSIONE_REGOLE = 72;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -476,20 +476,19 @@ const Guardia = {
     return { m: montaggio, a: regolazioni };
   },
 
-  // Il meglio che quello scooter può fare quel giorno su quella strada: via perfetta, raffiche
-  // tutte a favore, motore in giornata sì, curve ignorate.
+  // Il meglio che quello scooter può fare su quella strada: via perfetta, curve ignorate.
   // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa
-  limiteScooter(montaggio, regolazioni, percorso, distanza, condizioni) {
+  limiteScooter(montaggio, regolazioni, percorso, distanza) {
     // chi apre meno il gas può non far slittare la frizione: il limite non ne tiene conto
     const prestazioni = frizioneSana(calc(montaggio, regolazioni, percorso));
     const tracciato = via3d(percorso);
-    const ventoMigliore = condizioni.w - (0.5 + Math.abs(condizioni.w) * 0.3) * 1.65;
+    const condizioni = meteoDi(percorso);
     let tempoMigliore = 1e9;
     let velocitaMigliore = 0;
 
     for (const peso of [0, 1]) {
       const stato = inizio(prestazioni);
-      const comandi = { thr: 1, aiuto: 0, peso, pow: 1.024 * condizioni.dens, svelto: 1 };
+      const comandi = { thr: 1, aiuto: 0, peso, pow: condizioni.dens, svelto: 1 };
       let spazio = 0;
       let orologio = 0;
       let istantePartenza = null;
@@ -503,9 +502,8 @@ const Guardia = {
           comandi,
           condizioni,
           tracciato.grade(spazio),
-          ventoMigliore,
+          condizioni.w,
           passo,
-          1.052,
         );
         spazio += stato.v * passo;
         orologio += passo;
@@ -555,13 +553,7 @@ const Guardia = {
           dichiarato.m === dati.lk?.m &&
           (part('cil', scooter.m.cil).cc || 70) === (+dati.lk?.cc || 70)
         ) {
-          limite = this.limiteScooter(
-            scooter.m,
-            scooter.a,
-            percorso,
-            distanza,
-            giornata(mulberry(idGara), percorso),
-          );
+          limite = this.limiteScooter(scooter.m, scooter.a, percorso, distanza);
         }
       } catch (e) {}
 

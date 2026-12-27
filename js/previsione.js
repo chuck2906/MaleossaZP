@@ -1,5 +1,5 @@
 // Avversari online fra un pacchetto e l'altro. Ogni pacchetto porta comandi e stato del motore: da
-// lì si continua a simulare qui lo scooter dichiarato, con la stessa fisica e lo stesso vento,
+// lì si continua a simulare qui lo scooter dichiarato, con la stessa fisica,
 // tenendo gas e freno dov'erano. Se la rete rallenta l'avversario non si ferma, e quando arriva il
 // pacchetto nuovo resta da correggere solo quello che il pilota ha cambiato nel frattempo.
 const PASSO_PREVISIONE = 1 / 120;
@@ -17,10 +17,7 @@ const STATO_MOTORE = [
   ['bo', 0, 5, 2],
   ['wv', -9, 9, 2],
   ['tuck', 0, 1, 2],
-  ['pw', 0, 1.05, 3], // motore in giornata, surriscaldamento compreso
-  ['g', 0.9, 1.1, 3],
-  ['f', 0, 6.3, 2], // fasi delle raffiche
-  ['h', 0, 6.3, 2],
+  ['pw', 0, 1, 3], // quanto rende il motore: meno se si surriscalda
   ['aiuti', 0, 2, 0],
   // cambio a marce: marcia, folle, leva tirata, dischi, marcia che sta entrando
   ['marcia', 0, 5, 0],
@@ -36,10 +33,9 @@ const Previsione = {
   scrivi({ P, assist }) {
     const stato = {
       ...P,
-      ...P.va,
       gas: P.gas || 0,
       freno: P.freno || 0,
-      pw: P.rotto ? 0 : P.va.p * (P.duro ?? 1),
+      pw: P.rotto ? 0 : (P.duro ?? 1),
       aiuti: assist,
     };
     return STATO_MOTORE.map(([nome, , , decimali]) => +(+stato[nome] || 0).toFixed(decimali));
@@ -181,12 +177,12 @@ const Previsione = {
       thr = 0;
       brk = Math.max(brk, frenaArrivo(gara, X, aiuti));
     } else if (gara.def.curve && X.v > 12) {
-      const curva = (rivale.curva ||= limiteAlGas(gara, c, X.g, aiuti));
+      const curva = (rivale.curva ||= limiteAlGas(gara, c, aiuti));
       [thr, brk] = gasInCurva(curva(X.s), X.v, thr, brk);
     }
 
     muoviComandi(X, thr, brk, dt);
-    guida(gara, c, X, aiuti, X.pw * gara.met.dens, X.g, vento(gara.met, X, X.t), dt);
+    guida(gara, c, X, aiuti, X.pw * gara.met.dens, dt);
     X.v = Math.min(X.v, rivale.vMassima);
     X.s += X.v * dt;
   },

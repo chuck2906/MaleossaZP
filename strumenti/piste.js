@@ -69,25 +69,12 @@ function controlla(p) {
   }
 
   vuole(p.temp == null || numero(p.temp, -5, 42), 'temperatura fra -5 e 42 °C');
-  vuole(p.dt == null || numero(p.dt, 0, 15), 'dt: escursione fra 0 e 15 °C');
   vuole(p.alt == null || numero(p.alt, 0, 2500), 'alt: quota fra 0 e 2500 m');
   vuole(p.mu == null || numero(p.mu, 0.85, 1.03), 'mu: aderenza fra 0,85 e 1,03');
-  vuole(p.tra == null || numero(p.tra, 0, 2), 'tra: vento di traverso fra 0 e 2 m/s');
+  vuole(p.um == null || numero(p.um, 5, 100), 'um: umidità, un numero fra 5 e 100');
   vuole(
-    p.um == null ||
-      (Array.isArray(p.um) &&
-        p.um.length === 2 &&
-        p.um.every(v => numero(v, 5, 100)) &&
-        p.um[0] <= p.um[1]),
-    'um: umidità minima e massima, fra 5 e 100',
-  );
-  vuole(
-    p.vento == null ||
-      (Array.isArray(p.vento) &&
-        p.vento.length === 2 &&
-        numero(p.vento[0], 0, 6) &&
-        numero(p.vento[1], 0, 6)),
-    'vento: medio e variazione, fra 0 e 6 m/s',
+    p.vento == null || numero(p.vento, -6, 6),
+    'vento: un numero fra −6 (a favore) e 6 m/s (contro)',
   );
   const distanze = vuole(
     Array.isArray(p.dist) &&

@@ -8,8 +8,8 @@
 // limite del bordo, riga riga bianca, inv soglia di invasione).
 // curve: le curve vere limitano la velocità. frena: frenata automatica dopo il traguardo. fine:
 // dove stanno le barriere di fondo
-// temp: media in °C (dt: escursione), alt: quota in metri, um: umidità minima e massima, vento:
-// [medio, variazione] in m/s, tra: vento di traverso, mu: aderenza del fondo, dist: traguardi
+// temp: °C, alt: quota in metri, um: umidità %, vento: m/s lungo la strada (positivo contro, negativo
+// a favore), mu: aderenza del fondo, dist: traguardi. Il meteo di una strada non cambia mai
 // luce: cielo a mezza altezza (medio), forza del sole, del cielo e della mappa dei riflessi, colori
 // di terra e alberi che si riflettono. asfalto: le foto da usare (cartella foto/)
 const DATI = {};

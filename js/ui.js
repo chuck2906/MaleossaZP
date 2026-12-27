@@ -2626,7 +2626,6 @@ const AZIONI = {
 
     if (UI.stradaRegolazioni !== scelteGara.strada) {
       scelteGara.strada = UI.stradaRegolazioni;
-      scelteGara.meteo = null;
     }
 
     scelteGara.modo = 'solo';
@@ -3224,7 +3223,6 @@ const CAMPI = {
 
   trs(campo) {
     UI.stradaRegolazioni = UI.scelteGara.strada = campo.value;
-    UI.scelteGara.meteo = null;
     UI.ridisegna();
   },
 

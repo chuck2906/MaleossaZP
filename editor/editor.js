@@ -37,7 +37,7 @@ const NUOVA = () => ({
   temp: 24,
   alt: 100,
   mu: 1,
-  vento: [0, 3],
+  vento: 0,
   dist: [150, 201, 402],
   cielo: 'sereno',
   sole: 150,
@@ -404,7 +404,8 @@ function disegnaCampi() {
         cursore('sole', 'Direzione del sole', 0, 360, 5, '°', 150)) +
     cursore('temp', 'Temperatura', -5, 42, 1, '°C', 24) +
     cursore('alt', 'Quota sul mare', 0, 2500, 10, 'm') +
-    cursore('vento.1', 'Vento', 0, 6, 0.1, 'm/s');
+    cursore('um', 'Umidità', 5, 100, 5, '%', 60) +
+    cursore('vento', 'Vento, contro o a favore (−)', -6, 6, 0.1, 'm/s', 0);
 }
 
 let fotoCampo = null;
@@ -1194,6 +1195,7 @@ const AZIONI = {
         temp: p.temp,
         alt: p.alt,
         mu: p.mu,
+        um: p.um,
         vento: p.vento,
         dist: p.dist,
         strada: {

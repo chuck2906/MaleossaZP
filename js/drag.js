@@ -53,34 +53,25 @@ const suStrada = (c, X, o, M, gr, w, h, g = 1) => {
   );
 };
 
-// Condizioni del giorno: vento lungo la strada (m/s, positivo se contrario) e di traverso, aria e
-// asfalto. La pressione scende con la quota. Densità relativa a 26 °C e 1013 hPa
-function giornata(casuale, percorso = strada(UI.scelteGara.strada)) {
-  const temp = Math.round(percorso.temp + (casuale() * 2 - 1) * percorso.dt);
-  const hpa = Math.round((1000 + casuale() * 25) * Math.pow(1 - 2.25577e-5 * percorso.alt, 5.2559));
-  const umidita = Math.round(lerp(percorso.um[0], percorso.um[1], casuale()));
-  const asfalto = Math.round(temp + 4 + casuale() * 20);
-  const [ventoMedio, ventoVariabile] = percorso.vento;
-  const ventoLungo =
-    (ventoMedio && casuale() < 0.5 ? -1 : 1) * ventoMedio +
-    (casuale() + casuale() - 1) * ventoVariabile +
-    (ventoMedio ? 0 : 0.4);
-  const ventoTraverso = (casuale() * 2 - 1) * percorso.tra;
+const densitaAria = (gradi, pressione, umidita) => {
+  const vapore = (umidita / 100) * 6.112 * Math.exp((17.67 * gradi) / (gradi + 243.5));
+  return (pressione - 29 - 0.378 * vapore) / (gradi + 273.15);
+};
 
-  const densita = (gradi, pressione, umiditaAria) => {
-    const vapore = (umiditaAria / 100) * 6.112 * Math.exp((17.67 * gradi) / (gradi + 243.5));
-    return (pressione - 29 - 0.378 * vapore) / (gradi + 273.15);
-  };
-
+// Le condizioni di una strada: sempre le stesse, per tutti e in ogni gara, così i tempi si possono
+// confrontare. w: vento lungo la strada (m/s, positivo se contrario). La pressione scende con la
+// quota, l'asfalto è più caldo dell'aria. Densità relativa a 26 °C e 1013 hPa
+function meteoDi({ temp, alt, um, vento, mu }) {
+  const hpa = Math.round(1013 * Math.pow(1 - 2.25577e-5 * alt, 5.2559));
+  const asf = temp + 14;
   return {
     temp,
     hpa,
-    um: umidita,
-    asf: asfalto,
-    w: ventoLungo,
-    tr: ventoTraverso,
-    dens: densita(temp, hpa, umidita) / densita(26, 1013, 55),
-    grip: clamp(1.015 - 0.00009 * Math.pow(asfalto - 44, 2), 0.93, 1.015) * percorso.mu,
+    um,
+    asf,
+    w: vento,
+    dens: densitaAria(temp, hpa, um) / densitaAria(26, 1013, 55),
+    grip: clamp(1.015 - 0.00009 * Math.pow(asf - 44, 2), 0.93, 1.015) * mu,
   };
 }
 
@@ -89,7 +80,7 @@ const aria = (resistenza, velocita, condizioni) =>
 
 const descriviVento = condizioni =>
   Math.abs(condizioni.w) < 0.4
-    ? 'Vento quasi assente'
+    ? 'Vento assente'
     : `Vento ${Math.round(Math.abs(condizioni.w) * 3.6)} km/h ${condizioni.w > 0 ? 'contro' : 'a favore'}`;
 
 const meteo = condizioni =>
@@ -104,19 +95,12 @@ const meteo = condizioni =>
         : 'è freddo, tiene poco') +
   `.`;
 
-// Due scooter uguali non rendono mai allo stesso modo: motore, presa della frizione a terra,
-// raffiche sulla propria corsia
-const variazioneScooter = casuale => ({
+// Gli avversari del computer non rendono mai allo stesso modo: motore e presa a terra. Chi gioca
+// sì, da solo e online, così i suoi tempi dipendono solo da lui e dallo scooter
+const variazioneRivale = casuale => ({
   p: 1 + (casuale() + casuale() - 1) * 0.022,
   g: 1 + (casuale() + casuale() - 1) * 0.05,
-  f: casuale() * 6.3,
-  h: casuale() * 6.3,
 });
-
-const vento = (condizioni, variazione, secondi) =>
-  condizioni.w +
-  (0.5 + Math.abs(condizioni.w) * 0.3) *
-    (Math.sin(secondi * 1.1 + variazione.f) * 0.6 + Math.sin(secondi * 0.37 + variazione.h));
 
 // Velocità che uno scooter può tenere in ogni punto di una strada con curve vere; i piloti lasciano
 // un piccolo margine
@@ -127,8 +111,8 @@ const limiteInCurva = (T, c, M, g = 1) => {
 
 // --- guida del pilota: la usano chi gioca e, in js/previsione.js, gli avversari online
 // velocità a cui gli aiuti pieni chiudono il gas prima di una curva
-const limiteAlGas = ({ T, met }, c, g, aiuti) => {
-  const m = c.grip * 0.9 * met.grip * g * G * 0.95;
+const limiteAlGas = ({ T, met }, c, aiuti) => {
+  const m = c.grip * 0.9 * met.grip * G * 0.95;
   return T.lim(m * (aiuti === 0 ? 0.93 : 1), Math.min(c.brake * 9.6, m) * 0.7);
 };
 
@@ -146,10 +130,10 @@ const muoviComandi = (X, thr, brk, dt) => {
   X.brk += clamp(brk - X.brk, -dt * 14, dt * 9);
 };
 
-const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt, cambio) => {
+const guida = ({ T, met }, c, X, aiuto, pow, dt, cambio) => {
   const { thr, brk } = X;
   const su = X.pitch > 0.02;
-  const mu = c.grip * 0.9 * met.grip * g;
+  const mu = c.grip * 0.9 * met.grip;
   const giu = thr > 0.8 && X.v > 12 && brk < 0.1 && !su && X.peso > -0.3 ? 1 : 0;
   X.tuck += (giu - X.tuck) * Math.min(1, dt * 4);
   // con l'anteriore alzato frena solo la ruota dietro
@@ -167,9 +151,8 @@ const guida = ({ T, met }, c, X, aiuto, pow, g, w, dt, cambio) => {
     },
     met,
     T.grade(X.s),
-    X.v > 1 ? w : 0,
+    X.v > 1 ? met.w : 0,
     dt,
-    g,
   );
 };
 
@@ -178,16 +161,10 @@ const cacheTempiSfidanti = new WeakMap();
 function tempoSfidante(prestazioni, resa, distanza) {
   const percorso = strada(UI.scelteGara.strada);
   const tracciato = via3d(percorso);
-  const condizioni = UI.meteoDelGiorno();
+  const condizioni = meteoDi(percorso);
   const salvato = cacheTempiSfidanti.get(prestazioni);
 
-  if (
-    salvato &&
-    salvato.M === condizioni &&
-    salvato.d === distanza &&
-    salvato.k === resa &&
-    salvato.D === percorso
-  ) {
+  if (salvato && salvato.d === distanza && salvato.k === resa && salvato.D === percorso) {
     return salvato.t;
   }
 
@@ -215,7 +192,6 @@ function tempoSfidante(prestazioni, resa, distanza) {
   }
 
   cacheTempiSfidanti.set(prestazioni, {
-    M: condizioni,
     D: percorso,
     k: resa,
     d: distanza,
@@ -400,8 +376,7 @@ class Drag {
     // il proprietario contro qualcuno (capo.js)
     this.capo = Capo.acceso() && (!this.net || !!Net.piloti.find(pilota => pilota.me)?.capo);
     this.margine = 1.2 + Math.random() * 5;
-    this.met = this.net ? giornata(mulberry(this.rid), D) : UI.meteoDelGiorno();
-    UI.scelteGara.meteo = null;
+    this.met = meteoDi(D);
     this.world(s, q);
 
     if (!L) {
@@ -419,7 +394,7 @@ class Drag {
 
     this.setup ||= regolazioniDi(D.id);
     this.c = calc(Usura.monta(salvataggio.mount), this.setup, D);
-    this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist, this.met);
+    this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist);
     const P = (this.P = new Bike(
       { id: 'me', name: salvataggio.name, num: salvataggio.num },
       mk(aspettoPilota(), 1),
@@ -427,8 +402,7 @@ class Drag {
     P.reset = () => {};
     P.thrT = 0;
     P.temp = 62;
-    P.va = variazioneScooter(this.rnd);
-    P.pow = P.va.p * this.met.dens;
+    P.pow = this.met.dens;
     P.psi = 0;
     P.peso = 0;
     inizio(this.c, P);
@@ -519,12 +493,11 @@ class Drag {
       b.margine = this.margine + i * 0.9;
 
       if (!this.net) {
-        b.va = variazioneScooter(this.rnd);
+        b.va = variazioneRivale(this.rnd);
       }
     });
 
     for (const b of this.bikes) {
-      b.wa = b.wn = 0;
       b.s = 0;
       b.d = b === P ? this.cor : b.cs;
       b.split = {};
@@ -1034,7 +1007,7 @@ class Drag {
     this.cv = 0;
 
     if (cu && !P.done && P.v > 12) {
-      const L = limiteAlGas(this, c, P.va.g, as);
+      const L = limiteAlGas(this, c, as);
       const v = L(P.s);
 
       if (as === 0) {
@@ -1049,13 +1022,13 @@ class Drag {
     muoviComandi(P, thr, brk, dt);
     thr = P.thr;
     brk = P.brk;
-    const mu = c.grip * 0.9 * this.met.grip * P.va.g;
+    const mu = c.grip * 0.9 * this.met.grip;
     const su = P.pitch > 0.02;
     // peso del pilota: graduale, da tutto indietro (-1) a tutto avanti (+1)
     P.peso += clamp(clamp(I.peso || 0, -1, 1) - P.peso, -dt * 3.5, dt * 3.5);
     // dopo il traguardo cambia da solo
     const cambio = c.marce && as && !P.done ? { tipo: as, su: I.su, giu: I.giu, fri: I.fri } : null;
-    guida(this, c, P, as, P.pow * (P.duro ?? 1), P.va.g, P.v > 1 ? this.soffia(P) : 0, dt, cambio);
+    guida(this, c, P, as, P.pow * (P.duro ?? 1), dt, cambio);
 
     if (P.esito) {
       this.fx.cambio = P.esito;
@@ -1118,16 +1091,6 @@ class Drag {
       }
     }
 
-    if (as && P.v > 4) {
-      P.psi +=
-        this.met.tr *
-        (as === 1 ? 0.35 : 0.6) *
-        0.0045 *
-        (1 + 0.6 * Math.sin(this.t * 0.9 + P.va.h)) *
-        Math.min(1, P.v / 25) *
-        dt;
-    }
-
     if (c.marce && !P.done && Marce.serpeggia(P, c, this.t, dt, as) > 0.1 && !P.balla) {
       P.balla = 1;
       this.msg('Instabile: tienilo nella corsia!', 'bad');
@@ -1181,7 +1144,7 @@ class Drag {
       this.fall('Contatto!');
     }
 
-    const tt = 48 + (c.heat + (this.met.temp - this.def.temp) * 0.35 - 48) * (0.45 + 0.6 * thr) + 3;
+    const tt = 48 + (c.heat - 48) * (0.45 + 0.6 * thr) + 3;
     P.temp += ((tt - P.temp) * dt) / 16;
     sforzo(P, c, dt, this);
 
@@ -1445,7 +1408,7 @@ class Drag {
     const pilota = this.P;
 
     if (rivale.rap == null) {
-      rivale.va = rivale.va || { p: 1, g: 1, f: 0, h: 0 };
+      rivale.va = rivale.va || { p: 1, g: 1 };
       inizio(rivale.c, rivale);
       rivale.rpm = 1900;
       rivale.bo = 0;
@@ -1521,7 +1484,7 @@ class Drag {
       },
       this.met,
       this.T.grade(b.s),
-      b.v > 1 ? this.soffia(b) : 0,
+      b.v > 1 ? this.met.w : 0,
       dt,
       b.va.g,
     );
@@ -1529,17 +1492,6 @@ class Drag {
     if (b.v > vl) {
       b.v = Math.max(vl, b.v - 8 * dt);
     }
-  }
-
-  soffia(b) {
-    const w = vento(this.met, b.va, this.t);
-
-    if (!b.done) {
-      b.wa += w;
-      b.wn++;
-    }
-
-    return w;
   }
 
   tick(dt) {
@@ -1556,7 +1508,7 @@ class Drag {
 
     this.wt = 0;
 
-    // online strada, distanza e vento non si vedono prima: si dicono al semaforo
+    // online strada e distanza non si vedono prima: si dicono al semaforo
     if (this.net && !this.presentata) {
       this.presentata = 1;
       this.msg(`${this.dist} m. ${descriviVento(this.met)}`);
@@ -2249,10 +2201,6 @@ class Drag {
 
 // --- menu e tabellone
 Object.assign(UI, {
-  meteoDelGiorno() {
-    return this.scelteGara.meteo || (this.scelteGara.meteo = giornata(Math.random));
-  },
-
   chiaveRecord(percorso, distanza) {
     const { m } = salvataggio.mount;
     return (
@@ -2305,8 +2253,8 @@ Object.assign(UI, {
       `</div>` +
       (online
         ? ''
-        : `<p>${percorso.d}</p>${this.disegnaProfilo(percorso)}<h3>Oggi sulla strada</h3><p>${meteo(this.meteoDelGiorno())}</p>` +
-          `<p class="fine">Vento e aria cambiano a ogni gara.</p>`) +
+        : `<p>${percorso.d}</p>${this.disegnaProfilo(percorso)}<h3>Condizioni della strada</h3><p>${meteo(meteoDi(percorso))}</p>` +
+          `<p class="fine">Sono sempre le stesse, in ogni gara e per tutti.</p>`) +
       `\n    ` +
       `<h3>Distanza</h3>` +
       scelte(
@@ -2870,25 +2818,6 @@ Object.assign(UI, {
               : '–',
           )
         : '') +
-      (rivale && rivale.va
-        ? riga(
-            'Resa del motore',
-            scooter =>
-              (scooter.va.p >= 1 ? '+' : '−') +
-              Math.abs((scooter.va.p - 1) * 100)
-                .toFixed(1)
-                .replace('.', ',') +
-              '%',
-          ) +
-          riga('Vento in corsia', scooter =>
-            scooter.wn
-              ? (ventoMedio =>
-                  ventoMedio
-                    ? Math.abs(ventoMedio) + (ventoMedio > 0 ? ' km/h contro' : ' km/h a favore')
-                    : 'nullo')(Math.round((scooter.wa / scooter.wn) * 3.6))
-              : '–',
-          )
-        : '') +
       `</table>${inTre || rivale ? this.usuraGara() : ''}` +
       (gara?.rallentata
         ? '<p>Il dispositivo andava troppo piano: questo tempo non entra in classifica. Prova la ' +
@@ -3330,7 +3259,6 @@ Object.assign(AZIONI, {
     Modelli.tutti(Modelli.dellaStrada(idStrada)).catch(() => {});
     UI.cambia(() => {
       UI.scelteGara.strada = UI.stradaRegolazioni = strada(idStrada).id;
-      UI.scelteGara.meteo = null;
     });
   },
 
