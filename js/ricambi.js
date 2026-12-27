@@ -109,6 +109,11 @@ const FUNZIONE = {
   },
 };
 
+// Marche dei ricambi per scooter a marce, lette dal nome. "Quarta corta VMC e crociera DRT" è VMC
+const MARCHE =
+  /BFA|BGM|Bitubo|Crimaz|Dell’Orto|DEA|Fabbri|Falc|Grimeca|Kingwelle|Malossi|MMW|Parmakit|Pinasco|Polini|Posch|Primatist|Quattrini|Scooter & Service|SIP|Tameni|TM|Vape\b|Vespatronic|VMC|YSS|Zirri|DRT/;
+const marcaDi = i => i.name.match(MARCHE)?.[0] || '';
+
 // Dati tecnici mostrati nella scheda: campo del catalogo, nome, come si scrive
 const piuPercento = v => (v >= 1 ? '+' : '−') + virg(Math.abs(v - 1) * 100, 1) + '%';
 const DATI_TECNICI = {

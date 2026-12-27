@@ -846,9 +846,16 @@ Object.assign(UI, {
     const due = L.some(i => i.price && i.st) && L.some(i => i.price && !i.st);
     const su = L.filter(i => m[k] === i.id && !lungo);
     const si = L.filter(i => !su.includes(i) && this.vaCon(k, i));
-    const alternative = si.filter(
+    const perUso = si.filter(
       i => posseduto(k, i.id) || !due || fl === 'tutto' || !i.price || !!i.st === (fl === 'strada'),
     );
+    // scooter a marce: anche per marca, se fra i pezzi che vanno bene ce n'è più di una
+    const marche =
+      conMarce(m.m) && si.length > 3
+        ? [...new Set(si.map(marcaDi))].filter(Boolean).sort((a, b) => a.localeCompare(b))
+        : [];
+    const marca = marche.length > 1 && marche.includes(this.marca) ? this.marca : '';
+    const alternative = perUso.filter(i => !marca || marcaDi(i) === marca);
     const no = L.filter(i => !su.includes(i) && !si.includes(i));
     this.alternative = alternative.map(i => i.id);
 
@@ -885,6 +892,9 @@ Object.assign(UI, {
         : alternative.length
           ? '<h3>Alternative</h3>'
           : '') +
+      (marche.length > 1 && !lungo
+        ? scelte('marca', [['', 'Tutte le marche'], ...marche.map(x => [x, x])], marca)
+        : '') +
       (alternative.length
         ? `<ul class="scelte">` +
           alternative
@@ -1639,6 +1649,11 @@ Object.assign(AZIONI, {
 
   uso(v) {
     UI.uso = v;
+    UI.ridisegna();
+  },
+
+  marca(v) {
+    UI.marca = v;
     UI.ridisegna();
   },
 

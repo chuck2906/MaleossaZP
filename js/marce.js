@@ -1,8 +1,8 @@
 // Scooter a marce: Smallframe 50 e Largeframe 125. Modelli, ricambi di serie e cambio.
 // Il motore è un due tempi come gli altri (calc2 in js/engine.js); qui c'è quello che sta fra
 // albero motore e ruota: primaria, rapporti, frizione e la mano di chi cambia.
-// Rapporti di serie veri, primarie da listini di ricambi; potenze alla ruota, masse volaniche e
-// tenuta della frizione sono stime.
+// Rapporti di serie veri, primarie da listini di ricambi (31/66 e 33/64 della Smallframe sono
+// stimate); potenze alla ruota, masse volaniche e tenuta della frizione sono stime.
 Object.assign(MODELLI, {
   small: {
     marce: 's',
@@ -74,6 +74,32 @@ function motoriSmall(aggiungi) {
     price: 320,
   });
   pezzo('car', {
+    id: 'ssip',
+    name: 'SIP Evo',
+    note: 'Per i cilindri in corsa 51.',
+    gr: ['b', 'c'],
+    corsa: 51,
+    m: 1.025,
+    price: 563,
+  });
+  pezzo('car', {
+    id: 'sslave',
+    name: 'Pinasco Slave X8',
+    note: 'Lamellare, per i cilindri in corsa 51. Prezzo stimato.',
+    gr: ['b', 'c'],
+    corsa: 51,
+    m: 1.03,
+    price: 850,
+  });
+  pezzo('car', {
+    id: 'sc1',
+    name: 'Quattrini C1',
+    note: 'Per i cilindri da corsa da 57 a 60 mm.',
+    gr: ['c'],
+    m: 1.035,
+    price: 560,
+  });
+  pezzo('car', {
     id: 'sc200',
     name: 'Quattrini C-200',
     note: 'Fuso e lavorato in Italia, solo per il cilindro M200.',
@@ -102,6 +128,29 @@ function motoriSmall(aggiungi) {
     max: 8900,
     cv: 16,
     price: 139,
+  });
+  pezzo('alb', {
+    id: 'stam',
+    st: 1,
+    name: 'Tameni anticipato, corsa 51',
+    note: 'Biella 97, cono 20. CV sopportati stimati.',
+    gr: ['b'],
+    corsa: 51,
+    m: 1.015,
+    max: 9100,
+    cv: 18,
+    price: 142,
+  });
+  pezzo('alb', {
+    id: 'sdrt',
+    name: 'DRT spalle piene, corsa 51',
+    note: 'Biella 97, cono 20. CV sopportati stimati.',
+    gr: ['b', 'c'],
+    corsa: 51,
+    m: 1.025,
+    max: 11200,
+    cv: 30,
+    price: 220,
   });
   pezzo('alb', {
     id: 's51f',
@@ -175,6 +224,15 @@ function motoriSmall(aggiungi) {
     price: 195,
   });
   pezzo('mar', {
+    id: 'svmc',
+    name: 'VMC Evo Racer 52',
+    note: 'Per i cilindri in corsa 51 e 54.',
+    gr: ['b', 'c'],
+    m: 1.07,
+    rpm: 8600,
+    price: 210,
+  });
+  pezzo('mar', {
     id: 'sm2',
     name: 'Polini For Race',
     note: 'Per cilindri da 130 a 150 cc.',
@@ -191,6 +249,24 @@ function motoriSmall(aggiungi) {
     m: 1.1,
     rpm: 10200,
     price: 420,
+  });
+  pezzo('mar', {
+    id: 'sfalc',
+    name: 'Falc Racing',
+    note: 'Per i cilindri da corsa da 57 a 60 mm.',
+    gr: ['c'],
+    m: 1.105,
+    rpm: 9900,
+    price: 537,
+  });
+  pezzo('mar', {
+    id: 'sm3rr',
+    name: 'Quattrini M3RR 53',
+    note: 'Nata per il Quattrini M1L-60. Prezzo stimato.',
+    gr: ['c'],
+    m: 1.11,
+    rpm: 9400,
+    price: 629,
   });
   pezzo('mar', {
     id: 'sm4',
@@ -222,6 +298,15 @@ function motoriSmall(aggiungi) {
     price: 349,
   });
   pezzo('acc', {
+    id: 'svt',
+    name: 'Vespatronic',
+    note: 'Volano da 1.000 g, anticipo che varia di circa 8°.',
+    m: 1.02,
+    lim: 13000,
+    vol: 0.0019,
+    price: 330,
+  });
+  pezzo('acc', {
     id: 'spol',
     name: 'Polini analogica',
     note: 'Volano da 1.100 g: i giri salgono più in fretta.',
@@ -230,16 +315,36 @@ function motoriSmall(aggiungi) {
     vol: 0.002,
     price: 410,
   });
+  pezzo('acc', {
+    id: 'spk',
+    name: 'Parmakit',
+    note: 'Volano da 1.000 g, anticipo che varia di 7°.',
+    m: 1.025,
+    lim: 13800,
+    vol: 0.0018,
+    price: 400,
+  });
 
   pezzo('var', {
     id: 'scro',
     st: 1,
     name: 'Quattro marce, crociera DRT rinforzata',
-    rap: [5.8, 3.857, 2.778, 2.238],
+    rap: [5.8, 3.857, 2.778, 2.091],
     inn: 0.07,
     eff: 0.9,
     cv: 31,
     price: 80,
+  });
+  pezzo('var', {
+    id: 'squar',
+    st: 1,
+    name: 'Quarta corta VMC e crociera DRT',
+    note: 'Quarta 21/46: meno salto fra terza e quarta, meno velocità massima.',
+    rap: [5.8, 3.857, 2.778, 2.19],
+    inn: 0.07,
+    eff: 0.9,
+    cv: 31,
+    price: 164,
   });
   pezzo('var', {
     id: 'sgara',
@@ -250,6 +355,16 @@ function motoriSmall(aggiungi) {
     eff: 0.91,
     cv: 58,
     price: 690,
+  });
+  pezzo('var', {
+    id: 'scri',
+    name: 'Crimaz Gran Turismo',
+    note: 'Quattro marce in acciaio pieno: 10/55, 14/53, 18/50, 21/47. CV sopportati stimati.',
+    rap: [5.5, 3.786, 2.778, 2.238],
+    inn: 0.055,
+    eff: 0.915,
+    cv: 60,
+    price: 1000,
   });
 
   pezzo('fri', {
@@ -262,12 +377,60 @@ function motoriSmall(aggiungi) {
     price: 155,
   });
   pezzo('fri', {
+    id: 'sfb24',
+    name: 'Fabbri Racing FB24',
+    note: 'Quattro dischi, fino a 24 CV dichiarati.',
+    bite: 1.01,
+    cv: 24,
+    price: 190,
+  });
+  pezzo('fri', {
+    id: 'sfb24e',
+    name: 'Fabbri Racing FB24 Evo',
+    note: 'Fino a 30 CV dichiarati.',
+    bite: 1.02,
+    cv: 30,
+    price: 210,
+  });
+  pezzo('fri', {
+    id: 'sm2q',
+    name: 'Quattrini M2',
+    note: 'Quattro dischi. Oltre 30 CV dichiarati, il valore preciso è una stima.',
+    bite: 1.02,
+    cv: 32,
+    price: 237,
+  });
+  pezzo('fri', {
+    id: 'scm4',
+    name: 'Crimaz CM4',
+    note: 'Oltre 30 CV dichiarati, il valore preciso è una stima.',
+    bite: 1.03,
+    cv: 34,
+    price: 300,
+  });
+  pezzo('fri', {
     id: 'sf36',
     name: 'Fabbri Racing FB36',
     note: 'Sedici molle, fino a 36 CV dichiarati.',
     bite: 1.03,
     cv: 36,
     price: 299,
+  });
+  pezzo('fri', {
+    id: 'shz4',
+    name: 'MMW Hartz4',
+    note: 'Quattro dischi da moto. CV sopportati stimati.',
+    bite: 1.04,
+    cv: 40,
+    price: 479,
+  });
+  pezzo('fri', {
+    id: 'sf36r',
+    name: 'Fabbri Racing FB36 rinforzata',
+    note: 'Fino a 45 CV dichiarati. Prezzo stimato.',
+    bite: 1.04,
+    cv: 45,
+    price: 340,
   });
   pezzo('fri', {
     id: 'sffalc',
@@ -694,6 +857,38 @@ function motoriLarge(aggiungi) {
     price: 685,
   });
   pezzo('car', {
+    id: 'lpm1',
+    name: 'Pinasco Master 2.0 125/150',
+    note: 'Aspira dalla valvola rotante, travasi più larghi.',
+    gr: ['a'],
+    m: 1.02,
+    price: 834,
+  });
+  pezzo('car', {
+    id: 'lvr1',
+    name: 'Malossi VR-One 125/150',
+    note: 'Aspirazione lamellare nel carter.',
+    gr: ['a'],
+    m: 1.035,
+    price: 1125,
+  });
+  pezzo('car', {
+    id: 'lpm2',
+    name: 'Pinasco Master 2.0 200',
+    note: 'Aspira dalla valvola rotante, travasi più larghi.',
+    gr: ['b', 'q'],
+    m: 1.02,
+    price: 834,
+  });
+  pezzo('car', {
+    id: 'lvr2',
+    name: 'Malossi VR-One 200',
+    note: 'Aspirazione lamellare nel carter.',
+    gr: ['b', 'q'],
+    m: 1.035,
+    price: 1174,
+  });
+  pezzo('car', {
     id: 'lb225',
     name: 'BFA 225',
     note: 'Fusione dedicata, solo per il cilindro BFA 225.',
@@ -711,6 +906,18 @@ function motoriLarge(aggiungi) {
   });
 
   // max e cv degli alberi sono stime
+  pezzo('alb', {
+    id: 'lp57',
+    st: 1,
+    name: 'Polini anticipato, corsa 57',
+    note: 'Biella 105, per carter 125/150. CV sopportati stimati.',
+    gr: ['a'],
+    corsa: 57,
+    m: 1.015,
+    max: 9400,
+    cv: 26,
+    price: 192,
+  });
   pezzo('alb', {
     id: 'l57',
     st: 1,
@@ -736,6 +943,29 @@ function motoriLarge(aggiungi) {
     price: 199,
   });
   pezzo('alb', {
+    id: 'lp60',
+    st: 1,
+    name: 'Polini anticipato, corsa 60',
+    note: 'Biella 105, per carter 125/150. CV sopportati stimati.',
+    gr: ['a'],
+    corsa: 60,
+    m: 1.015,
+    max: 9400,
+    cv: 30,
+    price: 218,
+  });
+  pezzo('alb', {
+    id: 'lk60',
+    name: 'Kingwelle, corsa 60',
+    note: 'Spalle piene, biella 110, per carter 125/150. CV sopportati stimati.',
+    gr: ['a'],
+    corsa: 60,
+    m: 1.03,
+    max: 10200,
+    cv: 45,
+    price: 569,
+  });
+  pezzo('alb', {
     id: 'l257',
     st: 1,
     name: 'Anticipato per carter 200, corsa 57',
@@ -746,6 +976,18 @@ function motoriLarge(aggiungi) {
     max: 9400,
     cv: 32,
     price: 190,
+  });
+  pezzo('alb', {
+    id: 'lt260',
+    st: 1,
+    name: 'Tameni anticipato, corsa 60',
+    note: 'Biella 110, per carter 200. CV sopportati stimati.',
+    gr: ['b'],
+    corsa: 60,
+    m: 1.01,
+    max: 9000,
+    cv: 30,
+    price: 150,
   });
   pezzo('alb', {
     id: 'l260',
@@ -771,6 +1013,17 @@ function motoriLarge(aggiungi) {
     price: 428,
   });
   pezzo('alb', {
+    id: 'lq244',
+    name: 'Quattrini, corsa 60',
+    note: 'Per il cilindro M244, il carter va barenato. CV sopportati stimati.',
+    gr: ['q'],
+    corsa: 60,
+    m: 1.025,
+    max: 9300,
+    cv: 48,
+    price: 360,
+  });
+  pezzo('alb', {
     id: 'lq60',
     name: 'BFA Motori, corsa 60',
     note: 'Biella 127, per i 244 di Quattrini e BFA. Prezzo convertito dai dollari.',
@@ -780,6 +1033,28 @@ function motoriLarge(aggiungi) {
     max: 9400,
     cv: 52,
     price: 515,
+  });
+  pezzo('alb', {
+    id: 'lk62',
+    name: 'Kingwelle, corsa 62',
+    note: 'Spalle piene, biella 128. Porta il Quattrini M244 a 252 cc. CV sopportati stimati.',
+    gr: ['q'],
+    corsa: 62,
+    m: 1.03,
+    max: 9300,
+    cv: 55,
+    price: 599,
+  });
+  pezzo('alb', {
+    id: 'lk64',
+    name: 'Kingwelle, corsa 64',
+    note: 'Spalle piene, biella 128. Porta il Quattrini M244 a 261 cc. CV sopportati stimati.',
+    gr: ['q'],
+    corsa: 64,
+    m: 1.03,
+    max: 9200,
+    cv: 60,
+    price: 649,
   });
   pezzo('alb', {
     id: 'l225',
@@ -824,6 +1099,26 @@ function motoriLarge(aggiungi) {
     price: 165,
   });
   pezzo('mar', {
+    id: 'lbb1',
+    st: 1,
+    name: 'BGM BigBox Touring V2 125/150',
+    note: 'A cassetta, più coppia ai bassi.',
+    gr: ['a'],
+    m: 1.045,
+    rpm: 6900,
+    price: 153,
+  });
+  pezzo('mar', {
+    id: 'lsip1',
+    st: 1,
+    name: 'SIP Road 3.0 125/150',
+    note: 'A cassetta, più giri della BigBox. Prezzo stimato.',
+    gr: ['a'],
+    m: 1.055,
+    rpm: 7300,
+    price: 190,
+  });
+  pezzo('mar', {
     id: 'lm2',
     name: 'Polini a risonanza 125/150',
     note: 'Esce a destra. Prezzo convertito dai dollari.',
@@ -843,6 +1138,36 @@ function motoriLarge(aggiungi) {
     price: 179,
   });
   pezzo('mar', {
+    id: 'lbb2',
+    st: 1,
+    name: 'BGM BigBox Touring V2 200',
+    note: 'A cassetta, più coppia ai bassi.',
+    gr: ['b', 'q'],
+    m: 1.045,
+    rpm: 6600,
+    price: 168,
+  });
+  pezzo('mar', {
+    id: 'lmpc',
+    st: 1,
+    name: 'Malossi Power Classic 200',
+    note: 'A cassetta, aspetto di serie.',
+    gr: ['b', 'q'],
+    m: 1.05,
+    rpm: 6800,
+    price: 184,
+  });
+  pezzo('mar', {
+    id: 'lsip2',
+    st: 1,
+    name: 'SIP Road 3.0 200',
+    note: 'A cassetta, più giri della BigBox.',
+    gr: ['b', 'q'],
+    m: 1.055,
+    rpm: 7000,
+    price: 190,
+  });
+  pezzo('mar', {
     id: 'lm4',
     name: 'Polini Evolution 200',
     note: 'Espansione da gara per i cilindri da 68,5 mm.',
@@ -852,12 +1177,30 @@ function motoriLarge(aggiungi) {
     price: 429,
   });
   pezzo('mar', {
+    id: 'lsns',
+    name: 'Scooter & Service M244',
+    note: 'Esce a destra, per i cilindri da 72 mm.',
+    gr: ['q'],
+    m: 1.095,
+    rpm: 7500,
+    price: 499,
+  });
+  pezzo('mar', {
     id: 'lm5',
     name: 'Posch Racing Resi',
     note: 'Fatta in Germania per i cilindri da 72 mm.',
     gr: ['q'],
     m: 1.1,
     rpm: 7700,
+    price: 539,
+  });
+  pezzo('mar', {
+    id: 'lnes',
+    name: 'Posch Racing Nessi',
+    note: 'Per i cilindri Malossi e Quattrini su carter 200.',
+    gr: ['b', 'q'],
+    m: 1.1,
+    rpm: 7900,
     price: 539,
   });
   pezzo('mar', {
@@ -871,6 +1214,15 @@ function motoriLarge(aggiungi) {
   });
 
   pezzo('acc', {
+    id: 'lpk',
+    name: 'Parmakit',
+    note: 'Volano da 2.400 g, anticipo che varia di 7°.',
+    m: 1.025,
+    lim: 11800,
+    vol: 0.0042,
+    price: 370,
+  });
+  pezzo('acc', {
     id: 'lvape',
     st: 1,
     name: 'Vape Sport',
@@ -879,6 +1231,24 @@ function motoriLarge(aggiungi) {
     lim: 11500,
     vol: 0.0036,
     price: 239,
+  });
+  pezzo('acc', {
+    id: 'lvt',
+    name: 'Vespatronic',
+    note: 'Volano da 1.800 g, anticipo che varia di circa 8°.',
+    m: 1.025,
+    lim: 12000,
+    vol: 0.003,
+    price: 409,
+  });
+  pezzo('acc', {
+    id: 'lpol',
+    name: 'Polini analogica',
+    note: 'Volano da 1.400 g, curva fissa: i giri salgono più in fretta.',
+    m: 1.02,
+    lim: 12500,
+    vol: 0.0025,
+    price: 304,
   });
 
   pezzo('var', {
@@ -891,6 +1261,17 @@ function motoriLarge(aggiungi) {
     eff: 0.9,
     cv: 34,
     price: 90,
+  });
+  pezzo('var', {
+    id: 'lquar',
+    st: 1,
+    name: 'Quarta corta DRT e crociera rinforzata',
+    note: 'Quarta 20/36: meno salto fra terza e quarta, meno velocità massima. Prezzo stimato.',
+    rap: [4.75, 3.231, 2.235, 1.8],
+    inn: 0.075,
+    eff: 0.9,
+    cv: 34,
+    price: 248,
   });
   pezzo('var', {
     id: 'lgara',
@@ -921,12 +1302,28 @@ function motoriLarge(aggiungi) {
     price: 365,
   });
   pezzo('fri', {
+    id: 'lcmx5',
+    name: 'Crimaz CMX Easy Five',
+    note: 'Cinque dischi. CV sopportati stimati.',
+    bite: 1.03,
+    cv: 38,
+    price: 459,
+  });
+  pezzo('fri', {
     id: 'lf44',
     name: 'BGM Pro Superstrong 2.0 CR80',
     note: 'Con corona a denti dritti. Oltre 40 CV dichiarati. Prezzo convertito dai dollari.',
     bite: 1.04,
     cv: 44,
     price: 545,
+  });
+  pezzo('fri', {
+    id: 'lcmx',
+    name: 'Crimaz CMX',
+    note: 'Otto molle, per motori oltre 40 CV. CV sopportati stimati.',
+    bite: 1.05,
+    cv: 50,
+    price: 475,
   });
   pezzo('fri', {
     id: 'lf60',
@@ -1023,6 +1420,29 @@ function motoriLarge(aggiungi) {
       kit: { ...base, mar: 'lm2', carb: 'lc30', fri: 'lf35', var: 'lcro', raf: 'lcuf' },
     },
     {
+      id: 'lm1x60',
+      gr: 'a',
+      name: 'Quattrini M1X in corsa 60, 62 × 60',
+      note: 'Lo stesso cilindro con uno spessore alla base. Potenza stimata.',
+      cc: 181,
+      ms: [62, 60, 110],
+      fase: [180, 125],
+      p: 20.4,
+      rpm: 7800,
+      rc: 11.6,
+      cool: 6,
+      price: 499,
+      kit: {
+        ...base,
+        alb: 'lk60',
+        mar: 'lm2',
+        carb: 'lc30',
+        fri: 'lf35',
+        var: 'lcro',
+        raf: 'lcuf',
+      },
+    },
+    {
       id: 'lm1xl',
       gr: 'a',
       name: 'Quattrini M1XL, 62 × 57',
@@ -1097,6 +1517,36 @@ function motoriLarge(aggiungi) {
       cool: 14,
       price: 775,
       kit: { ...lunga, alb: 'lq60' },
+    },
+    {
+      id: 'l252',
+      gr: 'q',
+      name: 'Quattrini M244 in corsa 62, 72 × 62',
+      note: 'Lo stesso cilindro con uno spessore alla base e il carter lamellare. Potenza stimata.',
+      cc: 252,
+      ms: [72, 62, 128],
+      fase: [187, 127],
+      p: 33.6,
+      rpm: 7600,
+      rc: 12,
+      cool: 15,
+      price: 775,
+      kit: { ...lunga, car: 'lvr2', alb: 'lk62' },
+    },
+    {
+      id: 'l261',
+      gr: 'q',
+      name: 'Quattrini M244 in corsa 64, 72 × 64',
+      note: 'Lo stesso cilindro con uno spessore alla base e il carter lamellare. Potenza stimata.',
+      cc: 261,
+      ms: [72, 64, 128],
+      fase: [188, 128],
+      p: 34.6,
+      rpm: 7500,
+      rc: 12,
+      cool: 16,
+      price: 775,
+      kit: { ...lunga, car: 'lvr2', alb: 'lk64' },
     },
     {
       id: 'lb244',
@@ -1225,6 +1675,102 @@ function motoriLarge(aggiungi) {
     aggiungi('amm', f, { id: f + 'amm', name: 'Di serie', g: 1, price: 0 });
   }
 
+  // carburatori che vanno su tutti e due
+  for (const [mm, nome, cap, jet, min, price] of [
+    ['22', 'PHBL 22', 15, 96, 42, 131],
+    ['25', 'PHBL 25', 21, 106, 44, 129],
+    ['26', 'PHBH 26', 25, 112, 46, 149],
+    ['28', 'PHBH 28', 31, 119, 47, 135],
+    ['28p', 'VHST 28', 34, 122, 47, 172],
+    ['36', 'VHSB 36', 67, 147, 52, 250],
+    ['38', 'VHSB 38', 79, 154, 53, 280],
+  ]) {
+    for (const f of FAM_MARCE) {
+      aggiungi('carb', f, {
+        id: f + 'c' + mm,
+        ...(cap < 26 && { st: 1 }),
+        name: 'Dell’Orto ' + nome,
+        ...(nome.startsWith('V') && { note: 'Valvola piatta.' }),
+        cap,
+        jet,
+        min,
+        price,
+      });
+    }
+  }
+
+  // Freni e sospensioni: quanto frenano e tengono è una stima
+  for (const [tipo, f, voce] of [
+    [
+      'fre',
+      's',
+      {
+        id: 'sdis',
+        name: 'Crimaz a disco idraulico',
+        note: 'Disco perimetrale all’anteriore.',
+        br: 0.96,
+        price: 575,
+      },
+    ],
+    [
+      'fre',
+      'l',
+      {
+        id: 'ldis',
+        name: 'Grimeca a disco semidraulico',
+        note: 'All’anteriore, perno da 20 mm.',
+        br: 0.94,
+        price: 479,
+      },
+    ],
+    [
+      'forc',
+      's',
+      { id: 'sfy', st: 1, name: 'Ammortizzatore YSS', note: 'Prezzo stimato.', g: 1.01, price: 58 },
+    ],
+    [
+      'forc',
+      's',
+      {
+        id: 'sfbg',
+        name: 'BGM Pro SC F16, 200 mm',
+        note: 'Regolabile. Prezzo stimato.',
+        g: 1.025,
+        price: 280,
+      },
+    ],
+    ['forc', 's', { id: 'sfb', name: 'Bitubo a gas', note: 'Regolabile.', g: 1.03, price: 281 }],
+    ['forc', 'l', { id: 'lfy', st: 1, name: 'Ammortizzatore YSS, 255 mm', g: 1.01, price: 91 }],
+    ['forc', 'l', { id: 'lfb', name: 'Bitubo a gas', note: 'Regolabile.', g: 1.025, price: 259 }],
+    [
+      'forc',
+      'l',
+      { id: 'lfbg', name: 'BGM Pro SC F16, 240 mm', note: 'Regolabile.', g: 1.03, price: 280 },
+    ],
+    ['amm', 's', { id: 'say', st: 1, name: 'YSS', note: 'Prezzo stimato.', g: 1.01, price: 57 }],
+    [
+      'amm',
+      's',
+      {
+        id: 'sabg',
+        name: 'BGM Pro SC R12, 320 mm',
+        note: 'Regolabile. Prezzo stimato.',
+        g: 1.025,
+        price: 290,
+      },
+    ],
+    ['amm', 's', { id: 'sab', name: 'Bitubo a gas', note: 'Regolabile.', g: 1.03, price: 292 }],
+    ['amm', 'l', { id: 'lay', st: 1, name: 'YSS', g: 1.01, price: 177 }],
+    ['amm', 'l', { id: 'lab', name: 'Bitubo a gas', note: 'Regolabile.', g: 1.025, price: 292 }],
+    [
+      'amm',
+      'l',
+      { id: 'labg', name: 'BGM Pro SC R12, 330 mm', note: 'Regolabile.', g: 1.03, price: 295 },
+    ],
+  ]) {
+    aggiungi(tipo, f, voce);
+  }
+
   aggiungi('mar', 's', {
     id: 'smar',
     name: 'Padellino di serie',
@@ -1248,7 +1794,7 @@ function motoriLarge(aggiungi) {
   aggiungi('var', 's', {
     id: 'scam',
     name: 'Quattro marce di serie',
-    rap: [5.8, 3.857, 2.778, 2.238],
+    rap: [5.8, 3.857, 2.778, 2.091],
     inn: 0.075,
     eff: 0.9,
     cv: 14,
@@ -1381,8 +1927,24 @@ const Marce = {
   // giri a cui lasciare la frizione al via: più su si scalda e la ruota scappa, più giù si siede
   giriPartenza: c => Math.min(c.I.use * 0.95, c.lim - 300),
 
+  // Quanto sbanda a una certa velocità, da 0 a 1: comincia a 120 km/h e cresce con i pezzi di serie
+  sbanda: (c, v) => (clamp((v * 3.6 - 120) / 35, 0, 1) * c.molle.length) / 3,
+
+  // Lo scooter che serpeggia: spinge la traiettoria a destra e a sinistra, di più con meno aiuti
+  serpeggia(X, c, t, dt, aiuti) {
+    const quanto = this.sbanda(c, X.v);
+
+    if (quanto) {
+      X.psi +=
+        quanto * (aiuti ? 0.26 : 0.16) * (Math.sin(t * 4.4) + 0.5 * Math.sin(t * 2.7 + 1)) * dt;
+      X.lean += quanto * 0.5 * Math.sin(t * 4.4) * dt;
+    }
+
+    return quanto;
+  },
+
   // Troppi cavalli per i pezzi montati: cosa cede, detto prima della gara
-  rischi(c) {
+  rischi(c, trk) {
     const quanti = v => virg(v, 1) + ' CV';
     const o = [];
 
@@ -1392,14 +1954,30 @@ const Marce = {
     ]) {
       const troppo = picco(c) / regge;
 
-      if (troppo > 1.12) {
+      // da qui in su cede entro 402 m
+      if (troppo > 1.25) {
         o.push(
           `<b>Così ${nome === 'albero motore' ? 'l’' : 'la '}${nome} ${cosa}:</b> il motore dà ` +
             `${quanti(picco(c))}, regge fino a ${quanti(regge)}. ${rimedio}.`,
         );
       } else if (troppo > 1) {
-        o.push(`${maiuscola(nome)} al limite: regge fino a ${quanti(regge)}.`);
+        o.push(
+          `${maiuscola(nome)} al limite: regge fino a ${quanti(regge)}, il motore ne dà ${quanti(picco(c))}.`,
+        );
       }
+    }
+
+    const arrivo = c.molle.length ? tempo(c, ...pista(trk)).v * 3.6 : 0;
+
+    if (arrivo > 122) {
+      const nomi = c.molle.map(
+        k => ({ fre: 'freni', forc: 'ammortizzatore davanti', amm: 'ammortizzatore dietro' })[k],
+      );
+      o.push(
+        `Instabile oltre 120 km/h, e qui arrivi a ${Math.round(arrivo)}: ` +
+          `${nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' : ''}${nomi.at(-1)} di serie. ` +
+          `Lo scooter serpeggia e va tenuto nella corsia.`,
+      );
     }
 
     return o;
@@ -1414,7 +1992,7 @@ const Marce = {
       ['tor', c.imbiellaggio],
     ]) {
       const troppo = cv / regge - 1;
-      u[k] = Math.max(0, (u[k] || 0) + (troppo > 0 ? troppo / 3 : -0.1) * dt);
+      u[k] = Math.max(0, (u[k] || 0) + (troppo > 0 ? troppo : -0.1) * dt);
     }
   },
 

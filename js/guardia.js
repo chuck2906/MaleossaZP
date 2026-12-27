@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 68;
+const VERSIONE_REGOLE = 69;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato

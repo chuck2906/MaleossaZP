@@ -305,6 +305,9 @@ svg path {
   flex: 1 1 auto;
   padding: 8px 10px;
 }
+.seg + .seg {
+  margin-top: 8px;
+}
 [aria-pressed='true'] {
   background: var(--ink) !important;
   color: #fff;

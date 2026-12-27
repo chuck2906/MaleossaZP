@@ -1100,6 +1100,11 @@ class Drag {
         dt;
     }
 
+    if (c.marce && !P.done && Marce.serpeggia(P, c, this.t, dt, as) > 0.1 && !P.balla) {
+      P.balla = 1;
+      this.msg('Instabile: tienilo nella corsia!', 'bad');
+    }
+
     P.psi *= 1 - Math.min(1, dt * (fuo ? 0.3 : st ? 1.2 : as === 0 ? 4 : as === 1 ? 2.2 : 0.5));
 
     if (as === 0 && !st) {
@@ -2251,7 +2256,7 @@ Object.assign(UI, {
   avvisoRotture(percorso) {
     const { mount } = salvataggio;
     const c = calc(Usura.monta(mount), regolazioniDi(percorso.id), percorso);
-    const rotture = [...rischiFrizione(c), ...(c.marce ? Marce.rischi(c) : [])];
+    const rotture = [...rischiFrizione(c), ...(c.marce ? Marce.rischi(c, percorso) : [])];
     return rotture.length
       ? `<ul class="avviso">${rotture.map(r => `<li>${r}</li>`).join('')}</ul>`
       : '';

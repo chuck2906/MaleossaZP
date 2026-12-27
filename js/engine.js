@@ -504,6 +504,8 @@ function calc2(mount, a, trk) {
         // CV oltre i quali crociera e albero soffrono
         crociera: va.cv || Infinity,
         imbiellaggio: alb.cv || Infinity,
+        // freni e sospensioni rimasti di serie: in velocità lo scooter sbanda
+        molle: ['fre', 'forc', 'amm'].filter(k => !q(k).price),
         shift: I.use,
       })
     : c;
@@ -1077,7 +1079,7 @@ function rischi(c, trk) {
   o.push(...rischiFrizione(c));
 
   if (c.marce) {
-    o.push(...Marce.rischi(c));
+    o.push(...Marce.rischi(c, trk));
   }
 
   if (c.det > 0.6 || c.tocca) {
