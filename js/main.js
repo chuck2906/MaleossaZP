@@ -56,6 +56,7 @@
     avviaCloud();
     Classifica.avvia();
     Nuvola.avvia();
+    Capo.avvia();
     Sfide.avvia();
     Piazza.avvia();
     Aggiorna.avvia();

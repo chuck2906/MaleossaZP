@@ -1274,6 +1274,19 @@ const UI = {
     const suonoUtente = Snd.user;
     return (
       `<section class="panel">${intestazione('Opzioni')}<div class="scroller">` +
+      (Capo.chiave && Capo.suo()
+        ? `<h3>Imbattibile</h3>` +
+          scelte(
+            'capo',
+            [
+              [1, 'Acceso'],
+              [0, 'Spento'],
+            ],
+            opzioni.capo === 0 ? 0 : 1,
+          ) +
+          `<p class="fine">Vinci tutte le gare contro qualcuno. In stanza gli altri lo leggono ` +
+          `accanto al tuo nome. Contro il tempo non cambia niente. Vale dalla prossima stanza.</p>`
+        : '') +
       `<h3>Aiuti alla guida</h3>` +
       scelte(
         'assist',
@@ -1918,6 +1931,7 @@ const UI = {
                 ? ', direttore di gara'
                 : 'Direttore di gara'
               : '') +
+            (pilota.capo ? `<small><b>Imbattibile</b></small>` : '') +
             (rete.postaRichiesta() && rete.accettaPosta(pilota)
               ? pilota.me || pilota === rete.direttore
                 ? ', ci sta'
@@ -2206,6 +2220,11 @@ const UI = {
 
   chiudiGara(nascondiMenu) {
     if (gara) {
+      // chi lascia i risultati è di nuovo pronto a correre
+      if (gara.net && !nascondiMenu) {
+        Net.collegamento?.presence({ og: 0 }).catch(() => {});
+      }
+
       gara.dispose();
       gara = null;
     }
@@ -2630,9 +2649,14 @@ const AZIONI = {
 
   reset() {
     UI.confermaReset = 0;
-    const codici = salvataggio.codici;
+    const { codici, capo } = salvataggio;
     salvataggio = nuovoSalvataggio();
     salvataggio.codici = codici || {};
+
+    if (capo) {
+      salvataggio.capo = capo;
+    }
+
     salvataggio.da26 = 1;
     Conto.dati.azz = 1;
     Conto.conserva();
@@ -2656,6 +2680,12 @@ const AZIONI = {
     }
 
     UI.entraInStanza(codice, false);
+  },
+
+  capo(acceso) {
+    salvataggio.opt.capo = +acceso;
+    salva();
+    UI.ridisegna();
   },
 
   leave() {

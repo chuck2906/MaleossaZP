@@ -131,6 +131,23 @@ Object.assign(AZIONI, {
 
     const v = BUONI[h];
 
+    if (!v && c.length === Capo.LUNGO) {
+      di('Controllo il codice…');
+
+      if (
+        await Capo.apri(c).then(
+          () => true,
+          () => false,
+        )
+      ) {
+        UI.messaggioCodice = Capo.suo()
+          ? 'Fatto: adesso sei imbattibile. Si spegne da Opzioni.'
+          : 'Codice giusto, ma vale solo dentro il tuo account: entra con il tuo nickname.';
+        UI.ridisegna();
+        return;
+      }
+    }
+
     if (!v) {
       di('Codice non valido. Controlla di averlo scritto giusto.');
       return;

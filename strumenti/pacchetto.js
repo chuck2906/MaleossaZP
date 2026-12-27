@@ -30,6 +30,7 @@ const FILE = [
   'audio',
   'game',
   'p2p',
+  'capo',
   'net',
   'libera',
   'strade',

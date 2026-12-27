@@ -23,6 +23,8 @@ const dividiInBatterie = (piloti, perGara) => {
 //   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
 //   tp punti dei team, ch chat, cf scooter dichiarato, uz condizione dei suoi pezzi
 //   sc e sm strada e distanza scelte dal direttore, mo comandi e stato del motore (previsione.js)
+//   bf firma del proprietario (capo.js), og gara di cui sta ancora guardando pista o risultati,
+//   rv gara di cui vuole la rivincita
 //   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
 // tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
@@ -73,6 +75,7 @@ const Net = {
     this.idGara = 0;
     this.tabellone = null;
     this.segnato = 0;
+    this.rifatta = 0;
     const aspetto = this.aspetto();
     await this.collegamento.presence({
       k: salvataggio.name.slice(0, 16),
@@ -140,11 +143,17 @@ const Net = {
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
       },
+      capo: Capo.valida(
+        voce.peer,
+        dati.bf,
+        () => this.ultimoStato && this.aggiorna(this.ultimoStato),
+      ),
       raw: dati,
     };
   },
 
   aggiorna(stato) {
+    this.ultimoStato = stato;
     this.piloti = stato.peers
       .filter(voce => voce.kind === 'viewer')
       .map(voce => this.leggiPilota(voce));
@@ -155,6 +164,7 @@ const Net = {
     Modelli.tutti(this.piloti.map(pilota => Modelli.di(pilota.look))).catch(() => {});
     this.isHost = direttore ? direttore.me : false;
     this.direttore = direttore;
+    Capo.presenta(this.piloti.find(pilota => pilota.me));
     Chat.leggi(this.piloti);
 
     if (!direttore && this.rimborsaPosta()) {
@@ -190,6 +200,7 @@ const Net = {
                 name: pilota.look.name,
                 cc: pilota.look.cc,
                 look: pilota.look,
+                capo: pilota.capo,
               }
             : null;
         };
@@ -221,6 +232,7 @@ const Net = {
 
     this.punti();
     this.saldaPosta();
+    this.provaRivincita();
     UI.aggiornaStanza();
   },
 
@@ -343,7 +355,7 @@ const Net = {
     }
 
     const strada = clamp(+dati.s || 0, 0, 4500) / 1e4;
-    return dati.f > 0 ? 1000 - dati.f : dati.f < 0 || force ? strada : null;
+    return dati.f > 0 ? (pilota.capo ? 2000 : 1000) - dati.f : dati.f < 0 || force ? strada : null;
   },
 
   sfide(forza) {
@@ -406,24 +418,87 @@ const Net = {
       .catch(() => {});
   },
 
+  // gara secca conclusa: quella di cui si può chiedere la rivincita
+  finita() {
+    return (
+      !!this.tabellone &&
+      this.tabellone.hs.length < 2 &&
+      this.tabellone.rd < 2 &&
+      this.sfide().every(sfida => sfida.conclusa)
+    );
+  },
+
+  // usciti: chi è già tornato alla stanza, quindi non la vuole
+  rivincita() {
+    const inGara = this.piloti.filter(pilota =>
+      this.tabellone.gr.some(iscritto => iscritto.id === pilota.id),
+    );
+    const altri = inGara.filter(pilota => !pilota.me);
+    return {
+      io: this.piloti.find(pilota => pilota.me),
+      inGara,
+      altri: altri.filter(pilota => pilota.raw.og === this.idGara),
+      usciti: altri.filter(pilota => pilota.raw.og !== this.idGara),
+    };
+  },
+
+  // la fa partire il direttore, quando la vogliono tutti quelli rimasti ai risultati
+  provaRivincita() {
+    if (!this.isHost || !gara?.net || !gara.ended || !this.finita()) {
+      return;
+    }
+
+    const { io, altri } = this.rivincita();
+    const pronti = [io, ...altri];
+
+    if (
+      this.rifatta !== this.idGara &&
+      altri.length &&
+      pronti.every(
+        pilota =>
+          pilota?.raw.rv === this.idGara && (!this.postaRichiesta() || this.accettaPosta(pilota)),
+      )
+    ) {
+      this.rifatta = this.idGara;
+      this.nuovoTabellone(
+        this.tabellone.st,
+        this.tabellone.ds,
+        pronti.map(pilota => pilota.id),
+      );
+    }
+  },
+
   // chi ha un'altra versione non si può controllare: non corre
   versioniVecchie() {
     return this.piloti.filter(pilota => pilota.raw.vg !== VERSIONE_REGOLE);
   },
 
-  nuovoTabellone(strada, distanza) {
+  // solo: chi corre la rivincita. Altrimenti tutta la stanza, tranne chi è ancora ai risultati
+  nuovoTabellone(strada, distanza, solo) {
     const posta = this.postaRichiesta();
+    const occupati = solo
+      ? []
+      : this.piloti.filter(pilota => !pilota.me && this.idGara && pilota.raw.og === this.idGara);
 
     const iscritti = this.piloti
-      .filter(pilota => pilota.raw.vg === VERSIONE_REGOLE && (!posta || this.accettaPosta(pilota)))
+      .filter(
+        pilota =>
+          pilota.raw.vg === VERSIONE_REGOLE &&
+          (!posta || this.accettaPosta(pilota)) &&
+          (solo ? solo.includes(pilota.id) : !occupati.includes(pilota)),
+      )
       .slice(0, 12)
       .map(pilota => pilota.id);
 
     if (iscritti.length < 2) {
       UI.toast(
-        posta && this.piloti.length > 1
-          ? 'Servono almeno due piloti che accettano la posta'
-          : 'Serve almeno un altro pilota nella stanza',
+        occupati.length
+          ? occupati.map(pilota => pilota.look.name).join(' e ') +
+              (occupati.length > 1 ? ' guardano' : ' guarda') +
+              ' ancora i risultati'
+          : posta && this.piloti.length > 1
+            ? 'Servono almeno due piloti che accettano la posta'
+            : 'Serve almeno un altro pilota nella stanza',
       );
       return;
     }
@@ -487,6 +562,7 @@ const Net = {
 
     this.postaAccettata = null;
     this.direttore = null;
+    this.ultimoStato = Capo.firmato = null;
 
     if (this.smettiAscolto) {
       this.smettiAscolto();

@@ -730,7 +730,7 @@ function passo(c, X, u, h) {
     const molle =
       rd > c.clutch ? ((f.K * (rd * rd - c.clutch * c.clutch) * X.rap) / c.lo) * fade : 0;
 
-    if (molle && siBrucia(c, X, thr, u.pow)) {
+    if (molle && !X.tiene && siBrucia(c, X, thr, u.pow)) {
       X.brucia = 1;
     }
 
@@ -1198,6 +1198,14 @@ function sforzo(P, c, dt, race) {
                 : P.cede && P.s > P.cede.s
                   ? P.cede.t
                   : 0;
+
+  // il proprietario non resta a piedi (capo.js)
+  if (t && race.capo) {
+    P.usa = P.cede = null;
+    P.duro = 1;
+    race.protetto = 1;
+    return;
+  }
 
   if (t) {
     P.rotto = t;

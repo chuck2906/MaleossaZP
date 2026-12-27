@@ -18,6 +18,10 @@ Online > Crea una stanza, poi "Invita con un link". I browser si collegano diret
 
 Si gioca qui: https://chuck2906.github.io/MaleossaZP/
 
+Finita una gara si riparte solo se la rivincita la vogliono tutti quelli rimasti ai risultati. Dalla stanza il direttore non può far partire chi li sta ancora guardando.
+
+Il proprietario del gioco può essere imbattibile nelle gare contro qualcuno (`js/capo.js`): vale solo con il suo account, e in stanza compare "Imbattibile" accanto al suo nome. Gli altri giochi controllano una firma, quindi scriverselo da soli non basta.
+
 ## Scooter
 
 Zip SP, Free, Scarabeo, Sfera e Runner a 2 tempi (`js/engine.js`); Honda SH 300i, Yamaha TMAX 500 del 2001 a carburatori e TMAX 560 a 4 tempi, con kit turbo (`js/maxi.js`). L’SH di serie è tarato sulla prova inSella (21,3 CV alla ruota, 132,8 km/h, 400 m in 17,8 s). Cilindrate, potenze e pesi di serie dei maxi vengono dalle schede tecniche, molti prezzi dai negozi; pressioni, rese e i prezzi mancanti sono stime.
