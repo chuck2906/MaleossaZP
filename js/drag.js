@@ -15,6 +15,25 @@ const MOTIVI_STOP = [
 // Sfidanti a soldi: stesso modello di motore e trasmissione del giocatore, regolati dal meccanico
 const cacheScooterSfidanti = {};
 
+// Premio della gara gratis contro il primo sfidante, per chi non ha più soldi da puntare
+const PREMIO_RIENTRO = 50;
+const REVISIONE_RIENTRO = 600; // valore massimo dei ricambi regalati a chi perde la gara gratis
+// secondi da fermo dopo il verde prima di chiudere la gara
+const ATTESA_FERMO = 15;
+
+// i comandi con il nome di quello che si ha in mano: pulsanti sullo schermo, gamepad o tastiera
+const tasti = () =>
+  [...(navigator.getGamepads?.() || [])].some(Boolean)
+    ? { gas: 'RT', freno: 'LT' }
+    : isTouch
+      ? { gas: 'Gas', freno: 'Freno' }
+      : { gas: '↑ (gas)', freno: '↓ (freno)' };
+
+const invitoPartenza = () => {
+  const { gas, freno } = tasti();
+  return `Tieni ${freno} e ${gas}, al verde lascia ${freno.split(' ')[0]}`;
+};
+
 function scooterSfidante(sfidante) {
   const percorso = strada(UI.scelteGara.strada);
   const chiave = sfidante.id + percorso.id + distPer(percorso, UI.scelteGara.distanza);
@@ -1529,6 +1548,15 @@ class Drag {
 
     this.player(dt, this.test ? this.auto() : this.tieniGas(Input.read()));
 
+    // da qui la gara è partita davvero: si paga la puntata
+    if (this.alVia && (this.t >= 0 || this.foul)) {
+      const alVia = this.alVia;
+      this.alVia = null;
+      alVia();
+    }
+
+    this.controllaFermo(dt);
+
     for (const rivale of this.riv) {
       this.rival(dt, rivale);
     }
@@ -1589,6 +1617,7 @@ class Drag {
         (pilota.lost &&
           (pilota.down > 0 || this.foul || pilota.done || pilota.rotto) &&
           this.t > 2) ||
+        this.fermo > ATTESA_FERMO ||
         (pilota.s < 1 && this.t > 70) ||
         this.t > this.tmax + 10)
     ) {
@@ -1599,6 +1628,23 @@ class Drag {
       this.ended = true;
       document.body.classList.remove('cine', 'arrivo');
       this.finish();
+    }
+  }
+
+  // Chi non dà gas dopo il verde aspettava più di un minuto senza sapere perché
+  controllaFermo(dt) {
+    const pilota = this.P;
+
+    if (this.net || this.endT || this.t < 0 || pilota.done || pilota.lost || pilota.down > 0) {
+      return;
+    }
+
+    this.fermo = pilota.v < 0.3 ? (this.fermo || 0) + dt : 0;
+
+    if (this.fermo > ATTESA_FERMO) {
+      pilota.lost = 1;
+      this.why = 'Rimasto fermo';
+      this.msg('Rimasto fermo!', 'bad');
     }
   }
 
@@ -2019,7 +2065,7 @@ class Drag {
           : this.t < -1.6
             ? this.c.marce && this.assist === 2
               ? HUD.invitoFrizione(pilota)
-              : 'Tieni freno e gas, al verde lascia il freno'
+              : invitoPartenza()
             : this.t < 0 && !this.foul
               ? pilota.folle && this.assist === 2
                 ? HUD.invitoFrizione(pilota)
@@ -2032,7 +2078,9 @@ class Drag {
                   ? this.assist === 0
                     ? 'Curva: rallento'
                     : 'Curva: tocca il freno!'
-                  : '',
+                  : this.fermo > 1.5
+                    ? `Dai gas: tieni ${tasti().gas}!`
+                    : '',
     );
 
     const distacchi = rivale
@@ -2289,14 +2337,14 @@ Object.assign(UI, {
       `${scelteGara.modo === 'soldi' ? this.sfide() : ''}` +
       (scelteGara.modo === 'solo' || scelteGara.modo === 'soldi'
         ? ''
-        : `<h3>Avversari, classe ${classe()} cc</h3>` +
+        : `<h3>Avversari, classe ${voce()} cc</h3>` +
           scelte(
             'ddiff',
             Object.entries(DIFF).map(([id, voce]) => [id, voce.name]),
             livello,
           )) +
       `\n    ` +
-      `<p class="fine">Tieni freno e gas per caricare i giri, molla il freno al verde. Se ` +
+      `<p class="fine">${invitoPartenza()}. Più tieni il gas, più i giri salgono. Se ` +
       `ti muovi prima, partenza anticipata. Resta nella corsia destra: ` +
       [
         'con gli aiuti pieni lo scooter tiene la linea da solo e, se si impenna, il pilota ' +
@@ -2313,19 +2361,30 @@ Object.assign(UI, {
         : '') +
       `</p>\n    ${this.avvisoRotture(percorso)}` +
       `<div class="row">` +
-      (scelteGara.modo === 'soldi'
-        ? this.puntataValida()
-          ? pulsante('dgo', 'Punta ' + euro(this.puntataValida()), 'main')
-          : ''
-        : pulsante(
-            'dgo',
-            scelteGara.modo === 'tab' ? 'Entra nel tabellone' : 'Alla partenza',
-            'main',
-          )) +
       pulsante('setupfor', 'Regola lo scooter', '', percorso.id) +
       `${pulsante('tapri', 'Migliori tempi', '', percorso.id)}</div>` +
       `<p class="fine">Strade chiuse al traffico, e solo nel ` +
-      `gioco. ${percorso.f || ''}</p></div></section>`
+      `gioco. ${percorso.f || ''}</p></div>${this.barraVia(percorso, distanza)}</section>`
+    );
+  },
+
+  // il pulsante per correre resta sempre in vista, sotto le scelte
+  barraVia(percorso, distanza) {
+    const { modo } = this.scelteGara;
+    const offerta = modo === 'soldi' && !this.puntataValida();
+    const contro =
+      modo === 'soldi' ? `, contro ${SFIDANTI[offerta ? 0 : this.indiceSfidante()].name}` : '';
+    const testo =
+      modo === 'soldi'
+        ? offerta
+          ? 'Corri gratis'
+          : 'Corri e punta ' + euro(this.puntataValida())
+        : modo === 'tab'
+          ? 'Entra nel tabellone'
+          : 'Corri';
+    return (
+      `<div class="row foot via"><p>${percorso.breve}, ${distanza} m${contro}</p>` +
+      `${pulsante('dgo', testo, 'main')}</div>`
     );
   },
 
@@ -2555,9 +2614,9 @@ Object.assign(UI, {
           ) +
           `<p>Se vinci incassi <b>${euro(Math.round(puntata * quotaScelta))}</b>, ` +
           `cioè ${euro(Math.round(puntata * quotaScelta) - puntata)} di guadagno. Se perdi, parti in anticipo o ` +
-          `abbandoni, la puntata è persa.</p>`
-        : '<p>Non hai abbastanza soldi per puntare. Rifatti con i premi del Tabellone a 8, che ' +
-          'è gratis.</p>') +
+          `abbandoni, la puntata è persa. Si paga al verde.</p>`
+        : `<p>Non hai abbastanza soldi per puntare: ${SFIDANTI[0].name} corre lo stesso. Se lo batti ` +
+          `incassi <b>${euro(PREMIO_RIENTRO)}</b>, se perdi non paghi niente.</p>`) +
       `<p class="fine">Soldi virtuali, validi solo nel gioco. Più lo scooter avversario è ` +
       `forte rispetto al tuo, più la quota sale.</p>`
     );
@@ -2589,17 +2648,19 @@ Object.assign(UI, {
 
     if (scelteGara.modo === 'soldi') {
       const puntata = this.puntataValida();
-      const sfidante = SFIDANTI[this.indiceSfidante()];
 
+      // chi è rimasto senza soldi ha sempre una gara gratis per ricominciare
       if (!puntata) {
-        if (gara) {
-          this.chiudiGara();
-        }
-
-        this.go('drag');
+        scelteGara.biglietto = this.biglietto([SFIDANTI[0]], {
+          sfidante: 0,
+          puntata: 0,
+          offerta: PREMIO_RIENTRO,
+        });
+        this.avviaGara();
         return;
       }
 
+      const sfidante = SFIDANTI[this.indiceSfidante()];
       scelteGara.sfidante = this.indiceSfidante();
       scelteGara.puntata = puntata;
       scelteGara.biglietto = this.biglietto([sfidante], {
@@ -2607,8 +2668,6 @@ Object.assign(UI, {
         puntata: puntata,
         quota: quota(sfidante),
       });
-      salvataggio.money -= puntata;
-      salva();
       this.avviaGara();
       return;
     }
@@ -2657,8 +2716,45 @@ Object.assign(UI, {
       diff: biglietto.livello,
       foe: biglietto.avversari[biglietto.turno],
       back: 'drag',
+      puntata: biglietto.puntata,
+      alVia: () => this.pagaPuntata(biglietto.puntata),
       onEnd: esito => this.fineGara(esito, biglietto),
     });
+  },
+
+  // Si paga al verde, non quando la pista si carica. persa resta scritta finché la gara è aperta: se
+  // la pagina si chiude a metà, alla riapertura si dice dove sono finiti i soldi
+  pagaPuntata(puntata) {
+    if (puntata) {
+      salvataggio.money = Math.max(0, salvataggio.money - puntata);
+      salvataggio.persa = puntata;
+      salva();
+    }
+  },
+
+  // perché si è perso, e cosa fare la prossima volta
+  spiegaSconfitta({ motivo, giocatore, rivale }) {
+    if (motivo) {
+      return (
+        {
+          'Partenza anticipata': 'Hai lasciato il freno prima del verde.',
+          'Rimasto fermo': `Dopo il verde devi dare gas: tieni ${tasti().gas}.`,
+          'Invasione di corsia': 'Hai superato la riga di mezzo: resta nella corsia destra.',
+        }[motivo] || ''
+      );
+    }
+
+    const distacco = giocatore.tot - rivale.tot;
+    const ritardo = giocatore.rt - (rivale.rt || rivale.react);
+
+    if (!(distacco > 0)) {
+      return '';
+    }
+
+    return ritardo >= distacco
+      ? 'Hai perso alla partenza: lascia il freno appena vedi il verde.'
+      : `Lo scooter di ${esc(rivale.info.name)} è più veloce: guarda in Officina i miglioramenti ` +
+          `consigliati.`;
   },
 
   fineGara(esito, biglietto) {
@@ -2673,7 +2769,15 @@ Object.assign(UI, {
 
     if (biglietto.modo === 'soldi') {
       const indice = biglietto.sfidante;
-      const vincita = Math.round(biglietto.puntata * biglietto.quota);
+      const vincita = biglietto.offerta || Math.round(biglietto.puntata * biglietto.quota);
+      delete salvataggio.persa;
+
+      if (biglietto.offerta && !esito.vittoria && !esito.motivo && esito.giocatore.done) {
+        if (Usura.regala(salvataggio.mount, REVISIONE_RIENTRO)) {
+          dettagli =
+            '<p>Il meccanico ha rimesso a posto i pezzi consumati, senza farti pagare.</p>';
+        }
+      }
 
       if (esito.vittoria) {
         salvataggio.money += vincita;
@@ -2691,15 +2795,17 @@ Object.assign(UI, {
             ? `<p class="champ">Premio speciale: ${nuoviPremi.join(' e ')}! Lo trovi in Garage.</p>`
             : `<p>${SFIDANTI[indice].name} battuto su ${stradeVinte()} strade su ${TROFEI.runner.p}.</p>`;
         }
-
-        salva();
       }
+
+      salva();
 
       dettagli =
         `<p>` +
         (esito.vittoria
           ? `Incassi <b>${euro(vincita)}</b>`
-          : `Hai perso <b>${euro(biglietto.puntata)}</b>`) +
+          : biglietto.offerta
+            ? 'Non hai perso niente'
+            : `Hai perso <b>${euro(biglietto.puntata)}</b>`) +
         `. In cassa ${euro(salvataggio.money)}.</p>` +
         dettagli;
       pulsanti =
@@ -2767,7 +2873,11 @@ Object.assign(UI, {
             (esito.rivali.length > 1 ? (esito.vittoria ? ' sul secondo' : ' dal primo') : '') +
             ` ${formatta(Math.abs(esito.giocatore.tot - rivale.tot))} s</p>`
           : '') +
-        `</div>${this.tabellaTempi(esito.giocatore, esito.rivali, biglietto.distanza)}${dettagli}`,
+        `</div>` +
+        (rivale && !esito.vittoria && this.spiegaSconfitta(esito)
+          ? `<p>${this.spiegaSconfitta(esito)}</p>`
+          : '') +
+        `${this.tabellaTempi(esito.giocatore, esito.rivali, biglietto.distanza)}${dettagli}`,
       pulsanti + (biglietto.modo === 'soldi' ? '' : pulsante('endrace', 'Fine', '', 'drag')),
     );
   },

@@ -13,6 +13,7 @@ const Gestione = {
   conferma: '',
   occupato: false,
   scelto: null, // giocatore cercato: {n, u}
+  segnalazioni: [],
   messaggio: '',
   REGALO: 50000, // il più che si può regalare in una volta, come nelle regole
   AVVISO: 240,
@@ -48,12 +49,53 @@ const Gestione = {
   // bloccati e giocatori online arrivano poco dopo la pagina
   async apri() {
     if (Capo.suo()) {
-      await Promise.all([Classifica.leggiBloccati().catch(() => {}), Sfide.leggiElenco()]);
+      await Promise.all([
+        Classifica.leggiBloccati().catch(() => {}),
+        Sfide.leggiElenco(),
+        this.leggiSegnalazioni().catch(() => {}),
+      ]);
 
       if (UI.pagina === 'gestione' && !gara && !this.occupato && !Aggiorna.scrive()) {
         UI.ridisegna();
       }
     }
+  },
+
+  // messaggi della Piazza segnalati dai giocatori, dal più recente
+  async leggiSegnalazioni() {
+    const voci = await Classifica.chiedi(
+      `${Classifica.RADICE}:runQuery`,
+      {
+        structuredQuery: {
+          from: [{ collectionId: 'segnalazioni' }],
+          orderBy: [{ field: { fieldPath: 'q' }, direction: 'DESCENDING' }],
+          limit: 50,
+        },
+      },
+      await Conto.permesso(),
+    );
+    this.segnalazioni = voci
+      .filter(voce => voce.document)
+      .map(({ document: { name, fields } }) => ({
+        id: name.split('/').pop(),
+        n: fields.n.stringValue,
+        t: fields.t.stringValue,
+        q: Date.parse(fields.q.timestampValue),
+      }));
+  },
+
+  // più persone possono segnalare lo stesso messaggio: si mostra una volta sola
+  elencoSegnalazioni() {
+    const uniche = new Map();
+
+    for (const voce of this.segnalazioni) {
+      const chiave = voce.n + '|' + voce.t;
+      const gruppo = uniche.get(chiave) || { ...voce, ids: [] };
+      gruppo.ids.push(voce.id);
+      uniche.set(chiave, gruppo);
+    }
+
+    return [...uniche.values()];
   },
 
   dici(testo) {
@@ -348,6 +390,24 @@ Object.assign(UI, {
     return (
       testata +
       messaggio +
+      `<h3>Segnalazioni</h3>` +
+      (Gestione.segnalazioni.length
+        ? `<ul class="parts">` +
+          Gestione.elencoSegnalazioni()
+            .map(
+              ({ n, t, q, ids }) =>
+                `<li><span><b>${esc(n)}</b>: ${esc(t)}<small>` +
+                `${new Date(q).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}` +
+                `${ids.length > 1 ? `, segnalato da ${ids.length}` : ''}</small></span>` +
+                (Classifica.bloccati.has(n.toLowerCase())
+                  ? ''
+                  : pulsante('gblocca', 'Blocca', '', n)) +
+                pulsante('gfatta', 'Archivia', '', ids.join(' ')) +
+                `</li>`,
+            )
+            .join('') +
+          `</ul>`
+        : '<p>Nessuna.</p>') +
       `<h3>Giocatore</h3><div class="cols"><label>Nickname<input id="gnick" type="text" ` +
       `maxlength="16" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" ` +
       `value="${esc(scelto?.n || Gestione.cercato || '')}"></label></div>` +
@@ -458,6 +518,14 @@ Object.assign(AZIONI, {
 
   gblocca: n => Gestione.fai(() => Gestione.blocca(n, true)),
   gsblocca: n => Gestione.fai(() => Gestione.blocca(n, false)),
+
+  gfatta: ids =>
+    Gestione.fai(async () => {
+      const via = ids.split(' ');
+      await Gestione.cancella(via.map(id => 'segnalazioni/' + id));
+      Gestione.segnalazioni = Gestione.segnalazioni.filter(voce => !via.includes(voce.id));
+      return 'Segnalazione archiviata.';
+    }),
 
   gtempi() {
     const { u, n } = Gestione.scelto;

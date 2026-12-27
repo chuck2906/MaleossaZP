@@ -176,6 +176,25 @@ const Usura = {
       }));
   },
 
+  // Dopo una gara gratis persa: pezzi consumati rimessi a posto senza pagare, dal più urgente, fino al
+  // valore indicato. Senza, chi è a zero con lo scooter consumato non vincerebbe più
+  regala(m, valore) {
+    let fatti = 0;
+
+    for (const k of this.tipi(m).sort((a, b) => this.di(m, a) - this.di(m, b))) {
+      const costo = k === 'cil' ? this.lucidatura(m) : this.prezzo(m, k);
+      const dopo = k === 'cil' ? LUCIDATO : 1;
+
+      if (this.di(m, k) < LUCIDATO && costo <= valore) {
+        valore -= costo;
+        this.imposta(m, k, dopo);
+        fatti++;
+      }
+    }
+
+    return fatti;
+  },
+
   // condizione di tutto lo scooter: conta di più quello che può fermarlo
   generale(m) {
     let somma = 0;

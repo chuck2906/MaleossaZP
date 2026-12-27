@@ -131,8 +131,9 @@ service cloud.firestore {
         && d.q == request.time;
     }
 
-    // Nickname prenotati: chi si registra scrive insieme nick/ e utenti/, una volta sola. Nessuno li
-    // può cambiare o cancellare, tranne chi gestisce il gioco. Serve l'email confermata. Mai l'email qui dentro
+    // Nickname prenotati: chi si registra scrive insieme nick/ e utenti/, una volta sola. Non si
+    // cambiano: si cancellano, tutti e due insieme, solo quando il giocatore elimina l'account, o da chi
+    // gestisce il gioco. Serve l'email confermata. Mai l'email qui dentro
     match /nick/{nick} {
       allow get: if true;
       allow create: if request.auth != null
@@ -144,12 +145,14 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/utenti/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)).data.n
           == request.resource.data.n;
-      allow delete: if gestore();
+      allow delete: if gestore() || (request.auth != null && resource.data.u == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)));
     }
 
     match /utenti/{chi} {
       allow get: if sono(chi) || gestore();
-      allow delete: if gestore();
+      allow delete: if gestore() || (sono(chi)
+        && !existsAfter(/databases/$(database)/documents/nick/$(resource.data.n.lower())));
       allow create: if sono(chi)
         && request.resource.data.keys().hasOnly(['n'])
         && getAfter(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())).data
@@ -170,7 +173,10 @@ service cloud.firestore {
     match /salvataggi/{chi} {
       allow get: if sono(chi);
       allow delete: if sono(chi) || gestore();
+      // il primo solo a chi ha un nickname: dopo aver eliminato l'account un altro telefono ancora
+      // collegato non lo riscrive
       allow create, update: if sono(chi)
+        && (resource != null || exists(/databases/$(database)/documents/utenti/$(chi)))
         && request.resource.data.keys().hasOnly(['j', 'g', 'q'])
         && request.resource.data.j is string && request.resource.data.j.size() < 400000
         && request.resource.data.g is int
@@ -241,6 +247,32 @@ service cloud.firestore {
         || (resource.data.u == request.auth.uid
           && resource.data.q < request.time - duration.value(8, 's'))
         || resource.data.q < request.time - duration.value(15, 'm'));
+    }
+
+    // Messaggi della Piazza segnalati: li legge solo chi gestisce il gioco. 5 posti a testa, e il testo
+    // deve essere quello del messaggio vero, scritto da un altro
+    match /segnalazioni/{posto} {
+      function mioPosto() {
+        return request.auth != null && posto in [request.auth.uid + '_0', request.auth.uid + '_1',
+          request.auth.uid + '_2', request.auth.uid + '_3', request.auth.uid + '_4'];
+      }
+
+      function uguale(d, messaggio) {
+        return messaggio.u == d.u && messaggio.n == d.n && messaggio.t == d.t;
+      }
+
+      allow list: if gestore() && request.query.limit <= 50;
+      allow create, update: if mioPosto() && emailBuona()
+        && request.resource.data.keys().hasOnly(['da', 'p', 'u', 'n', 't', 'q'])
+        && request.resource.data.da == request.auth.uid
+        && request.resource.data.u != request.auth.uid
+        && request.resource.data.q == request.time
+        && (resource == null || resource.data.q < request.time - duration.value(8, 's'))
+        && request.resource.data.p is string
+        && request.resource.data.p.matches('^[A-Za-z0-9]+_[0-4]$')
+        && uguale(request.resource.data,
+          get(/databases/$(database)/documents/piazza/$(request.resource.data.p)).data);
+      allow delete: if gestore() || mioPosto();
     }
 
     // Pannello di chi gestisce il gioco (js/gestione.js): nickname da nascondere, tutto minuscolo, e

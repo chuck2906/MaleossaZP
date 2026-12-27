@@ -462,6 +462,62 @@ const Conto = {
     this.conserva();
   },
 
+  // Tutto quello che il giocatore ha online: nickname, progressi, tempi, messaggi, segnalazioni e
+  // l'account con l'email. Firebase vuole un accesso appena fatto, per questo serve la password.
+  // Quello che c'è su questo dispositivo resta
+  async elimina(password) {
+    if (Capo.suo()) {
+      return 'L’account che gestisce il gioco non si elimina da qui.';
+    }
+
+    try {
+      const { u, n, e } = this.dati;
+      const { idToken, localId } = await this.chiedi(FIREBASE.accesso + 'signInWithPassword', {
+        email: e,
+        password,
+        returnSecureToken: true,
+      });
+
+      if (localId !== u) {
+        return 'Esci, entra di nuovo e riprova.';
+      }
+
+      Sfide.sparisci();
+      const via = nomi =>
+        Sfide.commit(
+          nomi.map(nome => ({ delete: `${Classifica.RADICE}/${nome}` })),
+          { permesso: idToken },
+        );
+      const posti = [0, 1, 2, 3, 4];
+
+      // un messaggio appena scritto si può cancellare solo dopo 8 secondi
+      await via(posti.map(i => `piazza/${u}_${i}`)).catch(async errore => {
+        if (errore.message !== 'PERMISSION_DENIED') {
+          throw errore;
+        }
+
+        await new Promise(fatto => setTimeout(fatto, 9000));
+        await via(posti.map(i => `piazza/${u}_${i}`));
+      });
+      await via([
+        ...['utenti', 'salvataggi', 'online', 'inviti', 'doni'].map(r => `${r}/${u}`),
+        `nick/${n.toLowerCase()}`,
+        ...posti.map(i => `segnalazioni/${u}_${i}`),
+        ...Gestione.tempiDi(u),
+      ]);
+      await this.chiedi(FIREBASE.accesso + 'delete', { idToken });
+      Classifica.tabelle.clear();
+      this.esci();
+      return '';
+    } catch (e) {
+      return /LOGIN|PASSWORD/.test(e.message)
+        ? 'Password sbagliata.'
+        : e.message === 'PERMISSION_DENIED'
+          ? 'Eliminazione non riuscita: riprova fra qualche minuto.'
+          : this.spiega(e);
+    }
+  },
+
   // casella del nome, o il nickname che non si cambia più
   campo(id, etichetta) {
     return this.nick
@@ -546,7 +602,26 @@ Object.assign(UI, {
         `Garage e record restano tuoi.</p><div class="row">` +
         pulsante('go', 'Migliori tempi', 'main', 'tempi') +
         pulsante('nkesci', 'Esci da questo dispositivo') +
-        `</div></div></section>`
+        `</div><h3>Elimina account</h3>` +
+        (this.eliminaConto
+          ? `<p>Spariscono per sempre nickname, email, progressi salvati online, tempi in ` +
+            `classifica e messaggi. Il nickname torna libero. Garage e soldi restano solo su ` +
+            `questo dispositivo.</p><div class="cols accesso">` +
+            casella(
+              'nkaddio',
+              'La tua password',
+              'password',
+              'maxlength="64" autocomplete="current-password"',
+            ) +
+            `</div><p id="nkaddiomsg" role="status"></p><div class="row">` +
+            pulsante('nkelimina', 'Elimina per sempre', 'bad') +
+            pulsante('nkresta', 'Annulla') +
+            `</div>`
+          : `<p class="fine">Cancella dal gioco tutti i tuoi dati online.</p><div class="row">` +
+            pulsante('nkpensaci', 'Elimina account') +
+            pulsante('go', 'Privacy e regole', '', 'privacy') +
+            `</div>`) +
+        `</div></section>`
       );
     }
 
@@ -609,7 +684,13 @@ Object.assign(UI, {
         `maxlength="64" autocomplete="${nuovo ? 'new-password' : 'current-password'}"`,
       ) +
       `</div>` +
-      (nuovo ? `<p>Non perdi niente. Si salvano subito: ${this.riassuntoNick()}</p>` : '') +
+      (nuovo
+        ? `<p>Non perdi niente. Si salvano subito: ${this.riassuntoNick()}</p>` +
+          `<label class="spunta"><input id="nketa" type="checkbox"${this.etaDetta ? ' checked' : ''}>` +
+          `<span>Ho almeno 14 anni, oppure un genitore è d’accordo, e ho letto ` +
+          `<button type="button" class="link" data-a="go" data-v="privacy">Privacy e regole</button>` +
+          `</span></label>`
+        : '') +
       messaggio +
       `<div class="row">${pulsante('nkvai', nuovo ? 'Registrati' : 'Entra', 'main')}` +
       (nuovo ? '' : pulsante('nkpersa', 'Password dimenticata')) +
@@ -644,6 +725,7 @@ Object.assign(UI, {
     const testo = id => (document.getElementById(id)?.value || '').trim();
     this.nickScritto = testo('nknome') || this.nickScritto;
     this.emailScritta = testo('nkmail') || this.emailScritta;
+    this.etaDetta = document.getElementById('nketa')?.checked ?? this.etaDetta;
     return {
       nick: testo('nknome'),
       email: testo('nkmail'),
@@ -674,6 +756,12 @@ Object.assign(AZIONI, {
 
     const scritto = UI.leggiCaselle();
     const prima = Conto.sospeso;
+
+    if (!prima && UI.nickNuovo && !UI.etaDetta) {
+      UI.diNick('Per registrarti metti la spunta su età e regole.');
+      return;
+    }
+
     Conto.occupato = true;
     UI.diNick('Un attimo…');
     const errore = await (prima
@@ -766,6 +854,50 @@ Object.assign(AZIONI, {
     UI.diNick('Un attimo…');
     UI.diNick(await Conto.recupera(email));
     Conto.occupato = false;
+  },
+
+  nkpensaci() {
+    UI.eliminaConto = true;
+    UI.ridisegna();
+    document.getElementById('nkaddio')?.scrollIntoView({ block: 'center' });
+  },
+
+  nkresta() {
+    UI.eliminaConto = false;
+    UI.ridisegna();
+  },
+
+  async nkelimina() {
+    if (Conto.occupato) {
+      return;
+    }
+
+    const dici = testo => {
+      const p = document.getElementById('nkaddiomsg');
+
+      if (p) {
+        p.textContent = testo;
+      }
+    };
+    Conto.occupato = true;
+    dici('Un attimo…');
+    const errore = await Conto.elimina(document.getElementById('nkaddio').value);
+    Conto.occupato = false;
+
+    if (errore) {
+      dici(errore);
+      return;
+    }
+
+    UI.eliminaConto = false;
+    UI.nickNuovo = true;
+    UI.nickScritto = UI.emailScritta = '';
+    UI.etaDetta = false;
+    UI.messaggioNick = 'Account eliminato. I progressi restano solo su questo dispositivo.';
+
+    if (UI.pagina === 'nick' && !gara) {
+      UI.ridisegna();
+    }
   },
 
   async nkesci() {

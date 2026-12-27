@@ -1269,6 +1269,10 @@ const UI = {
       `<section class="panel home"><h1>Maleossa ZP</h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
       Avviso.riquadro() +
+      (salvataggio.persa && !gara
+        ? `<div class="dono"><p>L’ultima gara si è interrotta dopo il verde: la puntata di ` +
+          `${euro(salvataggio.persa)} è persa.</p>${pulsante('persaletta', 'Ho capito')}</div>`
+        : '') +
       `<nav>` +
       (Recupero.vecchio && !salvataggio.da26
         ? pulsante(
@@ -1323,7 +1327,8 @@ const UI = {
       `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
       `<small>Nuovi veicoli, ricambi e tracciati</small></a></nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
-      `legami con le marche citate.</footer></section>`
+      `legami con le marche citate. ` +
+      `<button class="link" data-a="go" data-v="privacy">Privacy e regole</button></footer></section>`
     );
   },
 
@@ -1505,7 +1510,7 @@ const UI = {
         ],
         opzioni.cine === 0 ? 0 : 1,
       ) +
-      `<p class="fine">Si saltano con un tocco. Per ora solo sulla SS624.</p>` +
+      `<p class="fine">Si saltano con un tocco. Per ora solo su Ponte a Ponte.</p>` +
       scelte(
         'fps',
         [
@@ -1564,11 +1569,16 @@ const UI = {
       (this.confermaReset
         ? pulsante(
             'reset',
-            Conto.nick ? 'Conferma: cancella tutto, anche online' : 'Conferma: cancella tutto',
+            Conto.nick ? 'Conferma: azzera i progressi, anche online' : 'Conferma: cancella tutto',
             'bad',
           ) + pulsante('unsure', 'Annulla')
         : pulsante('sure', 'Ricomincia da zero')) +
-      `</div></div></section>`
+      `</div>` +
+      (Conto.nick
+        ? `<p class="fine">Azzera soldi, garage e record. Nickname, email e tempi in classifica ` +
+          `restano: per eliminare anche quelli vai in Nickname.</p>`
+        : '') +
+      `<div class="row">${pulsante('go', 'Privacy e regole', '', 'privacy')}</div></div></section>`
     );
   },
 
@@ -2387,6 +2397,12 @@ const UI = {
         Net.collegamento?.presence({ og: 0 }).catch(() => {});
       }
 
+      // uscito a metà di sua volontà: lo sa già
+      if (gara.puntata && salvataggio.persa) {
+        delete salvataggio.persa;
+        salva();
+      }
+
       gara.dispose();
       gara = null;
     }
@@ -2412,6 +2428,9 @@ const UI = {
     }
 
     if (inPausa) {
+      riquadro.querySelector('[data-a=exit]').textContent =
+        gara.puntata && !gara.alVia ? `Abbandona e perdi ${euro(gara.puntata)}` : 'Abbandona';
+      document.getElementById('volp').value = salvataggio.opt.vol;
       riquadro.querySelector('button').focus();
     }
   },
@@ -2577,6 +2596,12 @@ const AZIONI = {
       UI.chiudiGara();
     }
 
+    // chi apre le regole a metà registrazione ritrova quello che ha scritto
+    if (UI.pagina === 'nick') {
+      UI.leggiCaselle();
+      UI.eliminaConto = false;
+    }
+
     UI.messaggioCodice = '';
 
     if (pagina === 'officina') {
@@ -2610,6 +2635,12 @@ const AZIONI = {
     } else {
       UI.ridisegna();
     }
+  },
+
+  persaletta() {
+    delete salvataggio.persa;
+    salva();
+    UI.ridisegna();
   },
 
   capito() {

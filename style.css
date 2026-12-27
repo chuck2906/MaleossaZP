@@ -3011,3 +3011,50 @@ button.link {
   background: var(--c) !important;
   border-color: var(--ink);
 }
+
+/* pulsante per correre sempre in vista */
+.via {
+  align-items: center;
+}
+.via p {
+  flex: 1 1 140px;
+  margin: 0;
+  font-weight: 600;
+}
+.via .main {
+  flex: 0 1 auto;
+}
+.spunta {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0;
+}
+.spunta input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+#pause label {
+  margin-top: 6px;
+  font-weight: 600;
+}
+/* telefoni stretti: il titolo non finisce sotto i soldi e le schede ci stanno tutte */
+@media (max-width: 359px) {
+  .panel > header {
+    padding: 10px 12px;
+    gap: 6px 10px;
+  }
+  .panel > header h1 {
+    font-size: 25px;
+  }
+  .cash {
+    font-size: 20px;
+    padding: 2px 8px;
+  }
+  .off .tabs button {
+    padding: 8px 2px;
+    font-size: 12.5px;
+  }
+}

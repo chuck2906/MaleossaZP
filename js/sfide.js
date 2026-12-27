@@ -134,7 +134,7 @@ const Sfide = {
   }),
 
   // --- presenza
-  io: () => ({ n: Conto.nick, m: salvataggio.mount.m, cc: classe() }),
+  io: () => ({ n: Conto.nick, m: salvataggio.mount.m, cc: voce() }),
 
   presentati(stato) {
     const prima = this.scheda;

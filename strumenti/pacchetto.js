@@ -57,6 +57,7 @@ const FILE = [
   'nuvola',
   'sfide',
   'piazza',
+  'privacy',
   'aggiorna',
   'main',
 ];

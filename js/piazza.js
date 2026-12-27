@@ -12,6 +12,7 @@ const Piazza = {
   posto: (Math.random() * 5) | 0,
   scelto: '',
   caricata: false,
+  segnalati: new Set(),
 
   avvia() {
     if (Conto.attivo) {
@@ -198,6 +199,45 @@ const Piazza = {
     return true;
   },
 
+  // Resta a chi gestisce il gioco anche dopo i 15 minuti: le regole di Firestore controllano che il
+  // testo sia proprio quello del messaggio. 5 posti a testa, come per i messaggi
+  async segnala(id) {
+    const voce = this.messaggi.find(altra => altra.id === id);
+
+    if (!voce || this.manda) {
+      return;
+    }
+
+    this.manda = true;
+    const { u } = Conto.dati;
+    const posto = `${u}_${(this.turno = ((this.turno ?? this.posto) + 1) % this.POSTI)}`;
+    const esito = await Sfide.prova(() =>
+      Sfide.commit([
+        Sfide.conData(Sfide.documento('segnalazioni', posto), {
+          da: u,
+          p: voce.posto,
+          u: voce.u,
+          n: voce.n,
+          t: voce.t,
+        }),
+      ]),
+    );
+    this.manda = false;
+
+    if (esito) {
+      this.segnalati.add(id);
+      this.scelto = '';
+      this.mostra();
+    }
+
+    this.stato('');
+    UI.toast(
+      esito
+        ? 'Segnalato a chi gestisce il gioco. Grazie.'
+        : 'Segnalazione non riuscita: il messaggio potrebbe essere già sparito.',
+    );
+  },
+
   // --- schermata
   stato(testo) {
     const e = document.getElementById('pzmsg');
@@ -250,6 +290,9 @@ const Piazza = {
                 `<time>${ore}</time><p>${esc(t)}</p>` +
                 (this.scelto === id
                   ? `<div class="row">${pulsante('pzmuto', 'Nascondi i messaggi di ' + esc(n), '', u)}` +
+                    (this.segnalati.has(id) || Capo.suo()
+                      ? ''
+                      : pulsante('pzsegnala', 'Segnala il messaggio', '', id)) +
                     (Capo.suo()
                       ? pulsante('gmessaggio', 'Cancella il messaggio', '', posto) +
                         pulsante('gzittisci', 'Blocca ' + esc(n), '', n)
@@ -294,7 +337,8 @@ Object.assign(UI, {
     return (
       testata +
       `<div class="scroller"><p class="fine">I messaggi li leggono tutti i registrati e spariscono ` +
-      `dopo 15 minuti. Non scrivere numeri di telefono o altri dati personali.` +
+      `dopo 15 minuti. Non scrivere numeri di telefono o altri dati personali. Per segnalare un ` +
+      `messaggio tocca il nome di chi l’ha scritto.` +
       (muti
         ? ` <button class="link" data-a="pztutti">Mostra di nuovo chi hai nascosto (${muti})</button>`
         : '') +
@@ -312,6 +356,8 @@ Object.assign(AZIONI, {
     Piazza.scelto = Piazza.scelto === id ? '' : id;
     Piazza.mostra();
   },
+
+  pzsegnala: id => Piazza.segnala(id),
 
   pzmuto(u) {
     salvataggio.opt.muti = [...Piazza.muti().filter(altro => altro !== u), u].slice(-50);

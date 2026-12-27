@@ -13,6 +13,11 @@
     Input.init();
     const dono = regalo();
 
+    // chi non ha mai corso comincia dalla gara più corta
+    if (!salvataggio.sfide && !Object.keys(salvataggio.tempi || {}).length) {
+      UI.scelteGara.distanza = 150;
+    }
+
     {
       const h = WEB && /^#([a-z]{4})$/i.exec(location.hash);
 

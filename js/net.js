@@ -61,7 +61,8 @@ const Net = {
   },
 
   aspetto() {
-    return { ...aspettoPilota(), name: salvataggio.name, cc: classe() };
+    // cc serve ai controlli di Guardia, che chiamano 70 il cilindro di serie; cs è quella da mostrare
+    return { ...aspettoPilota(), name: salvataggio.name, cc: classe(), cs: voce() };
   },
 
   async entra(code, host) {
@@ -84,6 +85,7 @@ const Net = {
       k: salvataggio.name.slice(0, 16),
       lk: {
         cc: aspetto.cc,
+        cs: aspetto.cs,
         m: aspetto.m,
         f: aspetto.f,
         r: aspetto.r,
@@ -126,9 +128,12 @@ const Net = {
       me: voce.sameTab,
       ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
       look: {
-        cc: PARTS.cil.items.some(cilindro => cilindro.cc && cilindro.cc === aspetto.cc)
-          ? aspetto.cc
-          : 70,
+        cc:
+          aspetto.cs === 50
+            ? 50
+            : PARTS.cil.items.some(cilindro => cilindro.cc && cilindro.cc === aspetto.cc)
+              ? aspetto.cc
+              : 70,
         m: Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip',
         f: aspetto.f === 2 ? 2 : 1,
         r: aspetto.r === 2 ? 2 : 1,

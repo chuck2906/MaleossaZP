@@ -143,6 +143,11 @@ const Guardia = {
     salvataggio.money = intero(salvataggio.money, 0, 1e8, 800);
     salvataggio.name = String(salvataggio.name || 'Pilota').slice(0, 16);
     salvataggio.num = intero(salvataggio.num, 1, 999, 26);
+
+    if (salvataggio.persa) {
+      salvataggio.persa = intero(salvataggio.persa, 0, PUNTATE.at(-1), 0);
+    }
+
     salvataggio.sfide = intero(salvataggio.sfide, 0, SFIDANTI.length - 1, 0);
     salvataggio.titles = intero(salvataggio.titles, 0, 99, 0);
     salvataggio.team = okTeam(salvataggio.team);

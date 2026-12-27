@@ -297,6 +297,8 @@ Le regole del database sono in `strumenti/firestore.rules` e vanno incollate a m
 
 L’account che gestisce il gioco vede nella classifica il tasto “Togli” accanto ai tempi degli altri. Password dimenticata: “Password dimenticata” nel gioco manda l’email per sceglierne un’altra. Per liberare un nickname si cancellano l’utente in Authentication e i documenti in `nick`, `utenti` e `salvataggi`.
 
+Ogni giocatore può eliminare da solo il proprio account dalla pagina Nickname, con la password: spariscono nickname, progressi online, tempi, messaggi e utente di Authentication. Quello che è nel browser resta. Per registrarsi bisogna confermare di avere almeno 14 anni o il consenso di un genitore; dati, servizi usati e regole di comportamento sono in “Privacy e regole” (`js/privacy.js`), da aggiornare se cambia quello che il gioco salva.
+
 ## Giocatori online e sfide
 
 Nella pagina Online chi è registrato vede chi altro ha il gioco aperto, con lo scooter e se è libero, e lo sfida con un tocco (`js/sfide.js`). Il gioco apre una stanza e ne manda il codice all’altro, che ha un minuto per accettare; la gara passa dalla stanza come sempre. Chi dirige una stanza può invitare allo stesso modo altri giocatori. “Non disturbare” toglie dall’elenco.
@@ -305,7 +307,11 @@ Le schede di chi è online scadono da sole dopo poco più di due minuti e sparis
 
 ## Piazza
 
-La chat di tutti i giocatori registrati (`js/piazza.js`). I messaggi durano 15 minuti e non c’è un archivio: ogni giocatore ha 5 posti che riusa, e chi apre la Piazza cancella quelli scaduti. Toccando un nome si nascondono i suoi messaggi. Un nickname messo in `gestione/bloccati` non può scrivere né comparire.
+La chat di tutti i giocatori registrati (`js/piazza.js`). I messaggi durano 15 minuti e non c’è un archivio: ogni giocatore ha 5 posti che riusa, e chi apre la Piazza cancella quelli scaduti. Toccando un nome si nascondono i suoi messaggi o si segnala quello scelto: la segnalazione (`segnalazioni`) la legge solo chi gestisce il gioco, in Gestione, e resta finché non la archivia. Un nickname messo in `gestione/bloccati` non può scrivere né comparire.
+
+## Anteprima del collegamento
+
+`foto/anteprima.jpg` (1200×630) è l’immagine che WhatsApp e Telegram mostrano accanto al link. Il gioco non la carica.
 
 ## Statistiche
 
