@@ -92,8 +92,48 @@ function gomma(c, R, l, fascia) {
   return fuori;
 }
 
+// razze a stella, fuse in un pezzo solo, con la flangia che le unisce al canale
+function stellaCinque(O) {
+  const giro = passi(0, 5, 5)
+    .slice(0, -1)
+    .flatMap(i =>
+      [
+        [-36, 0.049],
+        [-23, 0.058],
+        [-11.5, 0.095],
+        [-9.5, 0.106],
+        [9.5, 0.106],
+        [11.5, 0.095],
+        [23, 0.058],
+      ].map(([g, r]) => {
+        const a = (90 + i * 72 + g) * F.GRADI;
+        return [Math.cos(a) * r, Math.sin(a) * r];
+      }),
+    );
+  const dove = (a, b, h) => [O[0] + a, O[1] + b, h];
+  const flangia = s =>
+    tornio(
+      [
+        [s * 0.012, 0.115],
+        [s * 0.012, 0.107],
+        [s * 0.009, 0.101],
+        [0, 0.099],
+      ],
+      O,
+      [0, 0, 1],
+      42,
+    );
+  return [
+    rilievo(giro, 0, 0.0165, dove, 0.004, false),
+    rilievo(giro, 0, -0.0165, dove, 0.004, false),
+    flangia(1),
+    flangia(-1),
+    [1, -1].map(s => girata(5, O, vite([O[0] + 0.1105, O[1], s * 0.012], [0, 0, s], 0.0038, true))),
+  ];
+}
+
 // Cerchio scomponibile in lamiera: canale, disco bombato con cinque asole, dadi
-function cerchione(c, l) {
+function cerchione(c, l, stella) {
   const w = l * 0.36;
   const O = [c[0], c[1], 0];
   const canale = tornio(
@@ -113,6 +153,11 @@ function cerchione(c, l) {
     [0, 0, 1],
     42,
   );
+
+  if (stella) {
+    return [pezzo('cerchio', '#c9ccd0', [canale, stellaCinque(O)], 40)];
+  }
+
   const disco = s =>
     tornio(
       [
@@ -490,6 +535,146 @@ const occhiello = (c, r, l) =>
     18,
   );
 
+// Marmitta di serie della Largeframe: padella schiacciata sotto la pedana, davanti alla ruota, con
+// il codino che esce a sinistra. r: mezza altezza
+function padella({ r = 0.036, dx = 0.018, col = '#1d1e21', r0 = 0.0135, coda = '#1d1e21' }) {
+  const [y, z] = [0.192 - r, -0.03];
+  const misura = F.curva([
+    // x, quanto è alta e larga
+    [0.318, 0.25],
+    [0.322, 0.62],
+    [0.335, 0.86],
+    [0.37, 1],
+    [0.45, 1],
+    [0.52, 0.8],
+    [0.565, 0.5],
+    [0.578, 0.2],
+  ]);
+  const anello = (x, k = 1) =>
+    passi(0, 360, 24)
+      .slice(0, -1)
+      .map(g => {
+        const [c, s] = [Math.cos(g * F.GRADI), Math.sin(g * F.GRADI)];
+        const m = misura(x) * k;
+        return [
+          x,
+          y + r * (1 - misura(x)) * 0.5 + Math.sign(s) * Math.abs(s) ** 0.8 * r * m,
+          z + Math.sign(c) * Math.abs(c) ** 0.7 * r * 1.95 * m,
+        ];
+      });
+  const X = [0.318, 0.322, 0.335, 0.37, 0.41, 0.45, 0.485, 0.52, 0.545, 0.565, 0.578];
+  const fascetta = x => tubo([...anello(x), anello(x)[0]], 0.0028, { lati: 4, chiuso: true });
+  const codino = F.percorso(
+    [
+      [0.35, y - 0.002, -0.066],
+      [0.31, y - 0.004, -0.082],
+      [0.262, y - 0.008, -0.102],
+      [0.205, y - 0.012, -0.12],
+    ],
+    12,
+  );
+  return [
+    pezzo(
+      `metallo (padella ${col})`,
+      col,
+      [
+        tubo(
+          F.percorso(
+            [
+              [0.352 + dx, 0.325, 0],
+              [0.395 + dx, 0.27, -0.02],
+              [0.41 + dx, 0.215, -0.03],
+              [0.425 + dx, y, z],
+            ],
+            16,
+          ),
+          r0,
+          { lati: 12 },
+        ),
+        F.botte(X.map(x => anello(x))),
+        fascetta(0.37),
+        fascetta(0.485),
+      ],
+      46,
+    ),
+    pezzo(
+      `metallo (codino ${coda})`,
+      coda,
+      [
+        tubo(codino, 0.0125, { lati: 12, tappi: false }),
+        tubo(codino.slice(-6), 0.0155, { lati: 12, tappi: false }),
+      ],
+      46,
+    ),
+    pezzo(
+      'plastica (nero)',
+      '#08090a',
+      tornio(
+        [
+          [-0.003, 0.0154],
+          [-0.003, 0.0001],
+        ],
+        codino.at(-1),
+        [-0.87, -0.05, -0.36],
+        12,
+      ),
+      40,
+    ),
+    pezzo('metallo (staffa)', FUSIONE, asta([0.4, 0.19, 0.03], [0.36, 0.235, 0.03], 0.0065, 8), 40),
+  ];
+}
+
+// Scritta cromata in corsivo. dove(a, b): punto sulla superficie; a lungo la riga, b in alto
+const corsivo = (dove, r = 0.0019) =>
+  [
+    [
+      [-0.1, 0.95],
+      [0.05, 1],
+      [0.24, 0],
+      [0.62, 1.2],
+    ],
+    [
+      [0.7, 0.3],
+      [0.93, 0.48],
+      [0.88, 0.7],
+      [0.73, 0.55],
+      [0.73, 0.14],
+      [0.95, 0.02],
+      [1.32, 0.72],
+      [1.3, 0.42],
+      [1.44, 0.16],
+      [1.24, 0],
+    ],
+    [
+      [1.44, 0.14],
+      [1.74, 0.68],
+      [1.5, -0.55],
+    ],
+    [
+      [1.64, 0.42],
+      [1.86, 0.68],
+      [2.02, 0.42],
+      [1.86, 0.05],
+      [1.64, 0.1],
+    ],
+    [
+      [2.54, 0.58],
+      [2.3, 0.66],
+      [2.15, 0.3],
+      [2.28, 0.03],
+      [2.48, 0.25],
+      [2.58, 0.64],
+      [2.54, 0.12],
+      [2.8, 0.1],
+    ],
+  ].map(L =>
+    tubo(
+      F.percorso(L, 6 * L.length).map(([a, b]) => dove(a, b)),
+      r,
+      { lati: 4 },
+    ),
+  );
+
 module.exports = {
   NERO,
   ANTRACITE,
@@ -511,4 +696,6 @@ module.exports = {
   quadrante,
   ammortizzatore,
   occhiello,
+  padella,
+  corsivo,
 };

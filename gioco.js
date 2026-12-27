@@ -4136,8 +4136,8 @@ Object.assign(MODELLI, {
     br: 0.85,
     ci: 1.35,
     d: 'Lamiera, quattro marce al manubrio, passo di 1,26 m e 97 kg a secco. Più lungo e più largo.',
-    c: ['#2d4c68', '#dcdcd2', '#e0a526'],
-    rim: '#c9ccd0',
+    c: ['#1b4f2a', '#1b4f2a', '#2a6fb5'],
+    rim: '#92948f',
   },
 });
 
@@ -5884,7 +5884,7 @@ const MyChron = {
     tmax500: [-0.485, 1.205],
     tmax560: [-0.44, 1.305],
     small: [-0.32, 1.103],
-    large: [-0.32, 1.11],
+    large: [-0.42, 1.114],
     z: [-0.32, 1.132, 0.75],
   },
   TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua
@@ -9518,17 +9518,20 @@ class Scooter {
     this.wr.position.y = mx.R[1];
     this.body.add(this.wr);
 
-    // zavorra: piastre impilate davanti alla pedana, appoggiate dove c'è la carrozzeria
+    // zavorra: piastre impilate davanti alla pedana, appoggiate dove c'è la carrozzeria. Sugli
+    // scooter a marce stanno in mezzo: davanti c'è la ruota di scorta o il bauletto
     if (look.zv) {
       this.body.updateMatrixWorld(true);
-      const X = this.wb - 0.43;
-      const o = new THREE.Vector3(X, 0.62, 0).applyMatrix4(this.body.matrixWorld);
+      const basse = conMarce(look.m);
+      const X = basse ? 0.64 : this.wb - 0.43;
+      const alto = basse ? 0.41 : 0.62;
+      const o = new THREE.Vector3(X, alto, 0).applyMatrix4(this.body.matrixWorld);
 
       const h = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObjects(
         this.body.children.filter(x => x.isMesh),
       )[0];
 
-      const y = h ? 0.62 - h.distance : 0.3;
+      const y = h ? alto - h.distance : 0.3;
       const n = Math.max(1, Math.round(look.zv / 4));
       this.zm =
         this.zm ||
@@ -11808,7 +11811,7 @@ const PIC = {};
     ...PIC.zip,
     wb: 1.26,
     R: [0.214, 0.214],
-    pil: { h: [0.2, 0.884], g: [0.948, 1.02, 0.294], f: [0.76, 0.352, 0.14] },
+    pil: { h: [0.2, 0.8], g: [0.906, 1.032, 0.294], f: [0.72, 0.342, 0.145] },
   };
 }
 
@@ -14757,6 +14760,8 @@ const GFX = {
 };
 
 class Garage {
+  cavalletto = [];
+
   constructor() {
     const s = (this.scene = new THREE.Scene());
     s.background = C3('#6f777c');
@@ -14841,22 +14846,29 @@ class Garage {
 
         for (const { n, parti } of file.pezzi) {
           const piatto = /^(pavimento|righe|pareti|soffitto|tappeto)/.test(n);
+          const gruppo = piatto ? ' piatto' : n === 'cavalletto' ? ' cavalletto' : '';
 
           for (const q of parti) {
-            (mucchi[q.k + (piatto ? ' piatto' : '')] ||= []).push(q);
+            (mucchi[q.k + gruppo] ||= []).push(q);
           }
         }
 
         for (const [nome, parti] of Object.entries(mucchi)) {
-          const [k, piatto] = nome.split(' ');
+          const [k, gruppo] = nome.split(' ');
           const m = new THREE.Mesh(
             Modelli.unisci(file, parti),
             Modelli.materiale('Garage', k) || this.materiale(k),
           );
-          m.castShadow = !piatto;
+          m.castShadow = gruppo !== 'piatto';
           m.receiveShadow = true;
           this.scene.add(m);
+
+          if (gruppo === 'cavalletto') {
+            this.cavalletto.push(m);
+          }
         }
+
+        this.regolaCavalletto();
       })
       .catch(errore => {
         console.warn(errore);
@@ -14914,7 +14926,15 @@ class Garage {
   refresh() {
     this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
+    this.regolaCavalletto();
     this.ombra();
+  }
+
+  // sotto la pedana bassa degli scooter a marce il cavalletto si accorcia
+  regolaCavalletto() {
+    for (const m of this.cavalletto) {
+      m.scale.y = conMarce(this.sc.look.m) ? 0.78 : 1;
+    }
   }
 
   frame(dt) {

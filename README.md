@@ -178,7 +178,7 @@ Il codice crea ancora le forme delle piste fatte con l’editor, perché cambian
 
 Anche le carrozzerie dei due TMAX nascono da uno script: `node strumenti/tmax500.js` e `node strumenti/tmax560.js` riscrivono muso, fari, scudo, fiancate, sella, codone, marmitta e parafango in `parts/YamahaTMAX500` e `parts/YamahaTMAX560`, e lasciano com'erano ruote, freni, forcella, manubrio, strumenti e turbo. Gli attrezzi in comune per stendere i pannelli stanno in `strumenti/carena.js`.
 
-I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio e la carrozzeria della Smallframe stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
+I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure e la carrozzeria di ogni telaio stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
 
 Gli scarichi li riscrive `node strumenti/scarichi.js`: un pezzo nuovo del catalogo vuole una riga in più in quel file.
 

@@ -440,29 +440,6 @@ const codino =
     return [tubetto([p, piu(p, v, 0.5), q], r, col, 6), foro(q, v, r * 0.85)];
   };
 
-// marmitta a cassetta sotto il motore, come quella di serie ma più grossa
-function padella({ r, dx = 0, col = NERA, r0 = 0.016, l = 1 }) {
-  const a = [0.3 + dx * 0.6, 0.14, -0.088];
-  const b = piu(a, [-0.3, -0.004, -0.02], l);
-  const coda = [
-    piu(b, [0.02, 0, 0]),
-    piu(b, [-0.05, 0.002, -0.004]),
-    piu(b, [-0.13, 0.004, -0.008]),
-  ];
-  return [
-    tubetto([...bocca(dx), [0.365 + dx, 0.155, -0.08], a], r0, col, 18),
-    cassetta(a, b, r, { alto: 1.12, col }),
-    tubetto(coda, 0.0125, '#d9dcdf', 8),
-    foro(coda[2], [-1, 0, 0], 0.0108),
-    staffe([
-      [
-        [0.21, 0.14 + r, -0.092],
-        [0.25, 0.215, -0.05],
-      ],
-    ]),
-  ];
-}
-
 // ---------- maxi: collettore sotto e canna alta a destra
 
 function maxi({ via, a, b, r, coll, r0 = 0.02, sil, raccordo }) {
@@ -598,7 +575,7 @@ const pezzi = {
     salda: [0.28, 0.4, 0.52, 0.68, 0.82],
   }),
   // Largeframe
-  lm1: padella({ r: 0.048, dx: 0.018 }),
+  lm1: M.padella({ r: 0.038, r0: 0.016, coda: '#d9dcdf' }),
   lm2: destra({
     R: 0.047,
     col: NERA,
@@ -606,7 +583,7 @@ const pezzi = {
     sil: dritto([-0.19, 0.06, 0.006], 0.028, { col: NERA, capo: NERA, fascia: ROSSO }),
     salda: [0.32, 0.8],
   }),
-  lm3: padella({ r: 0.054, dx: 0.018, col: '#25262a', r0: 0.0185, l: 1.06 }),
+  lm3: M.padella({ r: 0.041, r0: 0.0185, col: '#34363a', coda: '#d9dcdf' }),
   lm4: destra({
     R: 0.052,
     col: NERA,

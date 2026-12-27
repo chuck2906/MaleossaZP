@@ -54,7 +54,7 @@ const MyChron = {
     tmax500: [-0.485, 1.205],
     tmax560: [-0.44, 1.305],
     small: [-0.32, 1.103],
-    large: [-0.32, 1.11],
+    large: [-0.42, 1.114],
     z: [-0.32, 1.132, 0.75],
   },
   TILT: 0.4, // inclinazione verso gli occhi del pilota, se il posto non ne ha una sua

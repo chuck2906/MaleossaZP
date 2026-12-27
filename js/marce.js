@@ -35,8 +35,8 @@ Object.assign(MODELLI, {
     br: 0.85,
     ci: 1.35,
     d: 'Lamiera, quattro marce al manubrio, passo di 1,26 m e 97 kg a secco. Più lungo e più largo.',
-    c: ['#2d4c68', '#dcdcd2', '#e0a526'],
-    rim: '#c9ccd0',
+    c: ['#1b4f2a', '#1b4f2a', '#2a6fb5'],
+    rim: '#92948f',
   },
 });
 

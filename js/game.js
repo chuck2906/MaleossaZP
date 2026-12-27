@@ -162,6 +162,8 @@ const GFX = {
 };
 
 class Garage {
+  cavalletto = [];
+
   constructor() {
     const s = (this.scene = new THREE.Scene());
     s.background = C3('#6f777c');
@@ -246,22 +248,29 @@ class Garage {
 
         for (const { n, parti } of file.pezzi) {
           const piatto = /^(pavimento|righe|pareti|soffitto|tappeto)/.test(n);
+          const gruppo = piatto ? ' piatto' : n === 'cavalletto' ? ' cavalletto' : '';
 
           for (const q of parti) {
-            (mucchi[q.k + (piatto ? ' piatto' : '')] ||= []).push(q);
+            (mucchi[q.k + gruppo] ||= []).push(q);
           }
         }
 
         for (const [nome, parti] of Object.entries(mucchi)) {
-          const [k, piatto] = nome.split(' ');
+          const [k, gruppo] = nome.split(' ');
           const m = new THREE.Mesh(
             Modelli.unisci(file, parti),
             Modelli.materiale('Garage', k) || this.materiale(k),
           );
-          m.castShadow = !piatto;
+          m.castShadow = gruppo !== 'piatto';
           m.receiveShadow = true;
           this.scene.add(m);
+
+          if (gruppo === 'cavalletto') {
+            this.cavalletto.push(m);
+          }
         }
+
+        this.regolaCavalletto();
       })
       .catch(errore => {
         console.warn(errore);
@@ -319,7 +328,15 @@ class Garage {
   refresh() {
     this.sc.build(aspettoPilota());
     this.sc.body.position.x = -this.sc.wb / 2;
+    this.regolaCavalletto();
     this.ombra();
+  }
+
+  // sotto la pedana bassa degli scooter a marce il cavalletto si accorcia
+  regolaCavalletto() {
+    for (const m of this.cavalletto) {
+      m.scale.y = conMarce(this.sc.look.m) ? 0.78 : 1;
+    }
   }
 
   frame(dt) {

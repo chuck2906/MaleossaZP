@@ -1563,17 +1563,20 @@ class Scooter {
     this.wr.position.y = mx.R[1];
     this.body.add(this.wr);
 
-    // zavorra: piastre impilate davanti alla pedana, appoggiate dove c'è la carrozzeria
+    // zavorra: piastre impilate davanti alla pedana, appoggiate dove c'è la carrozzeria. Sugli
+    // scooter a marce stanno in mezzo: davanti c'è la ruota di scorta o il bauletto
     if (look.zv) {
       this.body.updateMatrixWorld(true);
-      const X = this.wb - 0.43;
-      const o = new THREE.Vector3(X, 0.62, 0).applyMatrix4(this.body.matrixWorld);
+      const basse = conMarce(look.m);
+      const X = basse ? 0.64 : this.wb - 0.43;
+      const alto = basse ? 0.41 : 0.62;
+      const o = new THREE.Vector3(X, alto, 0).applyMatrix4(this.body.matrixWorld);
 
       const h = new THREE.Raycaster(o, new THREE.Vector3(0, -1, 0)).intersectObjects(
         this.body.children.filter(x => x.isMesh),
       )[0];
 
-      const y = h ? 0.62 - h.distance : 0.3;
+      const y = h ? alto - h.distance : 0.3;
       const n = Math.max(1, Math.round(look.zv / 4));
       this.zm =
         this.zm ||
