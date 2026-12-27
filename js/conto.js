@@ -33,7 +33,12 @@ const Conto = {
     } catch (e) {}
 
     if (!this.valido(this.dati.n || '') || !this.dati.r || !this.dati.u) {
-      this.dati = { primo: this.dati.primo, imp: this.dati.imp };
+      this.dati = { primo: this.dati.primo, imp: this.dati.imp, att: this.dati.att };
+
+      // stava aspettando di confermare l'email, e intanto la pagina si è chiusa
+      if (this.dati.att?.r && this.dati.att.u) {
+        this.sospeso = { ...this.dati.att, conferma: 1 };
+      }
     }
 
     this.fissaNome();
@@ -83,6 +88,7 @@ const Conto = {
     PRESO: 'Questo nickname è già preso: scegline un altro.',
     EMAIL_EXISTS: 'Questa email è già registrata: premi “Sono già registrato”.',
     INVALID_EMAIL: 'Controlla l’email: non sembra scritta bene.',
+    PERMISSION_DENIED: 'Registrazione rifiutata: controlla di aver confermato l’email e riprova.',
     INVALID_LOGIN_CREDENTIALS: 'Email o password sbagliate.',
     INVALID_PASSWORD: 'Email o password sbagliate.',
     EMAIL_NOT_FOUND: 'Email o password sbagliate.',
@@ -96,16 +102,14 @@ const Conto = {
     return this.ERRORI[e.message] || 'Non riuscito (' + e.message + '). Riprova più tardi.';
   },
 
-  emailValida: email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
-
   // Registrazione (nuovo) o accesso da un altro dispositivo. Dà il messaggio d'errore, o niente
   async accedi(nuovo, { nick, email, password }) {
     if (nuovo && !this.valido(nick)) {
       return this.COME;
     }
 
-    if (!this.emailValida(email)) {
-      return this.ERRORI.INVALID_EMAIL;
+    if (nuovo ? Email.problema(email) : !Email.scritta(email)) {
+      return nuovo ? Email.problema(email) : this.ERRORI.INVALID_EMAIL;
     }
 
     if (password.length < 6) {
@@ -127,19 +131,144 @@ const Conto = {
       this.sospeso = { u: dati.localId, e: email, r: dati.refreshToken };
 
       if (nuovo) {
-        return await this.prendiNick(nick);
+        this.sospeso.nick = nick;
+        return await this.chiediConferma();
       }
 
       const suo = await this.documento('utenti/' + dati.localId, dati.idToken);
 
       if (!suo) {
-        return 'Manca solo il nickname: sceglilo qui.';
+        const problema = Email.problema(email);
+
+        if (problema) {
+          this.sospeso = null;
+          return problema;
+        }
+
+        return this.confermata
+          ? 'Manca solo il nickname: sceglilo qui.'
+          : await this.chiediConferma();
       }
 
       this.entra(suo.n);
       return '';
     } catch (e) {
       return this.spiega(e);
+    }
+  },
+
+  // L'indirizzo deve esistere davvero: arriva un collegamento da toccare, e solo dopo le regole di
+  // Firestore lasciano prendere il nickname. L'attesa si ritrova anche riaprendo il gioco
+  async chiediConferma() {
+    this.sospeso.conferma = 1;
+    const { u, e, r, nick } = this.sospeso;
+    this.dati.att = { u, e, r, nick };
+    this.conserva();
+    return this.mandaConferma();
+  },
+
+  async mandaConferma() {
+    try {
+      await this.chiedi(
+        FIREBASE.accesso + 'sendOobCode',
+        { requestType: 'VERIFY_EMAIL', idToken: await this.permessoSospeso() },
+        { 'x-firebase-locale': 'it' },
+      );
+      return 'Email mandata. Se non la vedi, guarda nello spam.';
+    } catch (e) {
+      return this.scaduto(e) || this.spiega(e);
+    }
+  },
+
+  async permessoSospeso(nuovo) {
+    if (nuovo || !this.gettone || Date.now() > this.scade) {
+      const { sospeso } = this;
+      const dati = await this.chiedi(FIREBASE.rinnovo, {
+        grant_type: 'refresh_token',
+        refresh_token: sospeso.r,
+      });
+      sospeso.r = dati.refresh_token;
+
+      if (this.dati.att) {
+        this.dati.att.r = sospeso.r;
+        this.conserva();
+      }
+
+      this.ricorda(dati.id_token, dati.expires_in);
+    }
+
+    return this.gettone;
+  },
+
+  scaduto(e) {
+    if (!/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_ID_TOKEN/.test(e.message)) {
+      return '';
+    }
+
+    this.lascia();
+    return 'Accesso scaduto: entra di nuovo con email e password.';
+  },
+
+  // si ricomincia da capo, con un'altra email
+  lascia() {
+    this.sospeso = null;
+    this.gettone = null;
+    delete this.dati.att;
+    this.conserva();
+  },
+
+  // ha toccato il collegamento? Se sì prende subito il nickname scelto
+  async accerta() {
+    try {
+      await this.permessoSospeso(true);
+    } catch (e) {
+      return this.scaduto(e) || this.spiega(e);
+    }
+
+    if (!this.confermata) {
+      return 'Non risulta ancora confermata: apri l’email e tocca il collegamento.';
+    }
+
+    const { nick } = this.sospeso;
+    delete this.sospeso.conferma;
+    delete this.sospeso.nick;
+    return nick ? this.prendiNick(nick) : 'Email confermata. Manca solo il nickname: sceglilo qui.';
+  },
+
+  // Chi si era registrato prima con un indirizzo non accettato: resta fuori da classifica, Piazza e
+  // giocatori online finché non lo cambia. I progressi restano suoi
+  get daSistemare() {
+    return !!this.nick && !!this.dati.e && !Email.accettata(this.dati.e);
+  },
+
+  // Firebase cambia l'indirizzo solo quando si tocca il collegamento mandato a quello nuovo. Vuole un
+  // accesso recente, per questo serve la password
+  async cambiaEmail(email, password) {
+    const problema = Email.problema(email);
+
+    if (problema) {
+      return problema;
+    }
+
+    try {
+      const dati = await this.chiedi(FIREBASE.accesso + 'signInWithPassword', {
+        email: this.dati.e,
+        password,
+        returnSecureToken: true,
+      });
+      await this.chiedi(
+        FIREBASE.accesso + 'sendOobCode',
+        { requestType: 'VERIFY_AND_CHANGE_EMAIL', idToken: dati.idToken, newEmail: email },
+        { 'x-firebase-locale': 'it' },
+      );
+      this.dati.nuova = email;
+      this.conserva();
+      return (
+        `Ti abbiamo scritto a ${email}. Tocca il collegamento nell’email, poi torna qui ed entra ` +
+        `con il nuovo indirizzo e la stessa password.`
+      );
+    } catch (e) {
+      return /LOGIN|PASSWORD/.test(e.message) ? 'Password sbagliata.' : this.spiega(e);
     }
   },
 
@@ -221,7 +350,10 @@ const Conto = {
       // progressi uguali a quelli già salvati online: si possono cambiare senza perdere niente
       imp: this.dati.imp,
     };
+    delete this.dati.nick;
+    delete this.dati.conferma;
     this.sospeso = null;
+    this.leggiEmail();
     this.conserva();
     this.fissaNome();
   },
@@ -229,7 +361,7 @@ const Conto = {
   // Email con il collegamento per scegliere un'altra password. Firebase non dice se l'indirizzo è
   // registrato, e non lo diciamo nemmeno noi
   async recupera(email) {
-    if (!this.emailValida(email)) {
+    if (!Email.scritta(email)) {
       return 'Scrivi qui sopra la tua email, poi premi di nuovo “Password dimenticata”.';
     }
 
@@ -254,6 +386,31 @@ const Conto = {
   ricorda(gettone, secondi) {
     this.gettone = gettone;
     this.scade = Date.now() + (+secondi - 120) * 1000;
+    this.leggiEmail();
+  },
+
+  // email e conferma sono scritte nel permesso stesso
+  leggiEmail() {
+    let voce = {};
+
+    try {
+      const testo = this.gettone.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      voce = JSON.parse(
+        new TextDecoder().decode(Uint8Array.from(atob(testo), c => c.charCodeAt(0))),
+      );
+    } catch (e) {}
+
+    this.confermata = voce.email_verified === true;
+
+    if (this.nick && voce.email && (voce.user_id || voce.sub) === this.dati.u) {
+      const prima = this.daSistemare;
+      this.dati.e = voce.email;
+
+      // ora i tempi fatti nel frattempo possono entrare in classifica
+      if (prima && !this.daSistemare) {
+        this.dati.inviati = {};
+      }
+    }
   },
 
   // Il permesso di scrivere, rinnovato quando scade
@@ -281,7 +438,7 @@ const Conto = {
       } catch (e) {
         // nickname cancellato o password cambiata: bisogna rientrare
         if (/TOKEN_EXPIRED|USER_|INVALID_REFRESH/.test(e.message) && this.dati.r === r) {
-          UI.emailScritta = this.dati.e;
+          UI.emailScritta = this.dati.nuova || this.dati.e;
           UI.nickNuovo = false;
           this.esci();
           UI.messaggioNick = 'Accesso scaduto: entra di nuovo con email e password.';
@@ -337,11 +494,33 @@ Object.assign(UI, {
       );
     }
 
+    const casella = (id, etichetta, tipo, altro) =>
+      `<label>${etichetta}<input id="${id}" type="${tipo}" autocapitalize="off" ` +
+      `autocorrect="off" spellcheck="false" ${altro}></label>`;
+
     if (Conto.nick) {
       return (
         testata +
         `<h2 class="nome">${esc(Conto.nick)}</h2>` +
         messaggio +
+        (Conto.daSistemare && !Nuvola.scelta
+          ? `<h3>Email da sistemare</h3><p><b>${esc(Conto.dati.e)}</b> non è un indirizzo ` +
+            `accettato. Finché non lo cambi resti fuori da classifica, Piazza e giocatori online. ` +
+            `Garage, soldi e tempi restano tuoi.</p><div class="cols accesso">` +
+            casella(
+              'nknuova',
+              'Email nuova',
+              'email',
+              `maxlength="120" autocomplete="email" value="${esc(this.emailNuova || '')}"`,
+            ) +
+            casella(
+              'nkpass',
+              'La tua password',
+              'password',
+              'maxlength="64" autocomplete="current-password"',
+            ) +
+            `</div><div class="row">${pulsante('nkcambia', 'Cambia email', 'main')}</div>`
+          : '') +
         (Nuvola.scelta
           ? Nuvola.bivio()
           : `<h3>I tuoi progressi</h3><p>${this.riassuntoNick()}</p>` +
@@ -367,15 +546,25 @@ Object.assign(UI, {
       );
     }
 
-    const casella = (id, etichetta, tipo, altro) =>
-      `<label>${etichetta}<input id="${id}" type="${tipo}" autocapitalize="off" ` +
-      `autocorrect="off" spellcheck="false" ${altro}></label>`;
     const casellaNick = casella(
       'nknome',
       'Nickname',
       'text',
       `maxlength="16" autocomplete="nickname" value="${esc(this.nickScritto || '')}"`,
     );
+
+    if (Conto.sospeso?.conferma) {
+      return (
+        testata +
+        `<h3>Conferma l’email</h3><p>Abbiamo scritto a <b>${esc(Conto.sospeso.e)}</b>. Apri ` +
+        `l’email, tocca il collegamento e torna qui: la registrazione si completa da sola.</p>` +
+        messaggio +
+        `<div class="row">${pulsante('nkfatto', 'Ho confermato', 'main')}` +
+        `${pulsante('nkancora', 'Manda di nuovo')}${pulsante('nkaltra', 'Usa un’altra email')}` +
+        `</div><p class="fine">Se non arriva entro qualche minuto guarda nello spam. Intanto puoi ` +
+        `giocare: i progressi restano su questo dispositivo.</p></div></section>`
+      );
+    }
 
     if (Conto.sospeso) {
       return (
@@ -424,12 +613,26 @@ Object.assign(UI, {
       (nuovo
         ? `<p class="fine"><b>Scegli bene il nickname: non si può cambiare.</b> Da 3 a 16 ` +
           `caratteri, lettere, numeri e _. Lo vedono tutti.</p>` +
-          `<p class="fine">L’email serve solo per entrare e per recuperare la password. Gli ` +
+          `<p class="fine"><b>Serve un’email vera</b>: ti mandiamo un collegamento per ` +
+          `confermarla. Le caselle temporanee non valgono. L’email serve solo per entrare e per recuperare la password. Gli ` +
           `altri giocatori non la vedono; può vederla chi gestisce il gioco. Usa una password ` +
           `che non usi altrove.</p>`
         : '') +
       `</div></section>`
     );
+  },
+
+  // registrato o rientrato: si allineano progressi e tempi
+  async dentro() {
+    this.nickScritto = '';
+    await Nuvola.allinea();
+    Classifica.aggiornaMia();
+
+    if (this.pagina === 'nick' && !gara && !fermaSalva) {
+      document.activeElement?.blur();
+      this.messaggioNick = Nuvola.scelta || Nuvola.errore ? '' : 'Fatto, benvenuto a bordo.';
+      this.ridisegna();
+    }
   },
 
   // quello che è scritto nelle caselle, da ritrovare quando la pagina si ridisegna
@@ -487,15 +690,66 @@ Object.assign(AZIONI, {
       return;
     }
 
-    UI.nickScritto = '';
-    await Nuvola.allinea();
-    Classifica.aggiornaMia();
+    await UI.dentro();
+  },
 
-    if (UI.pagina === 'nick' && !gara && !fermaSalva) {
-      document.activeElement?.blur();
-      UI.messaggioNick = Nuvola.scelta || Nuvola.errore ? '' : 'Fatto, benvenuto a bordo.';
+  // controlla se ha toccato il collegamento. da solo: tornando sul gioco, senza dire che manca
+  async nkfatto(v, daSolo) {
+    if (Conto.occupato || !Conto.sospeso?.conferma) {
+      return;
+    }
+
+    Conto.occupato = true;
+
+    if (!daSolo) {
+      UI.diNick('Un attimo…');
+    }
+
+    const errore = await Conto.accerta();
+    Conto.occupato = false;
+
+    if (!errore) {
+      await UI.dentro();
+    } else if (UI.pagina === 'nick' && !gara && (!daSolo || !Conto.sospeso?.conferma)) {
+      UI.messaggioNick = errore;
       UI.ridisegna();
     }
+  },
+
+  async nkancora() {
+    if (Conto.occupato || !Conto.sospeso) {
+      return;
+    }
+
+    Conto.occupato = true;
+    UI.diNick('Un attimo…');
+    UI.messaggioNick = await Conto.mandaConferma();
+    Conto.occupato = false;
+    UI.ridisegna();
+  },
+
+  nkaltra() {
+    if (!Conto.occupato) {
+      UI.nickScritto = Conto.sospeso?.nick || UI.nickScritto;
+      UI.emailScritta = '';
+      UI.nickNuovo = true;
+      Conto.lascia();
+      UI.ridisegna();
+    }
+  },
+
+  async nkcambia() {
+    if (Conto.occupato) {
+      return;
+    }
+
+    UI.emailNuova = (document.getElementById('nknuova')?.value || '').trim();
+    const password = document.getElementById('nkpass')?.value || '';
+    Conto.occupato = true;
+    UI.diNick('Un attimo…');
+    UI.diNick(await Conto.cambiaEmail(UI.emailNuova, password));
+    document.getElementById('nkmsg')?.scrollIntoView({ block: 'center' });
+    Conto.occupato = false;
   },
 
   async nkpersa() {
@@ -529,6 +783,28 @@ Object.assign(AZIONI, {
     UI.nickNuovo = false;
     UI.ridisegna();
   },
+});
+
+// di ritorno dall'email: si guarda subito se è confermata
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) {
+    return;
+  }
+
+  if (Conto.sospeso?.conferma) {
+    AZIONI.nkfatto(null, true);
+  } else if (Conto.daSistemare && !Conto.occupato) {
+    Conto.scade = 0;
+    await Conto.permesso().catch(() => {});
+
+    if (UI.pagina === 'nick' && !gara && !Aggiorna.scrive()) {
+      UI.ridisegna();
+    }
+
+    if (!Conto.daSistemare) {
+      Classifica.aggiornaMia();
+    }
+  }
 });
 
 document.addEventListener('keydown', e => {

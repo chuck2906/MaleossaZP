@@ -19,7 +19,8 @@ const Piazza = {
     }
   },
 
-  aperta: () => UI.pagina === 'piazza' && !gara && !UI.inArrivo && !!Conto.nick,
+  aperta: () =>
+    UI.pagina === 'piazza' && !gara && !UI.inArrivo && !!Conto.nick && !Conto.daSistemare,
   ferma: () => Date.now() - Sfide.mossa > Sfide.FERMO,
   muti: () => salvataggio.opt.muti || [],
 
@@ -262,6 +263,14 @@ const Piazza = {
 Object.assign(UI, {
   piazza() {
     const testata = `<section class="panel piazza">${intestazione('Piazza')}`;
+
+    if (Conto.daSistemare) {
+      return (
+        testata +
+        `<div class="scroller"><p>Per leggere e scrivere in Piazza sistema la tua email.</p>` +
+        `<div class="row">${pulsante('go', 'Sistema l’email', 'main', 'nick')}</div></div></section>`
+      );
+    }
 
     if (!Conto.attivo || !Conto.nick) {
       return (

@@ -119,7 +119,7 @@ const Classifica = {
   },
 
   async invia() {
-    if (!this.attiva || !Conto.nick || !this.partecipo()) {
+    if (!this.attiva || !Conto.nick || Conto.daSistemare || !this.partecipo()) {
       return;
     }
 
@@ -383,9 +383,11 @@ const Classifica = {
         ? `<p>Registra il tuo nickname: i tuoi tempi entrano in classifica e li vedono tutti.</p>` +
           `<div class="row">${pulsante('go', 'Registra il nickname', 'main', 'nick')}</div>`
         : `<p>Corri come <b>${esc(Conto.nick)}</b>. ` +
-          (this.partecipo()
-            ? 'I tuoi tempi entrano da soli.'
-            : 'Hai scelto di non partecipare: i tuoi tempi non si vedono.') +
+          (Conto.daSistemare
+            ? 'I tuoi tempi non entrano finché non sistemi la tua email.'
+            : this.partecipo()
+              ? 'I tuoi tempi entrano da soli.'
+              : 'Hai scelto di non partecipare: i tuoi tempi non si vedono.') +
           ` <button class="link" data-a="go" data-v="nick">Il tuo nickname</button></p>`) +
       `<div class="tr"><label for="tmod">Scooter</label><select id="tmod" data-i="tmod">` +
       [['', 'Tutti'], ...Object.entries(MODELLI).map(([m, { n }]) => [m, n])]

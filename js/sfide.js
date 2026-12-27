@@ -19,7 +19,7 @@ const Sfide = {
   visto: '',
   errore: '',
 
-  attivo: () => Conto.attivo && !!Conto.nick && salvataggio.opt.on !== 0,
+  attivo: () => Conto.attivo && !!Conto.nick && !Conto.daSistemare && salvataggio.opt.on !== 0,
   ora: () => Date.now() + Sfide.scarto,
   documento: (raccolta, id) => `${Classifica.RADICE}/${raccolta}/${id}`,
 
@@ -511,6 +511,13 @@ const Sfide = {
       return (
         `<h3>Giocatori online</h3><p>Registrati per vedere chi è online e sfidarlo con un tocco.` +
         `</p><div class="row">${pulsante('go', 'Registra il nickname', 'main', 'nick')}</div>`
+      );
+    }
+
+    if (Conto.daSistemare) {
+      return (
+        `<h3>Giocatori online</h3><p>Per vedere chi è online e sfidarlo sistema la tua email.</p>` +
+        `<div class="row">${pulsante('go', 'Sistema l’email', 'main', 'nick')}</div>`
       );
     }
 

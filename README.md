@@ -283,6 +283,10 @@ Sotto c’è la “Classifica di tutti” (`js/classifica.js`), su Firestore: i 
 
 Ci si registra con nickname, email e password (`js/conto.js`, Firebase Authentication) e si rientra con email e password. Il nickname è unico e non si cambia. L’email serve solo per entrare e per recuperare la password: resta in Authentication, non finisce nei dati che i giocatori possono leggere.
 
+Si accettano solo fornitori di posta veri, elencati in `js/email.js` e in `emailBuona()` di `strumenti/firestore.rules`: i due elenchi vanno cambiati insieme. Il nickname si prende solo dopo aver toccato il collegamento mandato da Firebase. Chi si era registrato prima con un altro indirizzo resta fuori da classifica, Piazza e giocatori online finché non lo cambia; i progressi continuano a salvarsi.
+
+Account da eliminare: chi gestisce il gioco copia la tabella di Authentication in Opzioni, Controllo account (`js/gestione.js`), che trova i domini inesistenti e cancella nickname, progressi e tempi. L’account si elimina poi dalla console.
+
 Con il nickname si salvano online anche garage, motori, ricambi, soldi, tempi e record (`js/nuvola.js`). Li legge e li scrive solo il loro giocatore. Chi giocava già non perde niente: alla registrazione parte quello che ha nel browser, e una copia resta sempre lì. Se due dispositivi hanno progressi diversi il gioco chiede quali tenere, o li unisce. Un garage appena iniziato non sostituisce mai da solo quello online.
 
 Le regole del database sono in `strumenti/firestore.rules` e vanno incollate a mano nella console di Firebase (Firestore Database > Regole > Pubblica). Modelli, potenze, cilindrate e tempo minimo di ogni tabella (`minimo`) sono scritti anche lì: un modello, una strada o una distanza che mancano vengono rifiutati, quindi prima si aggiornano le regole e poi si pubblica il gioco.

@@ -1236,9 +1236,13 @@ const UI = {
         `Nickname<small>` +
           (Nuvola.scelta
             ? 'Scegli quali progressi tenere'
-            : Conto.nick
-              ? esc(Conto.nick)
-              : 'Salva garage e tempi') +
+            : Conto.daSistemare
+              ? 'Email da sistemare'
+              : Conto.nick
+                ? esc(Conto.nick)
+                : Conto.sospeso?.conferma
+                  ? 'Conferma l’email'
+                  : 'Salva garage e tempi') +
           `</small>`,
         '',
         'nick',
@@ -1386,6 +1390,9 @@ const UI = {
           ) +
           `<p class="fine">Vinci tutte le gare contro qualcuno. In stanza gli altri lo leggono ` +
           `accanto al tuo nome. Contro il tempo non cambia niente. Vale dalla prossima stanza.</p>`
+        : '') +
+      (Capo.suo()
+        ? `<h3>Gestione</h3><div class="row">${pulsante('go', 'Controllo account', '', 'gestione')}</div>`
         : '') +
       `<h3>Aiuti alla guida</h3>` +
       scelte(

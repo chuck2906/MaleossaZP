@@ -12,6 +12,22 @@ service cloud.firestore {
       return n == get(/databases/$(database)/documents/utenti/$(chi)).data.n;
     }
 
+    // Fornitori di posta accettati, lo stesso elenco di js/email.js. Chi si era registrato prima con un
+    // altro indirizzo deve cambiarlo: fino ad allora salva solo i progressi
+    function emailBuona() {
+      return request.auth.token.email.lower().split('@')[1] in [
+          'gmail.com', 'googlemail.com', 'icloud.com', 'me.com', 'mac.com', 'outlook.com',
+          'outlook.it', 'hotmail.com', 'hotmail.it', 'live.com', 'live.it', 'msn.com', 'yahoo.com',
+          'yahoo.it', 'ymail.com', 'rocketmail.com', 'aol.com', 'libero.it', 'virgilio.it',
+          'inwind.it', 'iol.it', 'blu.it', 'giallo.it', 'tim.it', 'alice.it', 'tin.it',
+          'tiscali.it', 'fastwebnet.it', 'vodafone.it', 'teletu.it', 'aruba.it', 'email.it',
+          'poste.it', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'gmx.net', 'gmx.de',
+          'web.de', 'hotmail.fr', 'hotmail.es', 'hotmail.de', 'hotmail.co.uk', 'outlook.fr',
+          'outlook.es', 'outlook.de', 'live.fr', 'live.co.uk', 'yahoo.fr', 'yahoo.es', 'yahoo.de',
+          'yahoo.co.uk', 'orange.fr', 'free.fr', 't-online.de', 'bluewin.ch'
+        ];
+    }
+
     function scooter(d) {
       return potenza(d.m) > 0 && d.cc is int && d.cc > 0 && d.cc < 1000;
     }
@@ -116,10 +132,11 @@ service cloud.firestore {
     }
 
     // Nickname prenotati: chi si registra scrive insieme nick/ e utenti/, una volta sola. Nessuno li
-    // può cambiare o cancellare, tranne chi gestisce il gioco dalla console. Mai l'email qui dentro
+    // può cambiare o cancellare, tranne chi gestisce il gioco. Serve l'email confermata. Mai l'email qui dentro
     match /nick/{nick} {
       allow get: if true;
       allow create: if request.auth != null
+        && request.auth.token.email_verified == true && emailBuona()
         && request.resource.data.keys().hasOnly(['u', 'n'])
         && request.resource.data.u == request.auth.uid
         && request.resource.data.n.matches('^[A-Za-z0-9][A-Za-z0-9_]{1,14}[A-Za-z0-9]$')
@@ -127,10 +144,12 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/utenti/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)).data.n
           == request.resource.data.n;
+      allow delete: if gestore();
     }
 
     match /utenti/{chi} {
-      allow get: if sono(chi);
+      allow get: if sono(chi) || gestore();
+      allow delete: if gestore();
       allow create: if sono(chi)
         && request.resource.data.keys().hasOnly(['n'])
         && getAfter(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())).data
@@ -140,8 +159,8 @@ service cloud.firestore {
     match /classifica/{tab}/tempi/{chi} {
       allow get: if true;
       allow list: if request.query.limit <= 20;
-      allow create: if sono(chi) && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
-      allow update: if sono(chi) && valida(tab, chi, request.resource.data)
+      allow create: if sono(chi) && emailBuona() && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
+      allow update: if sono(chi) && emailBuona() && valida(tab, chi, request.resource.data)
         && (request.resource.data.t < resource.data.t || fuoriLimite(resource.data))
         && !bloccato(request.resource.data.n.lower());
       allow delete: if sono(chi) || gestore();
@@ -149,7 +168,8 @@ service cloud.firestore {
 
     // progressi di ogni giocatore (js/nuvola.js): li legge e li scrive solo lui
     match /salvataggi/{chi} {
-      allow get, delete: if sono(chi);
+      allow get: if sono(chi);
+      allow delete: if sono(chi) || gestore();
       allow create, update: if sono(chi)
         && request.resource.data.keys().hasOnly(['j', 'g', 'q'])
         && request.resource.data.j is string && request.resource.data.j.size() < 400000
@@ -161,7 +181,7 @@ service cloud.firestore {
     match /online/{chi} {
       allow get: if request.auth != null;
       allow list: if request.auth != null && request.query.limit <= 30;
-      allow create, update: if sono(chi)
+      allow create, update: if sono(chi) && emailBuona()
         && request.resource.data.keys().hasOnly(['n', 'm', 'cc', 's', 'g', 'q'])
         && scooter(request.resource.data)
         && request.resource.data.s in ['libero', 'gara', 'stanza']
@@ -169,14 +189,14 @@ service cloud.firestore {
         && request.resource.data.q == request.time
         && ((resource != null && resource.data.n == request.resource.data.n)
           || mioNome(chi, request.resource.data.n));
-      allow delete: if sono(chi);
+      allow delete: if sono(chi) || gestore();
     }
 
     // Una sfida alla volta per giocatore: quella di prima deve avere una risposta o un minuto
     match /inviti/{a} {
       allow get: if sono(a)
         || (request.auth != null && (resource == null || resource.data.da == request.auth.uid));
-      allow create, update: if request.auth != null && request.auth.uid != a
+      allow create, update: if request.auth != null && emailBuona() && request.auth.uid != a
         && request.resource.data.keys().hasOnly(['da', 'n', 'c', 'm', 'cc', 'q'])
         && scooter(request.resource.data)
         && request.resource.data.da == request.auth.uid
@@ -198,7 +218,7 @@ service cloud.firestore {
         && !('r' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
         && request.resource.data.r == 'via';
-      allow delete: if sono(a) || (request.auth != null && resource.data.da == request.auth.uid
+      allow delete: if sono(a) || gestore() || (request.auth != null && resource.data.da == request.auth.uid
         && resource.data.q < request.time - duration.value(60, 's'));
     }
 
@@ -206,7 +226,7 @@ service cloud.firestore {
     // dopo 15 minuti
     match /piazza/{posto} {
       allow list: if request.auth != null && request.query.limit <= 50;
-      allow create, update: if request.auth != null
+      allow create, update: if request.auth != null && emailBuona()
         && request.resource.data.keys().hasOnly(['u', 'n', 't', 'q'])
         && request.resource.data.u == request.auth.uid
         && posto in [request.auth.uid + '_0', request.auth.uid + '_1', request.auth.uid + '_2',
