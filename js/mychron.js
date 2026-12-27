@@ -13,7 +13,7 @@ Object.assign(PARTS, {
         name: 'AiM MyChron6 2T',
         note:
           'Cronometro GPS da competizione con display retroilluminato, cinque LED di cambiata e due ' +
-          'di allarme. Si legge in gara con la visuale dal manubrio, al posto del cruscotto.',
+          'di allarme. Si legge in gara con la visuale dal manubrio, insieme al contachilometri.',
         price: 560,
       },
     ],
@@ -386,7 +386,7 @@ const MyChron = {
     const t = Math.tan((fov * Math.PI) / 360);
     const largo = verticale ? 0.6 : 0.27; // parte dello schermo occupata in larghezza
     const orizzonte = verticale ? 0.3 : 0.34;
-    const altezza = verticale ? 0.5 : 0.73;
+    const altezza = verticale ? 0.5 : 0.66;
     const d = Math.max(0.2, 0.152 / (2 * t * (innerWidth / innerHeight) * largo));
     const giu = Math.atan(t * (1 - 2 * orizzonte));
     const alto = d * Math.tan(giu + Math.atan(t * (2 * altezza - 1)));

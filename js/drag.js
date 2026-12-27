@@ -1807,7 +1807,7 @@ class Drag {
       this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, dt * 4) : fov;
     }
 
-    // con lo strumento montato il cruscotto disegnato non serve
+    // con lo strumento montato il cruscotto disegnato gli lascia posto
     document.body.classList.toggle('mychron', colMyChron);
     c.fov = this.fov;
     const f0 = c.far;
