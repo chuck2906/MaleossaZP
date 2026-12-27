@@ -61,6 +61,13 @@ const adatto = (k, i, cil) => {
 // Il pezzo compreso nel cilindro montato, se c'è, e quello che lavora davvero
 const compreso = (cil, k) => (k === 'alb' ? cil.alb : cil.suo?.[k]);
 const pezzo = (m, k) => compreso(part('cil', m.cil), k) || part(k, m[k]);
+// Scarico da disegnare: nome del file in parts/Scarichi. Chi non ne ha uno tiene la sua marmitta
+const scaricoDi = m => (compreso(part('cil', m.cil), 'mar') ? 'kit-' + m.cil : m.mar);
+const okScarico = (s, m) =>
+  PARTS.mar.items.some(i => i.id === s && perMod('mar', i, m)) ||
+  PARTS.cil.items.some(i => i.suo?.mar && 'kit-' + i.id === s && perMod('cil', i, m))
+    ? s
+    : undefined;
 
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0 = { cm: 175 };

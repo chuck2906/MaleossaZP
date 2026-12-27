@@ -67,6 +67,7 @@ const Modelli = {
       this.tutti([
         'Pilota',
         'Accessori',
+        'Scarichi',
         ...this.dellaStrada(st),
         ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
       ]),
@@ -147,7 +148,6 @@ const Modelli = {
   // Più parti in una sola geometria. lo: versione leggera; sposta: origine da togliere; tinte:
   // colori scelti dal gioco, { materiale: colore }
   unisci(file, parti, { lo = false, sposta = [0, 0, 0], tinte = {} } = {}) {
-    const { dati, base } = file;
     const quale = lo ? 'nl' : 'ni';
     const V = parti.reduce((s, q) => s + q.nv, 0);
     const pos = new Float32Array(V * 3);
@@ -161,6 +161,7 @@ const Modelli = {
     let x = 0;
 
     for (const q of parti) {
+      const { dati, base } = q.file || file;
       const P = new (q.f ? Float32Array : Uint16Array)(dati, base + q.p, q.nv * 3);
       const N = new Int16Array(dati, base + q.n, q.nv * 2);
       const U = q.us && new (q.f ? Float32Array : Uint16Array)(dati, base + q.u, q.nv * 2);
@@ -240,7 +241,10 @@ const Modelli = {
       // il bicilindrico Cristofolini si riconosce dalla cilindrata
       look.cc === 160 ? 'bicilindrico' : 'monocilindrico',
     ];
-    const chiave = [cartella, ...casi, lo ? 'lo' : ''].join();
+    // lo scarico montato prende il posto della marmitta dello scooter
+    const { Scarichi } = this.pronti;
+    const scarico = look.s && Scarichi?.pezzi.find(p => p.n === look.s);
+    const chiave = [cartella, ...casi, scarico ? look.s : '', lo ? 'lo' : ''].join();
 
     if (this.fatti[chiave]) {
       return this.fatti[chiave];
@@ -256,11 +260,15 @@ const Modelli = {
     const fuori = { corpo: {}, sterzo: {}, anteriore: {}, posteriore: {} };
 
     for (const p of file.pezzi) {
-      if ((p.se || []).every(c => casi.includes(c))) {
+      if ((p.se || []).every(c => casi.includes(c)) && !(scarico && p.n.startsWith('marmitt'))) {
         for (const q of p.parti) {
           (fuori[p.g][q.k] ||= []).push(q);
         }
       }
+    }
+
+    for (const q of scarico?.parti || []) {
+      (fuori.corpo[q.k] ||= []).push({ ...q, file: Scarichi });
     }
 
     for (const g in fuori) {

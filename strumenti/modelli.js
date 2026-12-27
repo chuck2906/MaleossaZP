@@ -26,6 +26,7 @@ const SCOOTER_3D = [
   'MalagutiPhantom',
   'Smallframe',
   'Largeframe',
+  'Scarichi',
 ];
 const CORPO = [
   'busto',

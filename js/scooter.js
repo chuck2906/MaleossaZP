@@ -1425,7 +1425,7 @@ class Scooter {
     const cartella = Modelli.di(look);
 
     // Prima volta che si vede questo modello: lo scooter di prima resta finché non è arrivato
-    const serve = [cartella, 'Accessori'];
+    const serve = [cartella, 'Accessori', 'Scarichi'];
 
     if (!serve.every(c => Modelli.pronti[c])) {
       Modelli.tutti(serve)

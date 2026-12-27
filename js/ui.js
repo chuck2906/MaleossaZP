@@ -799,6 +799,7 @@ const aspettoPilota = () => ({
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
   mc: MyChron.montato() ? 1 : 0,
+  s: scaricoDi(salvataggio.mount),
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
@@ -908,8 +909,8 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  // il cilindro cambia anche l'aspetto: il bicilindrico ha due espansioni, una per lato
-  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil'].includes(tipo)) {
+  // sul modello si vede lo scarico montato, e alcuni cilindri hanno il loro
+  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil', 'mar'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -2302,8 +2303,11 @@ const AZIONI = {
   vedi(scelta) {
     const premio = scelta.startsWith('t:');
     const modello = premio ? scelta.slice(2) : scelta;
+    const suoi = (premio ? TROFEI : MODELLI)[modello].mount || {};
+    const [cil, mar] = ['cil', 'mar'].map(tipo => suoi[tipo] || diSerie(tipo, modello));
     garage.sc.build({
       ...aspettoPilota(),
+      s: scaricoDi({ cil, mar }),
       m: modello,
       f: 1,
       r: 1,

@@ -6327,6 +6327,13 @@ const adatto = (k, i, cil) => {
 // Il pezzo compreso nel cilindro montato, se c'è, e quello che lavora davvero
 const compreso = (cil, k) => (k === 'alb' ? cil.alb : cil.suo?.[k]);
 const pezzo = (m, k) => compreso(part('cil', m.cil), k) || part(k, m[k]);
+// Scarico da disegnare: nome del file in parts/Scarichi. Chi non ne ha uno tiene la sua marmitta
+const scaricoDi = m => (compreso(part('cil', m.cil), 'mar') ? 'kit-' + m.cil : m.mar);
+const okScarico = (s, m) =>
+  PARTS.mar.items.some(i => i.id === s && perMod('mar', i, m)) ||
+  PARTS.cil.items.some(i => i.suo?.mar && 'kit-' + i.id === s && perMod('cil', i, m))
+    ? s
+    : undefined;
 
 // Pilota: peso e altezza cambiano massa e resistenza all'aria
 const PIL0 = { cm: 175 };
@@ -9373,7 +9380,7 @@ class Scooter {
     const cartella = Modelli.di(look);
 
     // Prima volta che si vede questo modello: lo scooter di prima resta finché non è arrivato
-    const serve = [cartella, 'Accessori'];
+    const serve = [cartella, 'Accessori', 'Scarichi'];
 
     if (!serve.every(c => Modelli.pronti[c])) {
       Modelli.tutti(serve)
@@ -16179,6 +16186,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: aspetto.zv || 0,
         mc: aspetto.mc ? 1 : 0,
+        s: aspetto.s || null,
       },
       ho: host ? Date.now() : 0,
       ...(host ? this.sceltaPista() : {}),
@@ -16224,6 +16232,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
         mc: aspetto.mc === 1 ? 1 : 0,
+        s: okScarico(aspetto.s, Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip'),
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
       },
@@ -18126,6 +18135,7 @@ const aspettoPilota = () => ({
   np: senzaTarga(salvataggio.mount),
   zv: part('zav', salvataggio.mount.zav).kg,
   mc: MyChron.montato() ? 1 : 0,
+  s: scaricoDi(salvataggio.mount),
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
@@ -18235,8 +18245,8 @@ function montaPezzo(tipo, id) {
   adeguaRegolazioni(prima);
   salva();
 
-  // il cilindro cambia anche l'aspetto: il bicilindrico ha due espansioni, una per lato
-  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil'].includes(tipo)) {
+  // sul modello si vede lo scarico montato, e alcuni cilindri hanno il loro
+  if (garage && ['aer', 'tur', 'zav', 'cro', 'cil', 'mar'].includes(tipo)) {
     garage.refresh();
   }
 }
@@ -19629,8 +19639,11 @@ const AZIONI = {
   vedi(scelta) {
     const premio = scelta.startsWith('t:');
     const modello = premio ? scelta.slice(2) : scelta;
+    const suoi = (premio ? TROFEI : MODELLI)[modello].mount || {};
+    const [cil, mar] = ['cil', 'mar'].map(tipo => suoi[tipo] || diSerie(tipo, modello));
     garage.sc.build({
       ...aspettoPilota(),
+      s: scaricoDi({ cil, mar }),
       m: modello,
       f: 1,
       r: 1,
@@ -24676,7 +24689,16 @@ class Drag {
 
         const b = new Bike(
           r,
-          mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name, m: r.m.m, np: senzaTarga(r.m) }),
+          mk({
+            f: r.f,
+            r: r.r,
+            c: r.c,
+            num: r.num,
+            name: r.name,
+            m: r.m.m,
+            np: senzaTarga(r.m),
+            s: scaricoDi(r.m),
+          }),
         );
 
         b.c = scooterSfidante(r);
@@ -27638,6 +27660,7 @@ const Modelli = {
       this.tutti([
         'Pilota',
         'Accessori',
+        'Scarichi',
         ...this.dellaStrada(st),
         ...[salvataggio.mount.m, ...scooter].map(m => this.di(m)),
       ]),
@@ -27718,7 +27741,6 @@ const Modelli = {
   // Più parti in una sola geometria. lo: versione leggera; sposta: origine da togliere; tinte:
   // colori scelti dal gioco, { materiale: colore }
   unisci(file, parti, { lo = false, sposta = [0, 0, 0], tinte = {} } = {}) {
-    const { dati, base } = file;
     const quale = lo ? 'nl' : 'ni';
     const V = parti.reduce((s, q) => s + q.nv, 0);
     const pos = new Float32Array(V * 3);
@@ -27732,6 +27754,7 @@ const Modelli = {
     let x = 0;
 
     for (const q of parti) {
+      const { dati, base } = q.file || file;
       const P = new (q.f ? Float32Array : Uint16Array)(dati, base + q.p, q.nv * 3);
       const N = new Int16Array(dati, base + q.n, q.nv * 2);
       const U = q.us && new (q.f ? Float32Array : Uint16Array)(dati, base + q.u, q.nv * 2);
@@ -27811,7 +27834,10 @@ const Modelli = {
       // il bicilindrico Cristofolini si riconosce dalla cilindrata
       look.cc === 160 ? 'bicilindrico' : 'monocilindrico',
     ];
-    const chiave = [cartella, ...casi, lo ? 'lo' : ''].join();
+    // lo scarico montato prende il posto della marmitta dello scooter
+    const { Scarichi } = this.pronti;
+    const scarico = look.s && Scarichi?.pezzi.find(p => p.n === look.s);
+    const chiave = [cartella, ...casi, scarico ? look.s : '', lo ? 'lo' : ''].join();
 
     if (this.fatti[chiave]) {
       return this.fatti[chiave];
@@ -27827,11 +27853,15 @@ const Modelli = {
     const fuori = { corpo: {}, sterzo: {}, anteriore: {}, posteriore: {} };
 
     for (const p of file.pezzi) {
-      if ((p.se || []).every(c => casi.includes(c))) {
+      if ((p.se || []).every(c => casi.includes(c)) && !(scarico && p.n.startsWith('marmitt'))) {
         for (const q of p.parti) {
           (fuori[p.g][q.k] ||= []).push(q);
         }
       }
+    }
+
+    for (const q of scarico?.parti || []) {
+      (fuori.corpo[q.k] ||= []).push({ ...q, file: Scarichi });
     }
 
     for (const g in fuori) {
@@ -32768,7 +32798,12 @@ Aggiorna.pulisci();
       new Promise(r => setTimeout(r, 2500)),
     ]).catch(() => {});
 
-    const modelli = Modelli.tutti([Modelli.di(salvataggio.mount.m), 'Accessori', 'Garage']);
+    const modelli = Modelli.tutti([
+      Modelli.di(salvataggio.mount.m),
+      'Accessori',
+      'Scarichi',
+      'Garage',
+    ]);
 
     Promise.all([modelli, caratteri]).then(
       () => {

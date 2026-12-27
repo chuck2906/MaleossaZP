@@ -118,7 +118,12 @@
       new Promise(r => setTimeout(r, 2500)),
     ]).catch(() => {});
 
-    const modelli = Modelli.tutti([Modelli.di(salvataggio.mount.m), 'Accessori', 'Garage']);
+    const modelli = Modelli.tutti([
+      Modelli.di(salvataggio.mount.m),
+      'Accessori',
+      'Scarichi',
+      'Garage',
+    ]);
 
     Promise.all([modelli, caratteri]).then(
       () => {

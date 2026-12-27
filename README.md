@@ -125,6 +125,7 @@ Scooter, pilota, garage, strade e paesaggio sono file `.glb` in `parts/`: una ca
 
 - `Pilota`: il corpo, diviso nelle 14 parti che si muovono.
 - `Accessori`: MyChron e zavorra.
+- `Scarichi`: uno scarico per ogni voce dell’Officina. Il nome del file è l’`id` nel catalogo, `kit-<id del cilindro>` se è compreso nel motore. Il gioco lo monta al posto della marmitta dello scooter; gli scarichi di serie senza file tengono la sua. Qui valgono solo i materiali già noti (`metallo`, `plastica`…).
 - `Garage`: pareti, soffitto, pavimento, saracinesca, banco, armadio, scaffale, gomme, cavalletto e il resto dell’officina.
 - `PonteAPonte` e `Linea`: terreno, asfalto, righe, guardrail, montagne, case, cavalcavia, gallerie.
 - `Paesaggio`: quello che si ripete o si usa su tutte le strade, come alberi, spettatori, lampioni, semaforo, striscione, righe di partenza e traguardo, cielo.
@@ -178,6 +179,8 @@ Il codice crea ancora le forme delle piste fatte con l’editor, perché cambian
 Anche le carrozzerie dei due TMAX nascono da uno script: `node strumenti/tmax500.js` e `node strumenti/tmax560.js` riscrivono muso, fari, scudo, fiancate, sella, codone, marmitta e parafango in `parts/YamahaTMAX500` e `parts/YamahaTMAX560`, e lasciano com'erano ruote, freni, forcella, manubrio, strumenti e turbo. Gli attrezzi in comune per stendere i pannelli stanno in `strumenti/carena.js`.
 
 I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio e la carrozzeria della Smallframe stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
+
+Gli scarichi li riscrive `node strumenti/scarichi.js`: un pezzo nuovo del catalogo vuole una riga in più in quel file.
 
 Nascono da uno script anche questi pezzi, e vale la stessa regola: `node strumenti/scenario.js` per alberi, sassi e spettatori (in tre pose: `spettatore`, `spettatore-esulta`, `spettatore-telefono`), `node strumenti/garage.js` per il garage, tranne il cavalletto, e `node strumenti/tuta.js` per busto, braccia e gambe del pilota.
 

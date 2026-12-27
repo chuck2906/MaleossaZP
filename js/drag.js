@@ -434,7 +434,16 @@ class Drag {
 
         const b = new Bike(
           r,
-          mk({ f: r.f, r: r.r, c: r.c, num: r.num, name: r.name, m: r.m.m, np: senzaTarga(r.m) }),
+          mk({
+            f: r.f,
+            r: r.r,
+            c: r.c,
+            num: r.num,
+            name: r.name,
+            m: r.m.m,
+            np: senzaTarga(r.m),
+            s: scaricoDi(r.m),
+          }),
         );
 
         b.c = scooterSfidante(r);
