@@ -1263,18 +1263,26 @@ class Drag {
       dn: pilota.down > 0 ? 1 : 0,
       mo: Previsione.scrivi(this),
       f: esito,
+      hi: null,
+      hk: null,
     };
 
-    if (esito > 0) {
-      Object.assign(messaggio, {
+    // una volta fermo resta fermo, anche se poi lo scooter rotola oltre il traguardo
+    if (esito < 0 || this.ritirato) {
+      this.ritirato = 1;
+      messaggio.f = -1;
+    } else if (esito > 0) {
+      const risultato = {
+        f: esito,
         rt: arrotonda(pilota.rt || 0, 1e3),
         et: arrotonda(pilota.total, 1e3),
         vf: arrotonda(pilota.vf, 10),
         sp: [150, 201, 402, 1000].map(distanza => arrotonda(pilota.split[distanza] || 0, 1e3)),
-      });
+      };
+      Object.assign(messaggio, Arrivo.manda(this.rid, risultato));
     }
 
-    if (esito < 0) {
+    if (messaggio.f < 0) {
       messaggio.w = Math.max(0, MOTIVI_STOP.indexOf(this.why));
     }
 
@@ -1587,7 +1595,15 @@ class Drag {
     const atteso = this.t > this.tmax ? null : this.manca()[0];
     const esitoNoto = !atteso;
 
-    if (pilota.done && !pilota.said && !pilota.lost && !esitoNoto && !pilota.att) {
+    // i risultati online si svelano un attimo dopo l'arrivo
+    if (
+      pilota.done &&
+      !pilota.said &&
+      !pilota.lost &&
+      !esitoNoto &&
+      !pilota.att &&
+      this.t - pilota.t0 - pilota.total > 0.8
+    ) {
       pilota.att = 1;
       this.msg('Traguardo! Aspetto ' + atteso.info.name, 'good');
     }
@@ -1705,7 +1721,12 @@ class Drag {
 
     let nuovoRecord = false;
 
-    if (pilota.done && !pilota.lost && (!this.record || pilota.total < this.record)) {
+    if (
+      pilota.done &&
+      !pilota.lost &&
+      !this.lenta() &&
+      (!this.record || pilota.total < this.record)
+    ) {
       salvataggio.drag = { ...salvataggio.drag, [this.key]: pilota.total };
       nuovoRecord = true;
     }
@@ -1720,7 +1741,9 @@ class Drag {
       salvataggio.tracce = { ...salvataggio.tracce, [this.key]: this.traccia };
     }
 
-    if (pilota.done && !pilota.lost && pilota.total > 0) {
+    if (pilota.done && !pilota.lost && this.lenta()) {
+      this.rallentata = 1;
+    } else if (pilota.done && !pilota.lost && pilota.total > 0) {
       this.posto = registraTempo(this.def.id, this.dist, {
         t: +pilota.total.toFixed(3),
         cc: voce(),
@@ -1797,8 +1820,28 @@ class Drag {
     return this.bikes;
   }
 
+  // Sotto le 10 immagini al secondo il gioco va al rallentatore: più tempo per guidare con lo stesso
+  // cronometro. Un singolo scatto non conta
+  misura() {
+    const ora = performance.now();
+    const passati = (ora - (this.ultimaImmagine || ora)) / 1000;
+    this.ultimaImmagine = ora;
+    const pilota = this.P;
+
+    if (!this.paused && pilota.t0 != null && !pilota.done) {
+      const persi = Math.max(0, passati - 0.1);
+      this.scatto = Math.max(this.scatto || 0, persi);
+      this.persi = (this.persi || 0) + persi;
+    }
+  }
+
+  lenta() {
+    return (this.persi || 0) - (this.scatto || 0) > (this.P.total || 0) * 0.15;
+  }
+
   frame(dt) {
     const reg = this.regia;
+    this.misura();
 
     if (!this.paused && !reg?.intro(dt)) {
       this.ac = (this.ac || 0) + Math.min(dt, 0.1);
@@ -2713,7 +2756,9 @@ Object.assign(UI, {
     const titolo = esito.motivo
       ? esito.motivo
       : !rivale
-        ? 'Tempo registrato'
+        ? gara?.rallentata
+          ? 'Tempo non valido'
+          : 'Tempo registrato'
         : esito.vittoria
           ? inTabellone && biglietto.turno === 3
             ? 'Hai vinto il tabellone!'
@@ -2809,6 +2854,10 @@ Object.assign(UI, {
           )
         : '') +
       `</table>${inTre || rivale ? this.usuraGara() : ''}` +
+      (gara?.rallentata
+        ? '<p>Il dispositivo andava troppo piano: questo tempo non entra in classifica. Prova la ' +
+          'grafica bassa dalle Opzioni.</p>'
+        : '') +
       (gara?.posto
         ? `<p>` +
           (gara.posto === 1 ? 'È il tuo miglior tempo' : 'È il tuo ' + gara.posto + '° tempo') +
@@ -2906,7 +2955,9 @@ Object.assign(UI, {
               ? dati.f.toFixed(3).replace('.', ',') + ' s'
               : dati.f < 0
                 ? (MOTIVI_STOP[dati.w] || 'fermo').replace('!', '').toLowerCase()
-                : 'in gara';
+                : dati.arrivato
+                  ? 'arrivato'
+                  : 'in gara';
     };
 
     const campione = Net.campione();
@@ -2955,8 +3006,8 @@ Object.assign(UI, {
 
     if (salvataggio.posta) {
       return (
-        `<p>In gioco un piatto da <b>${euro(salvataggio.posta.tot)}</b>. Chi esce dalla stanza perde la ` +
-        `posta.</p>`
+        `<p>In gioco un piatto da <b>${euro(salvataggio.posta.tot)}</b>. Chi esce dalla stanza, o resta ` +
+        `senza rete per più di 45 secondi, perde la posta.</p>`
       );
     }
 
@@ -3009,7 +3060,9 @@ Object.assign(UI, {
 
     return concluse
       ? pulsante('dadv', 'Via al prossimo turno', 'main')
-      : pulsante('dadv', 'Prosegui senza aspettare');
+      : Arrivo.puoForzare()
+        ? pulsante('dadv', 'Prosegui senza aspettare')
+        : '';
   },
 
   // Si corre di nuovo solo se la vogliono tutti: nessuno viene portato via dai risultati

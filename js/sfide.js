@@ -329,7 +329,19 @@ const Sfide = {
     this.attesa = null;
 
     if (attesa) {
-      this.prova(() => this.commit([{ delete: this.documento('inviti', attesa.id) }]));
+      // Ritirato e non cancellato: per un minuto quel posto non si può rioccupare
+      this.prova(() =>
+        this.commit([
+          {
+            update: {
+              name: this.documento('inviti', attesa.id),
+              fields: { r: { stringValue: 'via' } },
+            },
+            updateMask: { fieldPaths: ['r'] },
+            currentDocument: { exists: true },
+          },
+        ]),
+      );
     }
   },
 

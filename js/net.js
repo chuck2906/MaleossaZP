@@ -26,6 +26,7 @@ const dividiInBatterie = (piloti, perGara) => {
 //   bf firma del proprietario (capo.js), og gara di cui sta ancora guardando pista o risultati,
 //   rv gara di cui vuole la rivincita
 //   rr gara a cui si riferisce il risultato, f totale (-1 fuori gara), rt reazione, et tempo, vf uscita
+//   hi impronta del risultato e hk il suo sale (arrivo.js), nz numero a caso di chi è in stanza (capo.js)
 // tabellone usa gli stessi nomi: rid, st, ds, rd, nc, più hs (gare del turno) e gr (piloti)
 const Net = {
   room: null,
@@ -76,6 +77,8 @@ const Net = {
     this.tabellone = null;
     this.segnato = 0;
     this.rifatta = 0;
+    this.codiceMio = casuale16();
+    Capo.nuovaStanza();
     const aspetto = this.aspetto();
     await this.collegamento.presence({
       k: salvataggio.name.slice(0, 16),
@@ -98,13 +101,14 @@ const Net = {
       ho: host ? Date.now() : 0,
       ...(host ? this.sceltaPista() : {}),
       vg: VERSIONE_REGOLE,
+      nz: this.codiceMio,
       rid: 0,
       f: 0,
     });
     this.smettiAscolto = this.collegamento.onPeers(
       stato => this.aggiorna(stato),
-      () => {
-        UI.stanzaPersa();
+      colpa => {
+        UI.stanzaPersa(colpa);
       },
     );
     Chat.apri();
@@ -164,7 +168,7 @@ const Net = {
     Modelli.tutti(this.piloti.map(pilota => Modelli.di(pilota.look))).catch(() => {});
     this.isHost = direttore ? direttore.me : false;
     this.direttore = direttore;
-    Capo.presenta(this.piloti.find(pilota => pilota.me));
+    Capo.presenta(this.piloti);
     Chat.leggi(this.piloti);
 
     if (!direttore && this.rimborsaPosta()) {
@@ -173,6 +177,7 @@ const Net = {
 
     if (direttore && direttore.raw.rid && direttore.raw.rid !== this.idGara) {
       const garaPrima = this.idGara;
+      this.postaInSospeso(direttore);
       this.idGara = direttore.raw.rid;
 
       if (direttore.raw.vg !== VERSIONE_REGOLE) {
@@ -189,6 +194,7 @@ const Net = {
           ds: percorso.dist.includes(+direttore.raw.ds) ? +direttore.raw.ds : percorso.dist.at(-1),
           rd: clamp(Math.round(+direttore.raw.rd) || 1, 1, 9),
           nc: direttore.raw.nc === 3 ? 3 : 2,
+          dal: Date.now(),
         };
 
         const pilotaDi = id => {
@@ -214,8 +220,18 @@ const Net = {
       }
     }
 
-    if (this.tabellone && direttore && direttore.raw.fo === this.tabellone.rid) {
+    Arrivo.leggi();
+
+    // il direttore chiude il turno solo dopo un po' che qualcuno è arrivato, e mai a chi sta correndo
+    if (
+      this.tabellone &&
+      !this.tabellone.force &&
+      direttore?.raw.fo === this.tabellone.rid &&
+      Arrivo.puoForzare(3000) &&
+      !Arrivo.inCorsa(this.tabellone.rid)
+    ) {
       this.tabellone.force = 1;
+      Arrivo.leggi();
     }
 
     if (gara && gara.net) {
@@ -223,7 +239,7 @@ const Net = {
         const pilota = this.piloti.find(pilota => pilota.id === rivale.peer);
 
         if (pilota) {
-          gara.feed(pilota.raw, rivale);
+          gara.feed(Arrivo.controllati(pilota.id, pilota.raw), rivale);
         } else {
           rivale.gone = true;
         }
@@ -292,10 +308,82 @@ const Net = {
     return 1;
   },
 
+  perdiPosta(testo) {
+    const { v } = salvataggio.posta;
+    salvataggio.posta = null;
+    salva();
+    UI.toast(testo + ': hai perso la posta di ' + euro(v));
+  },
+
+  // all'ultimo aggiornamento un avversario della mia sfida era davanti o già arrivato
+  eroDietro() {
+    const sfida = this.sfide().find(({ piloti }) => piloti.some(pilota => pilota.me));
+    const mio = this.datiDi(this.piloti.find(pilota => pilota.me)?.id);
+
+    if (!sfida || !mio || mio.f > 0 || mio.arrivato) {
+      return false;
+    }
+
+    return sfida.piloti.some(pilota => {
+      const suo = !pilota.me && this.datiDi(pilota.id);
+      const voce = Arrivo.voci.get(pilota.id);
+      return (
+        !!suo && suo.rr === mio.rr && (suo.f > 0 || !!suo.arrivato || +suo.s > (voce?.mia ?? 0))
+      );
+    });
+  },
+
+  // Stanza finita con la posta in gioco. Chi esce o resta senza rete la perde, e chi rimane la vince.
+  // colpa: 'mia', 'loro' (il direttore è uscito o ha cambiato gara), altrimenti non si sa.
+  // Con più di due piloti chi resta non può sapere chi avrebbe vinto
+  stanzaFinita(colpa) {
+    if (!salvataggio.posta) {
+      return;
+    }
+
+    if (colpa === 'mia') {
+      this.perdiPosta('Sei rimasto senza rete');
+      return;
+    }
+
+    // non si sa chi è sparito: riprende la posta solo chi non stava perdendo
+    if (!colpa && this.tabellone && this.eroDietro()) {
+      this.perdiPosta('Collegamento perso mentre eri dietro');
+      return;
+    }
+
+    if (
+      colpa === 'loro' &&
+      this.tabellone?.gr.length === 2 &&
+      this.tabellone.gr.some(({ id }) => id === this.direttore?.id)
+    ) {
+      this.piloti = this.piloti.filter(pilota => pilota.me);
+      this.saldaPosta();
+    }
+
+    if (this.rimborsaPosta()) {
+      UI.toast('Stanza chiusa: posta restituita');
+    }
+  },
+
+  // un tabellone nuovo mentre la mia posta non è ancora decisa: in due, chi dirige ha lasciato
+  // la gara a metà
+  postaInSospeso(direttore) {
+    if (salvataggio.posta && !direttore.me && !(+direttore.raw.rd > 1)) {
+      this.stanzaFinita('loro');
+    }
+  },
+
   saldaPosta() {
     const posta = salvataggio.posta;
 
     if (!posta || !this.tabellone) {
+      return;
+    }
+
+    // sparito per troppo tempo: gli altri hanno già chiuso senza di me
+    if (this.collegamento?.senzaRete?.(0.9, this.tabellone.dal)) {
+      this.perdiPosta('Sei rimasto senza rete');
       return;
     }
 
@@ -315,6 +403,12 @@ const Net = {
       salvataggio.posta = null;
       salva();
       UI.toast('Hai perso la posta di ' + euro(posta.v));
+    } else if (
+      this.collegamento?.senzaRete?.(0.4, this.tabellone.dal) &&
+      sfida.piloti.every(pilota => pilota.me || !this.datiDi(pilota.id))
+    ) {
+      // spariti tutti insieme mentre ero io senza rete
+      this.perdiPosta('Sei rimasto senza rete');
     } else if (this.campione()?.me) {
       salvataggio.money += posta.tot;
       salvataggio.posta = null;
@@ -330,13 +424,13 @@ const Net = {
     return (
       !!dati &&
       dati.rr === this.tabellone.rid &&
-      dati.f > 0 &&
-      !Guardia.risultatoValido(dati, this.tabellone)
+      (!!Arrivo.voci.get(pilota.id)?.falso ||
+        (dati.f > 0 && !Guardia.risultatoValido(dati, this.tabellone)))
     );
   },
 
   datiDi(id) {
-    return this.piloti.find(pilota => pilota.id === id)?.raw;
+    return Arrivo.controllati(id, this.piloti.find(pilota => pilota.id === id)?.raw);
   },
 
   punteggio(pilota, force) {
@@ -352,6 +446,11 @@ const Net = {
 
     if (this.nonValido(pilota)) {
       return -1;
+    }
+
+    // arrivato: il suo tempo si sa fra un attimo, anche a turno chiuso
+    if (dati.arrivato) {
+      return null;
     }
 
     const strada = clamp(+dati.s || 0, 0, 4500) / 1e4;
@@ -475,6 +574,11 @@ const Net = {
 
   // solo: chi corre la rivincita. Altrimenti tutta la stanza, tranne chi è ancora ai risultati
   nuovoTabellone(strada, distanza, solo) {
+    if (salvataggio.posta) {
+      UI.toast('C’è ancora una posta in gioco: aspetta la fine della gara');
+      return;
+    }
+
     const posta = this.postaRichiesta();
     const occupati = solo
       ? []
@@ -519,8 +623,19 @@ const Net = {
   },
 
   prossimoTurno() {
-    this.punti(true);
-    const sfide = this.sfide(true);
+    // qualcuno manca: si chiude il turno, e appena ci sono tutti i tempi si può andare avanti
+    if (!this.sfide().every(sfida => sfida.conclusa)) {
+      if (Arrivo.puoForzare()) {
+        this.tabellone.force = 1;
+        this.collegamento.presence({ fo: this.idGara }).catch(() => {});
+        Arrivo.leggi();
+        UI.aggiornaStanza();
+      }
+
+      return;
+    }
+
+    const sfide = this.sfide();
 
     const vincitori = sfide
       .filter(sfida => sfida.vincitore && sfida.piloti.length < 2)
@@ -536,10 +651,6 @@ const Net = {
         0,
         this.tabellone.nc,
       );
-    } else {
-      this.tabellone.force = 1;
-      this.collegamento.presence({ fo: this.idGara }).catch(() => {});
-      UI.aggiornaStanza();
     }
   },
 
@@ -562,7 +673,7 @@ const Net = {
 
     this.postaAccettata = null;
     this.direttore = null;
-    this.ultimoStato = Capo.firmato = null;
+    this.ultimoStato = Arrivo.mio = null;
 
     if (this.smettiAscolto) {
       this.smettiAscolto();

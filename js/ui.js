@@ -755,8 +755,59 @@ let timerCloud = 0;
 let dopoSalva = null; // js/nuvola.js: copia online
 let fermaSalva = false; // la pagina si sta riaprendo con altri progressi
 
+// Il gioco aperto in due schede: salva solo l'ultima aperta, altrimenti ognuna cancellerebbe quello
+// che è successo nell'altra
+const Scheda = {
+  io: String(Math.random()).slice(2),
+  FILE: 'zip27s',
+
+  avvia() {
+    try {
+      localStorage.setItem(this.FILE, this.io);
+    } catch (e) {}
+
+    addEventListener('storage', evento => {
+      if (evento.key === this.FILE) {
+        this.mia();
+      }
+    });
+  },
+
+  mia() {
+    try {
+      const attiva = localStorage.getItem(this.FILE);
+
+      if (!attiva || attiva === this.io) {
+        return true;
+      }
+    } catch (e) {
+      return true;
+    }
+
+    this.cedi();
+    return false;
+  },
+
+  cedi() {
+    if (fermaSalva) {
+      return;
+    }
+
+    fermaSalva = true;
+
+    if (gara && !gara.net) {
+      gara.paused = true;
+    }
+
+    document.getElementById('altra').hidden = false;
+    document.querySelector('#altra button').focus();
+  },
+};
+
+Scheda.avvia();
+
 function salva() {
-  if (fermaSalva) {
+  if (fermaSalva || !Scheda.mia()) {
     return;
   }
 
@@ -2033,12 +2084,10 @@ const UI = {
     }
   },
 
-  stanzaPersa() {
-    if (Net.rimborsaPosta()) {
-      this.toast('Stanza persa: posta restituita');
-    }
-
-    this.messaggioRete = 'Collegamento perso. Riprova.';
+  stanzaPersa(colpa) {
+    this.messaggioRete =
+      colpa === 'loro' ? 'Chi dirige la gara è uscito.' : 'Collegamento perso. Riprova.';
+    Net.stanzaFinita(colpa);
     Net.collegamento = null;
     Chat.via();
 
@@ -2495,6 +2544,11 @@ const AZIONI = {
     const paginaIndietro = gara?.back || 'drag';
     UI.chiudiGara();
     UI.go(paginaIndietro);
+  },
+
+  // l'ultima scheda che si riapre diventa quella buona
+  quiscrivi() {
+    location.reload();
   },
 
   lobby() {

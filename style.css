@@ -1797,7 +1797,8 @@ input[type='color'] {
     transition: none;
   }
 }
-#avviso {
+#avviso,
+#altra {
   position: fixed;
   inset: 0;
   display: grid;
@@ -1805,10 +1806,12 @@ input[type='color'] {
   z-index: 8;
   background: rgba(18, 18, 18, 0.6);
 }
-#avviso[hidden] {
+#avviso[hidden],
+#altra[hidden] {
   display: none;
 }
-#avviso div {
+#avviso div,
+#altra div {
   background: var(--pap);
   padding: 26px;
   display: grid;
@@ -1817,14 +1820,17 @@ input[type='color'] {
   box-sizing: border-box;
   border-top: 8px solid var(--red);
 }
-#avviso h2 {
+#avviso h2,
+#altra h2 {
   font-size: 38px;
 }
-#avviso p {
+#avviso p,
+#altra p {
   margin: 0;
   line-height: 1.45;
 }
-#avviso button {
+#avviso button,
+#altra button {
   min-height: 48px;
 }
 #avviso a {

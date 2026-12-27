@@ -21,6 +21,7 @@ const Capo = {
 
   chiave: null,
   firme: new Map(),
+  visti: new Set(),
 
   daBase64: testo => Uint8Array.from(atob(testo), carattere => carattere.charCodeAt(0)),
   inByte: testo => new TextEncoder().encode(testo),
@@ -80,26 +81,38 @@ const Capo = {
     }
   },
 
-  async firma(id) {
-    const minuto = (Date.now() / 6e4) | 0;
-    const firma = await crypto.subtle.sign(this.FIRMA, this.chiave, this.inByte(id + '|' + minuto));
-    return { t: minuto, s: btoa(String.fromCharCode(...new Uint8Array(firma))) };
+  // La firma vale solo in questa stanza e solo per chi c'è: dentro ci sono i numeri a caso (nz) che
+  // ognuno ha scelto entrando. Rimandarla altrove o più tardi non serve a niente
+  testo: (id, numeri) => ['stanza', Net.code, id, ...numeri].join('|'),
+  numero: dato => typeof dato === 'string' && /^[0-9a-f]{16}$/.test(dato),
+
+  nuovaStanza() {
+    this.firmato = null;
+    this.visti = new Set(); // piloti già riconosciuti in questa stanza
+    this.firme.clear();
   },
 
   // vero solo a firma verificata: una nuova si controlla, poi si richiama fatto()
   valida(id, firma, fatto) {
+    if (this.visti.has(id)) {
+      return true;
+    }
+
     if (
       !firma ||
       typeof firma.s !== 'string' ||
       firma.s.length > 120 ||
-      !Number.isInteger(firma.t) ||
-      Math.abs(Date.now() / 6e4 - firma.t) > 1440 ||
+      !Array.isArray(firma.n) ||
+      firma.n.length > 12 ||
+      !firma.n.every(this.numero) ||
+      !firma.n.includes(Net.codiceMio) ||
       !window.crypto?.subtle
     ) {
       return false;
     }
 
-    const voce = id + '|' + firma.t;
+    const { visti } = this;
+    const voce = this.testo(id, firma.n);
     const chiave = voce + '|' + firma.s;
 
     if (!this.firme.has(chiave)) {
@@ -110,24 +123,50 @@ const Capo = {
       this.firme.set(chiave, false);
       (async () => {
         if (await this.verifica(this.daBase64(firma.s), voce)) {
-          this.firme.set(chiave, true);
+          visti.add(id);
           fatto();
         }
       })().catch(() => {});
     }
 
-    return this.firme.get(chiave);
+    return false;
   },
 
-  // in stanza ci si presenta con la firma, legata al proprio collegamento
-  presenta(io) {
-    if (!io || !this.acceso() || this.firmato === io.id) {
+  // in stanza ci si presenta con la firma, rifatta quando entra qualcuno
+  presenta(piloti) {
+    const io = piloti.find(pilota => pilota.me);
+
+    // se il proprietario esce cambio il mio numero: la sua firma di prima non vale più
+    for (const id of this.visti) {
+      if (!piloti.some(pilota => pilota.id === id)) {
+        this.visti.delete(id);
+        Net.codiceMio = casuale16();
+        Net.collegamento?.presence({ nz: Net.codiceMio }).catch(() => {});
+      }
+    }
+
+    if (!io || !this.acceso()) {
       return;
     }
 
-    this.firmato = io.id;
-    this.firma(io.id)
-      .then(firma => Net.collegamento?.presence({ bf: firma }))
+    const numeri = piloti
+      .map(pilota => pilota.raw.nz)
+      .filter(this.numero)
+      .sort();
+    const voce = this.testo(io.id, numeri);
+
+    if (!numeri.length || this.firmato === voce) {
+      return;
+    }
+
+    this.firmato = voce;
+    crypto.subtle
+      .sign(this.FIRMA, this.chiave, this.inByte(voce))
+      .then(firma =>
+        Net.collegamento?.presence({
+          bf: { n: numeri, s: btoa(String.fromCharCode(...new Uint8Array(firma))) },
+        }),
+      )
       .catch(() => (this.firmato = null));
   },
 };

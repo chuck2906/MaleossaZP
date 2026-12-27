@@ -31,6 +31,7 @@ const FILE = [
   'game',
   'p2p',
   'capo',
+  'arrivo',
   'net',
   'libera',
   'strade',

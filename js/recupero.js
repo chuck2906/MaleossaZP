@@ -85,6 +85,8 @@ const Recupero = {
     const garage = [...vecchi, ...nuovi].slice(0, 14);
     const tempi = {};
     const codici = {};
+    // soldi che risulterebbero presi due volte: bonus e cassa iniziale, buoni oltre VOLTE
+    let doppi = vecchio.bonus && ora.bonus ? BONUS + nuovoSalvataggio().money : 0;
 
     for (const dati of [vecchio, ora]) {
       for (const [chiave, L] of Object.entries(dati.tempi || {})) {
@@ -95,6 +97,7 @@ const Recupero = {
         const [quando, volte] = Array.isArray(x) ? x : [x, 1];
         const prima = codici[h]?.[1] || 0;
         const qui = volte | 0 || 1;
+        doppi += Math.max(0, prima + qui - VOLTE) * (BUONI[h] || 0);
         codici[h] = [+quando || 0, Math.min(VOLTE, somma ? prima + qui : Math.max(prima, qui))];
       }
     }
@@ -109,7 +112,7 @@ const Recupero = {
     return {
       ...vecchio,
       ...ora,
-      money: somma ? ora.money + vecchio.money : Math.max(ora.money, vecchio.money),
+      money: Math.max(ora.money, vecchio.money, somma ? ora.money + vecchio.money - doppi : 0),
       name: ora.name === 'Pilota' ? vecchio.name : ora.name,
       num: ora.name === 'Pilota' ? vecchio.num : ora.num,
       team: ora.team || vecchio.team,

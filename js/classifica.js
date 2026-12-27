@@ -253,7 +253,7 @@ const Classifica = {
         structuredQuery: {
           from: [{ collectionId: 'tempi' }],
           orderBy: [{ field: { fieldPath: 't' }, direction: 'ASCENDING' }],
-          limit: this.PRIMI,
+          limit: tabella.tanti || this.PRIMI,
         },
       })
         .then(voci => {
@@ -264,12 +264,29 @@ const Classifica = {
               id: name.split('/').pop(),
             }));
           tabella.errore = '';
+
+          // qualche riga nascosta: se ne leggono altre, così i primi dieci ci sono sempre
+          if (
+            !tabella.tanti &&
+            tabella.righe.length >= this.PRIMI &&
+            this.buone(tabella.righe, nome).length < this.PRIMI
+          ) {
+            tabella.tanti = 20;
+            tabella.errore = 'ANCORA';
+          }
         })
         .catch(e => (tabella.errore = e.message))
         .finally(() => {
           tabella.carica = 0;
           // dopo un errore si riprova prima
           tabella.quando = Date.now() - (tabella.errore ? this.VALE - 10000 : 0);
+
+          if (tabella.errore === 'ANCORA') {
+            tabella.errore = '';
+            tabella.quando = 0;
+            this.prendi(nome);
+          }
+
           this.mostra();
         });
     }
@@ -288,22 +305,27 @@ const Classifica = {
     }
   },
 
+  // Righe da mostrare. Chi gestisce il gioco vede anche i nickname bloccati, per toglierli
+  buone(righe, nome) {
+    return righe.filter(
+      riga =>
+        nome.startsWith(`${riga.s}_${riga.x}_`) &&
+        Conto.valido(riga.n || '') &&
+        (Capo.suo() || !this.bloccati.has(riga.n.toLowerCase())) &&
+        this.credibile(riga),
+    );
+  },
+
   elenco(st, distanza, modello) {
-    const { righe, errore } = this.prendi(this.nome(st, distanza, modello));
+    const nome = this.nome(st, distanza, modello);
+    const { righe, errore } = this.prendi(nome);
     const decimale = numero => numero.toFixed(1).replace('.', ',');
 
     if (!righe) {
       return `<p class="fine">${errore ? this.spiega(errore) : 'Carico i tempi…'}</p>`;
     }
 
-    const buone = righe.filter(
-      riga =>
-        riga.s === st &&
-        riga.x === distanza &&
-        Conto.valido(riga.n || '') &&
-        !this.bloccati.has(riga.n.toLowerCase()) &&
-        this.credibile(riga),
-    );
+    const buone = this.buone(righe, nome).slice(0, this.PRIMI);
 
     return buone.length
       ? `<ol class="tempi">` +
@@ -314,11 +336,20 @@ const Classifica = {
                 `${id === Conto.dati.u ? ' (tu)' : ''}<small>` +
                 `${MODELLI[m].n}, ${Math.round(cc)} cc, ${decimale(cv)} CV, uscita a ` +
                 `${Math.round(v)} km/h. ${new Date(d).toLocaleDateString('it-IT')}</small></span>` +
+                (Capo.suo() && id !== Conto.dati.u ? this.togliRiga(nome, id, n) : '') +
                 `<em>${fmt(t)}</em></li>`,
             )
             .join('') +
           `</ol>`
       : '<p class="fine">Ancora nessun tempo: il primo può essere il tuo.</p>';
+  },
+
+  togliRiga(nome, id, n) {
+    const chiave = `${nome}/${id}`;
+    return (
+      `<button class="link" data-a="ctogli" data-v="${esc(chiave)}">` +
+      `${this.conferma === chiave ? 'Conferma: togli ' + esc(n) : 'Togli'}</button>`
+    );
   },
 
   spiega: errore =>
@@ -368,6 +399,31 @@ Object.assign(CAMPI, {
 });
 
 Object.assign(AZIONI, {
+  // solo per chi gestisce il gioco: lo permettono le regole di Firestore al suo account
+  async ctogli(chiave) {
+    if (Classifica.conferma !== chiave) {
+      Classifica.conferma = chiave;
+      UI.ridisegna();
+      return;
+    }
+
+    Classifica.conferma = '';
+    const [nome, id] = chiave.split('/');
+
+    try {
+      await Classifica.chiedi(
+        `${Classifica.RADICE}:commit`,
+        { writes: [{ delete: `${Classifica.RADICE}/classifica/${nome}/tempi/${id}` }] },
+        await Conto.permesso(),
+      );
+      Classifica.tabelle.delete(nome);
+    } catch (e) {
+      UI.toast('Non riesco a togliere questo tempo: riprova fra poco');
+    }
+
+    UI.ridisegna();
+  },
+
   pub(scelta) {
     salvataggio.opt.pub = +scelta;
     salva();

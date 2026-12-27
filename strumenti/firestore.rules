@@ -37,9 +37,60 @@ service cloud.firestore {
 
     // Il tempo che nemmeno tutta la potenza a terra può battere, come Guardia.tempoMinimo:
     // 0.97³ × 9 × massa / (8 × 735.5)
+    // Il margine sui CV è più stretto che nel gioco (1.05 contro 1.06): quello che passa qui, il gioco
+    // lo mostra sempre
     function possibile(d) {
       let massa = d.m in ['sh300', 'tmax500', 'tmax560'] ? 0.2792 : 0.1647;
-      return d.t * d.t * d.t * d.cv * 1.06 >= massa * d.x * d.x;
+      return d.t * d.t * d.t * d.cv * 1.05 >= massa * d.x * d.x;
+    }
+
+    // Tempo minimo di ogni tabella, il modello è l'ultima parola: il meglio che quello scooter può fare
+    // in condizioni ideali, meno il 5%. Strade, distanze e modelli che qui non ci sono vengono
+    // rifiutati: vanno aggiunti prima di pubblicare il gioco che li usa
+    function minimo(tab, m) {
+      return {
+        'drag_150': {
+          'zip': 5.45, 'free': 5.54, 'scarabeo': 5.58, 'sfera': 5.4, 'runner125': 5.63, 'runner': 5.63,
+          'phantom': 5.18, 'sh300': 5.08, 'tmax500': 4.95, 'tmax560': 4.55, 'small': 5.82, 'large': 5.64
+        },
+        'drag_201': {
+          'zip': 6.55, 'free': 6.68, 'scarabeo': 6.71, 'sfera': 6.52, 'runner125': 6.81, 'runner': 6.8,
+          'phantom': 6.15, 'sh300': 6.05, 'tmax500': 5.91, 'tmax560': 5.43, 'small': 6.96, 'large': 6.78
+        },
+        'drag_402': {
+          'zip': 10.33, 'free': 10.62, 'scarabeo': 10.67, 'sfera': 10.41, 'runner125': 10.89, 'runner': 10.83,
+          'phantom': 9.46, 'sh300': 9.35, 'tmax500': 9.2, 'tmax560': 8.41, 'small': 10.87, 'large': 10.68
+        },
+        'drag_605': {
+          'zip': 13.83, 'free': 14.32, 'scarabeo': 14.38, 'sfera': 14.03, 'runner125': 14.76, 'runner': 14.58,
+          'phantom': 12.48, 'sh300': 12.36, 'tmax500': 12.18, 'tmax560': 11.08, 'small': 14.57, 'large': 14.48
+        },
+        'linea_150': {
+          'zip': 5.39, 'free': 5.57, 'scarabeo': 5.61, 'sfera': 5.42, 'runner125': 5.64, 'runner': 5.63,
+          'phantom': 5.19, 'sh300': 5.1, 'tmax500': 4.96, 'tmax560': 4.57, 'small': 5.69, 'large': 5.67
+        },
+        'linea_201': {
+          'zip': 6.48, 'free': 6.71, 'scarabeo': 6.74, 'sfera': 6.54, 'runner125': 6.82, 'runner': 6.8,
+          'phantom': 6.16, 'sh300': 6.06, 'tmax500': 5.92, 'tmax560': 5.45, 'small': 6.82, 'large': 6.81
+        },
+        'linea_402': {
+          'zip': 11.54, 'free': 11.65, 'scarabeo': 11.75, 'sfera': 11.59, 'runner125': 11.7, 'runner': 11.72,
+          'phantom': 11.05, 'sh300': 11.11, 'tmax500': 10.68, 'tmax560': 9.85, 'small': 11.87, 'large': 11.98
+        },
+        'linea_497': {
+          'zip': 13.14, 'free': 13.66, 'scarabeo': 13.77, 'sfera': 13.55, 'runner125': 13.72, 'runner': 13.74,
+          'phantom': 12.8, 'sh300': 12.89, 'tmax500': 12.46, 'tmax560': 11.75, 'small': 13.84, 'large': 14.03
+        }
+      }.get(tab, {}).get(m, 1000);
+    }
+
+    function cilindrata(m) {
+      return m in ['tmax500', 'tmax560'] ? 600 : m in ['sh300', 'phantom', 'small', 'large'] ? 350 : 200;
+    }
+
+    // chi gestisce il gioco: lo stesso account di Capo.ACCOUNT
+    function gestore() {
+      return sono('OM25uizBYGO5VNUXAA4f889crez2');
     }
 
     function valida(tab, chi, d) {
@@ -50,11 +101,12 @@ service cloud.firestore {
         && d.x is int && d.x >= 100 && d.x <= 2000
         && d.m is string
         && tab in [d.s + '_' + string(d.x) + '_' + d.m, d.s + '_' + string(d.x) + '_tutti']
-        && d.cc is int && d.cc > 0 && d.cc < 1000
+        && d.cc is int && d.cc >= 50 && d.cc <= cilindrata(d.m)
         && d.cv is number && d.cv > 0 && d.cv <= potenza(d.m)
         && d.v is number && d.v >= 0 && d.v <= velocita(d.m)
         && d.t is number && d.t > 0 && d.t < 900 && possibile(d)
-        && d.d is int && d.d <= request.time.toMillis() + 86400000
+        && d.t >= minimo(d.s + '_' + string(d.x), d.m)
+        && d.d is int && d.d >= 1798244760000 && d.d <= request.time.toMillis() + 86400000
         && d.q == request.time;
     }
 
@@ -86,7 +138,7 @@ service cloud.firestore {
       allow create: if sono(chi) && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
       allow update: if sono(chi) && valida(tab, chi, request.resource.data)
         && request.resource.data.t < resource.data.t && !bloccato(request.resource.data.n.lower());
-      allow delete: if sono(chi);
+      allow delete: if sono(chi) || gestore();
     }
 
     // progressi di ogni giocatore (js/nuvola.js): li legge e li scrive solo lui
@@ -124,7 +176,9 @@ service cloud.firestore {
         && request.resource.data.da == request.auth.uid
         && request.resource.data.c.matches('^[a-z]{4}$')
         && request.resource.data.q == request.time
-        && (resource == null || 'r' in resource.data
+        && (resource == null
+          || ('r' in resource.data && resource.data.r != 'via')
+          || ('r' in resource.data && resource.data.da != request.auth.uid)
           || resource.data.q < request.time - duration.value(60, 's'))
         && mioNome(request.auth.uid, request.resource.data.n)
         && !bloccato(request.resource.data.n.lower())
@@ -132,7 +186,14 @@ service cloud.firestore {
       allow update: if sono(a)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
         && request.resource.data.r in ['si', 'no'];
-      allow delete: if sono(a) || (request.auth != null && resource.data.da == request.auth.uid);
+      // chi lo ha mandato lo ritira: per un minuto non ne può mandare un altro allo stesso giocatore,
+      // così non gli tiene occupato il posto
+      allow update: if request.auth != null && resource.data.da == request.auth.uid
+        && !('r' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
+        && request.resource.data.r == 'via';
+      allow delete: if sono(a) || (request.auth != null && resource.data.da == request.auth.uid
+        && resource.data.q < request.time - duration.value(60, 's'));
     }
 
     // Messaggi della Piazza (js/piazza.js): 5 posti a testa, che chiunque sia registrato può cancellare
@@ -151,7 +212,8 @@ service cloud.firestore {
         && mioNome(request.auth.uid, request.resource.data.n)
         && !bloccato(request.resource.data.n.lower());
       allow delete: if request.auth != null && (resource == null
-        || resource.data.u == request.auth.uid
+        || (resource.data.u == request.auth.uid
+          && resource.data.q < request.time - duration.value(8, 's'))
         || resource.data.q < request.time - duration.value(15, 'm'));
     }
 

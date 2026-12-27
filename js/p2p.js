@@ -156,6 +156,8 @@ const P2P = {
     let seen = Date.now();
     let dentro = false;
     let perso = 0;
+    // ultima volta che questo dispositivo è rimasto senza rete o con la pagina ferma
+    let assenza = { da: 0, fine: 0 }; // fine 0: manca ancora
     let motivo = '';
     let riprova = 0;
     let ok_;
@@ -255,15 +257,30 @@ const P2P = {
       close();
     };
 
-    const fail = () => {
+    // quota: parte dell'attesa. Vero se dal momento dal in poi ero io a mancare
+    const senzaRete = (quota, dal = 0) => {
+      const inizio = Math.max(assenza.da, dal);
+      return (assenza.da && (assenza.fine || Date.now())) - inizio >= VIA * quota;
+    };
+
+    // colpa: 'mia' se manca la rete a me, 'loro' se chi ha creato la stanza non c'è più
+    const fail = uscito => {
       if (!open) {
         return;
       }
 
+      const colpa =
+        uscito === 1
+          ? 'loro'
+          : senzaRete(0.4, (perso || Date.now()) - 15000)
+            ? 'mia'
+            : motivo === 'assente'
+              ? 'loro'
+              : '';
       close();
 
       if (lost) {
-        lost();
+        lost(colpa);
       }
     };
 
@@ -458,7 +475,7 @@ const P2P = {
         }
 
         if (m.bye) {
-          return fail();
+          return fail(1);
         }
 
         // la stanza dichiara la versione nel primo messaggio; se manca è fino alla 58
@@ -640,6 +657,20 @@ const P2P = {
       throw e;
     }
 
+    // Senza rete: non rispondono né il server né gli altri. Se cade solo il server si continua a
+    // correre, quindi non conta
+    const segnaAssenza = now => {
+      const sentito = host ? Math.max(0, ...[...conns.values()].map(o => o.seen)) : seen;
+      const fuori =
+        (navigator.onLine === false || peer.disconnected) && sentito > 0 && now - sentito > 6000;
+
+      if (fuori && (!assenza.da || assenza.fine)) {
+        assenza = { da: sentito, fine: 0 };
+      } else if (!fuori && assenza.da && !assenza.fine) {
+        assenza.fine = now;
+      }
+    };
+
     let beat = 0;
     let giro = Date.now();
     timer = setInterval(() => {
@@ -652,6 +683,7 @@ const P2P = {
 
       // pagina rimasta ferma: il silenzio era mio, si riparte a contare da adesso
       if (now - giro > 3000) {
+        assenza = { da: giro, fine: now };
         seen = now;
 
         for (const o of conns.values()) {
@@ -666,6 +698,7 @@ const P2P = {
       }
 
       giro = now;
+      segnaAssenza(now);
 
       if (host) {
         for (const [id, o] of conns) {
@@ -708,6 +741,8 @@ const P2P = {
       }
     }, 60);
     return {
+      senzaRete,
+
       presence: async d => {
         const n = { ...data.get(me), ...d };
 

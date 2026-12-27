@@ -344,7 +344,9 @@ const Nuvola = {
           `scooter qui e torna in questa pagina.</p>`
         : `<div class="row">${pulsante('nvunisci', 'Unisci tutto', 'main')}</div>` +
           `<p class="fine">Scooter, ricambi e tempi dei due insieme. ` +
-          (salvataggio.cz ? 'Per i soldi vale la cassa più ricca.' : 'I soldi si sommano.') +
+          (salvataggio.cz
+            ? 'Per i soldi vale la cassa più ricca.'
+            : 'I soldi si sommano, tranne bonus e buoni già presi.') +
           `</p>`) +
       doppia(
         'nvonline',
