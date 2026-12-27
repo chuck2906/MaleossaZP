@@ -96,6 +96,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: aspetto.zv || 0,
         mc: aspetto.mc ? 1 : 0,
+        fr: fuoriRegola(salvataggio.mount) ? 1 : 0,
         s: aspetto.s || null,
       },
       ho: host ? Date.now() : 0,
@@ -143,6 +144,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
         mc: aspetto.mc === 1 ? 1 : 0,
+        fr: aspetto.fr === 1 ? 1 : 0,
         s: okScarico(aspetto.s, Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip'),
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
@@ -425,7 +427,8 @@ const Net = {
       !!dati &&
       dati.rr === this.tabellone.rid &&
       (!!Arrivo.voci.get(pilota.id)?.falso ||
-        (dati.f > 0 && !Guardia.risultatoValido(dati, this.tabellone)))
+        (dati.f > 0 &&
+          !Guardia.risultatoValido(dati, this.tabellone, Capo.riconosciuto(pilota.id))))
     );
   },
 

@@ -32,7 +32,7 @@ Ogni frizione ha i cavalli che regge (`cv` nel catalogo). Oltre slitta e si perd
 
 Tutti i cavalli scritti nel gioco sono alla ruota, dopo una perdita fissa del 12% (`PERDITA` in `js/engine.js`): catalogo, Garage, Officina, classifica e avvisi. Quanta potenza arriva davvero a terra con variatore, rulli, cinghia, rapporti e frizione montati è la resa della trasmissione (`resaTrasmissione`), che l’Officina mostra dove si lavora sulla trasmissione.
 
-I TMAX 500 e 560 hanno un tetto di 150 CV (`TETTO_CV` in `js/maxi.js`), lo stesso in `potenza` di `strumenti/firestore.rules`: se si cambia, vanno cambiati insieme. Il numero di CV è uno solo, `picco()`: Garage, Officina, tempi e classifica usano quello. Online ognuno ricalcola i CV degli altri dai pezzi dichiarati (`Previsione.cavalli`). I tempi fatti prima del tetto restano in `salvataggio.oltre` e si vedono in fondo a Migliori tempi.
+I TMAX 500 e 560 hanno un tetto di 150 CV (`TETTO_CV` in `js/maxi.js`), lo stesso in `potenza` di `strumenti/firestore.rules`: se si cambia, vanno cambiati insieme. Il numero di CV è uno solo, `picco()`: Garage, Officina, tempi e classifica usano quello. Online ognuno ricalcola i CV degli altri dai pezzi dichiarati (`Previsione.cavalli`). I tempi fatti prima del tetto restano in `salvataggio.oltre` e si vedono in fondo a Migliori tempi. Chi gestisce il gioco ha un TMAX fuori regolamento da 160 CV (`fuoriRegola`): vale solo con il suo account, gli altri lo leggono in stanza e nei risultati, e i suoi tempi non fanno né record né classifica.
 
 ## Scooter a marce
 

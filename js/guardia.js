@@ -64,7 +64,7 @@ const Guardia = {
     }
 
     for (const chiave of Object.keys(montaggio)) {
-      if (!['m', 'pil', 'lu', 'rotto'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
+      if (!['m', 'pil', 'lu', 'rotto', 'fr'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
         delete montaggio[chiave];
       }
     }
@@ -78,6 +78,10 @@ const Guardia = {
     }
 
     montaggio.pil = { ...PIL0 };
+
+    if (montaggio.fr !== 1 || montaggio.m !== 'tmax560') {
+      delete montaggio.fr;
+    }
 
     if (montaggio.lu) {
       montaggio.lu = this.luciAmmesse(montaggio.lu);
@@ -374,15 +378,18 @@ const Guardia = {
       ),
       a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
       l: Object.keys(LUCI).map(luce => montaggio.lu?.[luce] || 0),
+      ...(fuoriRegola(montaggio) ? { fr: 1 } : {}),
     };
   },
 
-  decodifica(dati) {
+  // capo: chi lo dichiara è riconosciuto come chi gestisce il gioco. Solo lui può avere fr
+  decodifica(dati, capo = false) {
     if (
       !dati ||
       typeof dati !== 'object' ||
       typeof dati.m !== 'string' ||
-      !Object.hasOwn(MODELLI, dati.m)
+      !Object.hasOwn(MODELLI, dati.m) ||
+      (dati.fr != null && !(capo && dati.fr === 1 && dati.m === 'tmax560'))
     ) {
       return null;
     }
@@ -402,6 +409,11 @@ const Guardia = {
     }
 
     const montaggio = { m: dati.m, pil: { ...PIL0, kg: PESO }, lu: {} };
+
+    if (dati.fr) {
+      montaggio.fr = 2;
+    }
+
     const regolazioni = {};
 
     for (let i = 0; i < tipi.length; i++) {
@@ -519,14 +531,14 @@ const Guardia = {
   cacheLimiti: new Map(),
 
   // limite di un avversario, dai dati che trasmette. null: scooter non dichiarato o impossibile
-  limiteAvversario(dati, idGara, percorso, distanza) {
+  limiteAvversario(dati, idGara, percorso, distanza, capo) {
     const dichiarato = dati?.cf;
 
     if (!dichiarato || dichiarato.r !== idGara) {
       return null;
     }
 
-    const chiave = idGara + JSON.stringify(dichiarato);
+    const chiave = idGara + JSON.stringify(dichiarato) + !!capo;
 
     if (!this.cacheLimiti.has(chiave)) {
       if (this.cacheLimiti.size > 40) {
@@ -536,7 +548,7 @@ const Guardia = {
       let limite = null;
 
       try {
-        const scooter = this.decodifica(dichiarato);
+        const scooter = this.decodifica(dichiarato, capo);
 
         if (
           scooter &&
@@ -560,8 +572,14 @@ const Guardia = {
   },
 
   // il risultato sta in piedi?
-  risultatoValido(dati, tabellone) {
-    const limite = this.limiteAvversario(dati, tabellone.rid, strada(tabellone.st), tabellone.ds);
+  risultatoValido(dati, tabellone, capo) {
+    const limite = this.limiteAvversario(
+      dati,
+      tabellone.rid,
+      strada(tabellone.st),
+      tabellone.ds,
+      capo,
+    );
     const numero = dato => typeof dato === 'number' && Number.isFinite(dato);
 
     if (!limite || ![dati.f, dati.rt, dati.et, dati.vf].every(numero)) {

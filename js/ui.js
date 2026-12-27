@@ -522,6 +522,64 @@ const MIEI = {
       },
     },
   },
+  // oltre il tetto di potenza, solo per chi gestisce il gioco: vedi fuoriRegola in js/maxi.js
+  tmax3: {
+    m: 'tmax560',
+    n: '',
+    c: ['#e8eaec', '#17181a', '#1f6fd6'],
+    fr: 1,
+    pronto: {
+      mount: TMAX_RECORD.mount,
+      adj: {
+        drag: {
+          mix: 4,
+          sq: 0.5,
+          bst: 1.9,
+          jet: 200,
+          pil: 100,
+          spi: 3,
+          adv: 10,
+          vc: 33,
+          zp: 1,
+          zs: 4,
+          rol: 13.5,
+          mol: 0,
+          cl: 5700,
+          fp: 0,
+          fd: 3,
+          rp: 3,
+          rd: 7,
+          alt: 20,
+          pf: 2.2,
+          pr: 2.2,
+          bb: 70,
+        },
+        linea: {
+          mix: 4,
+          sq: 0.6,
+          bst: 1.9,
+          jet: 192,
+          pil: 99,
+          spi: 5,
+          adv: 13,
+          vc: 30.75,
+          zp: 3,
+          zs: 0,
+          rol: 13.5,
+          mol: 0,
+          cl: 6900,
+          fp: 10,
+          fd: 3,
+          rp: 5,
+          rd: 6,
+          alt: 20,
+          pf: 2.2,
+          pr: 2.2,
+          bb: 70,
+        },
+      },
+    },
+  },
 };
 
 // il codice di sempre porta questi, gli altri codici uno scooter solo
@@ -604,6 +662,11 @@ function scooterMiei(quali = MIEI_BASE) {
     const [sc, la, tr, bo] = taratura(part('cil', cil))?.mm || [0, 0, 0, 0];
     const pezzi = pronto ? pronto.mount : { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
+
+    if (MIEI[id].fr) {
+      scooter.mount.fr = 1;
+    }
+
     delete scooter.mount.rotto;
     scooter.luci = { ...scooter.luci, [cil]: { sc, la, tr, bo } };
 
@@ -1281,6 +1344,7 @@ const UI = {
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
             `${picco(prestazioni).toFixed(1).replace('.', ',')} CV</em><small>` +
             `${scooter.n ? MODELLI[scooter.mount.m].n + '. ' : ''}` +
+            (prestazioni.fuori ? 'Fuori regolamento. ' : '') +
             `${cilindro.name}, ${Math.round(prestazioni.mass - pesoPil(scooter.mount))} kg. ` +
             (scooter.mount.rotto ? '<b>' + GUASTI[scooter.mount.rotto][0] + '.</b> ' : '') +
             `${inUso ? 'In uso' : 'Tocca per usarlo'}</small></button>`
@@ -2039,6 +2103,9 @@ const UI = {
                 : 'Direttore di gara'
               : '') +
             (pilota.capo ? `<small><b>Imbattibile</b></small>` : '') +
+            (pilota.look.fr
+              ? `<small><b>TMAX da ${TETTO_FUORI} CV, fuori regolamento</b></small>`
+              : '') +
             (rete.postaRichiesta() && rete.accettaPosta(pilota)
               ? pilota.me || pilota === rete.direttore
                 ? ', ci sta'

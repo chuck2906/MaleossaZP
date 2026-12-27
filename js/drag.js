@@ -1298,11 +1298,12 @@ class Drag {
     }
 
     rivale.ready = 1;
-    const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
+    const capo = Capo.riconosciuto(rivale.peer);
+    const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist, capo);
     rivale.vMassima = limite?.v || 0;
 
     if (limite) {
-      rivale.c ||= Previsione.scooter(messaggio, this.def);
+      rivale.c ||= Previsione.scooter(messaggio, this.def, capo);
     }
 
     const stato = {
@@ -1334,7 +1335,11 @@ class Drag {
     if (
       esito < 0 ||
       (esito > 0 &&
-        !Guardia.risultatoValido(messaggio, { rid: this.rid, st: this.def.id, ds: this.dist }))
+        !Guardia.risultatoValido(
+          messaggio,
+          { rid: this.rid, st: this.def.id, ds: this.dist },
+          Capo.riconosciuto(rivale.peer),
+        ))
     ) {
       rivale.out = 1;
     } else if (esito > 0 && !rivale.done) {
@@ -1716,6 +1721,12 @@ class Drag {
       this.why === 'Valori non validi' ||
       (pilota.done && pilota.total < this.lm.t)
     ) {
+      return (this.rec = false);
+    }
+
+    // il TMAX fuori regolamento non fa record, né qui né nella classifica di tutti
+    if (this.c.fuori) {
+      this.fuoriRegola = pilota.done && !pilota.lost;
       return (this.rec = false);
     }
 
@@ -2781,7 +2792,9 @@ Object.assign(UI, {
       : !rivale
         ? gara?.rallentata
           ? 'Tempo non valido'
-          : 'Tempo registrato'
+          : gara?.fuoriRegola
+            ? 'Fuori regolamento'
+            : 'Tempo registrato'
         : esito.vittoria
           ? inTabellone && biglietto.turno === 3
             ? 'Hai vinto il tabellone!'
@@ -2880,6 +2893,10 @@ Object.assign(UI, {
       (gara?.rallentata
         ? '<p>Il dispositivo andava troppo piano: questo tempo non entra in classifica. Prova la ' +
           'grafica bassa dalle Opzioni.</p>'
+        : '') +
+      (gara?.fuoriRegola
+        ? `<p>Scooter da ${TETTO_FUORI} CV, fuori regolamento: il tempo non vale per record e ` +
+          `classifica.</p>`
         : '') +
       (gara?.posto
         ? `<p>` +
@@ -2984,8 +3001,16 @@ Object.assign(UI, {
     };
 
     const cavalli = pilota => {
-      const cv = Previsione.cavalli(Net.datiDi(pilota.id), tabellone.rid, percorsoDi(tabellone.st));
-      return cv > 0 ? `, ${cv.toFixed(1).replace('.', ',')} CV` : '';
+      const dati = Net.datiDi(pilota.id);
+      const cv = Previsione.cavalli(
+        dati,
+        tabellone.rid,
+        percorsoDi(tabellone.st),
+        Capo.riconosciuto(pilota.id),
+      );
+      return cv > 0
+        ? `, ${cv.toFixed(1).replace('.', ',')} CV${dati.cf.fr ? ', fuori regolamento' : ''}`
+        : '';
     };
 
     const campione = Net.campione();

@@ -41,6 +41,9 @@ const CODICE_TMAX = '55b2ce74d2bc4292b315a9a86c46fa2eba027347208598dd7ae219b738c
 // codice personale del secondo TMAX, senza un nome suo
 const CODICE_TMAX2 = '8ce04c63321928a3393c2c4234ab75093c939fe5b612712b8a0d424b0a4a7778';
 
+// codice del TMAX fuori regolamento: vale solo con l'account di chi gestisce il gioco
+const CODICE_TMAX3 = '1ee813a9d705ceeda27c0a1cafc2e8f65da425ebbb674529a693ab0d100188b0';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -149,6 +152,17 @@ Object.assign(AZIONI, {
       UI.messaggioCodice = scooterMiei(['tmax2'])
         ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
         : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
+
+    if (h === CODICE_TMAX3) {
+      UI.messaggioCodice = !Capo.suo()
+        ? 'Questo codice vale solo per chi gestisce il gioco: entra con il tuo nickname.'
+        : scooterMiei(['tmax3'])
+          ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
+          : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();
       return;

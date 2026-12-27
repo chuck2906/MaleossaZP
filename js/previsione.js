@@ -70,8 +70,8 @@ const Previsione = {
   },
 
   // le prestazioni dello scooter dichiarato, una volta per gara. null: dichiarazione non valida
-  scooter(messaggio, percorso) {
-    const scooter = Guardia.decodifica(messaggio.cf);
+  scooter(messaggio, percorso, capo) {
+    const scooter = Guardia.decodifica(messaggio.cf, capo);
 
     if (!scooter) {
       return null;
@@ -94,12 +94,12 @@ const Previsione = {
 
   // CV di chi corre, ricalcolati dai pezzi dichiarati: è lo stesso numero sullo schermo di tutti,
   // qualunque cosa scriva il gioco dell'altro. 0: non ancora dichiarati, o impossibili
-  cavalli(messaggio, idGara, percorso) {
+  cavalli(messaggio, idGara, percorso, capo) {
     if (messaggio?.cf?.r !== idGara) {
       return 0;
     }
 
-    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id]);
+    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id, !!capo]);
 
     if (!this.potenze.has(chiave)) {
       if (this.potenze.size > 40) {
@@ -109,7 +109,7 @@ const Previsione = {
       let cv = 0;
 
       try {
-        cv = picco(this.scooter(messaggio, percorso));
+        cv = picco(this.scooter(messaggio, percorso, capo));
       } catch (e) {}
 
       this.potenze.set(chiave, cv);

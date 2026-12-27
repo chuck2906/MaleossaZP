@@ -1525,6 +1525,7 @@ input[type='color'] {
 }
 .duels div {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
   padding: 7px 10px;
@@ -1536,6 +1537,11 @@ input[type='color'] {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* cilindrata e CV sotto il nome: il testo può essere lungo */
+.duels small {
+  order: 1;
+  flex-basis: 100%;
 }
 .duels em {
   font-style: normal;

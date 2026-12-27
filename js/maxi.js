@@ -1216,6 +1216,14 @@ const sali = (r, t) => {
 const TETTO_CV = 150;
 const colTetto = modello => modello === 'tmax500' || modello === 'tmax560';
 
+// Il TMAX fuori regolamento di chi gestisce il gioco (fr nel montaggio): arriva a TETTO_FUORI. Tutti
+// ne leggono i CV veri e i suoi tempi non fanno né record né classifica. fr 1 vale solo con il suo
+// account; 2 è l'avversario online che si è fatto riconoscere con la firma di js/capo.js
+const TETTO_FUORI = 160;
+const fuoriRegola = m =>
+  m.m === 'tmax560' &&
+  (m.fr === 2 || (m.fr === 1 && Capo.suo() && (!Net.collegamento || Capo.acceso())));
+
 function calc4(m, a, trk) {
   const MD = MODELLI[m.m];
   const kc = CIRC / MD.ci;
@@ -1301,7 +1309,9 @@ function calc4(m, a, trk) {
     massima = Math.max(massima, libera(r));
   }
 
-  const taglio = colTetto(m.m) ? Math.min(1, TETTO_CV / massima) : 1;
+  const fuori = fuoriRegola(m);
+  const limite = fuori ? TETTO_FUORI : TETTO_CV;
+  const taglio = colTetto(m.m) ? Math.min(1, limite / massima) : 1;
   const curve = r => libera(r) * taglio;
   let Pm = 0;
   let pk = peak;
@@ -1387,6 +1397,7 @@ function calc4(m, a, trk) {
     cinCv,
     cap,
     taglio,
+    fuori,
     clutch: a.cl,
     mor: fri.bite * cpa.pr,
     regge: tieni,
@@ -1523,7 +1534,12 @@ function advice4(m, a, trk) {
     o.push('L’alimentazione strozza il motore: monta quella maggiorata.');
   }
 
-  if (c.taglio < 1) {
+  if (c.fuori) {
+    o.push(
+      `Fuori regolamento: arriva a ${TETTO_FUORI} CV, gli altri lo leggono e i tempi non valgono ` +
+        'per record e classifica.',
+    );
+  } else if (c.taglio < 1) {
     o.push(
       `Sei al limite di ${TETTO_CV} CV dei TMAX: altri cavalli non si aggiungono. Da qui contano ` +
         'trasmissione, peso e regolazioni.',

@@ -29,6 +29,13 @@ const Capo = {
   suo: () => !!Conto.nick && Conto.dati.u === Capo.ACCOUNT,
   acceso: () => !!Capo.chiave && Capo.suo() && salvataggio.opt.capo !== 0,
 
+  // in questa stanza id è davvero lui: la sua firma è già stata controllata
+  // La gara in corso se lo ricorda anche se esce
+  riconosciuto: id =>
+    Capo.visti.has(id) ||
+    !!Net.tabellone?.gr.some(pilota => pilota.id === id && pilota.capo) ||
+    (Capo.acceso() && !!Net.piloti.find(pilota => pilota.id === id)?.me),
+
   async verifica(firma, testo) {
     this.pubblica ||= crypto.subtle.importKey('jwk', this.PUBBLICA, this.CURVA, false, ['verify']);
     return crypto.subtle.verify(this.FIRMA, await this.pubblica, firma, this.inByte(testo));

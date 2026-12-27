@@ -3542,6 +3542,14 @@ const sali = (r, t) => {
 const TETTO_CV = 150;
 const colTetto = modello => modello === 'tmax500' || modello === 'tmax560';
 
+// Il TMAX fuori regolamento di chi gestisce il gioco (fr nel montaggio): arriva a TETTO_FUORI. Tutti
+// ne leggono i CV veri e i suoi tempi non fanno né record né classifica. fr 1 vale solo con il suo
+// account; 2 è l'avversario online che si è fatto riconoscere con la firma di js/capo.js
+const TETTO_FUORI = 160;
+const fuoriRegola = m =>
+  m.m === 'tmax560' &&
+  (m.fr === 2 || (m.fr === 1 && Capo.suo() && (!Net.collegamento || Capo.acceso())));
+
 function calc4(m, a, trk) {
   const MD = MODELLI[m.m];
   const kc = CIRC / MD.ci;
@@ -3627,7 +3635,9 @@ function calc4(m, a, trk) {
     massima = Math.max(massima, libera(r));
   }
 
-  const taglio = colTetto(m.m) ? Math.min(1, TETTO_CV / massima) : 1;
+  const fuori = fuoriRegola(m);
+  const limite = fuori ? TETTO_FUORI : TETTO_CV;
+  const taglio = colTetto(m.m) ? Math.min(1, limite / massima) : 1;
   const curve = r => libera(r) * taglio;
   let Pm = 0;
   let pk = peak;
@@ -3713,6 +3723,7 @@ function calc4(m, a, trk) {
     cinCv,
     cap,
     taglio,
+    fuori,
     clutch: a.cl,
     mor: fri.bite * cpa.pr,
     regge: tieni,
@@ -3849,7 +3860,12 @@ function advice4(m, a, trk) {
     o.push('L’alimentazione strozza il motore: monta quella maggiorata.');
   }
 
-  if (c.taglio < 1) {
+  if (c.fuori) {
+    o.push(
+      `Fuori regolamento: arriva a ${TETTO_FUORI} CV, gli altri lo leggono e i tempi non valgono ` +
+        'per record e classifica.',
+    );
+  } else if (c.taglio < 1) {
     o.push(
       `Sei al limite di ${TETTO_CV} CV dei TMAX: altri cavalli non si aggiungono. Da qui contano ` +
         'trasmissione, peso e regolazioni.',
@@ -16848,6 +16864,13 @@ const Capo = {
   suo: () => !!Conto.nick && Conto.dati.u === Capo.ACCOUNT,
   acceso: () => !!Capo.chiave && Capo.suo() && salvataggio.opt.capo !== 0,
 
+  // in questa stanza id è davvero lui: la sua firma è già stata controllata
+  // La gara in corso se lo ricorda anche se esce
+  riconosciuto: id =>
+    Capo.visti.has(id) ||
+    !!Net.tabellone?.gr.some(pilota => pilota.id === id && pilota.capo) ||
+    (Capo.acceso() && !!Net.piloti.find(pilota => pilota.id === id)?.me),
+
   async verifica(firma, testo) {
     this.pubblica ||= crypto.subtle.importKey('jwk', this.PUBBLICA, this.CURVA, false, ['verify']);
     return crypto.subtle.verify(this.FIRMA, await this.pubblica, firma, this.inByte(testo));
@@ -17353,6 +17376,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: aspetto.zv || 0,
         mc: aspetto.mc ? 1 : 0,
+        fr: fuoriRegola(salvataggio.mount) ? 1 : 0,
         s: aspetto.s || null,
       },
       ho: host ? Date.now() : 0,
@@ -17400,6 +17424,7 @@ const Net = {
         te: okTeam(aspetto.te),
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
         mc: aspetto.mc === 1 ? 1 : 0,
+        fr: aspetto.fr === 1 ? 1 : 0,
         s: okScarico(aspetto.s, Object.keys(MODELLI).includes(aspetto.m) ? aspetto.m : 'zip'),
         num: clamp(Math.round(+aspetto.num) || 0, 0, 999),
         name: String(dati.k || 'Pilota').slice(0, 16),
@@ -17682,7 +17707,8 @@ const Net = {
       !!dati &&
       dati.rr === this.tabellone.rid &&
       (!!Arrivo.voci.get(pilota.id)?.falso ||
-        (dati.f > 0 && !Guardia.risultatoValido(dati, this.tabellone)))
+        (dati.f > 0 &&
+          !Guardia.risultatoValido(dati, this.tabellone, Capo.riconosciuto(pilota.id))))
     );
   },
 
@@ -19206,6 +19232,64 @@ const MIEI = {
       },
     },
   },
+  // oltre il tetto di potenza, solo per chi gestisce il gioco: vedi fuoriRegola in js/maxi.js
+  tmax3: {
+    m: 'tmax560',
+    n: '',
+    c: ['#e8eaec', '#17181a', '#1f6fd6'],
+    fr: 1,
+    pronto: {
+      mount: TMAX_RECORD.mount,
+      adj: {
+        drag: {
+          mix: 4,
+          sq: 0.5,
+          bst: 1.9,
+          jet: 200,
+          pil: 100,
+          spi: 3,
+          adv: 10,
+          vc: 33,
+          zp: 1,
+          zs: 4,
+          rol: 13.5,
+          mol: 0,
+          cl: 5700,
+          fp: 0,
+          fd: 3,
+          rp: 3,
+          rd: 7,
+          alt: 20,
+          pf: 2.2,
+          pr: 2.2,
+          bb: 70,
+        },
+        linea: {
+          mix: 4,
+          sq: 0.6,
+          bst: 1.9,
+          jet: 192,
+          pil: 99,
+          spi: 5,
+          adv: 13,
+          vc: 30.75,
+          zp: 3,
+          zs: 0,
+          rol: 13.5,
+          mol: 0,
+          cl: 6900,
+          fp: 10,
+          fd: 3,
+          rp: 5,
+          rd: 6,
+          alt: 20,
+          pf: 2.2,
+          pr: 2.2,
+          bb: 70,
+        },
+      },
+    },
+  },
 };
 
 // il codice di sempre porta questi, gli altri codici uno scooter solo
@@ -19288,6 +19372,11 @@ function scooterMiei(quali = MIEI_BASE) {
     const [sc, la, tr, bo] = taratura(part('cil', cil))?.mm || [0, 0, 0, 0];
     const pezzi = pronto ? pronto.mount : { ...MONTAGGIO_MIO, ...MIEI[id].mount, cil };
     Object.assign(scooter.mount, pezzi, { lu: { sc, la, tr, bo } });
+
+    if (MIEI[id].fr) {
+      scooter.mount.fr = 1;
+    }
+
     delete scooter.mount.rotto;
     scooter.luci = { ...scooter.luci, [cil]: { sc, la, tr, bo } };
 
@@ -19965,6 +20054,7 @@ const UI = {
             `<button data-a="usa" data-v="${indice}" aria-pressed="${inUso}"><b>${esc(nomeScooter(scooter))}</b><em>` +
             `${picco(prestazioni).toFixed(1).replace('.', ',')} CV</em><small>` +
             `${scooter.n ? MODELLI[scooter.mount.m].n + '. ' : ''}` +
+            (prestazioni.fuori ? 'Fuori regolamento. ' : '') +
             `${cilindro.name}, ${Math.round(prestazioni.mass - pesoPil(scooter.mount))} kg. ` +
             (scooter.mount.rotto ? '<b>' + GUASTI[scooter.mount.rotto][0] + '.</b> ' : '') +
             `${inUso ? 'In uso' : 'Tocca per usarlo'}</small></button>`
@@ -20723,6 +20813,9 @@ const UI = {
                 : 'Direttore di gara'
               : '') +
             (pilota.capo ? `<small><b>Imbattibile</b></small>` : '') +
+            (pilota.look.fr
+              ? `<small><b>TMAX da ${TETTO_FUORI} CV, fuori regolamento</b></small>`
+              : '') +
             (rete.postaRichiesta() && rete.accettaPosta(pilota)
               ? pilota.me || pilota === rete.direttore
                 ? ', ci sta'
@@ -24679,6 +24772,9 @@ const CODICE_TMAX = '55b2ce74d2bc4292b315a9a86c46fa2eba027347208598dd7ae219b738c
 // codice personale del secondo TMAX, senza un nome suo
 const CODICE_TMAX2 = '8ce04c63321928a3393c2c4234ab75093c939fe5b612712b8a0d424b0a4a7778';
 
+// codice del TMAX fuori regolamento: vale solo con l'account di chi gestisce il gioco
+const CODICE_TMAX3 = '1ee813a9d705ceeda27c0a1cafc2e8f65da425ebbb674529a693ab0d100188b0';
+
 const impronta = async t =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
     .map(b => b.toString(16).padStart(2, '0'))
@@ -24787,6 +24883,17 @@ Object.assign(AZIONI, {
       UI.messaggioCodice = scooterMiei(['tmax2'])
         ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
         : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
+      garage.refresh();
+      UI.ridisegna();
+      return;
+    }
+
+    if (h === CODICE_TMAX3) {
+      UI.messaggioCodice = !Capo.suo()
+        ? 'Questo codice vale solo per chi gestisce il gioco: entra con il tuo nickname.'
+        : scooterMiei(['tmax3'])
+          ? 'Lo Yamaha TMAX 560 è in Garage, messo a punto e pronto a correre.'
+          : 'Garage pieno: vendi uno scooter e riscrivi il codice.';
       garage.refresh();
       UI.ridisegna();
       return;
@@ -25724,8 +25831,8 @@ const Previsione = {
   },
 
   // le prestazioni dello scooter dichiarato, una volta per gara. null: dichiarazione non valida
-  scooter(messaggio, percorso) {
-    const scooter = Guardia.decodifica(messaggio.cf);
+  scooter(messaggio, percorso, capo) {
+    const scooter = Guardia.decodifica(messaggio.cf, capo);
 
     if (!scooter) {
       return null;
@@ -25748,12 +25855,12 @@ const Previsione = {
 
   // CV di chi corre, ricalcolati dai pezzi dichiarati: è lo stesso numero sullo schermo di tutti,
   // qualunque cosa scriva il gioco dell'altro. 0: non ancora dichiarati, o impossibili
-  cavalli(messaggio, idGara, percorso) {
+  cavalli(messaggio, idGara, percorso, capo) {
     if (messaggio?.cf?.r !== idGara) {
       return 0;
     }
 
-    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id]);
+    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id, !!capo]);
 
     if (!this.potenze.has(chiave)) {
       if (this.potenze.size > 40) {
@@ -25763,7 +25870,7 @@ const Previsione = {
       let cv = 0;
 
       try {
-        cv = picco(this.scooter(messaggio, percorso));
+        cv = picco(this.scooter(messaggio, percorso, capo));
       } catch (e) {}
 
       this.potenze.set(chiave, cv);
@@ -27184,11 +27291,12 @@ class Drag {
     }
 
     rivale.ready = 1;
-    const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist);
+    const capo = Capo.riconosciuto(rivale.peer);
+    const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist, capo);
     rivale.vMassima = limite?.v || 0;
 
     if (limite) {
-      rivale.c ||= Previsione.scooter(messaggio, this.def);
+      rivale.c ||= Previsione.scooter(messaggio, this.def, capo);
     }
 
     const stato = {
@@ -27220,7 +27328,11 @@ class Drag {
     if (
       esito < 0 ||
       (esito > 0 &&
-        !Guardia.risultatoValido(messaggio, { rid: this.rid, st: this.def.id, ds: this.dist }))
+        !Guardia.risultatoValido(
+          messaggio,
+          { rid: this.rid, st: this.def.id, ds: this.dist },
+          Capo.riconosciuto(rivale.peer),
+        ))
     ) {
       rivale.out = 1;
     } else if (esito > 0 && !rivale.done) {
@@ -27602,6 +27714,12 @@ class Drag {
       this.why === 'Valori non validi' ||
       (pilota.done && pilota.total < this.lm.t)
     ) {
+      return (this.rec = false);
+    }
+
+    // il TMAX fuori regolamento non fa record, né qui né nella classifica di tutti
+    if (this.c.fuori) {
+      this.fuoriRegola = pilota.done && !pilota.lost;
       return (this.rec = false);
     }
 
@@ -28667,7 +28785,9 @@ Object.assign(UI, {
       : !rivale
         ? gara?.rallentata
           ? 'Tempo non valido'
-          : 'Tempo registrato'
+          : gara?.fuoriRegola
+            ? 'Fuori regolamento'
+            : 'Tempo registrato'
         : esito.vittoria
           ? inTabellone && biglietto.turno === 3
             ? 'Hai vinto il tabellone!'
@@ -28766,6 +28886,10 @@ Object.assign(UI, {
       (gara?.rallentata
         ? '<p>Il dispositivo andava troppo piano: questo tempo non entra in classifica. Prova la ' +
           'grafica bassa dalle Opzioni.</p>'
+        : '') +
+      (gara?.fuoriRegola
+        ? `<p>Scooter da ${TETTO_FUORI} CV, fuori regolamento: il tempo non vale per record e ` +
+          `classifica.</p>`
         : '') +
       (gara?.posto
         ? `<p>` +
@@ -28870,8 +28994,16 @@ Object.assign(UI, {
     };
 
     const cavalli = pilota => {
-      const cv = Previsione.cavalli(Net.datiDi(pilota.id), tabellone.rid, percorsoDi(tabellone.st));
-      return cv > 0 ? `, ${cv.toFixed(1).replace('.', ',')} CV` : '';
+      const dati = Net.datiDi(pilota.id);
+      const cv = Previsione.cavalli(
+        dati,
+        tabellone.rid,
+        percorsoDi(tabellone.st),
+        Capo.riconosciuto(pilota.id),
+      );
+      return cv > 0
+        ? `, ${cv.toFixed(1).replace('.', ',')} CV${dati.cf.fr ? ', fuori regolamento' : ''}`
+        : '';
     };
 
     const campione = Net.campione();
@@ -33265,7 +33397,7 @@ const Guardia = {
     }
 
     for (const chiave of Object.keys(montaggio)) {
-      if (!['m', 'pil', 'lu', 'rotto'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
+      if (!['m', 'pil', 'lu', 'rotto', 'fr'].includes(chiave) && !Object.hasOwn(PARTS, chiave)) {
         delete montaggio[chiave];
       }
     }
@@ -33279,6 +33411,10 @@ const Guardia = {
     }
 
     montaggio.pil = { ...PIL0 };
+
+    if (montaggio.fr !== 1 || montaggio.m !== 'tmax560') {
+      delete montaggio.fr;
+    }
 
     if (montaggio.lu) {
       montaggio.lu = this.luciAmmesse(montaggio.lu);
@@ -33575,15 +33711,18 @@ const Guardia = {
       ),
       a: Object.keys(ADJ).map(voce => regolazioni[voce] ?? null),
       l: Object.keys(LUCI).map(luce => montaggio.lu?.[luce] || 0),
+      ...(fuoriRegola(montaggio) ? { fr: 1 } : {}),
     };
   },
 
-  decodifica(dati) {
+  // capo: chi lo dichiara è riconosciuto come chi gestisce il gioco. Solo lui può avere fr
+  decodifica(dati, capo = false) {
     if (
       !dati ||
       typeof dati !== 'object' ||
       typeof dati.m !== 'string' ||
-      !Object.hasOwn(MODELLI, dati.m)
+      !Object.hasOwn(MODELLI, dati.m) ||
+      (dati.fr != null && !(capo && dati.fr === 1 && dati.m === 'tmax560'))
     ) {
       return null;
     }
@@ -33603,6 +33742,11 @@ const Guardia = {
     }
 
     const montaggio = { m: dati.m, pil: { ...PIL0, kg: PESO }, lu: {} };
+
+    if (dati.fr) {
+      montaggio.fr = 2;
+    }
+
     const regolazioni = {};
 
     for (let i = 0; i < tipi.length; i++) {
@@ -33720,14 +33864,14 @@ const Guardia = {
   cacheLimiti: new Map(),
 
   // limite di un avversario, dai dati che trasmette. null: scooter non dichiarato o impossibile
-  limiteAvversario(dati, idGara, percorso, distanza) {
+  limiteAvversario(dati, idGara, percorso, distanza, capo) {
     const dichiarato = dati?.cf;
 
     if (!dichiarato || dichiarato.r !== idGara) {
       return null;
     }
 
-    const chiave = idGara + JSON.stringify(dichiarato);
+    const chiave = idGara + JSON.stringify(dichiarato) + !!capo;
 
     if (!this.cacheLimiti.has(chiave)) {
       if (this.cacheLimiti.size > 40) {
@@ -33737,7 +33881,7 @@ const Guardia = {
       let limite = null;
 
       try {
-        const scooter = this.decodifica(dichiarato);
+        const scooter = this.decodifica(dichiarato, capo);
 
         if (
           scooter &&
@@ -33761,8 +33905,14 @@ const Guardia = {
   },
 
   // il risultato sta in piedi?
-  risultatoValido(dati, tabellone) {
-    const limite = this.limiteAvversario(dati, tabellone.rid, strada(tabellone.st), tabellone.ds);
+  risultatoValido(dati, tabellone, capo) {
+    const limite = this.limiteAvversario(
+      dati,
+      tabellone.rid,
+      strada(tabellone.st),
+      tabellone.ds,
+      capo,
+    );
     const numero = dato => typeof dato === 'number' && Number.isFinite(dato);
 
     if (!limite || ![dati.f, dati.rt, dati.et, dati.vf].every(numero)) {
