@@ -123,7 +123,7 @@ const Nuvola = {
   },
 
   allinea() {
-    return this.inCoda(() => this.confronta());
+    return this.inCoda(() => this.confronta()).then(() => Avviso.ritira().catch(() => {}));
   },
 
   async leggi() {

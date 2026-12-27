@@ -237,15 +237,39 @@ service cloud.firestore {
         && (resource == null || resource.data.q < request.time - duration.value(8, 's'))
         && mioNome(request.auth.uid, request.resource.data.n)
         && !bloccato(request.resource.data.n.lower());
-      allow delete: if request.auth != null && (resource == null
+      allow delete: if gestore() || request.auth != null && (resource == null
         || (resource.data.u == request.auth.uid
           && resource.data.q < request.time - duration.value(8, 's'))
         || resource.data.q < request.time - duration.value(15, 'm'));
     }
 
-    // nickname da nascondere: si scrive solo dalla console, campo nomi, tutto minuscolo
+    // Pannello di chi gestisce il gioco (js/gestione.js): nickname da nascondere, tutto minuscolo, e
+    // avviso per tutti
     match /gestione/bloccati {
       allow get: if true;
+      allow create, update: if gestore()
+        && request.resource.data.keys().hasOnly(['nomi'])
+        && request.resource.data.nomi is list && request.resource.data.nomi.size() <= 500;
+    }
+
+    match /gestione/avviso {
+      allow get: if true;
+      allow create, update: if gestore()
+        && request.resource.data.keys().hasOnly(['t', 'q'])
+        && request.resource.data.t is string && request.resource.data.t.size() <= 240
+        && request.resource.data.q == request.time;
+      allow delete: if gestore();
+    }
+
+    // soldi regalati a un giocatore: li ritira lui alla prossima apertura
+    match /doni/{chi} {
+      allow get, delete: if sono(chi) || gestore();
+      allow create, update: if gestore()
+        && request.resource.data.keys().hasOnly(['e', 'k', 'q'])
+        && request.resource.data.e is int
+        && request.resource.data.e > 0 && request.resource.data.e <= 50000
+        && request.resource.data.k is string && request.resource.data.k.size() == 16
+        && request.resource.data.q == request.time;
     }
   }
 }

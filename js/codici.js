@@ -180,7 +180,7 @@ Object.assign(AZIONI, {
         )
       ) {
         UI.messaggioCodice = Capo.suo()
-          ? 'Fatto: adesso sei imbattibile. Si spegne da Opzioni.'
+          ? 'Fatto: adesso sei imbattibile. Si spegne da Gestione.'
           : 'Codice giusto, ma vale solo dentro il tuo account: entra con il tuo nickname.';
         UI.ridisegna();
         return;

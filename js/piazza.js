@@ -117,6 +117,7 @@ const Piazza = {
         if (Conto.valido(n || '') && !this.messaggi.some(voce => voce.id === id)) {
           this.messaggi.push({
             id,
+            posto: name.split('/').pop(),
             u,
             n,
             t: String(t).slice(0, this.MAX),
@@ -235,7 +236,7 @@ const Piazza = {
     return (
       (voci.length
         ? voci
-            .map(({ id, u, n, t, q }) => {
+            .map(({ id, posto, u, n, t, q }) => {
               const mio = u === Conto.dati.u;
               const ore = new Date(q - Sfide.scarto).toLocaleTimeString('it-IT', {
                 hour: '2-digit',
@@ -248,7 +249,12 @@ const Piazza = {
                   : `<button data-a="pznome" data-v="${esc(id)}">${esc(n)}</button>`) +
                 `<time>${ore}</time><p>${esc(t)}</p>` +
                 (this.scelto === id
-                  ? `<div class="row">${pulsante('pzmuto', 'Nascondi i messaggi di ' + esc(n), '', u)}</div>`
+                  ? `<div class="row">${pulsante('pzmuto', 'Nascondi i messaggi di ' + esc(n), '', u)}` +
+                    (Capo.suo()
+                      ? pulsante('gmessaggio', 'Cancella il messaggio', '', posto) +
+                        pulsante('gzittisci', 'Blocca ' + esc(n), '', n)
+                      : '') +
+                    `</div>`
                   : '') +
                 `</li>`
               );

@@ -2211,6 +2211,16 @@ input[type='color'] {
   padding: 10px 14px;
   margin: 0 0 12px;
 }
+.home .dono {
+  position: relative;
+  margin: 12px 0;
+}
+.home .dono p {
+  display: block;
+  max-width: none;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
 .cod input {
   flex: 1 1 180px;
   width: auto;

@@ -1233,6 +1233,10 @@ const UI = {
       Piazza.apri();
     }
 
+    if (pagina === 'gestione') {
+      Gestione.apri();
+    }
+
     const pannello = app.querySelector('.panel');
 
     if (pannello) {
@@ -1264,6 +1268,7 @@ const UI = {
     return (
       `<section class="panel home"><h1>Maleossa ZP</h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
+      Avviso.riquadro() +
       `<nav>` +
       (Recupero.vecchio && !salvataggio.da26
         ? pulsante(
@@ -1314,6 +1319,7 @@ const UI = {
       pulsante('go', 'Piazza<small>Chatta con tutti</small>', '', 'piazza') +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
       `${pulsante('go', 'Opzioni', '', 'opzioni')}` +
+      (Capo.suo() ? pulsante('go', 'Gestione<small>Solo per te</small>', '', 'gestione') : '') +
       `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
       `<small>Nuovi veicoli, ricambi e tracciati</small></a></nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +
@@ -1442,22 +1448,6 @@ const UI = {
     const suonoUtente = Snd.user;
     return (
       `<section class="panel">${intestazione('Opzioni')}<div class="scroller">` +
-      (Capo.chiave && Capo.suo()
-        ? `<h3>Imbattibile</h3>` +
-          scelte(
-            'capo',
-            [
-              [1, 'Acceso'],
-              [0, 'Spento'],
-            ],
-            opzioni.capo === 0 ? 0 : 1,
-          ) +
-          `<p class="fine">Vinci tutte le gare contro qualcuno. In stanza gli altri lo leggono ` +
-          `accanto al tuo nome. Contro il tempo non cambia niente. Vale dalla prossima stanza.</p>`
-        : '') +
-      (Capo.suo()
-        ? `<h3>Gestione</h3><div class="row">${pulsante('go', 'Controllo account', '', 'gestione')}</div>`
-        : '') +
       `<h3>Aiuti alla guida</h3>` +
       scelte(
         'assist',

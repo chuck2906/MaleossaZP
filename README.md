@@ -285,13 +285,15 @@ Ci si registra con nickname, email e password (`js/conto.js`, Firebase Authentic
 
 Si accettano solo fornitori di posta veri, elencati in `js/email.js` e in `emailBuona()` di `strumenti/firestore.rules`: i due elenchi vanno cambiati insieme. Il nickname si prende solo dopo aver toccato il collegamento mandato da Firebase. Chi si era registrato prima con un altro indirizzo resta fuori da classifica, Piazza e giocatori online finché non lo cambia; i progressi continuano a salvarsi.
 
-Account da eliminare: chi gestisce il gioco copia la tabella di Authentication in Opzioni, Controllo account (`js/gestione.js`), che trova i domini inesistenti e cancella nickname, progressi e tempi. L’account si elimina poi dalla console.
+Gestione (`js/gestione.js`): l’account che gestisce il gioco ha nel menu un pannello per bloccare e sbloccare un giocatore (`gestione/bloccati`), toglierne i tempi o tutti i dati, regalargli soldi (`doni`, li ritira alla prossima apertura), scrivere un avviso a tutti (`gestione/avviso`) e accendere “Imbattibile”. In Piazza, toccando un nome, cancella il messaggio o blocca chi l’ha scritto. La voce si vede solo con quell’account, ma a decidere sono le regole di Firestore (`gestore()`).
+
+Account da eliminare: in Gestione, Controllo account si incolla la tabella di Authentication copiata dalla console: trova i domini inesistenti e cancella nickname, progressi e tempi. L’account si elimina poi dalla console.
 
 Con il nickname si salvano online anche garage, motori, ricambi, soldi, tempi e record (`js/nuvola.js`). Li legge e li scrive solo il loro giocatore. Chi giocava già non perde niente: alla registrazione parte quello che ha nel browser, e una copia resta sempre lì. Se due dispositivi hanno progressi diversi il gioco chiede quali tenere, o li unisce. Un garage appena iniziato non sostituisce mai da solo quello online.
 
 Le regole del database sono in `strumenti/firestore.rules` e vanno incollate a mano nella console di Firebase (Firestore Database > Regole > Pubblica). Modelli, potenze, cilindrate e tempo minimo di ogni tabella (`minimo`) sono scritti anche lì: un modello, una strada o una distanza che mancano vengono rifiutati, quindi prima si aggiornano le regole e poi si pubblica il gioco.
 
-Per nascondere un nickname dalla classifica: raccolta `gestione`, documento `bloccati`, campo `nomi` (elenco di testi in minuscolo). L’account che gestisce il gioco vede nella classifica il tasto “Togli” accanto ai tempi degli altri. Password dimenticata: “Password dimenticata” nel gioco manda l’email per sceglierne un’altra. Per liberare un nickname si cancellano l’utente in Authentication e i documenti in `nick`, `utenti` e `salvataggi`.
+L’account che gestisce il gioco vede nella classifica il tasto “Togli” accanto ai tempi degli altri. Password dimenticata: “Password dimenticata” nel gioco manda l’email per sceglierne un’altra. Per liberare un nickname si cancellano l’utente in Authentication e i documenti in `nick`, `utenti` e `salvataggi`.
 
 ## Giocatori online e sfide
 

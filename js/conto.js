@@ -503,6 +503,10 @@ Object.assign(UI, {
         testata +
         `<h2 class="nome">${esc(Conto.nick)}</h2>` +
         messaggio +
+        (Classifica.bloccati.has(Conto.nick.toLowerCase())
+          ? '<p><b>Sei stato bloccato da chi gestisce il gioco</b>: non compari in classifica, in ' +
+            'Piazza e fra i giocatori online. Puoi continuare a giocare da solo.</p>'
+          : '') +
         (Conto.daSistemare && !Nuvola.scelta
           ? `<h3>Email da sistemare</h3><p><b>${esc(Conto.dati.e)}</b> non è un indirizzo ` +
             `accettato. Finché non lo cambi resti fuori da classifica, Piazza e giocatori online. ` +
