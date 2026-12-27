@@ -40,7 +40,7 @@ Object.assign(MODELLI, {
     d:
       'Quello del 2001, bicilindrico a carburatori da 40 CV al motore. Usato. La base ' +
       'storica delle elaborazioni.',
-    c: ['#dba400', '#c9ccd0', '#1b1c1f'],
+    c: ['#f0cd00', '#a0a4a9', '#1b1c1f'],
   },
   tmax560: {
     fam: 't5',

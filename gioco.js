@@ -2366,7 +2366,7 @@ Object.assign(MODELLI, {
     d:
       'Quello del 2001, bicilindrico a carburatori da 40 CV al motore. Usato. La base ' +
       'storica delle elaborazioni.',
-    c: ['#dba400', '#c9ccd0', '#1b1c1f'],
+    c: ['#f0cd00', '#a0a4a9', '#1b1c1f'],
   },
   tmax560: {
     fam: 't5',
@@ -5881,7 +5881,7 @@ const MyChron = {
   POSTI: {
     phantom: [-0.4425, 1.197, 0.6],
     sh300: [-0.38, 1.2],
-    tmax500: [-0.44, 1.285],
+    tmax500: [-0.485, 1.205],
     tmax560: [-0.44, 1.305],
     small: [-0.32, 1.103],
     large: [-0.32, 1.11],
@@ -11561,8 +11561,9 @@ function atlasFine(look, size) {
     });
   }
 
-  tx('mal', 'MALOSSI', 104, inkOn(c1), { sx: 1.5 });
-  tx('yam', 'YAMAHA', 104, inkOn(m5 ? c1 : c3), { sx: 1.6 });
+  // sul 500 sta sul longherone, del secondo colore
+  tx('mal', 'MALOSSI', 104, inkOn(m5 ? c2 : c1), { sx: 1.5 });
+  tx('yam', 'YAMAHA', 104, inkOn(c3), { sx: 1.6 });
   tx('mas', 'MALOSSI', 104, inkOn(c3), { sx: 1.5 });
   tx('yaf', 'YAMAHA', 104, inkOn(c1), { sx: 1.6 });
   r('cru', (W, H) => {

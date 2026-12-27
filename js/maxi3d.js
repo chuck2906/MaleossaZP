@@ -1201,8 +1201,9 @@ function atlasFine(look, size) {
     });
   }
 
-  tx('mal', 'MALOSSI', 104, inkOn(c1), { sx: 1.5 });
-  tx('yam', 'YAMAHA', 104, inkOn(m5 ? c1 : c3), { sx: 1.6 });
+  // sul 500 sta sul longherone, del secondo colore
+  tx('mal', 'MALOSSI', 104, inkOn(m5 ? c2 : c1), { sx: 1.5 });
+  tx('yam', 'YAMAHA', 104, inkOn(c3), { sx: 1.6 });
   tx('mas', 'MALOSSI', 104, inkOn(c3), { sx: 1.5 });
   tx('yaf', 'YAMAHA', 104, inkOn(c1), { sx: 1.6 });
   r('cru', (W, H) => {

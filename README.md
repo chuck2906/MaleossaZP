@@ -175,6 +175,8 @@ Asfalto e terreno sono solo l’aspetto: dove passano gli scooter e quanto sale 
 
 Il codice crea ancora le forme delle piste fatte con l’editor, perché cambiano mentre si disegnano, e gli effetti come fumo, scintille e ombre. Livree, adesivi e scritte sono immagini, non forme. Le prestazioni non cambiano con la forma dei pezzi.
 
+Anche la carrozzeria del TMAX 500 nasce da uno script, `node strumenti/tmax500.js`: riscrive muso, fari, scudo, fiancate, sella, codone, marmitta e parafango in `parts/YamahaTMAX500` e lascia com'erano ruote, freni, forcella, manubrio, strumenti e turbo.
+
 I due scooter a marce in lamiera (`parts/Smallframe` e `parts/Largeframe`) nascono da uno script: `node strumenti/smallframe.js` e `node strumenti/largeframe.js` riscrivono tutti i loro `.glb`. Le misure di ogni telaio e la carrozzeria della Smallframe stanno in quei due file, le forme in comune in `strumenti/lamiera.js` e `strumenti/meccanica.js`, gli attrezzi di modellazione in `strumenti/forme.js`. Chi ritocca un pezzo con Blender non deve più lanciare lo script, che lo riscriverebbe.
 
 Nascono da uno script anche questi pezzi, e vale la stessa regola: `node strumenti/scenario.js` per alberi, sassi e spettatori (in tre pose: `spettatore`, `spettatore-esulta`, `spettatore-telefono`), `node strumenti/garage.js` per il garage, tranne il cavalletto, e `node strumenti/tuta.js` per busto, braccia e gambe del pilota.
