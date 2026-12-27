@@ -2382,7 +2382,7 @@ Object.assign(MODELLI, {
     br: 1.15,
     ci: 1.77,
     d: 'Ultima generazione, a iniezione: 48 CV al motore, freni e telaio da moto.',
-    c: ['#e4e7e9', '#8d9399', '#17181b'],
+    c: ['#76736a', '#5b5c5e', '#17181b'],
   },
 });
 
