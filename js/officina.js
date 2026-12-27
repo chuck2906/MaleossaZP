@@ -185,7 +185,7 @@ const Stima = {
 
       const t0 = performance.now();
 
-      while (j < L.length && performance.now() - t0 < 12) {
+      while (j < L.length && performance.now() - t0 < 24) {
         ogni(L[j]);
         j++;
       }
