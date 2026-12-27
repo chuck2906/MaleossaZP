@@ -84,6 +84,7 @@ const Recupero = {
     const nuovi = ora.garage.filter(x => !this.diSerie(x) && !vecchi.some(y => uguali(x, y)));
     const garage = [...vecchi, ...nuovi].slice(0, 14);
     const tempi = {};
+    const oltre = {};
     const codici = {};
     // soldi che risulterebbero presi due volte: bonus e cassa iniziale, buoni oltre VOLTE
     let doppi = vecchio.bonus && ora.bonus ? BONUS + nuovoSalvataggio().money : 0;
@@ -91,6 +92,10 @@ const Recupero = {
     for (const dati of [vecchio, ora]) {
       for (const [chiave, L] of Object.entries(dati.tempi || {})) {
         tempi[chiave] = [...(tempi[chiave] || []), ...lista(L)].sort((a, b) => a.t - b.t);
+      }
+
+      for (const [chiave, L] of Object.entries(dati.oltre || {})) {
+        oltre[chiave] = Guardia.uniciOltre([...(oltre[chiave] || []), ...lista(L)]);
       }
 
       for (const [h, x] of Object.entries(dati.codici || {})) {
@@ -135,6 +140,7 @@ const Recupero = {
       luci: inUso.luci || {},
       look: inUso.look || ora.look,
       tempi,
+      oltre,
       drag,
       codici,
       da26: 1,

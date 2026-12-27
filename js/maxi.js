@@ -1211,6 +1211,11 @@ const sali = (r, t) => {
   return x * x * (3 - 2 * x);
 };
 
+// Potenza massima dei TMAX. Oltre, la centralina taglia tutta la curva in proporzione: vale per chi
+// guida, per i rivali e per gli avversari online, che ricalcolano lo scooter dai pezzi dichiarati
+const TETTO_CV = 150;
+const colTetto = modello => modello === 'tmax500' || modello === 'tmax560';
+
 function calc4(m, a, trk) {
   const MD = MODELLI[m.m];
   const kc = CIRC / MD.ci;
@@ -1279,7 +1284,7 @@ function calc4(m, a, trk) {
   const tetto = p => p / Math.pow(1 + Math.pow(p / cap, 6), 1 / 6);
   const mx = mix(eMax);
 
-  const curve = r => {
+  const libera = r => {
     const x = r / peak;
     const e = x < 0.5 ? ePil * 0.6 + eMid * 0.4 : x < 0.8 ? eMid : 0;
     return (
@@ -1290,6 +1295,14 @@ function calc4(m, a, trk) {
     );
   };
 
+  let massima = libera(peak);
+
+  for (let r = 1500; colTetto(m.m) && r <= lim + 250; r += 50) {
+    massima = Math.max(massima, libera(r));
+  }
+
+  const taglio = colTetto(m.m) ? Math.min(1, TETTO_CV / massima) : 1;
+  const curve = r => libera(r) * taglio;
   let Pm = 0;
   let pk = peak;
 
@@ -1373,6 +1386,7 @@ function calc4(m, a, trk) {
     slC,
     cinCv,
     cap,
+    taglio,
     clutch: a.cl,
     mor: fri.bite * cpa.pr,
     regge: tieni,
@@ -1507,6 +1521,13 @@ function advice4(m, a, trk) {
     o.push('L’alimentazione è al limite: non arriva abbastanza benzina per questa pressione.');
   } else if (!c.b && c.P > c.cap * 0.85) {
     o.push('L’alimentazione strozza il motore: monta quella maggiorata.');
+  }
+
+  if (c.taglio < 1) {
+    o.push(
+      `Sei al limite di ${TETTO_CV} CV dei TMAX: altri cavalli non si aggiungono. Da qui contano ` +
+        'trasmissione, peso e regolazioni.',
+    );
   }
 
   o.push(...rischiFrizione(c));
@@ -1654,7 +1675,7 @@ const RIV4 = (m, liv) => {
   return o;
 };
 
-// Il TMAX 560 più veloce trovato finora sui 150, 402 e 605 m, provato con il peso in avanti: lo usano
+// Il TMAX 560 più veloce trovato finora sui 150, 402 e 605 m entro il tetto di potenza, provato con il peso in avanti: lo usano
 // Il Notaio e lo scooter del codice personale (js/codici.js)
 const TMAX_RECORD = {
   mount: {
@@ -1690,22 +1711,22 @@ const TMAX_RECORD = {
     drag: {
       mix: 3,
       sq: 0.6,
-      bst: 1.9,
-      jet: 200,
-      pil: 98,
-      spi: 2,
-      adv: 13,
-      vc: 32.5,
-      zp: 0,
-      zs: 4,
-      rol: 15,
-      mol: 1,
-      cl: 5500,
+      bst: 1.75,
+      jet: 198,
+      pil: 100,
+      spi: 5,
+      adv: 10,
+      vc: 31.75,
+      zp: 2,
+      zs: 1,
+      rol: 13.5,
+      mol: 0,
+      cl: 5700,
       fp: 0,
-      fd: 0,
-      rp: 6,
-      rd: 5,
-      alt: 8,
+      fd: 3,
+      rp: 3,
+      rd: 7,
+      alt: 20,
       pf: 2.2,
       pr: 2.2,
       bb: 70,
@@ -1713,17 +1734,17 @@ const TMAX_RECORD = {
     linea: {
       mix: 3,
       sq: 0.6,
-      bst: 1.6,
-      jet: 190,
+      bst: 1.65,
+      jet: 188,
       pil: 98,
-      spi: 1,
-      adv: 17,
-      vc: 30,
+      spi: 2,
+      adv: 16,
+      vc: 30.75,
       zp: 4,
-      zs: 4,
-      rol: 15,
-      mol: 1,
-      cl: 5900,
+      zs: 0,
+      rol: 13.5,
+      mol: 0,
+      cl: 5700,
       fp: 5,
       fd: 5,
       rp: 5,

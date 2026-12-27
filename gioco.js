@@ -3537,6 +3537,11 @@ const sali = (r, t) => {
   return x * x * (3 - 2 * x);
 };
 
+// Potenza massima dei TMAX. Oltre, la centralina taglia tutta la curva in proporzione: vale per chi
+// guida, per i rivali e per gli avversari online, che ricalcolano lo scooter dai pezzi dichiarati
+const TETTO_CV = 150;
+const colTetto = modello => modello === 'tmax500' || modello === 'tmax560';
+
 function calc4(m, a, trk) {
   const MD = MODELLI[m.m];
   const kc = CIRC / MD.ci;
@@ -3605,7 +3610,7 @@ function calc4(m, a, trk) {
   const tetto = p => p / Math.pow(1 + Math.pow(p / cap, 6), 1 / 6);
   const mx = mix(eMax);
 
-  const curve = r => {
+  const libera = r => {
     const x = r / peak;
     const e = x < 0.5 ? ePil * 0.6 + eMid * 0.4 : x < 0.8 ? eMid : 0;
     return (
@@ -3616,6 +3621,14 @@ function calc4(m, a, trk) {
     );
   };
 
+  let massima = libera(peak);
+
+  for (let r = 1500; colTetto(m.m) && r <= lim + 250; r += 50) {
+    massima = Math.max(massima, libera(r));
+  }
+
+  const taglio = colTetto(m.m) ? Math.min(1, TETTO_CV / massima) : 1;
+  const curve = r => libera(r) * taglio;
   let Pm = 0;
   let pk = peak;
 
@@ -3699,6 +3712,7 @@ function calc4(m, a, trk) {
     slC,
     cinCv,
     cap,
+    taglio,
     clutch: a.cl,
     mor: fri.bite * cpa.pr,
     regge: tieni,
@@ -3833,6 +3847,13 @@ function advice4(m, a, trk) {
     o.push('L’alimentazione è al limite: non arriva abbastanza benzina per questa pressione.');
   } else if (!c.b && c.P > c.cap * 0.85) {
     o.push('L’alimentazione strozza il motore: monta quella maggiorata.');
+  }
+
+  if (c.taglio < 1) {
+    o.push(
+      `Sei al limite di ${TETTO_CV} CV dei TMAX: altri cavalli non si aggiungono. Da qui contano ` +
+        'trasmissione, peso e regolazioni.',
+    );
   }
 
   o.push(...rischiFrizione(c));
@@ -3980,7 +4001,7 @@ const RIV4 = (m, liv) => {
   return o;
 };
 
-// Il TMAX 560 più veloce trovato finora sui 150, 402 e 605 m, provato con il peso in avanti: lo usano
+// Il TMAX 560 più veloce trovato finora sui 150, 402 e 605 m entro il tetto di potenza, provato con il peso in avanti: lo usano
 // Il Notaio e lo scooter del codice personale (js/codici.js)
 const TMAX_RECORD = {
   mount: {
@@ -4016,22 +4037,22 @@ const TMAX_RECORD = {
     drag: {
       mix: 3,
       sq: 0.6,
-      bst: 1.9,
-      jet: 200,
-      pil: 98,
-      spi: 2,
-      adv: 13,
-      vc: 32.5,
-      zp: 0,
-      zs: 4,
-      rol: 15,
-      mol: 1,
-      cl: 5500,
+      bst: 1.75,
+      jet: 198,
+      pil: 100,
+      spi: 5,
+      adv: 10,
+      vc: 31.75,
+      zp: 2,
+      zs: 1,
+      rol: 13.5,
+      mol: 0,
+      cl: 5700,
       fp: 0,
-      fd: 0,
-      rp: 6,
-      rd: 5,
-      alt: 8,
+      fd: 3,
+      rp: 3,
+      rd: 7,
+      alt: 20,
       pf: 2.2,
       pr: 2.2,
       bb: 70,
@@ -4039,17 +4060,17 @@ const TMAX_RECORD = {
     linea: {
       mix: 3,
       sq: 0.6,
-      bst: 1.6,
-      jet: 190,
+      bst: 1.65,
+      jet: 188,
       pil: 98,
-      spi: 1,
-      adv: 17,
-      vc: 30,
+      spi: 2,
+      adv: 16,
+      vc: 30.75,
       zp: 4,
-      zs: 4,
-      rol: 15,
-      mol: 1,
-      cl: 5900,
+      zs: 0,
+      rol: 13.5,
+      mol: 0,
+      cl: 5700,
       fp: 5,
       fd: 5,
       rp: 5,
@@ -19160,9 +19181,11 @@ const MIEI = {
       adj: {
         drag: TMAX_RECORD.adj.drag,
         linea: {
-          ...TMAX_RECORD.adj.linea,
+          mix: 3,
+          sq: 0.6,
           bst: 1.5,
           jet: 178,
+          pil: 98,
           spi: 4,
           adv: 17,
           vc: 33.75,
@@ -19170,6 +19193,15 @@ const MIEI = {
           zs: 2,
           rol: 19,
           mol: 0,
+          cl: 5900,
+          fp: 5,
+          fd: 5,
+          rp: 5,
+          rd: 5,
+          alt: 20,
+          pf: 2.2,
+          pr: 2.2,
+          bb: 70,
         },
       },
     },
@@ -22121,6 +22153,9 @@ const ZONE = {
 
 const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
+// ogni strada ha le sue regolazioni, quindi i suoi cavalli: lo stesso numero che va in classifica
+const CV_SU = { drag: 'CV sul Ponte', linea: 'CV sulla Linea' };
+
 // Dove si lavora su ciò che porta la potenza a terra il banco mostra quanta ne arriva
 const conResa = zona => zona === 'trasmissione';
 const resaVista = c => virg(resaTrasmissione(c) * 100, 1) + '%';
@@ -22390,7 +22425,7 @@ Object.assign(UI, {
       (banco
         ? `<div class="bench${this.graf ? ' graf' : ''}">` +
           `<canvas id="dyno" height="150"></canvas><div class="nums"><div><b id="n-p">` +
-          `${virg(picco(c), 1)}</b>CV alla ruota</div>` +
+          `${virg(picco(c), 1)}</b>${CV_SU[D.id] || 'CV alla ruota'}</div>` +
           `<div><b id="n-a">` +
           `${this.scatto(c)}</b>s sui ${Stima.dist(D)} m</div><div><b id="n-v">` +
           `${Math.round(perf(c).vmax)}</b>km/h max</div>` +
@@ -23499,13 +23534,8 @@ Object.assign(UI, {
             const top = T[0]?.g || 0;
             const P = best(R.filter(x => x.c > salvataggio.money && x.g > top + 0.04))[0];
             const d = Stima.dist(D);
-            const ta =
-              tempo(
-                calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D),
-                d,
-                0,
-                pendenza(D, d),
-              ).t - o.t;
+            const scooter = calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D);
+            const ta = tempo(scooter, d, 0, pendenza(D, d)).t - o.t;
 
             const riga = x =>
               `<li><button class="apri" data-a="confronta" data-v="${x.k},${x.i.id}"><small>${nomePz(x.k)}</small>` +
@@ -23518,6 +23548,8 @@ Object.assign(UI, {
                   : pulsante('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
               `</li>`;
 
+            const alTetto = scooter.taglio < 1;
+
             this.cons(
               `<ul class="parts">` +
                 (ta > 0.05
@@ -23528,8 +23560,11 @@ Object.assign(UI, {
                   : '') +
                 `${T.map(riga).join('')}</ul>` +
                 (!T.length && !P
-                  ? '<p>Nessun singolo componente migliora le prestazioni. Il passo successivo è una ' +
-                    'cilindrata maggiore: gruppo termico, carter e scarico insieme.</p>'
+                  ? '<p>Nessun singolo componente migliora le prestazioni. ' +
+                    (alTetto
+                      ? `Sei al limite di ${TETTO_CV} CV dei TMAX: contano regolazioni e guida.</p>`
+                      : 'Il passo successivo è una cilindrata maggiore: gruppo termico, carter e ' +
+                        'scarico insieme.</p>')
                   : !T.length
                     ? '<p>Con il saldo attuale nessun componente migliora il tempo.</p>'
                     : '') +
@@ -25704,6 +25739,34 @@ const Previsione = {
     return calc(montaggio, scooter.a, percorso);
   },
 
+  // CV di chi corre, ricalcolati dai pezzi dichiarati: è lo stesso numero sullo schermo di tutti,
+  // qualunque cosa scriva il gioco dell'altro. 0: non ancora dichiarati, o impossibili
+  cavalli(messaggio, idGara, percorso) {
+    if (messaggio?.cf?.r !== idGara) {
+      return 0;
+    }
+
+    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id]);
+
+    if (!this.potenze.has(chiave)) {
+      if (this.potenze.size > 40) {
+        this.potenze.clear();
+      }
+
+      let cv = 0;
+
+      try {
+        cv = picco(this.scooter(messaggio, percorso));
+      } catch (e) {}
+
+      this.potenze.set(chiave, cv);
+    }
+
+    return this.potenze.get(chiave);
+  },
+
+  potenze: new Map(),
+
   // riparte dallo stato di un pacchetto
   riparti(rivale, stato) {
     const { c } = rivale;
@@ -27565,7 +27628,7 @@ class Drag {
         cc: voce(),
         m: salvataggio.mount.m,
         n: salvataggio.garage[salvataggio.sc].n || '',
-        cv: +this.c.P.toFixed(1),
+        cv: +picco(this.c).toFixed(1),
         v: Math.round(pilota.vf || 0),
         d: Date.now(),
       });
@@ -28252,6 +28315,7 @@ Object.assign(UI, {
           );
         })
         .join('') +
+      this.oltreTetto(percorso, filtro, riga) +
       `\n      ` +
       `<div class="row">` +
       pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
@@ -28260,6 +28324,28 @@ Object.assign(UI, {
       `ogni cilindrata, salvati in questo browser.</p>` +
       `${Classifica.sezione(percorso, this.filtroTempi.m)}</div></section>`
     );
+  },
+
+  // i tempi dei TMAX di prima del tetto di potenza: non si perdono, ma non fanno più record
+  oltreTetto(percorso, filtro, riga) {
+    const elenchi = percorso.dist
+      .map(distanza => [
+        distanza,
+        (salvataggio.oltre?.[percorso.id + '_' + distanza] || []).filter(
+          tempoFatto => !filtro || tempoFatto.cc === filtro,
+        ),
+      ])
+      .filter(([, tempi]) => tempi.length);
+    return elenchi.length
+      ? `<h3>TMAX oltre ${TETTO_CV} CV</h3><p class="fine">Fatti prima del limite di potenza: restano ` +
+          `qui e non valgono come record.</p>` +
+          elenchi
+            .map(
+              ([distanza, tempi]) =>
+                `<p><b>${distN(distanza)}</b></p><ol class="tempi">${tempi.map(riga).join('')}</ol>`,
+            )
+            .join('')
+      : '';
   },
 
   disegnaProfilo(percorso) {
@@ -28776,6 +28862,11 @@ Object.assign(UI, {
                   : 'in gara';
     };
 
+    const cavalli = pilota => {
+      const cv = Previsione.cavalli(Net.datiDi(pilota.id), tabellone.rid, percorsoDi(tabellone.st));
+      return cv > 0 ? `, ${cv.toFixed(1).replace('.', ',')} CV` : '';
+    };
+
     const campione = Net.campione();
     return (
       `<h3>${this.nomeTurno(tabellone)}, ${strada(tabellone.st).breve}, ${tabellone.ds} m</h3><ol class="duels">` +
@@ -28787,7 +28878,7 @@ Object.assign(UI, {
               .map(
                 pilota =>
                   `<div class="${sfida.vincitore === pilota ? 'win' : sfida.conclusa ? 'out' : ''}"><b>${stemmaImg(pilota.look.te, 26)}` +
-                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.capo ? 'Imbattibile, ' : ''}${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
+                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.capo ? 'Imbattibile, ' : ''}${pilota.cc} cc${cavalli(pilota)}</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
               )
               .join('') +
             `</li>`,
@@ -33108,7 +33199,7 @@ Object.assign(Drag.prototype, {
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 70;
+const VERSIONE_REGOLE = 71;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -33319,6 +33410,7 @@ const Guardia = {
 
     salvataggio.usura = Usura.correggi(salvataggio.usura);
     salvataggio.tracce = MyChron.correggiTracce(salvataggio.tracce);
+    this.tempiOltreTetto();
     this.correggiRecord();
   },
 
@@ -33336,7 +33428,7 @@ const Guardia = {
       return 105;
     }
 
-    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : TETTO_CV;
   },
 
   tempoMinimo(distanza, potenza, modello) {
@@ -33345,6 +33437,58 @@ const Guardia = {
       0.97
     );
   },
+
+  // I tempi fatti con i TMAX prima del tetto non si possono più ripetere: restano in salvataggio.oltre
+  // e il record riparte dal migliore fatto entro il tetto
+  tempiOltreTetto() {
+    for (const [chiave, tempi] of Object.entries(salvataggio.tempi || {})) {
+      if (!Array.isArray(tempi)) {
+        continue;
+      }
+
+      const oltre = tempi.filter(
+        voce => voce?.t > 0 && colTetto(this.modelloDi(voce)) && voce.cv > TETTO_CV,
+      );
+
+      if (!oltre.length) {
+        continue;
+      }
+
+      salvataggio.tempi[chiave] = tempi.filter(voce => !oltre.includes(voce));
+      salvataggio.oltre = {
+        ...salvataggio.oltre,
+        [chiave]: this.uniciOltre([...(salvataggio.oltre?.[chiave] || []), ...oltre]),
+      };
+
+      for (const cc of new Set(oltre.map(voce => voce.cc))) {
+        const record = `${chiave.replace(/^drag_/, '')}_${cc}`;
+        const migliore = Math.min(...oltre.filter(voce => voce.cc === cc).map(voce => voce.t));
+
+        if (salvataggio.drag?.[record] >= migliore - 0.002) {
+          const resta = Math.min(
+            ...salvataggio.tempi[chiave].filter(voce => voce?.cc === cc).map(voce => voce.t),
+          );
+
+          if (resta < Infinity) {
+            salvataggio.drag[record] = resta;
+          } else {
+            delete salvataggio.drag[record];
+          }
+
+          delete salvataggio.tracce?.[record];
+        }
+      }
+    }
+  },
+
+  // i tempi più vecchi non hanno il modello: si capisce dalla cilindrata
+  modelloDi: ({ m, cc }) =>
+    Object.hasOwn(MODELLI, m || '') ? m : cilindrataMaxi(cc) ? 'tmax560' : 'zip',
+
+  uniciOltre: tempi =>
+    [...new Map(tempi.map(voce => [voce.t + '|' + voce.d, voce])).values()]
+      .sort((a, b) => a.t - b.t)
+      .slice(0, 10),
 
   correggiRecord() {
     for (const [chiave, classifica] of Object.entries(salvataggio.tempi || {})) {
@@ -33355,11 +33499,7 @@ const Guardia = {
             return false;
           }
 
-          const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
-            ? tempoFatto.m
-            : cilindrataMaxi(tempoFatto.cc)
-              ? 'tmax560'
-              : 'zip';
+          const modello = this.modelloDi(tempoFatto);
           const potenza = this.potenzaMassima(modello);
           return (
             !(tempoFatto.cv > potenza) &&
@@ -33759,6 +33899,7 @@ const Recupero = {
     const nuovi = ora.garage.filter(x => !this.diSerie(x) && !vecchi.some(y => uguali(x, y)));
     const garage = [...vecchi, ...nuovi].slice(0, 14);
     const tempi = {};
+    const oltre = {};
     const codici = {};
     // soldi che risulterebbero presi due volte: bonus e cassa iniziale, buoni oltre VOLTE
     let doppi = vecchio.bonus && ora.bonus ? BONUS + nuovoSalvataggio().money : 0;
@@ -33766,6 +33907,10 @@ const Recupero = {
     for (const dati of [vecchio, ora]) {
       for (const [chiave, L] of Object.entries(dati.tempi || {})) {
         tempi[chiave] = [...(tempi[chiave] || []), ...lista(L)].sort((a, b) => a.t - b.t);
+      }
+
+      for (const [chiave, L] of Object.entries(dati.oltre || {})) {
+        oltre[chiave] = Guardia.uniciOltre([...(oltre[chiave] || []), ...lista(L)]);
       }
 
       for (const [h, x] of Object.entries(dati.codici || {})) {
@@ -33810,6 +33955,7 @@ const Recupero = {
       luci: inUso.luci || {},
       look: inUso.look || ora.look,
       tempi,
+      oltre,
       drag,
       codici,
       da26: 1,
@@ -34513,6 +34659,18 @@ const Classifica = {
 
     const chi = Conto.nick;
     let nuovi = 0;
+
+    // cambiato il tetto dei TMAX: i tempi mandati prima non contano più, si rimanda il migliore valido
+    if (Conto.dati.tetto !== TETTO_CV) {
+      for (const nome of Object.keys(Conto.dati.inviati || {})) {
+        if (/_(tmax500|tmax560|tutti)$/.test(nome)) {
+          delete Conto.dati.inviati[nome];
+        }
+      }
+
+      Conto.dati.tetto = TETTO_CV;
+      Conto.conserva();
+    }
 
     for (const [nome, riga] of this.miei()) {
       const inviati = (Conto.dati.inviati ||= {});

@@ -1749,7 +1749,7 @@ class Drag {
         cc: voce(),
         m: salvataggio.mount.m,
         n: salvataggio.garage[salvataggio.sc].n || '',
-        cv: +this.c.P.toFixed(1),
+        cv: +picco(this.c).toFixed(1),
         v: Math.round(pilota.vf || 0),
         d: Date.now(),
       });
@@ -2436,6 +2436,7 @@ Object.assign(UI, {
           );
         })
         .join('') +
+      this.oltreTetto(percorso, filtro, riga) +
       `\n      ` +
       `<div class="row">` +
       pulsante('tcorri', 'Corri su questa strada', 'main', percorso.id) +
@@ -2444,6 +2445,28 @@ Object.assign(UI, {
       `ogni cilindrata, salvati in questo browser.</p>` +
       `${Classifica.sezione(percorso, this.filtroTempi.m)}</div></section>`
     );
+  },
+
+  // i tempi dei TMAX di prima del tetto di potenza: non si perdono, ma non fanno più record
+  oltreTetto(percorso, filtro, riga) {
+    const elenchi = percorso.dist
+      .map(distanza => [
+        distanza,
+        (salvataggio.oltre?.[percorso.id + '_' + distanza] || []).filter(
+          tempoFatto => !filtro || tempoFatto.cc === filtro,
+        ),
+      ])
+      .filter(([, tempi]) => tempi.length);
+    return elenchi.length
+      ? `<h3>TMAX oltre ${TETTO_CV} CV</h3><p class="fine">Fatti prima del limite di potenza: restano ` +
+          `qui e non valgono come record.</p>` +
+          elenchi
+            .map(
+              ([distanza, tempi]) =>
+                `<p><b>${distN(distanza)}</b></p><ol class="tempi">${tempi.map(riga).join('')}</ol>`,
+            )
+            .join('')
+      : '';
   },
 
   disegnaProfilo(percorso) {
@@ -2960,6 +2983,11 @@ Object.assign(UI, {
                   : 'in gara';
     };
 
+    const cavalli = pilota => {
+      const cv = Previsione.cavalli(Net.datiDi(pilota.id), tabellone.rid, percorsoDi(tabellone.st));
+      return cv > 0 ? `, ${cv.toFixed(1).replace('.', ',')} CV` : '';
+    };
+
     const campione = Net.campione();
     return (
       `<h3>${this.nomeTurno(tabellone)}, ${strada(tabellone.st).breve}, ${tabellone.ds} m</h3><ol class="duels">` +
@@ -2971,7 +2999,7 @@ Object.assign(UI, {
               .map(
                 pilota =>
                   `<div class="${sfida.vincitore === pilota ? 'win' : sfida.conclusa ? 'out' : ''}"><b>${stemmaImg(pilota.look.te, 26)}` +
-                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.capo ? 'Imbattibile, ' : ''}${pilota.cc} cc</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
+                  `${esc(pilota.name)}${pilota.me ? ' (tu)' : ''}</b><small>${pilota.capo ? 'Imbattibile, ' : ''}${pilota.cc} cc${cavalli(pilota)}</small><em>${sfida.piloti.length > 1 ? stato(pilota) : 'passa il turno'}</em></div>`,
               )
               .join('') +
             `</li>`,

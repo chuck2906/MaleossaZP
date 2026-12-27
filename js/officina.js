@@ -13,6 +13,9 @@ const ZONE = {
 
 const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
+// ogni strada ha le sue regolazioni, quindi i suoi cavalli: lo stesso numero che va in classifica
+const CV_SU = { drag: 'CV sul Ponte', linea: 'CV sulla Linea' };
+
 // Dove si lavora su ciò che porta la potenza a terra il banco mostra quanta ne arriva
 const conResa = zona => zona === 'trasmissione';
 const resaVista = c => virg(resaTrasmissione(c) * 100, 1) + '%';
@@ -282,7 +285,7 @@ Object.assign(UI, {
       (banco
         ? `<div class="bench${this.graf ? ' graf' : ''}">` +
           `<canvas id="dyno" height="150"></canvas><div class="nums"><div><b id="n-p">` +
-          `${virg(picco(c), 1)}</b>CV alla ruota</div>` +
+          `${virg(picco(c), 1)}</b>${CV_SU[D.id] || 'CV alla ruota'}</div>` +
           `<div><b id="n-a">` +
           `${this.scatto(c)}</b>s sui ${Stima.dist(D)} m</div><div><b id="n-v">` +
           `${Math.round(perf(c).vmax)}</b>km/h max</div>` +
@@ -1391,13 +1394,8 @@ Object.assign(UI, {
             const top = T[0]?.g || 0;
             const P = best(R.filter(x => x.c > salvataggio.money && x.g > top + 0.04))[0];
             const d = Stima.dist(D);
-            const ta =
-              tempo(
-                calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D),
-                d,
-                0,
-                pendenza(D, d),
-              ).t - o.t;
+            const scooter = calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D);
+            const ta = tempo(scooter, d, 0, pendenza(D, d)).t - o.t;
 
             const riga = x =>
               `<li><button class="apri" data-a="confronta" data-v="${x.k},${x.i.id}"><small>${nomePz(x.k)}</small>` +
@@ -1410,6 +1408,8 @@ Object.assign(UI, {
                   : pulsante('mount', 'Monta', 'main', x.k + ',' + x.i.id)) +
               `</li>`;
 
+            const alTetto = scooter.taglio < 1;
+
             this.cons(
               `<ul class="parts">` +
                 (ta > 0.05
@@ -1420,8 +1420,11 @@ Object.assign(UI, {
                   : '') +
                 `${T.map(riga).join('')}</ul>` +
                 (!T.length && !P
-                  ? '<p>Nessun singolo componente migliora le prestazioni. Il passo successivo è una ' +
-                    'cilindrata maggiore: gruppo termico, carter e scarico insieme.</p>'
+                  ? '<p>Nessun singolo componente migliora le prestazioni. ' +
+                    (alTetto
+                      ? `Sei al limite di ${TETTO_CV} CV dei TMAX: contano regolazioni e guida.</p>`
+                      : 'Il passo successivo è una cilindrata maggiore: gruppo termico, carter e ' +
+                        'scarico insieme.</p>')
                   : !T.length
                     ? '<p>Con il saldo attuale nessun componente migliora il tempo.</p>'
                     : '') +

@@ -26,7 +26,7 @@ service cloud.firestore {
       return {
         'zip': 75, 'free': 75, 'scarabeo': 75, 'sfera': 75,
         'runner125': 75, 'runner': 75, 'phantom': 105,
-        'sh300': 135, 'tmax500': 200, 'tmax560': 200,
+        'sh300': 135, 'tmax500': 150, 'tmax560': 150,
         'small': 75, 'large': 100
       }.get(m, 0);
     }
@@ -51,27 +51,27 @@ service cloud.firestore {
       return {
         'drag_150': {
           'zip': 5.45, 'free': 5.54, 'scarabeo': 5.58, 'sfera': 5.4, 'runner125': 5.63, 'runner': 5.63,
-          'phantom': 5.18, 'sh300': 5.08, 'tmax500': 4.95, 'tmax560': 4.55, 'small': 5.82, 'large': 5.64
+          'phantom': 5.18, 'sh300': 5.08, 'tmax500': 4.95, 'tmax560': 4.59, 'small': 5.82, 'large': 5.64
         },
         'drag_201': {
           'zip': 6.55, 'free': 6.68, 'scarabeo': 6.71, 'sfera': 6.52, 'runner125': 6.81, 'runner': 6.8,
-          'phantom': 6.15, 'sh300': 6.05, 'tmax500': 5.91, 'tmax560': 5.43, 'small': 6.96, 'large': 6.78
+          'phantom': 6.15, 'sh300': 6.05, 'tmax500': 5.91, 'tmax560': 5.49, 'small': 6.96, 'large': 6.78
         },
         'drag_402': {
           'zip': 10.33, 'free': 10.62, 'scarabeo': 10.67, 'sfera': 10.41, 'runner125': 10.89, 'runner': 10.83,
-          'phantom': 9.46, 'sh300': 9.35, 'tmax500': 9.2, 'tmax560': 8.41, 'small': 10.87, 'large': 10.68
+          'phantom': 9.46, 'sh300': 9.35, 'tmax500': 9.2, 'tmax560': 8.53, 'small': 10.87, 'large': 10.68
         },
         'drag_605': {
           'zip': 13.83, 'free': 14.32, 'scarabeo': 14.38, 'sfera': 14.03, 'runner125': 14.76, 'runner': 14.58,
-          'phantom': 12.48, 'sh300': 12.36, 'tmax500': 12.18, 'tmax560': 11.08, 'small': 14.57, 'large': 14.48
+          'phantom': 12.48, 'sh300': 12.36, 'tmax500': 12.18, 'tmax560': 11.28, 'small': 14.57, 'large': 14.48
         },
         'linea_150': {
           'zip': 5.39, 'free': 5.57, 'scarabeo': 5.61, 'sfera': 5.42, 'runner125': 5.64, 'runner': 5.63,
-          'phantom': 5.19, 'sh300': 5.1, 'tmax500': 4.96, 'tmax560': 4.57, 'small': 5.69, 'large': 5.67
+          'phantom': 5.19, 'sh300': 5.1, 'tmax500': 4.96, 'tmax560': 4.59, 'small': 5.69, 'large': 5.67
         },
         'linea_201': {
           'zip': 6.48, 'free': 6.71, 'scarabeo': 6.74, 'sfera': 6.54, 'runner125': 6.82, 'runner': 6.8,
-          'phantom': 6.16, 'sh300': 6.06, 'tmax500': 5.92, 'tmax560': 5.45, 'small': 6.82, 'large': 6.81
+          'phantom': 6.16, 'sh300': 6.06, 'tmax500': 5.92, 'tmax560': 5.49, 'small': 6.82, 'large': 6.81
         },
         'linea_402': {
           'zip': 11.54, 'free': 11.65, 'scarabeo': 11.75, 'sfera': 11.59, 'runner125': 11.7, 'runner': 11.72,
@@ -86,6 +86,11 @@ service cloud.firestore {
 
     function cilindrata(m) {
       return m in ['tmax500', 'tmax560'] ? 600 : m in ['sh300', 'phantom', 'small', 'large'] ? 350 : 200;
+    }
+
+    // riga di prima del tetto di potenza dei TMAX: si può sostituire anche con un tempo più lento
+    function fuoriLimite(d) {
+      return d.cv > potenza(d.m);
     }
 
     // chi gestisce il gioco: lo stesso account di Capo.ACCOUNT
@@ -137,7 +142,8 @@ service cloud.firestore {
       allow list: if request.query.limit <= 20;
       allow create: if sono(chi) && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
       allow update: if sono(chi) && valida(tab, chi, request.resource.data)
-        && request.resource.data.t < resource.data.t && !bloccato(request.resource.data.n.lower());
+        && (request.resource.data.t < resource.data.t || fuoriLimite(resource.data))
+        && !bloccato(request.resource.data.n.lower());
       allow delete: if sono(chi) || gestore();
     }
 

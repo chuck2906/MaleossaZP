@@ -126,6 +126,18 @@ const Classifica = {
     const chi = Conto.nick;
     let nuovi = 0;
 
+    // cambiato il tetto dei TMAX: i tempi mandati prima non contano più, si rimanda il migliore valido
+    if (Conto.dati.tetto !== TETTO_CV) {
+      for (const nome of Object.keys(Conto.dati.inviati || {})) {
+        if (/_(tmax500|tmax560|tutti)$/.test(nome)) {
+          delete Conto.dati.inviati[nome];
+        }
+      }
+
+      Conto.dati.tetto = TETTO_CV;
+      Conto.conserva();
+    }
+
     for (const [nome, riga] of this.miei()) {
       const inviati = (Conto.dati.inviati ||= {});
 

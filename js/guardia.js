@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 70;
+const VERSIONE_REGOLE = 71;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -216,6 +216,7 @@ const Guardia = {
 
     salvataggio.usura = Usura.correggi(salvataggio.usura);
     salvataggio.tracce = MyChron.correggiTracce(salvataggio.tracce);
+    this.tempiOltreTetto();
     this.correggiRecord();
   },
 
@@ -233,7 +234,7 @@ const Guardia = {
       return 105;
     }
 
-    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : 200;
+    return tipoMotore === 'z' || tipoMotore === 'r' ? 75 : tipoMotore === 'sh' ? 135 : TETTO_CV;
   },
 
   tempoMinimo(distanza, potenza, modello) {
@@ -242,6 +243,58 @@ const Guardia = {
       0.97
     );
   },
+
+  // I tempi fatti con i TMAX prima del tetto non si possono più ripetere: restano in salvataggio.oltre
+  // e il record riparte dal migliore fatto entro il tetto
+  tempiOltreTetto() {
+    for (const [chiave, tempi] of Object.entries(salvataggio.tempi || {})) {
+      if (!Array.isArray(tempi)) {
+        continue;
+      }
+
+      const oltre = tempi.filter(
+        voce => voce?.t > 0 && colTetto(this.modelloDi(voce)) && voce.cv > TETTO_CV,
+      );
+
+      if (!oltre.length) {
+        continue;
+      }
+
+      salvataggio.tempi[chiave] = tempi.filter(voce => !oltre.includes(voce));
+      salvataggio.oltre = {
+        ...salvataggio.oltre,
+        [chiave]: this.uniciOltre([...(salvataggio.oltre?.[chiave] || []), ...oltre]),
+      };
+
+      for (const cc of new Set(oltre.map(voce => voce.cc))) {
+        const record = `${chiave.replace(/^drag_/, '')}_${cc}`;
+        const migliore = Math.min(...oltre.filter(voce => voce.cc === cc).map(voce => voce.t));
+
+        if (salvataggio.drag?.[record] >= migliore - 0.002) {
+          const resta = Math.min(
+            ...salvataggio.tempi[chiave].filter(voce => voce?.cc === cc).map(voce => voce.t),
+          );
+
+          if (resta < Infinity) {
+            salvataggio.drag[record] = resta;
+          } else {
+            delete salvataggio.drag[record];
+          }
+
+          delete salvataggio.tracce?.[record];
+        }
+      }
+    }
+  },
+
+  // i tempi più vecchi non hanno il modello: si capisce dalla cilindrata
+  modelloDi: ({ m, cc }) =>
+    Object.hasOwn(MODELLI, m || '') ? m : cilindrataMaxi(cc) ? 'tmax560' : 'zip',
+
+  uniciOltre: tempi =>
+    [...new Map(tempi.map(voce => [voce.t + '|' + voce.d, voce])).values()]
+      .sort((a, b) => a.t - b.t)
+      .slice(0, 10),
 
   correggiRecord() {
     for (const [chiave, classifica] of Object.entries(salvataggio.tempi || {})) {
@@ -252,11 +305,7 @@ const Guardia = {
             return false;
           }
 
-          const modello = Object.hasOwn(MODELLI, tempoFatto.m || '')
-            ? tempoFatto.m
-            : cilindrataMaxi(tempoFatto.cc)
-              ? 'tmax560'
-              : 'zip';
+          const modello = this.modelloDi(tempoFatto);
           const potenza = this.potenzaMassima(modello);
           return (
             !(tempoFatto.cv > potenza) &&

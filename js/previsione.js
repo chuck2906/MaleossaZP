@@ -92,6 +92,34 @@ const Previsione = {
     return calc(montaggio, scooter.a, percorso);
   },
 
+  // CV di chi corre, ricalcolati dai pezzi dichiarati: è lo stesso numero sullo schermo di tutti,
+  // qualunque cosa scriva il gioco dell'altro. 0: non ancora dichiarati, o impossibili
+  cavalli(messaggio, idGara, percorso) {
+    if (messaggio?.cf?.r !== idGara) {
+      return 0;
+    }
+
+    const chiave = JSON.stringify([messaggio.cf, messaggio.uz, percorso.id]);
+
+    if (!this.potenze.has(chiave)) {
+      if (this.potenze.size > 40) {
+        this.potenze.clear();
+      }
+
+      let cv = 0;
+
+      try {
+        cv = picco(this.scooter(messaggio, percorso));
+      } catch (e) {}
+
+      this.potenze.set(chiave, cv);
+    }
+
+    return this.potenze.get(chiave);
+  },
+
+  potenze: new Map(),
+
   // riparte dallo stato di un pacchetto
   riparti(rivale, stato) {
     const { c } = rivale;
