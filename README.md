@@ -214,7 +214,7 @@ Dietro le piste si vedono le montagne vere attorno a Palermo. `monti`, nel `terr
 
 Una strada con i tornanti ha bisogno del terreno vero, altrimenti i suoi tratti vicini si coprono a vicenda. Bellolampo lo porta nel `terreno` del file: `rilievo` (griglia di quote attorno alla strada), `panorama` (griglia larga per l’orizzonte) e `alberi` (quanti alberi in ogni quadretto lungo la strada). Sono dati calcolati: l’editor li conserva ma non li modifica, quindi spostando la strada il rilievo resta dov’era.
 
-La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`, cioè Ponte a Ponte e Linea. Sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in `minimo`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`).
+La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`: sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in una funzione come `minimiBellolampo`, richiamata da `minimi`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`). Via Corleone, La Montagna e Bellolampo sono anche in `DA_PUBBLICARE`: il gioco le accende da solo quando sul server trova le regole nuove (le riconosce da `regole/piste`), quindi si può mettere online prima di pubblicarle.
 
 ## Modelli 3D
 

@@ -499,11 +499,11 @@ const Conto = {
         await new Promise(fatto => setTimeout(fatto, 9000));
         await via(posti.map(i => `piazza/${u}_${i}`));
       });
+      await Classifica.cancellaTempi(u, idToken);
       await via([
         ...['utenti', 'salvataggi', 'online', 'inviti', 'doni'].map(r => `${r}/${u}`),
         `nick/${n.toLowerCase()}`,
         ...posti.map(i => `segnalazioni/${u}_${i}`),
-        ...Gestione.tempiDi(u),
       ]);
       await this.chiedi(FIREBASE.accesso + 'delete', { idToken });
       Classifica.tabelle.clear();

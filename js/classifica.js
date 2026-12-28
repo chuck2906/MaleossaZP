@@ -14,8 +14,16 @@ const Classifica = {
   // Le strade che strumenti/firestore.rules conosce: i tempi delle altre il server li rifiuta, quindi
   // non si mandano e restano fra i record sul dispositivo. Per aggiungerne una servono le due cose:
   // i tempi minimi nelle regole pubblicate su Firestore e l'id qui
-  SUL_SERVER: ['drag', 'linea'],
-  strade: () => RETTI.filter(percorso => Classifica.SUL_SERVER.includes(percorso.id)),
+  SUL_SERVER: ['drag', 'linea', 'corleone', 'montagna', 'bellolampo'],
+  // queste si accendono da sole quando su Firestore ci sono le regole nuove (controllaRegole)
+  DA_PUBBLICARE: ['corleone', 'montagna', 'bellolampo'],
+  pubblicate: null, // null: ancora non si sa
+
+  conosciute: () => RETTI.filter(percorso => Classifica.SUL_SERVER.includes(percorso.id)),
+  strade: () =>
+    Classifica.conosciute().filter(
+      percorso => Classifica.pubblicate || !Classifica.DA_PUBBLICARE.includes(percorso.id),
+    ),
 
   tabelle: new Map(), // nome -> {quando, righe, errore, carica}
   bloccati: new Set(),
@@ -26,8 +34,26 @@ const Classifica = {
   avvia() {
     if (this.attiva) {
       this.leggiBloccati().catch(() => {});
+      this.controllaRegole().then(() => this.mostra());
       this.aggiornaMia();
     }
+  },
+
+  // Le regole nuove lasciano leggere regole/piste, che non esiste: "non trovato" vuol dire che sono
+  // pubblicate, "negato" che ci sono ancora quelle vecchie. Senza rete si riprova più avanti
+  controllaRegole() {
+    if (this.pubblicate !== null) {
+      return Promise.resolve();
+    }
+
+    return (this.controllo ||= this.chiedi(`${this.RADICE}/regole/piste`)
+      .then(() => (this.pubblicate = true))
+      .catch(e => {
+        if (e.message === 'NOT_FOUND' || e.message === 'PERMISSION_DENIED') {
+          this.pubblicate = e.message === 'NOT_FOUND';
+        }
+      })
+      .finally(() => (this.controllo = null)));
   },
 
   // --- Firestore senza librerie
@@ -132,6 +158,8 @@ const Classifica = {
     const chi = Conto.nick;
     let nuovi = 0;
 
+    await this.controllaRegole();
+
     // cambiato il tetto dei TMAX: i tempi mandati prima non contano più, si rimanda il migliore valido
     if (Conto.dati.tetto !== TETTO_CV) {
       for (const nome of Object.keys(Conto.dati.inviati || {})) {
@@ -206,7 +234,17 @@ const Classifica = {
 
   // Non partecipo: via da tutte le tabelle, anche i tempi mandati da un altro dispositivo
   async togli() {
-    const nomi = this.strade().flatMap(percorso =>
+    await this.cancellaTempi(Conto.dati.u, await Conto.permesso());
+    Conto.dati.inviati = {};
+    Conto.conserva();
+    this.tabelle.clear();
+    this.mostra();
+  },
+
+  // Tutti i tempi di un giocatore, anche quelli che non ci sono. A blocchi: il server fa un numero
+  // limitato di controlli per ogni richiesta
+  async cancellaTempi(u, permesso) {
+    const nomi = this.conosciute().flatMap(percorso =>
       percorso.dist.flatMap(distanza =>
         ['', ...Object.keys(MODELLI)].map(m => this.nome(percorso.id, distanza, m)),
       ),
@@ -217,17 +255,12 @@ const Classifica = {
         `${this.RADICE}:commit`,
         {
           writes: nomi.slice(i, i + 100).map(nome => ({
-            delete: `${this.RADICE}/classifica/${nome}/tempi/${Conto.dati.u}`,
+            delete: `${this.RADICE}/classifica/${nome}/tempi/${u}`,
           })),
         },
-        await Conto.permesso(),
+        permesso,
       );
     }
-
-    Conto.dati.inviati = {};
-    Conto.conserva();
-    this.tabelle.clear();
-    this.mostra();
   },
 
   // --- i tempi degli altri

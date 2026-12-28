@@ -60,44 +60,133 @@ service cloud.firestore {
       return d.t * d.t * d.t * d.cv * 1.05 >= massa * d.x * d.x;
     }
 
-    // Tempo minimo di ogni tabella, il modello è l'ultima parola: il meglio che quello scooter può fare
-    // in condizioni ideali, meno il 5%. Strade, distanze e modelli che qui non ci sono vengono
-    // rifiutati: vanno aggiunti prima di pubblicare il gioco che li usa
-    function minimo(tab, m) {
+    // Tempo minimo di ogni strada, distanza e modello: il meglio che quello scooter può fare in
+    // condizioni ideali, meno un margine del 10% circa. Dove ci sono curve vere si parte dalla guida
+    // più spinta che il gioco permette, meno il 15% nelle strade più lunghe. Quello che qui non c'è
+    // viene rifiutato: va aggiunto prima di pubblicare il gioco che lo usa. Una funzione per strada,
+    // così il server legge solo quella che serve: le operazioni per ogni richiesta hanno un limite
+
+    // Ponte a Ponte
+    function minimiDrag() {
       return {
-        'drag_150': {
-          'zip': 5.45, 'free': 5.54, 'scarabeo': 5.58, 'sfera': 5.4, 'runner125': 5.63, 'runner': 5.63,
-          'phantom': 5.18, 'sh300': 5.08, 'tmax500': 4.95, 'tmax560': 4.59, 'small': 5.82, 'large': 5.64
+        '150': {
+          'zip': 5.37, 'free': 5.29, 'scarabeo': 5.34, 'sfera': 5.31, 'runner125': 5.47, 'runner': 5.48,
+          'phantom': 5.07, 'sh300': 4.9, 'tmax500': 4.67, 'tmax560': 4.5, 'small': 5.54, 'large': 5.62
         },
-        'drag_201': {
-          'zip': 6.55, 'free': 6.68, 'scarabeo': 6.71, 'sfera': 6.52, 'runner125': 6.81, 'runner': 6.8,
-          'phantom': 6.15, 'sh300': 6.05, 'tmax500': 5.91, 'tmax560': 5.49, 'small': 6.96, 'large': 6.78
+        '201': {
+          'zip': 6.47, 'free': 6.37, 'scarabeo': 6.42, 'sfera': 6.41, 'runner125': 6.63, 'runner': 6.64,
+          'phantom': 6.03, 'sh300': 5.84, 'tmax500': 5.61, 'tmax560': 5.38, 'small': 6.68, 'large': 6.76
         },
-        'drag_402': {
-          'zip': 10.33, 'free': 10.62, 'scarabeo': 10.67, 'sfera': 10.41, 'runner125': 10.89, 'runner': 10.83,
-          'phantom': 9.46, 'sh300': 9.35, 'tmax500': 9.2, 'tmax560': 8.53, 'small': 10.87, 'large': 10.68
+        '402': {
+          'zip': 10.29, 'free': 10.17, 'scarabeo': 10.22, 'sfera': 10.2, 'runner125': 10.65, 'runner': 10.67,
+          'phantom': 9.31, 'sh300': 9.09, 'tmax500': 8.85, 'tmax560': 8.37, 'small': 10.49, 'large': 10.68
         },
-        'drag_605': {
-          'zip': 13.83, 'free': 14.32, 'scarabeo': 14.38, 'sfera': 14.03, 'runner125': 14.76, 'runner': 14.58,
-          'phantom': 12.48, 'sh300': 12.36, 'tmax500': 12.18, 'tmax560': 11.28, 'small': 14.57, 'large': 14.48
-        },
-        'linea_150': {
-          'zip': 5.39, 'free': 5.57, 'scarabeo': 5.61, 'sfera': 5.42, 'runner125': 5.64, 'runner': 5.63,
-          'phantom': 5.19, 'sh300': 5.1, 'tmax500': 4.96, 'tmax560': 4.59, 'small': 5.69, 'large': 5.67
-        },
-        'linea_201': {
-          'zip': 6.48, 'free': 6.71, 'scarabeo': 6.74, 'sfera': 6.54, 'runner125': 6.82, 'runner': 6.8,
-          'phantom': 6.16, 'sh300': 6.06, 'tmax500': 5.92, 'tmax560': 5.49, 'small': 6.82, 'large': 6.81
-        },
-        'linea_402': {
-          'zip': 11.54, 'free': 11.65, 'scarabeo': 11.75, 'sfera': 11.59, 'runner125': 11.7, 'runner': 11.72,
-          'phantom': 11.05, 'sh300': 11.11, 'tmax500': 10.68, 'tmax560': 9.85, 'small': 11.87, 'large': 11.98
-        },
-        'linea_497': {
-          'zip': 13.14, 'free': 13.66, 'scarabeo': 13.77, 'sfera': 13.55, 'runner125': 13.72, 'runner': 13.74,
-          'phantom': 12.8, 'sh300': 12.89, 'tmax500': 12.46, 'tmax560': 11.75, 'small': 13.84, 'large': 14.03
+        '605': {
+          'zip': 13.83, 'free': 13.75, 'scarabeo': 13.82, 'sfera': 13.76, 'runner125': 14.36, 'runner': 14.4,
+          'phantom': 12.31, 'sh300': 12.04, 'tmax500': 11.78, 'tmax560': 11.08, 'small': 14.31, 'large': 14.41
         }
-      }.get(tab, {}).get(m, 1000);
+      };
+    }
+
+    // Linea
+    function minimiLinea() {
+      return {
+        '150': {
+          'zip': 5.31, 'free': 5.27, 'scarabeo': 5.29, 'sfera': 5.28, 'runner125': 5.44, 'runner': 5.45,
+          'phantom': 5.04, 'sh300': 4.9, 'tmax500': 4.6, 'tmax560': 4.52, 'small': 5.53, 'large': 5.57
+        },
+        '201': {
+          'zip': 6.4, 'free': 6.36, 'scarabeo': 6.37, 'sfera': 6.36, 'runner125': 6.59, 'runner': 6.61,
+          'phantom': 5.99, 'sh300': 5.82, 'tmax500': 5.53, 'tmax560': 5.38, 'small': 6.63, 'large': 6.69
+        },
+        '402': {
+          'zip': 10.53, 'free': 10.44, 'scarabeo': 10.53, 'sfera': 10.44, 'runner125': 10.8, 'runner': 10.89,
+          'phantom': 9.72, 'sh300': 9.36, 'tmax500': 8.82, 'tmax560': 8.64, 'small': 10.71, 'large': 10.8
+        },
+        '497': {
+          'zip': 12.24, 'free': 12.15, 'scarabeo': 12.15, 'sfera': 12.15, 'runner125': 12.6, 'runner': 12.6,
+          'phantom': 11.16, 'sh300': 10.8, 'tmax500': 10.17, 'tmax560': 9.9, 'small': 12.51, 'large': 12.51
+        }
+      };
+    }
+
+    // Via Corleone
+    function minimiCorleone() {
+      return {
+        '150': {
+          'zip': 5.24, 'free': 5.19, 'scarabeo': 5.2, 'sfera': 5.2, 'runner125': 5.34, 'runner': 5.35,
+          'phantom': 4.97, 'sh300': 4.83, 'tmax500': 4.55, 'tmax560': 4.43, 'small': 5.41, 'large': 5.48
+        },
+        '201': {
+          'zip': 6.3, 'free': 6.25, 'scarabeo': 6.29, 'sfera': 6.25, 'runner125': 6.45, 'runner': 6.47,
+          'phantom': 5.91, 'sh300': 5.74, 'tmax500': 5.46, 'tmax560': 5.29, 'small': 6.47, 'large': 6.56
+        },
+        '402': {
+          'zip': 10, 'free': 9.92, 'scarabeo': 9.98, 'sfera': 9.91, 'runner125': 10.32, 'runner': 10.34,
+          'phantom': 9.1, 'sh300': 8.9, 'tmax500': 8.45, 'tmax560': 8.23, 'small': 10.3, 'large': 10.38
+        },
+        '1106': {
+          'zip': 21.57, 'free': 21.54, 'scarabeo': 21.78, 'sfera': 21.39, 'runner125': 22.23, 'runner': 22.23,
+          'phantom': 18.89, 'sh300': 18.54, 'tmax500': 17.48, 'tmax560': 16.96, 'small': 22.18, 'large': 22.43
+        }
+      };
+    }
+
+    // La Montagna
+    function minimiMontagna() {
+      return {
+        '150': {
+          'zip': 5.4, 'free': 5.34, 'scarabeo': 5.37, 'sfera': 5.35, 'runner125': 5.5, 'runner': 5.51,
+          'phantom': 5.11, 'sh300': 4.97, 'tmax500': 4.6, 'tmax560': 4.53, 'small': 5.53, 'large': 5.63
+        },
+        '201': {
+          'zip': 6.52, 'free': 6.42, 'scarabeo': 6.47, 'sfera': 6.43, 'runner125': 6.68, 'runner': 6.69,
+          'phantom': 6.08, 'sh300': 5.94, 'tmax500': 5.52, 'tmax560': 5.43, 'small': 6.68, 'large': 6.76
+        },
+        '402': {
+          'zip': 10.42, 'free': 10.32, 'scarabeo': 10.4, 'sfera': 10.33, 'runner125': 10.82, 'runner': 10.84,
+          'phantom': 9.43, 'sh300': 9.22, 'tmax500': 8.71, 'tmax560': 8.51, 'small': 10.73, 'large': 10.75
+        },
+        '1467': {
+          'zip': 29.07, 'free': 28.98, 'scarabeo': 29.32, 'sfera': 28.98, 'runner125': 30, 'runner': 30,
+          'phantom': 26.86, 'sh300': 26.69, 'tmax500': 24.56, 'tmax560': 24.56, 'small': 29.22, 'large': 29.57
+        }
+      };
+    }
+
+    // Bellolampo
+    function minimiBellolampo() {
+      return {
+        '150': {
+          'zip': 5.3, 'free': 5.24, 'scarabeo': 5.28, 'sfera': 5.26, 'runner125': 5.4, 'runner': 5.41,
+          'phantom': 5.04, 'sh300': 4.86, 'tmax500': 4.54, 'tmax560': 4.46, 'small': 5.42, 'large': 5.55
+        },
+        '201': {
+          'zip': 6.38, 'free': 6.31, 'scarabeo': 6.35, 'sfera': 6.33, 'runner125': 6.54, 'runner': 6.56,
+          'phantom': 5.99, 'sh300': 5.8, 'tmax500': 5.44, 'tmax560': 5.34, 'small': 6.54, 'large': 6.67
+        },
+        '402': {
+          'zip': 10.18, 'free': 10.09, 'scarabeo': 10.13, 'sfera': 10.1, 'runner125': 10.53, 'runner': 10.54,
+          'phantom': 9.25, 'sh300': 9.02, 'tmax500': 8.52, 'tmax560': 8.34, 'small': 10.5, 'large': 10.63
+        },
+        '5786': {
+          'zip': 136.68, 'free': 137.36, 'scarabeo': 135.06, 'sfera': 133.71, 'runner125': 139.06, 'runner': 139.23,
+          'phantom': 133.96, 'sh300': 129.37, 'tmax500': 119.68, 'tmax560': 111.86, 'small': 135.23, 'large': 140.93
+        }
+      };
+    }
+
+    function minimi(st) {
+      return st == 'drag' ? minimiDrag()
+        : st == 'linea' ? minimiLinea()
+        : st == 'corleone' ? minimiCorleone()
+        : st == 'montagna' ? minimiMontagna()
+        : st == 'bellolampo' ? minimiBellolampo()
+        : {};
+    }
+
+    function minimo(st, x, m) {
+      return minimi(st).get(string(x), {}).get(m, 1000);
     }
 
     function cilindrata(m) {
@@ -119,14 +208,14 @@ service cloud.firestore {
         && d.keys().hasAll(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q'])
         && d.n == get(/databases/$(database)/documents/utenti/$(chi)).data.n
         && d.s is string && d.s.matches('^[a-z0-9-]{2,16}$')
-        && d.x is int && d.x >= 100 && d.x <= 2000
+        && d.x is int && d.x >= 100 && d.x <= 6000
         && d.m is string
         && tab in [d.s + '_' + string(d.x) + '_' + d.m, d.s + '_' + string(d.x) + '_tutti']
         && d.cc is int && d.cc >= 50 && d.cc <= cilindrata(d.m)
         && d.cv is number && d.cv > 0 && d.cv <= potenza(d.m)
         && d.v is number && d.v >= 0 && d.v <= velocita(d.m)
         && d.t is number && d.t > 0 && d.t < 900 && possibile(d)
-        && d.t >= minimo(d.s + '_' + string(d.x), d.m)
+        && d.t >= minimo(d.s, d.x, d.m)
         && d.d is int && d.d >= 1798244760000 && d.d <= request.time.toMillis() + 86400000
         && d.q == request.time;
     }
@@ -157,6 +246,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['n'])
         && getAfter(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())).data
           == {'u': chi, 'n': request.resource.data.n};
+    }
+
+    // Vuoto: serve al gioco per sapere che queste regole sono pubblicate. Se risponde "non trovato" le
+    // strade di Classifica.DA_PUBBLICARE sono accettate, se risponde "negato" non ancora
+    match /regole/piste {
+      allow get: if true;
     }
 
     match /classifica/{tab}/tempi/{chi} {

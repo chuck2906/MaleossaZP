@@ -189,16 +189,6 @@ const Gestione = {
       : 'Avviso tolto: non lo vede più nessuno.';
   },
 
-  // i documenti della classifica di un giocatore
-  tempiDi: u =>
-    Classifica.strade().flatMap(percorso =>
-      percorso.dist.flatMap(distanza =>
-        ['', ...Object.keys(MODELLI)].map(
-          modello => `classifica/${Classifica.nome(percorso.id, distanza, modello)}/tempi/${u}`,
-        ),
-      ),
-    ),
-
   async cancella(nomi) {
     await Sfide.commit(nomi.map(nome => ({ delete: `${Classifica.RADICE}/${nome}` })));
     Classifica.tabelle.clear();
@@ -275,10 +265,10 @@ const Gestione = {
   // nickname, progressi, presenza e tempi di quel giocatore
   async elimina(u) {
     const suo = await Conto.documento('utenti/' + u, await Conto.permesso());
+    await Classifica.cancellaTempi(u, await Conto.permesso());
     await this.cancella([
       ...['utenti', 'salvataggi', 'online', 'inviti', 'doni'].map(raccolta => raccolta + '/' + u),
       ...(suo ? ['nick/' + suo.n.toLowerCase()] : []),
-      ...this.tempiDi(u),
     ]);
     return suo?.n || '';
   },
@@ -532,7 +522,8 @@ Object.assign(AZIONI, {
 
     if (Gestione.sicuro('tempi')) {
       return Gestione.fai(async () => {
-        await Gestione.cancella(Gestione.tempiDi(u));
+        await Classifica.cancellaTempi(u, await Conto.permesso());
+        Classifica.tabelle.clear();
         return `Tolti dalla classifica i tempi di ${n}.`;
       });
     }
