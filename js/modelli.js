@@ -241,9 +241,10 @@ const Modelli = {
       // il bicilindrico Cristofolini si riconosce dalla cilindrata
       look.cc === 160 ? 'bicilindrico' : 'monocilindrico',
     ];
-    // lo scarico montato prende il posto della marmitta dello scooter
+    // lo scarico montato prende il posto della marmitta dello scooter. Il Free di serie tiene la sua
     const { Scarichi } = this.pronti;
-    const scarico = look.s && Scarichi?.pezzi.find(p => p.n === look.s);
+    const suo = look.m === 'free' && look.s === 'orig';
+    const scarico = !suo && look.s && Scarichi?.pezzi.find(p => p.n === look.s);
     const chiave = [cartella, ...casi, scarico ? look.s : '', lo ? 'lo' : ''].join();
 
     if (this.fatti[chiave]) {

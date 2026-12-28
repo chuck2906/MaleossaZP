@@ -231,6 +231,8 @@ Scooter, pilota, garage, strade e paesaggio sono file `.glb` in `parts/`: una ca
 - `PonteAPonte` e `Linea`: terreno, asfalto, righe, guardrail, montagne, case, cavalcavia, gallerie.
 - `Paesaggio`: quello che si ripete o si usa su tutte le strade, come alberi, spettatori, lampioni, semaforo, striscione, righe di partenza e traguardo, cielo.
 
+I pezzi di `PiaggioFree` li scrive `node strumenti/free.js`: le modifiche fatte in Blender si perdono se lo si rilancia. La sua livrea è `livreaFree()` in `js/scooter.js`, con le stesse misure della `MAPPA` dello script. Con lo scarico di serie tiene la sua marmitta e non quella di `Scarichi`. I pezzi di prima sono in `copie/PiaggioFree-originale`.
+
 Si modificano con [Blender](https://www.blender.org).
 
 1. Doppio clic su `blender.cmd` e si sceglie la cartella, oppure `node strumenti/blender.js PiaggioFree`. Si apre tutta la cartella: ogni raccolta è un file.

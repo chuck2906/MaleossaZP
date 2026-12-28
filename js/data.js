@@ -371,7 +371,8 @@ const MODELLI = {
     br: 0.95,
     ci: 1.52,
     d: 'Leggero, ruote alte e strette. Parte bene, tiene meno.',
-    c: ['#f4f4f0', '#1fa84a', '#22252a'],
+    c: ['#cb060b', '#cb060b', '#cb060b'],
+    rim: '#9fb0bd',
   },
   scarabeo: {
     n: 'Aprilia Scarabeo',

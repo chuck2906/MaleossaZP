@@ -195,6 +195,22 @@ let ripreso = false;
   } catch (e) {}
 }
 
+// Dal nuovo Free: chi ha ancora i colori di serie di prima prende quelli nuovi, una volta sola
+if (!salvataggio.freeNuovo) {
+  for (const { mount, look } of [salvataggio, ...(salvataggio.garage || [])]) {
+    if (
+      mount?.m === 'free' &&
+      look?.c?.join() === '#f4f4f0,#1fa84a,#22252a' &&
+      (!look.rim || look.rim === '#c9ccd0')
+    ) {
+      look.c = [...MODELLI.free.c];
+      look.rim = MODELLI.free.rim;
+    }
+  }
+
+  salvataggio.freeNuovo = 1;
+}
+
 if (!salvataggio.owned.oil) {
   salvataggio.owned.oil = ['min', 'm71'];
 

@@ -1430,6 +1430,9 @@ const PIC = {};
     PIC[k] = { ...PIC.zip, R: FORME[k].R, fx: FORME[k].fx };
   }
 
+  // misure di strumenti/free.js: manubrio e pedana sono più bassi
+  PIC.free.pil = { h: [0.2, 0.88], g: [0.777, 1, 0.285], f: [0.665, 0.355, 0.1] };
+
   // scooter a marce: misure di strumenti/smallframe.js e strumenti/largeframe.js
   PIC.small = {
     ...PIC.zip,
