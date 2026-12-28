@@ -18,11 +18,14 @@ Object.assign(Drag.prototype, {
     const X = [Math.min(...T.x) - 380, Math.max(...T.x) + 380];
     const Z = [Math.min(...T.z) - 380, Math.max(...T.z) + 380];
     K.riquadro = [X[0], Z[0], X[1], Z[1]];
+    // da dove si guardano le montagne vere attorno a Palermo: metri a est e a sud della partenza di
+    // Ponte a Ponte, e quota sul mare
+    const [est, sud, quota] = D.terreno.monti || [0, 0, PIOPPO.quota];
     this.sfondo(
       K,
-      PIOPPO.quota,
-      0,
-      0,
+      quota,
+      est,
+      sud,
       (x, z) => {
         const f = Math.max(X[0] - x, x - X[1], Z[0] - z, z - Z[1]);
         return f < 0 ? 75 : f < 300 ? 30 : 0;
@@ -32,6 +35,7 @@ Object.assign(Drag.prototype, {
     this.terrenoP(K, D.terreno);
     this.asfaltoP(K, D.strada);
     this.trattiP(K);
+    this.binariP(K);
     this.oggettiP(K);
     this.verdeP(K, D.terreno);
   },
@@ -268,6 +272,94 @@ Object.assign(Drag.prototype, {
     }
   },
 
+  // Ferrovia accanto alla strada: massicciata con binari e traverse disegnati, e i pali della linea
+  // aerea. d0 e d1 sono i metri fra l'asse della strada e il primo binario, all'inizio e alla fine
+  binariP(K) {
+    const elenco = K.di('binari');
+
+    if (!elenco.length) {
+      return;
+    }
+
+    const { T, g, q, tex, noise, s0, s1 } = K;
+    const LARGO = 4.6; // un binario
+    const mappa = tex(256, 256, (x, w, h) => {
+      x.fillStyle = '#8b8073';
+      x.fillRect(0, 0, w, h);
+      noise(x, w, h, 5200, ['#a89c8c', '#6d6256', '#7d5f4a', '#b8ae9f', '#5c5249'], 4);
+
+      // otto traverse ogni 4,8 metri, poi le due rotaie arrugginite con il filo lucido
+      for (let i = 0; i < 8; i++) {
+        x.fillStyle = i % 3 ? '#a8a197' : '#8f877b';
+        x.fillRect(w * 0.23, i * 32 + 9, w * 0.54, 14);
+        x.fillStyle = 'rgba(30,24,18,.35)';
+        x.fillRect(w * 0.23, i * 32 + 23, w * 0.54, 3);
+      }
+
+      for (const c of [0.344, 0.656]) {
+        x.fillStyle = '#3d291d';
+        x.fillRect(w * c - 9, 0, 18, h);
+        x.fillStyle = '#d3d6d8';
+        x.fillRect(w * c - 3, 0, 6, h);
+      }
+    });
+    mappa.wrapS = mappa.wrapT = THREE.RepeatWrapping;
+
+    const letto = new Nastro();
+    const pali = new Geo();
+
+    for (const o of elenco) {
+      const e = o.lato === 'dx' ? 1 : -1;
+      const [a, b] = [Math.max(s0, o.da), Math.min(s1, o.a)];
+
+      if (b - a < 1) {
+        continue;
+      }
+
+      const largo = o.n * LARGO;
+      const dista = s => lerp(o.d0, o.d1, morbido((s - o.da) / (o.a - o.da)));
+      const alto = (s, d) => {
+        const p = T.at(s, d);
+        return T.ground(p.x, p.z, { s, d }) - p.y;
+      };
+
+      letto.add(
+        K.fr(a, b, 10),
+        c => {
+          const d = dista(c.s) - LARGO / 2;
+          const y = [alto(c.s, e * d), alto(c.s, e * (d + largo))];
+          return [
+            [e * (d - 1.2), y[0] - 0.4],
+            [e * d, y[0] + 0.35],
+            [e * (d + largo), y[1] + 0.35],
+            [e * (d + largo + 1.2), y[1] - 0.4],
+          ];
+        },
+        { uv: (l, d) => [(Math.abs(d) - dista(l)) / LARGO + 0.5, l / 4.8] },
+      );
+
+      // un portale ogni 55 metri, largo al massimo quattro binari
+      for (let s = a + 20; s < b; s += 55) {
+        const n = Math.min(4, o.n);
+        const d = dista(s) - LARGO / 2;
+        const y = alto(s, e * d);
+        const pezzo = (dove, su, ...lati) => {
+          const p = T.at(s, e * (d + dove));
+          pali.add(box(...lati), '#7f8789', M(p.x, p.y + y + su, p.z, 0, -p.h, 0));
+        };
+        pezzo(0, 3.6, 0.24, 7.6, 0.24);
+        pezzo(n * LARGO, 3.6, 0.24, 7.6, 0.24);
+        pezzo((n * LARGO) / 2, 7, 0.2, 0.34, n * LARGO);
+      }
+    }
+
+    const sede = letto.mesh(K.La('#fff', { map: mappa, side: THREE.DoubleSide }), g);
+    sede.renderOrder = 0.6;
+    const linea = new THREE.Mesh(pali.build(), K.mat('tinta'));
+    linea.castShadow = q > 0;
+    g.add(linea);
+  },
+
   // cose che seguono la strada da un metro all'altro: guardrail, muretti, balle di paglia, lampioni
   trattiP(K) {
     const { T, g, q, rnd, R, s0, s1 } = K;
@@ -358,7 +450,7 @@ Object.assign(Drag.prototype, {
     fila('lampioni', 'lampione', 28, e => [T.hw + 1.7, e < 0 ? Math.PI : 0]);
   },
 
-  // case e cartelloni, messi uno per uno
+  // case, capannoni e cartelloni, messi uno per uno
   oggettiP(K) {
     const { T, g, q, tex, rnd } = K;
     const case_ = K.di('casa').map(o => [
@@ -375,6 +467,8 @@ Object.assign(Drag.prototype, {
     if (case_.length) {
       this.caseSu(K, case_);
     }
+
+    this.capannoniP(K, K.di('capannone'));
 
     for (const o of K.di('cartellone')) {
       const scritta = tex(1024, 512, (x, w, h) => {
@@ -406,10 +500,231 @@ Object.assign(Drag.prototype, {
     }
 
     // posti occupati: qui non nascono piante e non si mette il pubblico
+    const binari = K.di('binari');
+    const suiBinari = (x, z) => {
+      const { s, d } = T.loc(x, z);
+      return binari.some(
+        o =>
+          s > o.da &&
+          s < o.a &&
+          d > 0 === (o.lato === 'dx') &&
+          Math.abs(d) > Math.min(o.d0, o.d1) - 4 &&
+          Math.abs(d) < Math.max(o.d0, o.d1) + o.n * 4.6,
+      );
+    };
     K.occupato = (x, z, m = 0) =>
-      K.di('casa', 'cartellone').some(
+      (binari.length && suiBinari(x, z)) ||
+      K.di('casa', 'capannone', 'cartellone').some(
         o => Math.hypot(o.x - x, o.z - z) < (o.l ? Math.hypot(o.l, o.w) / 2 : 2.5) + m,
       );
+  },
+
+  // Capannoni: pareti di pannelli prefabbricati, portoni, tetto di lamiera a due falde basse. Tutti
+  // insieme fanno due mesh, una per le pareti e una per i tetti
+  capannoniP(K, elenco) {
+    if (!elenco.length) {
+      return;
+    }
+
+    const { T, g, q, tex, noise, rnd, R } = K;
+    const MODULO = 6; // metri di parete disegnati in ogni quarto dell'immagine
+
+    const pareti = tex(1024, 512, (x, w, h) => {
+      x.fillStyle = '#e9e7e1';
+      x.fillRect(0, 0, w, h);
+      noise(x, w, h, 7000, ['#fff', '#d3d0c7', '#c4c0b5', '#f3f1ea'], 3);
+
+      // colature di pioggia dal bordo del tetto
+      for (let i = 0; i < 90; i++) {
+        const lungo = R(40, 300);
+        const sfuma = x.createLinearGradient(0, 0, 0, lungo);
+        sfuma.addColorStop(0, 'rgba(84,76,64,.2)');
+        sfuma.addColorStop(1, 'rgba(84,76,64,0)');
+        x.fillStyle = sfuma;
+        x.fillRect(rnd() * w, 0, R(2, 12), lungo);
+      }
+
+      // zoccolo sporco e giunti fra i pannelli
+      x.fillStyle = 'rgba(92,84,72,.32)';
+      x.fillRect(0, h - 46, w, 46);
+      x.fillStyle = 'rgba(60,56,50,.55)';
+
+      for (let i = 0; i < 8; i++) {
+        x.fillRect(i * 128, 0, 3, h);
+      }
+
+      const finestre = (da, alto) => {
+        for (let i = 0; i < 4; i++) {
+          x.fillStyle = '#4a4f52';
+          x.fillRect(da + 14 + i * 58, 70, 54, alto);
+          x.fillStyle = ['#7f929b', '#5d6d75', '#94a5ab', '#6c7c84'][i];
+          x.fillRect(da + 18 + i * 58, 74, 46, alto - 8);
+        }
+      };
+
+      finestre(256, 84);
+      finestre(768, 60);
+      // portone a serranda
+      x.fillStyle = '#4c5a66';
+      x.fillRect(512 + 28, 170, 200, h - 170);
+
+      for (let y = 176; y < h; y += 11) {
+        x.fillStyle = 'rgba(255,255,255,.13)';
+        x.fillRect(512 + 28, y, 200, 3);
+        x.fillStyle = 'rgba(0,0,0,.2)';
+        x.fillRect(512 + 28, y + 5, 200, 3);
+      }
+
+      // porta
+      x.fillStyle = '#5f655f';
+      x.fillRect(768 + 92, h - 190, 76, 190);
+      x.fillStyle = '#d8d5cc';
+      x.fillRect(768 + 154, h - 100, 6, 14);
+    });
+
+    const lamiera = tex(256, 256, (x, w, h) => {
+      x.fillStyle = '#e6e6e3';
+      x.fillRect(0, 0, w, h);
+      noise(x, w, h, 1600, ['#fff', '#c9c8c2', '#b9b0a2'], 4);
+
+      for (let i = 0; i < 16; i++) {
+        x.fillStyle = 'rgba(0,0,0,.2)';
+        x.fillRect(i * 16, 0, 5, h);
+        x.fillStyle = 'rgba(255,255,255,.35)';
+        x.fillRect(i * 16 + 8, 0, 4, h);
+      }
+    });
+    lamiera.wrapS = lamiera.wrapT = THREE.RepeatWrapping;
+
+    const muri = new Geo();
+    const tetti = new Geo();
+
+    // faccia piana di tre o quattro vertici, in senso antiorario vista da fuori
+    const faccia = (G, V, UV, colore) => {
+      const [a, b, c] = V.map(v => new THREE.Vector3(...v));
+      const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+
+      for (const i of V.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) {
+        G.p.push(...V[i]);
+        G.n.push(n.x, n.y, n.z);
+        G.u.push(...UV[i]);
+        G.c.push(colore.r, colore.g, colore.b);
+      }
+    };
+
+    for (const o of elenco) {
+      const giro = ((o.a || 0) * Math.PI) / 180;
+      const [cs, sn] = [Math.cos(giro), Math.sin(giro)];
+      const qui = (a, y, b) => [o.x + cs * a - sn * b, y, o.z + sn * a + cs * b];
+      const [L, W] = [o.l / 2, o.w / 2];
+      const angoli = [
+        [L, W],
+        [L, -W],
+        [-L, W],
+        [-L, -W],
+        [0, 0],
+      ].map(([a, b]) => {
+        const [x, , z] = qui(a, 0, b);
+        return T.ground(x, z);
+      });
+      const terra = Math.max(...angoli);
+      const fondo = Math.min(...angoli) - 0.6;
+      const alto = terra + o.h;
+      const colmo = Math.min(2.4, o.w * 0.09);
+      const muro = C3(o.muro || '#d9d2c2');
+      const tetto = C3(o.tetto || '#a9aba8');
+
+      for (const [[a0, b0], [a1, b1]] of [
+        [
+          [-L, W],
+          [L, W],
+        ],
+        [
+          [L, -W],
+          [-L, -W],
+        ],
+        [
+          [L, W],
+          [L, -W],
+        ],
+        [
+          [-L, -W],
+          [-L, W],
+        ],
+      ]) {
+        const n = Math.max(1, Math.round(Math.hypot(a1 - a0, b1 - b0) / MODULO));
+
+        for (let i = 0; i < n; i++) {
+          const caso = rnd();
+          const quale = n > 1 && caso < 0.2 ? 2 : caso < 0.55 ? 1 : caso < 0.63 ? 3 : 0;
+          const [u0, u1] = [quale / 4 + 0.003, (quale + 1) / 4 - 0.003];
+          const [f0, f1] = [i / n, (i + 1) / n];
+          const P = [lerp(a0, a1, f0), lerp(b0, b1, f0)];
+          const E = [lerp(a0, a1, f1), lerp(b0, b1, f1)];
+          faccia(
+            muri,
+            [
+              qui(P[0], fondo, P[1]),
+              qui(E[0], fondo, E[1]),
+              qui(E[0], alto, E[1]),
+              qui(P[0], alto, P[1]),
+            ],
+            [
+              [u0, 0],
+              [u1, 0],
+              [u1, 1],
+              [u0, 1],
+            ],
+            muro,
+          );
+        }
+      }
+
+      // timpani e falde, con mezzo metro di gronda
+      for (const e of [1, -1]) {
+        faccia(
+          muri,
+          [qui(e * L, alto, e * W), qui(e * L, alto, -e * W), qui(e * L, alto + colmo, 0)],
+          [
+            [0.01, 0.6],
+            [0.11, 0.6],
+            [0.06, 0.7],
+          ],
+          muro,
+        );
+        const [A, B] = [L + 0.4, W + 0.4];
+        const giu = alto - (colmo / W) * 0.4 + 0.06;
+        faccia(
+          tetti,
+          [
+            qui(-e * A, giu, e * B),
+            qui(e * A, giu, e * B),
+            qui(e * A, alto + colmo + 0.06, 0),
+            qui(-e * A, alto + colmo + 0.06, 0),
+          ],
+          [
+            [0, 0],
+            [o.l / 4, 0],
+            [o.l / 4, o.w / 8],
+            [0, o.w / 8],
+          ],
+          tetto,
+        );
+      }
+    }
+
+    for (const [G, map] of [
+      [muri, pareti],
+      [tetti, lamiera],
+    ]) {
+      const m = new THREE.Mesh(
+        G.build(),
+        K.La('#fff', { map, vertexColors: true, side: THREE.DoubleSide }),
+      );
+      m.castShadow = q > 0;
+      m.receiveShadow = true;
+      g.add(m);
+    }
   },
 
   verdeP(K, terreno) {

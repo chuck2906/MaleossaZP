@@ -11,6 +11,12 @@ const Classifica = {
   RADICE: `projects/${FIREBASE.progetto}/databases/(default)/documents`,
   attiva: WEB,
 
+  // Le strade che strumenti/firestore.rules conosce: i tempi delle altre il server li rifiuta, quindi
+  // non si mandano e restano fra i record sul dispositivo. Per aggiungerne una servono le due cose:
+  // i tempi minimi nelle regole pubblicate su Firestore e l'id qui
+  SUL_SERVER: ['drag', 'linea'],
+  strade: () => RETTI.filter(percorso => Classifica.SUL_SERVER.includes(percorso.id)),
+
   tabelle: new Map(), // nome -> {quando, righe, errore, carica}
   bloccati: new Set(),
 
@@ -95,7 +101,7 @@ const Classifica = {
       }
     };
 
-    for (const percorso of RETTI) {
+    for (const percorso of this.strade()) {
       for (const distanza of percorso.dist) {
         for (const o of salvataggio.tempi[percorso.id + '_' + distanza] || []) {
           if (o.m) {
@@ -200,7 +206,7 @@ const Classifica = {
 
   // Non partecipo: via da tutte le tabelle, anche i tempi mandati da un altro dispositivo
   async togli() {
-    const nomi = RETTI.flatMap(percorso =>
+    const nomi = this.strade().flatMap(percorso =>
       percorso.dist.flatMap(distanza =>
         ['', ...Object.keys(MODELLI)].map(m => this.nome(percorso.id, distanza, m)),
       ),
@@ -229,7 +235,7 @@ const Classifica = {
   credibile({ s, x, m, cc, cv, v, t }) {
     if (
       !Object.hasOwn(MODELLI, m) ||
-      !RETTI.some(percorso => percorso.id === s && percorso.dist.includes(x))
+      !this.strade().some(percorso => percorso.id === s && percorso.dist.includes(x))
     ) {
       return false;
     }
@@ -374,6 +380,14 @@ const Classifica = {
 
     if (!this.attiva) {
       return testata + '<p class="fine">Da questa copia la classifica non si vede.</p>';
+    }
+
+    if (!this.strade().includes(percorso)) {
+      return (
+        testata +
+        '<p class="fine">Su questa strada la classifica di tutti non c’è ancora: valgono i record ' +
+        'sul tuo dispositivo e le gare online.</p>'
+      );
     }
 
     const scelto = Object.hasOwn(MODELLI, modello || '') ? modello : '';

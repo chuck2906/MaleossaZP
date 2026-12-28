@@ -421,7 +421,7 @@ function nuovoScooter(modello, daUsare) {
 
 const nomeScooter = scooter => scooter.n || MODELLI[scooter.mount.m]?.n || 'Zip SP';
 
-// Premi speciali: Sfera a chi batte Ercole, Runner a chi lo batte su tutte le strade. Chi aveva
+// Premi speciali: Sfera a chi batte Ercole, Runner a chi lo batte su due strade diverse. Chi aveva
 // vinto dei titoli nel vecchio campionato li tiene
 function preparaTrofeo(scooter, modello) {
   const premio = TROFEI[modello];
@@ -1418,9 +1418,9 @@ const UI = {
                 ? 'Lo vinci battendo ' + SFIDANTI[INDICE_ERCOLE].name + ' in una sfida a soldi.'
                 : 'Lo vinci battendo ' +
                   SFIDANTI[INDICE_ERCOLE].name +
-                  ' su tutte e ' +
+                  ' su ' +
                   modello.p +
-                  ' le strade: ' +
+                  ' strade diverse: ' +
                   stradeVinte() +
                   ' fatte.') +
             `</b></small></span>${pulsante('vedi', 'Guarda', '', 't:' + id)}</li>`,

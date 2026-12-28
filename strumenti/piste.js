@@ -15,8 +15,8 @@ const A_MANO = ['drag', 'linea'];
 const LINEE = ['nessuna', 'tratteggiata', 'continua', 'doppia'];
 const TERRENI = ['prato', 'secco', 'terra'];
 const ORIZZONTI = ['montagne', 'pianura'];
-const TRATTI = ['guardrail', 'muretto', 'balle', 'lampioni'];
-const POSTI = ['pino', 'ulivo', 'cespuglio', 'casa', 'cartellone', 'bosco'];
+const TRATTI = ['guardrail', 'muretto', 'balle', 'lampioni', 'binari'];
+const POSTI = ['pino', 'ulivo', 'cespuglio', 'casa', 'capannone', 'cartellone', 'bosco'];
 
 const numero = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 
@@ -130,6 +130,15 @@ function controlla(p) {
     numero(t.sinistra ?? 0, -40, 40) && numero(t.destra ?? 0, -40, 40),
     'fianchi: fra -40 e 40 m',
   );
+  vuole(
+    t.monti == null ||
+      (Array.isArray(t.monti) &&
+        t.monti.length === 3 &&
+        numero(t.monti[0], -11000, 11000) &&
+        numero(t.monti[1], -11000, 11000) &&
+        numero(t.monti[2], 0, 1500)),
+    'monti: servono tre numeri, metri a est, metri a sud e quota',
+  );
 
   const O = p.oggetti || [];
 
@@ -143,6 +152,14 @@ function controlla(p) {
           numero(o.da, -300, 2000) && numero(o.a, -300, 2000) && o.a > o.da,
           dove + ': inizio e fine non validi',
         );
+
+        if (o.t === 'binari') {
+          vuole(
+            numero(o.d0, 14, 150) && numero(o.d1, 14, 150),
+            dove + ': distanza dalla strada fra 14 e 150 m',
+          );
+          vuole(Number.isInteger(o.n) && numero(o.n, 1, 16), dove + ': da 1 a 16 binari');
+        }
       } else if (vuole(POSTI.includes(o?.t), dove + ': tipo sconosciuto')) {
         vuole(punto([o.x, o.z]), dove + ': posizione non valida');
         vuole(o.g == null || numero(o.g, 0.3, 3), dove + ': grandezza fra 0,3 e 3');
@@ -157,6 +174,17 @@ function controlla(p) {
           vuole(
             numero(o.l, 4, 50) && numero(o.w, 4, 40) && numero(o.h, 2.5, 16),
             dove + ': misure non valide',
+          );
+        }
+
+        if (o.t === 'capannone') {
+          vuole(
+            numero(o.l, 4, 150) && numero(o.w, 4, 90) && numero(o.h, 2.5, 20),
+            dove + ': misure non valide',
+          );
+          vuole(
+            [o.muro, o.tetto].every(c => c == null || /^#[0-9a-f]{6}$/i.test(c)),
+            dove + ': colore non valido',
           );
         }
 

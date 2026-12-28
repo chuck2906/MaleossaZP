@@ -17,6 +17,7 @@
   let richiesta = null;
   const modelli = Modelli.tutti([
     'Accessori',
+    'Scarichi',
     'Pilota',
     'Paesaggio',
     'PonteAPonte',

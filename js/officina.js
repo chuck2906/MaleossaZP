@@ -14,7 +14,7 @@ const ZONE = {
 const ZONA = { carb: 'carburazione', ela: 'testa' };
 const zonaDi = k => ZONA[k] || PARTS[k].tab; // dove li cerca chi gioca
 // ogni strada ha le sue regolazioni, quindi i suoi cavalli: lo stesso numero che va in classifica
-const CV_SU = { drag: 'CV sul Ponte', linea: 'CV sulla Linea' };
+const CV_SU = { drag: 'CV sul Ponte', linea: 'CV sulla Linea', corleone: 'CV in Via Corleone' };
 
 // Dove si lavora su ciò che porta la potenza a terra il banco mostra quanta ne arriva
 const conResa = zona => zona === 'trasmissione';

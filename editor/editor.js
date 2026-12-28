@@ -14,6 +14,7 @@ const TRATTI = {
   muretto: { n: 'Muretto', c: '#8a7f6c' },
   balle: { n: 'Balle di paglia', c: '#c08c1e' },
   lampioni: { n: 'Lampioni', c: '#4a4a8a' },
+  binari: { n: 'Binari', c: '#5a5048' },
 };
 const POSTI = {
   pino: { n: 'Pino', c: '#2d5a27', r: 3 },
@@ -21,6 +22,7 @@ const POSTI = {
   cespuglio: { n: 'Cespuglio', c: '#93a05a', r: 1.2 },
   bosco: { n: 'Bosco', c: '#2d5a27', r: 25 },
   casa: { n: 'Casa', c: '#b3603f', r: 6 },
+  capannone: { n: 'Capannone', c: '#8d949a', r: 10 },
   cartellone: { n: 'Cartellone', c: '#d3151d', r: 3 },
 };
 const NOMI_CIELI = Object.entries(CIELI).map(([id, c]) => [id, c.n]);
@@ -316,6 +318,13 @@ function campiScelto() {
         ['sx', 'Sinistra'],
         ['dx', 'Destra'],
       ]);
+
+    if (o.t === 'binari') {
+      html +=
+        cursore(via + 'n', 'Quanti', 1, 16, 1, '') +
+        cursore(via + 'd0', 'Distanza all’inizio', 14, 150, 1, 'm') +
+        cursore(via + 'd1', 'Distanza alla fine', 14, 150, 1, 'm');
+    }
   } else if (o.t === 'casa') {
     html +=
       cursore(via + 'l', 'Lunghezza', 4, 40, 0.5, 'm') +
@@ -323,6 +332,16 @@ function campiScelto() {
       cursore(via + 'h', 'Altezza', 2.5, 16, 0.1, 'm') +
       cursore(via + 'a', 'Rotazione', -180, 180, 1, '°') +
       spunta(via + 'piatto', 'Tetto piatto', false);
+  } else if (o.t === 'capannone') {
+    const colore = (k, nome, base) =>
+      `<label class="riga"><input type="color" data-c="${via + k}" value="${o[k] || base}">${nome}</label>`;
+    html +=
+      cursore(via + 'l', 'Lunghezza', 4, 150, 1, 'm') +
+      cursore(via + 'w', 'Larghezza', 4, 90, 1, 'm') +
+      cursore(via + 'h', 'Altezza', 2.5, 20, 0.1, 'm') +
+      cursore(via + 'a', 'Rotazione', -180, 180, 1, '°') +
+      colore('muro', 'Pareti', '#d9d2c2') +
+      colore('tetto', 'Tetto', '#a9aba8');
   } else if (o.t === 'cartellone') {
     html +=
       testoCampo(via + 'testo', 'Scritta', 24) +
@@ -609,7 +628,7 @@ function disegnaMappa() {
       x.lineWidth = acceso ? 6 : 4;
       x.strokeStyle = acceso ? '#ff3b12' : tratto.c;
       x.setLineDash({ lampioni: [3, 9], balle: [6, 3] }[o.t] || []);
-      linea(x, o.da, o.a, (o.lato === 'dx' ? 1 : -1) * (hw + DISTACCO[o.t]));
+      linea(x, o.da, o.a, (o.lato === 'dx' ? 1 : -1) * distacco(o, hw));
       x.stroke();
       x.setLineDash([]);
       return;
@@ -627,7 +646,7 @@ function disegnaMappa() {
     x.lineWidth = acceso ? 3 : 1;
     x.beginPath();
 
-    if (o.t === 'casa' || o.t === 'cartellone') {
+    if (o.l || o.t === 'cartellone') {
       x.rotate(((o.a || 0) * Math.PI) / 180);
       const l = (o.l || 6 * (o.g || 1)) * Z;
       const k = Math.max(3, (o.w || 0.6) * Z);
@@ -678,6 +697,7 @@ function disegnaMappa() {
 }
 
 const DISTACCO = { guardrail: 0.7, muretto: 1.1, balle: 0.85, lampioni: 1.7 };
+const distacco = (o, hw) => (o.t === 'binari' ? (o.d0 + o.d1) / 2 : hw + DISTACCO[o.t]);
 
 function inquadra() {
   const X = T.x;
@@ -719,10 +739,9 @@ function sotto(px, py) {
 
     if (TRATTI[o.t]) {
       const lato = o.lato === 'dx' ? 1 : -1;
-      d =
-        l.s > o.da - 3 && l.s < o.a + 3 ? Math.abs(l.d - lato * (hw + DISTACCO[o.t])) * Z - 4 : 1e9;
+      d = l.s > o.da - 3 && l.s < o.a + 3 ? Math.abs(l.d - lato * distacco(o, hw)) * Z - 4 : 1e9;
     } else {
-      const r = o.t === 'casa' ? Math.min(o.l, o.w) / 2 : o.t === 'bosco' ? o.r : POSTI[o.t].r;
+      const r = o.l ? Math.min(o.l, o.w) / 2 : o.t === 'bosco' ? o.r : POSTI[o.t].r;
       d = Math.hypot(o.x - x, o.z - z) * Z - Math.max(4, r * Z) + (o.t === 'bosco' ? 5 : 0);
     }
 
@@ -749,6 +768,7 @@ const nuovoOggetto = (t, x, z) => {
     cespuglio: { ...base, g: 1 },
     bosco: { ...base, r: 25, specie: 'pino', g: 1 },
     casa: { ...base, l: 12, w: 9, h: 6.4, a: giro(h) },
+    capannone: { ...base, l: 40, w: 22, h: 7, a: giro(h), muro: '#d9d2c2', tetto: '#a9aba8' },
     // la scritta guarda chi arriva
     cartellone: { ...base, testo: 'MALEOSSA', colore: '#d3151d', a: giro(h + 90), g: 1 },
   }[t];
@@ -793,7 +813,8 @@ function clicMappa(px, py) {
       return;
     }
 
-    modifica(p => p.oggetti.push({ t: attrezzo, lato, da, a }));
+    const binari = attrezzo === 'binari' ? { d0: 25, d1: 25, n: 2 } : {};
+    modifica(p => p.oggetti.push({ t: attrezzo, lato, da, a, ...binari }));
     seleziona({ che: 'oggetto', i: stato.pista.oggetti.length - 1 });
   } else if (POSTI[attrezzo]) {
     modifica(p => p.oggetti.push(nuovoOggetto(attrezzo, x, z)));

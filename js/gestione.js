@@ -191,7 +191,7 @@ const Gestione = {
 
   // i documenti della classifica di un giocatore
   tempiDi: u =>
-    RETTI.flatMap(percorso =>
+    Classifica.strade().flatMap(percorso =>
       percorso.dist.flatMap(distanza =>
         ['', ...Object.keys(MODELLI)].map(
           modello => `classifica/${Classifica.nome(percorso.id, distanza, modello)}/tempi/${u}`,

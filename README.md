@@ -186,6 +186,8 @@ Dati di Ponte a Ponte: quote AWS Terrain Tiles (Mapzen); alberi, case e tracciat
 
 Dati di Linea: tracciato, gallerie, case e strade © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via Overture Maps; quote AWS Terrain Tiles (Mapzen); vegetazione, casello e spiazzo ricavati da foto aeree Esri; larghezza dalla relazione della Città Metropolitana di Palermo. Sono stime: la salita media del 2,8%, l’altezza degli edifici, gli imbocchi delle gallerie, il guardrail e la riga in mezzo.
 
+Dati di Via Corleone: tracciato, edifici, incroci e ferrovia © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); quote Copernicus DEM GLO-30; montagne AWS Terrain Tiles (Mapzen); alberi e colori dei tetti ricavati da foto aeree Esri. Sono stime: la larghezza della strada (10 m), l’altezza degli edifici, muretti, guardrail, lampioni e pali della ferrovia. Rotonda e strade laterali non ci sono: al loro posto un tratto diritto prima della partenza e i varchi nei muretti.
+
 Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte in `foto/`. Asfalto: `clean_asphalt`, `asphalt_01`, `road_damaged_clean`. Muri, terreno e alberi: `white_plaster_02`, `concrete_wall_007`, `dry_ground_rocks`, `forrest_ground_01`, `pine_bark`, `white_sandstone_bricks_03`, `ceramic_roof_01`. Garage e tuta: `garage_floor`, `leather_white`.
 
 ## Creare una pista
@@ -195,7 +197,7 @@ Serve [Node.js](https://nodejs.org). Doppio clic su `editor.cmd`, oppure `node s
 1. **Nuova** parte da una pista corta, **Copia** da quella aperta.
 2. **Punti strada**: si clicca oltre la fine per allungarla, sopra la strada per aggiungere un punto in mezzo. I punti si trascinano. Raggio minimo delle curve 25 m.
 3. Sotto la mappa c’è il profilo delle quote: doppio clic per un punto nuovo, poi si trascina. Pendenza massima 18%.
-4. Guardrail, muretti, balle e lampioni vogliono due clic, inizio e fine. Alberi, case e cartelloni uno solo.
+4. Guardrail, muretti, balle, lampioni e binari vogliono due clic, inizio e fine. Alberi, case, capannoni e cartelloni uno solo.
 5. A destra c’è l’anteprima, fatta con lo stesso codice della gara.
 6. **Prova in gara** salva e apre il gioco vero su quella pista.
 7. **Mettila nel gioco** toglie la pista dalle bozze. **Aggiorna il gioco** rigenera `gioco.js` con la versione successiva. Poi commit e push.
@@ -203,6 +205,10 @@ Serve [Node.js](https://nodejs.org). Doppio clic su `editor.cmd`, oppure `node s
 Ogni pista è un file in `piste/`. Il nome del file è l’`id`, che finisce nei record dei giocatori: dopo la pubblicazione non va cambiato. Se si cambia il percorso di una pista già pubblicata, i record vecchi restano.
 
 Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor si cambiano solo testi, traguardi, clima e asfalto.
+
+Dietro le piste si vedono le montagne vere attorno a Palermo. `monti`, nel `terreno` del file, dice da dove: metri a est e a sud della partenza di Ponte a Ponte, poi la quota sul mare. Si scrive a mano, l’editor lo conserva.
+
+La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`, cioè Ponte a Ponte e Linea. Sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in `minimo`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`).
 
 ## Modelli 3D
 
