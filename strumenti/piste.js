@@ -80,9 +80,9 @@ function controlla(p) {
     Array.isArray(p.dist) &&
       p.dist.length > 0 &&
       p.dist.length <= 5 &&
-      p.dist.every(v => Number.isInteger(v) && v >= 100 && v <= 1200) &&
+      p.dist.every(v => Number.isInteger(v) && v >= 100 && v <= 1600) &&
       new Set(p.dist).size === p.dist.length,
-    'dist: da 1 a 5 traguardi diversi, fra 100 e 1200 m',
+    'dist: da 1 a 5 traguardi diversi, fra 100 e 1600 m',
   );
 
   if (p.dati) {

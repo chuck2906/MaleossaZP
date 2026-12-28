@@ -188,6 +188,8 @@ Dati di Linea: tracciato, gallerie, case e strade © [OpenStreetMap contributors
 
 Dati di Via Corleone: tracciato, edifici, incroci e ferrovia © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); quote Copernicus DEM GLO-30; montagne AWS Terrain Tiles (Mapzen); alberi e colori dei tetti ricavati da foto aeree Esri. Sono stime: la larghezza della strada (10 m), l’altezza degli edifici, muretti, guardrail, lampioni e pali della ferrovia. Rotonda e strade laterali non ci sono: al loro posto un tratto diritto prima della partenza e i varchi nei muretti.
 
+Dati de La Montagna (Via Piana degli Albanesi, da Palermo verso Altofonte): tracciato, edifici e incroci © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); quote dalla media di EU-DEM (Copernicus) e SRTM (NASA), lisciate; montagne AWS Terrain Tiles (Mapzen); alberi, pineta e case mancanti ricavati da foto aeree Esri. Sono stime: la larghezza della strada (7 m), l’altezza delle case, la pendenza dei fianchi, muretti, guardrail e lampioni. Le strade laterali non ci sono: al loro posto i varchi nei muretti.
+
 Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte in `foto/`. Asfalto: `clean_asphalt`, `asphalt_01`, `road_damaged_clean`. Muri, terreno e alberi: `white_plaster_02`, `concrete_wall_007`, `dry_ground_rocks`, `forrest_ground_01`, `pine_bark`, `white_sandstone_bricks_03`, `ceramic_roof_01`. Garage e tuta: `garage_floor`, `leather_white`.
 
 ## Creare una pista
