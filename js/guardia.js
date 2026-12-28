@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 72;
+const VERSIONE_REGOLE = 73;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -17,7 +17,7 @@ const Guardia = {
     const limiti = adjD(voce, montaggio.m, montaggio.acc);
 
     if (voce === 'bst') {
-      limiti.max = part('tur', montaggio.tur).bar || 2.1;
+      limiti.max = part('tur', montaggio.tur).bar || ADJ.bst.max;
     }
 
     return limiti;

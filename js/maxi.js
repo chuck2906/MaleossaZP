@@ -395,9 +395,9 @@ for (const k of ['car', 'lam', 'alb']) {
     {
       id: 'b3',
       name: 'Bielle in acciaio al cromo e albero bilanciato',
-      note: 'Fino a circa 1,8 bar.',
+      note: 'Fino a circa 2,4 bar.',
       giri: 1200,
-      bar: 1.8,
+      bar: 2.4,
       price: 1450,
     },
   ]);
@@ -973,7 +973,7 @@ for (const k of ['car', 'lam', 'alb']) {
         id: 'fx3',
         name: 'Turbina grande da record',
         note: 'Più ritardo, molta più aria.',
-        bar: 1.9,
+        bar: 2.5,
         def: 1.4,
         on: 4100,
         pieno: 6200,
@@ -1049,7 +1049,7 @@ ADJ.bst = {
   tab: 'turbo',
   label: 'Pressione del turbo',
   min: 0,
-  max: 2.1,
+  max: 2.5,
   step: 0.05,
   u: ' bar',
   tip:
@@ -1063,7 +1063,7 @@ const INI = {
     label: 'Benzina in alto',
     u: '%',
     min: 60,
-    max: 220,
+    max: 300,
     tip: 'Mappa a pieno gas: 100 è la quantità di serie. Con il turbo ne serve molta di più.',
   },
   pil: {
@@ -1131,7 +1131,7 @@ const adjD = (k, m = salvataggio.mount.m, acc) => {
   if (k === 'bst') {
     const b = part('tur', salvataggio.mount.tur).bar;
     d.no = !b;
-    d.max = b || 2.1;
+    d.max = b || ADJ.bst.max;
   }
 
   // le molle nuove sono per i 2 tempi
