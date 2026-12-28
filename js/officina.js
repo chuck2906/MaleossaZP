@@ -83,15 +83,33 @@ const SAGOMA =
   '<path d="M2 15 L26 14 L31 19 L30 28 L43 28 L47 8 L45 3 L51 2 L53 8 L64 24 L56 26 L49 34 L22 34 L15 24 L4 22 Z"/>' +
   '<g class="mozzi"><circle cx="13" cy="35" r="3.5"/><circle cx="60" cy="35" r="3.5"/></g>';
 
-// Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte
+// Quanto rende un montaggio con le regolazioni del meccanico, sulla strada e sulla distanza scelte.
+// Dove le curve fanno frenare conta il tratto più lungo a gas pieno dello scooter di oggi, uguale
+// per tutti i ricambi messi a confronto
 const Stima = {
   mem: new Map(),
 
-  dist(D) {
-    return D.curve ? D.dist[0] : distPer(D, UI.scelteGara.distanza);
-  }, // dove ci sono curve conta lo scatto
+  tratto: D => trattoPieno(salvataggio.mount, D),
 
-  chiave: (m, D) => D.id + '|' + distPer(D, UI.scelteGara.distanza) + '|' + JSON.stringify(m),
+  dist(D) {
+    return this.tratto(D).m;
+  },
+
+  // la distanza, con il motivo quando non è tutta la gara
+  descrivi(D) {
+    const d = this.dist(D);
+    return d < distPer(D, UI.scelteGara.distanza)
+      ? `${d} m a gas pieno, il tratto più lungo senza frenare`
+      : `${d} m`;
+  },
+
+  chiave(m, D) {
+    const { da, m: metri } = this.tratto(D);
+    return [D.id, distPer(D, UI.scelteGara.distanza), da, metri, JSON.stringify(m)].join('|');
+  },
+
+  // false se lo scooter non ce la fa: tempi da passeggio, o fermo per strada
+  arriva: (t, d) => t < Math.max(120, d / 5),
 
   di(m, D = percorsoDi(UI.stradaRegolazioni)) {
     const k = this.chiave(m, D);
@@ -101,17 +119,18 @@ const Stima = {
       return r;
     }
 
-    const d = this.dist(D);
+    const tratto = this.tratto(D);
     // le regolazioni non dipendono dall'usura
     const { us, ...nuovo } = m;
-    const a = autoSetup(nuovo, D);
+    const a = autoSetup(nuovo, D, tratto);
     const c = calc(m, a, D);
-    const { t, v } = tempo(c, d, 0, pendenza(D, d));
+    const { t, v } = tempo(c, tratto.m, 0, tratto.gr);
     r = {
       a,
       c,
       t,
       v,
+      va: this.arriva(t, tratto.m),
       P: c.P,
       T: c.heat,
       r: rischi(c, D).filter(x => x.startsWith('<b>')).length,
@@ -129,7 +148,7 @@ const Stima = {
   // nuovi
   svelta(m, D, o) {
     const c = calc(m, baseSetup(m, D), D);
-    const q = pista(D);
+    const q = pista(D, this.tratto(D));
     const L = coppie(m.m);
     const r0 = (o.c.fin * (c.shift / o.c.shift)) / Math.cbrt(c.P / o.c.P);
     const lm = Math.min(c.lim, c.max + 300);
@@ -561,7 +580,7 @@ Object.assign(UI, {
       perso.push(`${virg(resa, 1)}% di resa`);
     }
 
-    if (o.t < 120 && o.t - n.t >= 0.01) {
+    if (o.va && o.t - n.t >= 0.01) {
       perso.push(virg(o.t - n.t) + ' s');
     }
 
@@ -950,8 +969,8 @@ Object.assign(UI, {
         : '') +
       (k === 'cro'
         ? ''
-        : `<p class="fine">Tempi previsti sui ${Stima.dist(percorsoDi(this.stradaRegolazioni))} m ` +
-          `di ${percorsoDi(this.stradaRegolazioni).breve}, con le regolazioni rifatte ` +
+        : `<p class="fine">Tempi previsti a ${percorsoDi(this.stradaRegolazioni).breve}, sui ` +
+          `${Stima.descrivi(percorsoDi(this.stradaRegolazioni))}, con le regolazioni rifatte ` +
           `${conMecc('da', 'dal meccanico')} per ogni componente.</p>`)
     );
   },
@@ -1032,7 +1051,7 @@ Object.assign(UI, {
       `<svg viewBox="0 0 74 46" style="${dove(perso)}" aria-hidden="true">${SAGOMA}</svg></div>`;
     const riga = (nome, a, b) => `<dt>${nome}</dt><dd>${a}</dd><dd><b>${b}</b></dd>`;
     const vmax = c => Math.round(perf(c).vmax) + ' km/h';
-    const tempoDi = r => (r.t < 100 ? virg(r.t) + ' s' : '–');
+    const tempoDi = r => (r.va ? virg(r.t) + ' s' : '–');
     return (
       `<div class="pista"><b>All’arrivo dei ${Stima.dist(D)} m</b>` +
       corsia('Attuale', Math.max(0, g.metri), '') +
@@ -1109,7 +1128,7 @@ Object.assign(UI, {
       };
     }
 
-    if (picco(o.c) > o.c.regge * BRUCIA && n.t < 120) {
+    if (picco(o.c) > o.c.regge * BRUCIA && n.va) {
       return {
         titolo: 'Miglioramento elevato',
         frase: `La frizione non si brucia più: regge ${virg(n.c.regge, 0)} CV, il motore ne dà ${virg(picco(n.c), 0)}.`,
@@ -1119,7 +1138,7 @@ Object.assign(UI, {
       };
     }
 
-    if (n.t > 120 && o.t < 120) {
+    if (!n.va && o.va) {
       return {
         titolo: 'Non utilizzabile da solo',
         frase: 'Richiede anche altri componenti del motore.',
@@ -1129,7 +1148,7 @@ Object.assign(UI, {
       };
     }
 
-    const dt = o.t > 120 && n.t > 120 ? 0 : o.t - n.t;
+    const dt = !o.va && !n.va ? 0 : o.t - n.t;
     const q = dt / Math.min(o.t, n.t);
     const metri = Math.round(dt * (dt > 0 ? o.v : n.v));
     const s = virg(Math.abs(dt)) + ' s';
@@ -1376,7 +1395,7 @@ Object.assign(UI, {
           x => {
             const n = Stima.di(x.m);
 
-            if (n.t < 120 && o.t - n.t >= 0.04 && n.r <= o.r) {
+            if (n.va && o.t - n.t >= 0.04 && n.r <= o.r) {
               R.push({ ...x, n, g: o.t - n.t });
             }
           },
@@ -1399,9 +1418,9 @@ Object.assign(UI, {
             const T = best(R.filter(x => x.c <= salvataggio.money)).slice(0, 3);
             const top = T[0]?.g || 0;
             const P = best(R.filter(x => x.c > salvataggio.money && x.g > top + 0.04))[0];
-            const d = Stima.dist(D);
+            const { m: d, gr } = Stima.tratto(D);
             const scooter = calc(Stima.ora(), regolazioniDi(this.stradaRegolazioni), D);
-            const ta = tempo(scooter, d, 0, pendenza(D, d)).t - o.t;
+            const ta = tempo(scooter, d, 0, gr).t - o.t;
 
             const riga = x =>
               `<li><button class="apri" data-a="confronta" data-v="${x.k},${x.i.id}"><small>${nomePz(x.k)}</small>` +
@@ -1465,9 +1484,9 @@ Object.assign(UI, {
 
   scatto(c) {
     const D = percorsoDi(this.stradaRegolazioni);
-    const d = Stima.dist(D);
-    const t = tempo(c, d, 0, pendenza(D, d)).t;
-    return t < 100 ? virg(t) : '–';
+    const { m, gr } = Stima.tratto(D);
+    const { t } = tempo(c, m, 0, gr);
+    return Stima.arriva(t, m) ? virg(t) : '–';
   },
 
   live() {

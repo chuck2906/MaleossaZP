@@ -265,7 +265,7 @@ function consigliaZav(m, a, trk, c) {
     return '';
   }
 
-  const q = pista(trk);
+  const q = pista(trk, trattoPieno(m, trk));
   const t0 = tempo(c, ...q).t;
   let b = null;
 
@@ -870,14 +870,14 @@ function passo(c, X, u, h) {
 
 // Prova strumentale senza vento: tempo e velocità sulla distanza m, con pendenza media gr. Passo
 // fine in partenza, poi più largo
-function lancio(c, fine, gr = 0, o = {}, h0 = 1 / 60) {
+function lancio(c, fine, gr = 0, o = {}, h0 = 1 / 60, massimo = 150) {
   const X = inizio(c);
   const g = 0.18 + G * gr;
   const u = { thr: 1, aiuto: 0, ...o };
   let t = 0;
   let s = 0;
 
-  while (t < 150) {
+  while (t < massimo) {
     const h = X.att && t > 0.8 && X.pitch <= 0 ? 0.05 : h0;
     u.res = (0.5 * 1.2 * (X.v > 12 ? 0.42 : 0.5) * c.cx * X.v * X.v) / c.mass + g;
     passo(c, X, u, h);
@@ -920,8 +920,11 @@ function perf(c) {
 }
 
 function tempo(c, m, v = 0, gr = 0, h0) {
-  const tx = 60 + m / 6;
-  const { X, t, s } = lancio(c, (X, t, s) => s >= m || t > tx || (t > 3 && X.v < 0.5), gr, {}, h0);
+  const tx = 60 + m / 5;
+  // sulle strade lunghissime basta vedere chi arriva più avanti
+  const massimo = m > 2000 ? 150 : 360;
+  const fine = (X, t, s) => s >= m || t > tx || (t > 3 && X.v < 0.5);
+  const { X, t, s } = lancio(c, fine, gr, {}, h0, massimo);
   return { t: s < m ? 999 + m - s : t - (s - m) / X.v, v: X.v };
 }
 
@@ -944,14 +947,92 @@ const spinta = c => {
   return F;
 };
 
-// Rapporti migliori da fermi, sulla distanza scelta e con la pendenza media di quella strada
-const pista = trk => {
-  const d = distPer(trk, UI.scelteGara?.distanza || 402);
-  return [d, 0, pendenza(trk, d)];
-};
+// Tutta la strada fino al traguardo scelto, o a quello indicato
+const trattoIntero = (trk, d = distPer(trk, UI.scelteGara?.distanza || 402)) => ({
+  da: 0,
+  m: d,
+  gr: pendenza(trk, d),
+});
 
-function rapporti(c, trk, mod) {
-  const q = pista(trk);
+const trattiPieni = new Map();
+
+// Il tratto più lungo che questo scooter fa a gas pieno, senza dover frenare per una curva, fino al
+// traguardo scelto: da dove comincia, quanti metri e con che pendenza media. Senza curve è tutta la
+// strada. Non dipende dall'usura né dalle regolazioni, così le prove restano confrontabili
+function trattoPieno(mount, trk) {
+  const intero = trattoIntero(trk);
+
+  if (!trk.curve) {
+    return intero;
+  }
+
+  const { us, rotto, ...nuovo } = mount;
+  const chiave = trk.id + '|' + intero.m + '|' + JSON.stringify(nuovo);
+  let tratto = trattiPieni.get(chiave);
+
+  if (tratto) {
+    return tratto;
+  }
+
+  const c = frizioneSana(calc(nuovo, autoSetup(nuovo, trk, intero), trk));
+  const T = via3d(trk);
+  const met = meteoDi(trk);
+  const limite = limiteAlGas({ T, met }, c, 1);
+  const X = inizio(c);
+  const comandi = { thr: 1, aiuto: 0, peso: c.avanti || 0, pow: met.dens };
+  let t = 0;
+  let s = 0;
+  let da = 0; // dove ha riaperto il gas; null mentre frena
+  let lungo = 0;
+  let inizioLungo = 0;
+
+  const chiudi = () => {
+    if (da !== null && s - da > lungo) {
+      lungo = s - da;
+      inizioLungo = da;
+    }
+
+    da = null;
+  };
+
+  while (s < intero.m && t < 900) {
+    const h = X.att && t > 0.8 && X.pitch <= 0 ? 0.05 : 1 / 60;
+    X.tuck = X.v > 12 ? 1 : 0;
+    suStrada(c, X, comandi, met, T.grade(s), met.w, h);
+
+    if (X.v > limite(s)) {
+      X.v = limite(s);
+      chiudi();
+    } else {
+      da ??= s;
+    }
+
+    s += X.v * h;
+    t += h;
+  }
+
+  chiudi();
+
+  if (lungo < intero.m - 10) {
+    const m = Math.max(50, Math.floor(lungo / 10) * 10);
+    tratto = { da: inizioLungo, m, gr: (T.Y(inizioLungo + m) - T.Y(inizioLungo)) / m };
+  } else {
+    tratto = intero;
+  }
+
+  if (trattiPieni.size > 300) {
+    trattiPieni.clear();
+  }
+
+  trattiPieni.set(chiave, tratto);
+  return tratto;
+}
+
+const pista = (trk, { m, gr } = trattoIntero(trk)) => [m, 0, gr];
+
+// Rapporti migliori da fermi su quel tratto, con la sua pendenza media
+function rapporti(c, trk, mod, tratto) {
+  const q = pista(trk, tratto);
   const lm = Math.min(c.lim, c.max + 300);
   const cu = c.curve;
   // i rapporti giusti sono quelli di una frizione che tiene
@@ -985,9 +1066,9 @@ function rapporti(c, trk, mod) {
   return { ...L[b], t: p(b) };
 }
 
-function autoSetup(mount, trk) {
+function autoSetup(mount, trk, tratto = trattoPieno(mount, trk)) {
   const a = baseSetup(mount, trk);
-  const k = rapporti(calc(mount, a, trk), trk, mount.m);
+  const k = rapporti(calc(mount, a, trk), trk, mount.m, tratto);
   a.zp = k.zp;
   a.zs = k.zs;
   return a;
