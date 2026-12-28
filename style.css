@@ -177,6 +177,13 @@ button.bad {
   cursor: default;
   user-select: none;
 }
+/* versione del gioco, accanto al titolo o sotto se non ci sta */
+.home h1 small {
+  display: inline-block;
+  font-size: 22px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
 .home p {
   max-width: 20em;
   font-weight: 600;

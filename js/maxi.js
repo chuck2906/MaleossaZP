@@ -1276,7 +1276,7 @@ function calc4(m, a, trk) {
     ben.m *
     oil.m *
     (1 + 0.022 * dR) *
-    (1 - 0.0014 * dA * dA) *
+    Math.max(0.05, 1 - 0.0014 * dA * dA) * // mai negativa, nemmeno con un anticipo assurdo
     (1 - 0.02 * Math.min(20, det * det));
   const peak = I.peak;
   const lim = acc.lim;
@@ -1311,7 +1311,7 @@ function calc4(m, a, trk) {
 
   const fuori = fuoriRegola(m);
   const limite = fuori ? TETTO_FUORI : TETTO_CV;
-  const taglio = colTetto(m.m) ? Math.min(1, limite / massima) : 1;
+  const taglio = colTetto(m.m) && massima > limite ? limite / massima : 1;
   const curve = r => libera(r) * taglio;
   let Pm = 0;
   let pk = peak;

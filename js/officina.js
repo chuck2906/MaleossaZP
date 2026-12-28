@@ -20,6 +20,7 @@ const CV_SU = {
   corleone: 'CV in Via Corleone',
   montagna: 'CV in Montagna',
   bellolampo: 'CV a Bellolampo',
+  regione: 'CV in Viale Regione',
 };
 
 // Dove si lavora su ciò che porta la potenza a terra il banco mostra quanta ne arriva

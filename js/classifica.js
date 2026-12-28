@@ -14,16 +14,19 @@ const Classifica = {
   // Le strade che strumenti/firestore.rules conosce: i tempi delle altre il server li rifiuta, quindi
   // non si mandano e restano fra i record sul dispositivo. Per aggiungerne una servono le due cose:
   // i tempi minimi nelle regole pubblicate su Firestore e l'id qui
-  SUL_SERVER: ['drag', 'linea', 'corleone', 'montagna', 'bellolampo'],
-  // queste si accendono da sole quando su Firestore ci sono le regole nuove (controllaRegole)
-  DA_PUBBLICARE: ['corleone', 'montagna', 'bellolampo'],
-  pubblicate: null, // null: ancora non si sa
+  SUL_SERVER: ['drag', 'linea', 'corleone', 'montagna', 'bellolampo', 'regione'],
+  // Queste si accendono da sole quando su Firestore ci sono le regole che le accettano: a ogni strada
+  // il documento di "regole" che lo dice (controllaRegole). Chi aggiunge una strada dopo aver dato le
+  // regole a qualcuno usa un documento nuovo, altrimenti si accenderebbe anche con quelle vecchie
+  DA_PUBBLICARE: { corleone: 'piste', montagna: 'piste', bellolampo: 'piste', regione: 'regione' },
+  pubblicate: {}, // documento -> vero o falso; se manca ancora non si sa
 
   conosciute: () => RETTI.filter(percorso => Classifica.SUL_SERVER.includes(percorso.id)),
   strade: () =>
-    Classifica.conosciute().filter(
-      percorso => Classifica.pubblicate || !Classifica.DA_PUBBLICARE.includes(percorso.id),
-    ),
+    Classifica.conosciute().filter(({ id }) => {
+      const documento = Classifica.DA_PUBBLICARE[id];
+      return !documento || Classifica.pubblicate[documento];
+    }),
 
   tabelle: new Map(), // nome -> {quando, righe, errore, carica}
   bloccati: new Set(),
@@ -39,21 +42,29 @@ const Classifica = {
     }
   },
 
-  // Le regole nuove lasciano leggere regole/piste, che non esiste: "non trovato" vuol dire che sono
-  // pubblicate, "negato" che ci sono ancora quelle vecchie. Senza rete si riprova più avanti
+  // Le regole nuove lasciano leggere documenti come regole/piste, che non esistono: "non trovato"
+  // vuol dire che sono pubblicate, "negato" che ci sono ancora quelle vecchie. Senza rete si riprova
+  // più avanti
   controllaRegole() {
-    if (this.pubblicate !== null) {
+    const incerti = [...new Set(Object.values(this.DA_PUBBLICARE))].filter(
+      documento => this.pubblicate[documento] == null,
+    );
+
+    if (!incerti.length) {
       return Promise.resolve();
     }
 
-    return (this.controllo ||= this.chiedi(`${this.RADICE}/regole/piste`)
-      .then(() => (this.pubblicate = true))
-      .catch(e => {
-        if (e.message === 'NOT_FOUND' || e.message === 'PERMISSION_DENIED') {
-          this.pubblicate = e.message === 'NOT_FOUND';
-        }
-      })
-      .finally(() => (this.controllo = null)));
+    const domanda = documento =>
+      this.chiedi(`${this.RADICE}/regole/${documento}`)
+        .then(() => (this.pubblicate[documento] = true))
+        .catch(e => {
+          if (e.message === 'NOT_FOUND' || e.message === 'PERMISSION_DENIED') {
+            this.pubblicate[documento] = e.message === 'NOT_FOUND';
+          }
+        });
+    return (this.controllo ||= Promise.all(incerti.map(domanda)).finally(
+      () => (this.controllo = null),
+    ));
   },
 
   // --- Firestore senza librerie

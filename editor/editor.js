@@ -329,7 +329,7 @@ function campiScelto() {
     html +=
       cursore(via + 'l', 'Lunghezza', 4, 40, 0.5, 'm') +
       cursore(via + 'w', 'Larghezza', 4, 25, 0.5, 'm') +
-      cursore(via + 'h', 'Altezza', 2.5, 16, 0.1, 'm') +
+      cursore(via + 'h', 'Altezza', 2.5, 45, 0.1, 'm') +
       cursore(via + 'a', 'Rotazione', -180, 180, 1, '°') +
       spunta(via + 'piatto', 'Tetto piatto', false);
   } else if (o.t === 'capannone') {

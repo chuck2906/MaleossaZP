@@ -74,6 +74,8 @@
     let last = performance.now();
 
     const loop = now => {
+      // prima di tutto il resto: un errore in un fotogramma non deve fermare il gioco
+      requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       GFX.passo(dt);
@@ -90,7 +92,6 @@
       }
 
       GFX.js = (GFX.js || 0) * 0.95 + (performance.now() - j) * 0.05;
-      requestAnimationFrame(loop);
     };
 
     requestAnimationFrame(loop);
