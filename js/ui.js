@@ -996,32 +996,37 @@ function regolazioniDi(strada) {
 }
 
 // Regolazioni del meccanico per una distanza che può non essere quella scelta nel menu
-function autoSetupPer(percorso, distanza, tratto) {
+function autoSetupPer(percorso, distanza) {
   const distanzaScelta = UI.scelteGara.distanza;
 
   try {
     UI.scelteGara.distanza = distanza;
-    return autoSetup(salvataggio.mount, percorso, tratto);
+    return autoSetup(salvataggio.mount, percorso);
   } finally {
     UI.scelteGara.distanza = distanzaScelta;
   }
 }
 
 // Regolazioni mai toccate a mano: sono ancora quelle del meccanico, per una qualunque delle
-// distanze. Fino alla versione 99 il meccanico contava tutta la strada anche dove si frena. L'ordine
-// dei campi non conta, il controllo del salvataggio lo cambia
+// distanze. L'ordine dei campi non conta, il controllo del salvataggio lo cambia
 function automatiche(percorso) {
   const regolazioni = salvataggio.adj[percorso.id];
-  const uguali = delMeccanico =>
-    Object.entries(delMeccanico).every(([voce, valore]) => regolazioni[voce] === valore);
-  return (
-    !regolazioni ||
-    percorso.dist.some(
-      distanza =>
-        uguali(autoSetupPer(percorso, distanza)) ||
-        (percorso.curve &&
-          uguali(autoSetupPer(percorso, distanza, trattoIntero(percorso, distanza)))),
-    )
+
+  if (!regolazioni) {
+    return true;
+  }
+
+  const uguale = ([voce, valore]) => regolazioni[voce] === valore;
+  // la distanza cambia solo i rapporti: se è diverso altro non serve provarle tutte
+  const { zp, zs, ...resto } = baseSetup(salvataggio.mount, percorso);
+
+  if (!Object.entries(resto).every(uguale)) {
+    return false;
+  }
+
+  const scelta = distPer(percorso, UI.scelteGara.distanza);
+  return [scelta, ...percorso.dist.filter(d => d !== scelta)].some(distanza =>
+    Object.entries(autoSetupPer(percorso, distanza)).every(uguale),
   );
 }
 

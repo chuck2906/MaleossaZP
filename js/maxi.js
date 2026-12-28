@@ -1586,14 +1586,15 @@ function advice4(m, a, trk) {
     o.push('Alla partenza la turbina dorme: alza lo stacco della frizione.');
   }
 
-  const k = rapporti(c, trk, z);
+  const k = autoSetup(m, trk);
+  const giusto = totale(k.zp, k.zs, z);
   const nm = ZPF[famiglia(z)][k.zp].join('/') + ' e ' + ZSF[famiglia(z)][k.zs].join('/');
 
-  if (c.fin > k.r * 1.1) {
+  if (c.fin > giusto * 1.1) {
     o.push('Rapporti troppo corti: finisci i giri presto. Prova ' + nm + '.');
   }
 
-  if (c.fin < k.r * 0.9) {
+  if (c.fin < giusto * 0.9) {
     o.push('Rapporti troppo lunghi: perdi spunto. Prova ' + nm + '.');
   }
 

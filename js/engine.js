@@ -621,8 +621,9 @@ const rendimento = (c, w, rap) =>
   (1 - 0.02 * clamp(1.06 - c.mor, 0, 1)) *
   (1 -
     0.05 * Math.pow(clamp((w * c.hi) / c.shift, 0, 1), 6) -
-    // la cinghia piegata stretta sulla puleggia motrice, a rapporto corto, perde di più
-    ((c.t4 ? 0.045 : 0.1) * (rap - c.hi)) / (c.lo - c.hi));
+    // la cinghia piegata stretta sulla puleggia motrice, a rapporto corto, perde di più: con
+    // ingranaggi troppo lunghi ci resta a lungo
+    ((c.t4 ? 0.08 : 0.16) * (rap - c.hi)) / (c.lo - c.hi));
 
 // Potenza di picco nella scala di c.P. È più bassa di c.P se il limitatore taglia prima del picco
 function picco(c) {
@@ -802,7 +803,7 @@ function passo(c, X, u, h) {
   X.pat = Fm > tr * 1.02;
   X.Fr = a;
   // il pilota esperto dosa con il freno posteriore: aiuti pieni la ruota si stacca appena, medi non
-  // si ribalta, nessuno tutto a mano
+  // si ribalta, nessuno tutto a mano. Più l'anteriore sale, meno si può spingere
   X.su = X.pitch > 0.02 ? X.su + h : Math.max(0, X.su - h * 2);
   let ai = 0;
 
@@ -810,10 +811,10 @@ function passo(c, X, u, h) {
     ai =
       a -
       (sq(X.pitch) +
-        50 * (lerp(0.12, 0.05, clamp((X.su - 0.3) / 0.8, 0, 1)) - X.pitch) -
+        50 * (lerp(0.03, 0.02, clamp((X.su - 0.3) / 0.8, 0, 1)) - X.pitch) -
         11 * X.wv);
   } else if (u.aiuto === 1) {
-    ai = a - (sq(X.pitch) + 18 * (0.36 - X.pitch) - 5 * X.wv);
+    ai = a - (sq(X.pitch) + 18 * (0.1 - X.pitch) - 5 * X.wv);
   }
 
   if (u.lim) {
@@ -1066,12 +1067,29 @@ function rapporti(c, trk, mod, tratto) {
   return { ...L[b], t: p(b) };
 }
 
+const messeAPunto = new Map();
+
+// Le regolazioni del meccanico. Non dipendono dall'usura. Provare i rapporti costa: ogni risultato
+// si tiene da parte
 function autoSetup(mount, trk, tratto = trattoPieno(mount, trk)) {
-  const a = baseSetup(mount, trk);
-  const k = rapporti(calc(mount, a, trk), trk, mount.m, tratto);
-  a.zp = k.zp;
-  a.zs = k.zs;
-  return a;
+  const { us, rotto, ...nuovo } = mount;
+  const chiave = [trk.id, tratto.da, tratto.m, JSON.stringify(nuovo)].join('|');
+  let a = messeAPunto.get(chiave);
+
+  if (!a) {
+    a = baseSetup(nuovo, trk);
+    const k = rapporti(calc(nuovo, a, trk), trk, nuovo.m, tratto);
+    a.zp = k.zp;
+    a.zs = k.zs;
+
+    if (messeAPunto.size > 600) {
+      messeAPunto.clear();
+    }
+
+    messeAPunto.set(chiave, a);
+  }
+
+  return { ...a };
 }
 
 function baseSetup(mount, trk) {
@@ -1397,15 +1415,16 @@ function advice(mount, a, trk) {
     );
   }
 
-  const m = T ? { r: c.fin, zp: 0, zs: 0 } : rapporti(c, trk, mount.m);
+  const m = T ? { zp: a.zp, zs: a.zs } : autoSetup(mount, trk);
+  const giusto = totale(m.zp, m.zs, mount.m);
   const F = famiglia(mount.m);
   const nm = ZPF[F][m.zp].join('/') + (c.marce ? '' : ' e ' + ZSF[F][m.zs].join('/'));
 
-  if (c.fin > m.r * 1.1 && !T) {
+  if (c.fin > giusto * 1.1 && !T) {
     o.push('Rapporti troppo corti: finisci i giri presto. Prova ' + nm + '.');
   }
 
-  if (c.fin < m.r * 0.9 && !T) {
+  if (c.fin < giusto * 0.9 && !T) {
     o.push('Rapporti troppo lunghi: perdi spunto. Prova ' + nm + '.');
   }
 

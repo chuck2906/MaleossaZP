@@ -303,6 +303,7 @@ function rivale(potenza, spintaMax, percorso) {
     { ...base, curve: giri => (base.curve(giri) * potenza) / base.P },
     percorso,
     vicino.m.m || 'zip',
+    trattoPieno({ ...MONTAGGIO_INIZIALE, ...vicino.m }, percorso),
   );
 
   const conPotenza = cavalli => ({

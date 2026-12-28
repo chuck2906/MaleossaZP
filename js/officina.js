@@ -201,7 +201,8 @@ const Stima = {
     return Usura.monta(m);
   },
 
-  // Calcola a pezzetti, così il menu resta fluido. Una nuova coda annulla la precedente
+  // Calcola a pezzetti, così il menu resta fluido: fra uno e l'altro lascia libero il browser
+  // almeno per lo stesso tempo, anche sui telefoni lenti. Una nuova coda annulla la precedente
   coda(L, ogni, fine) {
     const n = (this.n = (this.n || 0) + 1);
     let j = 0;
@@ -219,7 +220,7 @@ const Stima = {
       }
 
       if (j < L.length) {
-        setTimeout(f, 4);
+        setTimeout(f, Math.max(4, performance.now() - t0));
       } else {
         fine?.();
       }
@@ -1489,7 +1490,35 @@ Object.assign(UI, {
     return Stima.arriva(t, m) ? virg(t) : '–';
   },
 
+  // Mentre si sposta una regolazione i numeri seguono subito. I consigli del meccanico vogliono molte
+  // prove: si rifanno quando ci si ferma
   live() {
+    const t = this.stradaRegolazioni;
+    const c = calc(Usura.monta(salvataggio.mount), regolazioniDi(t), percorsoDi(t));
+
+    const set = (i, v) => {
+      const e = document.getElementById(i);
+
+      if (e) {
+        e.textContent = v;
+      }
+    };
+
+    set('n-p', virg(picco(c), 1));
+    set('n-r', resaVista(c));
+    set('n-v', Math.round(perf(c).vmax));
+    set('n-a', this.scatto(c));
+    set('n-t', Math.round(c.heat));
+    this.dyno();
+    clearTimeout(this.attesaConsigli);
+    this.attesaConsigli = setTimeout(() => {
+      if (this.pagina === 'officina' && !gara) {
+        this.consigliDalVivo();
+      }
+    }, 150);
+  },
+
+  consigliDalVivo() {
     const t = this.stradaRegolazioni;
     const A = advice(Usura.monta(salvataggio.mount), regolazioniDi(t), percorsoDi(t));
 
@@ -1501,11 +1530,6 @@ Object.assign(UI, {
       }
     };
 
-    set('n-p', virg(picco(A.c), 1));
-    set('n-r', resaVista(A.c));
-    set('n-v', Math.round(perf(A.c).vmax));
-    set('n-a', this.scatto(A.c));
-    set('n-t', Math.round(A.c.heat));
     set('plugt', A.plug[0]);
     set('plugd', A.plug[1]);
     document.getElementById('plugc')?.setAttribute('fill', A.plug[2]);
@@ -1521,7 +1545,6 @@ Object.assign(UI, {
       }
     }
 
-    this.dyno();
     this.segna();
   },
 });
