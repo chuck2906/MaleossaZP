@@ -176,7 +176,7 @@ const Previsione = {
     if (arrivato) {
       thr = 0;
       brk = Math.max(brk, frenaArrivo(gara, X, aiuti));
-    } else if (gara.def.curve && X.v > 12) {
+    } else if (gara.def.curve && X.v > AIUTO_CURVE) {
       const curva = (rivale.curva ||= limiteAlGas(gara, c, aiuti));
       [thr, brk] = gasInCurva(curva(X.s), X.v, thr, brk);
     }

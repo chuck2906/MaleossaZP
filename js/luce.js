@@ -341,6 +341,7 @@ class Ombre {
 
     this.pro = [];
     this.ord = [];
+    this.vicini = [];
     const M = [];
     mondo.traverse(m => {
       if (m.isMesh && !m.isSkinnedMesh && !m.userData.fetta) {
@@ -351,6 +352,11 @@ class Ombre {
     for (const m of M) {
       if (m.isInstancedMesh) {
         if (m.count < 60) {
+          continue;
+        }
+
+        if (T.torna) {
+          this.gruppi(m, la, dist);
           continue;
         }
 
@@ -465,9 +471,62 @@ class Ombre {
     }
   }
 
+  // Strade con i tornanti: il tratto già fatto si rivede dall'alto, quindi niente si toglie alle
+  // spalle. Gli oggetti ripetuti diventano gruppi di 60 m, che si accendono quando sono vicini
+  gruppi(m, la, dist) {
+    const A = m.instanceMatrix.array;
+    const C = m.instanceColor?.array;
+    const F = {};
+    let grande = 0;
+    m.geometry.computeBoundingSphere();
+
+    for (let i = 0; i < m.count; i++) {
+      const [x, z] = [A[i * 16 + 12], A[i * 16 + 14]];
+      const s = this.st(x, z);
+      const ombra = m.castShadow && la(x, z) < this.mw + 30 && s > -120 && s < dist + 260;
+      (F[Math.floor(s / 60) + (ombra ? 'o' : '')] ||= []).push(i);
+      grande = Math.max(grande, Math.hypot(A[i * 16], A[i * 16 + 1], A[i * 16 + 2]));
+    }
+
+    grande *= m.geometry.boundingSphere.radius;
+
+    for (const [chiave, f] of Object.entries(F)) {
+      const o = new THREE.InstancedMesh(m.geometry, m.material, f.length);
+
+      if (C) {
+        o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(f.length * 3), 3);
+      }
+
+      f.forEach((k, i) => {
+        o.instanceMatrix.array.set(A.subarray(k * 16, k * 16 + 16), i * 16);
+
+        if (C) {
+          o.instanceColor.array.set(C.subarray(k * 3, k * 3 + 3), i * 3);
+        }
+      });
+      o.castShadow = chiave.endsWith('o');
+      o.receiveShadow = m.receiveShadow;
+      o.renderOrder = m.renderOrder;
+      o.computeBoundingSphere();
+      m.parent.add(o);
+      this.vicini.push({ o, max: grande < 1 ? 160 : grande < 3 ? 420 : 1500 });
+    }
+
+    m.removeFromParent();
+  }
+
   // quanti oggetti ripetuti restano davanti alla visuale (tutti, per le riprese che non guardano
   // avanti)
   davanti(P) {
+    for (const { o, max } of this.vicini) {
+      const { center: c, radius: r } = o.boundingSphere;
+      o.visible = Math.hypot(c.x - P.x, c.z - P.z) - r < max;
+    }
+
+    if (!this.ord.length) {
+      return;
+    }
+
     const s = this.tutti ? -1e9 : this.st(P.x, P.z) - 40;
 
     for (const o of this.ord) {

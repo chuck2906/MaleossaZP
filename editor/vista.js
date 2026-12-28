@@ -43,7 +43,7 @@
     } else {
       const tracciato = tracciatoLibero(strada);
       DATI[scheda.id] = { tracciato, strada, terreno, oggetti };
-      def = schedaPista({ strada, ...scheda }, tracciato);
+      def = schedaPista({ strada, terreno, ...scheda }, tracciato);
     }
 
     const i = RETTI.findIndex(r => r.id === def.id);
@@ -145,7 +145,7 @@
     const P = { x: p.x, y: p.y, z: p.z, h: verso, s: occhio.s, d: occhio.d };
 
     if (vista.boschi) {
-      bosco(vista.boschi, occhio.s, GFX.q, true);
+      bosco(vista.boschi, occhio.s, GFX.q, true, c.position);
     }
 
     vista.omb?.prima(P, []);

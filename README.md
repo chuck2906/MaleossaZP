@@ -190,6 +190,8 @@ Dati di Via Corleone: tracciato, edifici, incroci e ferrovia © [OpenStreetMap c
 
 Dati de La Montagna (Via Piana degli Albanesi, da Palermo verso Altofonte): tracciato, edifici e incroci © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); quote dalla media di EU-DEM (Copernicus) e SRTM (NASA), lisciate; montagne AWS Terrain Tiles (Mapzen); alberi, pineta e case mancanti ricavati da foto aeree Esri. Sono stime: la larghezza della strada (7 m), l’altezza delle case, la pendenza dei fianchi, muretti, guardrail e lampioni. Le strade laterali non ci sono: al loro posto i varchi nei muretti.
 
+Dati di Bellolampo (SP1, da Via Castellana alla cima): tracciato, edifici e incroci © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), con un tornante ridisegnato dalle foto aeree Esri; rilievo attorno alla strada dalla media di EU-DEM (Copernicus) e SRTM (NASA), raccordato alla carreggiata; panorama su Palermo e sul mare SRTM; alberi contati sulle foto aeree Esri. Sono stime: la larghezza della strada (7 m), l’altezza delle case, muretti, guardrail e lampioni. Le strade laterali non ci sono.
+
 Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte in `foto/`. Asfalto: `clean_asphalt`, `asphalt_01`, `road_damaged_clean`. Muri, terreno e alberi: `white_plaster_02`, `concrete_wall_007`, `dry_ground_rocks`, `forrest_ground_01`, `pine_bark`, `white_sandstone_bricks_03`, `ceramic_roof_01`. Garage e tuta: `garage_floor`, `leather_white`.
 
 ## Creare una pista
@@ -197,7 +199,7 @@ Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte 
 Serve [Node.js](https://nodejs.org). Doppio clic su `editor.cmd`, oppure `node strumenti/editor.js`, e l’editor si apre su `http://localhost:8770`. Funziona solo sul proprio computer: la pagina `editor/` sul sito pubblico resta vuota.
 
 1. **Nuova** parte da una pista corta, **Copia** da quella aperta.
-2. **Punti strada**: si clicca oltre la fine per allungarla, sopra la strada per aggiungere un punto in mezzo. I punti si trascinano. Raggio minimo delle curve 25 m.
+2. **Punti strada**: si clicca oltre la fine per allungarla, sopra la strada per aggiungere un punto in mezzo. I punti si trascinano. Raggio minimo delle curve 12 m, traguardi fino a 6500 m.
 3. Sotto la mappa c’è il profilo delle quote: doppio clic per un punto nuovo, poi si trascina. Pendenza massima 18%.
 4. Guardrail, muretti, balle, lampioni e binari vogliono due clic, inizio e fine. Alberi, case, capannoni e cartelloni uno solo.
 5. A destra c’è l’anteprima, fatta con lo stesso codice della gara.
@@ -209,6 +211,8 @@ Ogni pista è un file in `piste/`. Il nome del file è l’`id`, che finisce nei
 Ponte a Ponte e Linea hanno paesaggio e tracciato scritti a mano: nell’editor si cambiano solo testi, traguardi, clima e asfalto.
 
 Dietro le piste si vedono le montagne vere attorno a Palermo. `monti`, nel `terreno` del file, dice da dove: metri a est e a sud della partenza di Ponte a Ponte, poi la quota sul mare. Si scrive a mano, l’editor lo conserva.
+
+Una strada con i tornanti ha bisogno del terreno vero, altrimenti i suoi tratti vicini si coprono a vicenda. Bellolampo lo porta nel `terreno` del file: `rilievo` (griglia di quote attorno alla strada), `panorama` (griglia larga per l’orizzonte) e `alberi` (quanti alberi in ogni quadretto lungo la strada). Sono dati calcolati: l’editor li conserva ma non li modifica, quindi spostando la strada il rilievo resta dov’era.
 
 La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`, cioè Ponte a Ponte e Linea. Sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in `minimo`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`).
 

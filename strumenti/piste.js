@@ -80,9 +80,9 @@ function controlla(p) {
     Array.isArray(p.dist) &&
       p.dist.length > 0 &&
       p.dist.length <= 5 &&
-      p.dist.every(v => Number.isInteger(v) && v >= 100 && v <= 1600) &&
+      p.dist.every(v => Number.isInteger(v) && v >= 100 && v <= 6500) &&
       new Set(p.dist).size === p.dist.length,
-    'dist: da 1 a 5 traguardi diversi, fra 100 e 1600 m',
+    'dist: da 1 a 5 traguardi diversi, fra 100 e 6500 m',
   );
 
   if (p.dati) {
@@ -101,20 +101,23 @@ function controlla(p) {
   const punto = v => Array.isArray(v) && v.length === 2 && v.every(n => numero(n, -4000, 4000));
   const forma = [
     vuole(
-      Array.isArray(s.punti) && s.punti.length >= 2 && s.punti.length <= 60 && s.punti.every(punto),
-      'strada: servono da 2 a 60 punti',
+      Array.isArray(s.punti) &&
+        s.punti.length >= 2 &&
+        s.punti.length <= 300 &&
+        s.punti.every(punto),
+      'strada: servono da 2 a 300 punti',
     ),
     vuole(numero(s.partenza, 0, 2000), 'strada: la partenza deve stare fra 0 e 2000 m'),
     vuole(
       s.quote == null ||
         (Array.isArray(s.quote) &&
-          s.quote.length <= 40 &&
+          s.quote.length <= 200 &&
           s.quote.every(
             q =>
               Array.isArray(q) &&
               q.length === 2 &&
-              numero(q[0], -2000, 2000) &&
-              numero(q[1], -200, 200),
+              numero(q[0], -2000, 8000) &&
+              numero(q[1], -700, 700),
           )),
       'strada: quote non valide',
     ),
@@ -140,16 +143,45 @@ function controlla(p) {
     'monti: servono tre numeri, metri a est, metri a sud e quota',
   );
 
+  // griglie di quote in base64: rilievo attorno alla strada, panorama lontano
+  const quote = (g, k, w, h) =>
+    typeof g.b === 'string' &&
+    /^[A-Za-z0-9+/]+={0,2}$/.test(g.b) &&
+    Buffer.from(g.b, 'base64').length === w * h * 2 &&
+    k.every(v => numero(g[v], -20000, 20000)) &&
+    g.d > 0 &&
+    g.k > 0;
+  const { rilievo: r, panorama: l, alberi: b } = t;
+  vuole(
+    r == null ||
+      (numero(r.w, 2, 400) && numero(r.h, 2, 400) && quote(r, ['x', 'z', 'o'], r.w, r.h)),
+    'rilievo: griglia di quote non valida',
+  );
+  vuole(
+    l == null || (numero(l.w, 2, 100) && quote(l, ['r', 'o'], l.w, l.w)),
+    'panorama: griglia di quote non valida',
+  );
+  vuole(
+    b == null ||
+      (numero(b.da, -300, 8000) &&
+        numero(b.passo, 5, 50) &&
+        Number.isInteger(b.n) &&
+        numero(b.n, 1, 60) &&
+        /^[0-9]*$/.test(b.righe) &&
+        b.righe.length <= 40000),
+    'alberi: griglia non valida',
+  );
+
   const O = p.oggetti || [];
 
-  if (vuole(Array.isArray(O) && O.length <= 400, 'oggetti: al massimo 400')) {
+  if (vuole(Array.isArray(O) && O.length <= 800, 'oggetti: al massimo 800')) {
     O.forEach((o, i) => {
       const dove = `oggetto ${i + 1} (${o?.t})`;
 
       if (TRATTI.includes(o?.t)) {
         vuole(['sx', 'dx'].includes(o.lato), dove + ': lato sx o dx');
         vuole(
-          numero(o.da, -300, 2000) && numero(o.a, -300, 2000) && o.a > o.da,
+          numero(o.da, -300, 8000) && numero(o.a, -300, 8000) && o.a > o.da,
           dove + ': inizio e fine non validi',
         );
 
@@ -208,8 +240,8 @@ function controlla(p) {
         `${Math.floor(T.lunga)} m`,
     );
     vuole(
-      T.raggio >= 25,
-      `c'è una curva troppo stretta: raggio ${Math.round(T.raggio)} m, minimo 25`,
+      T.raggio >= 12,
+      `c'è una curva troppo stretta: raggio ${Math.round(T.raggio)} m, minimo 12`,
     );
     let ripida = 0;
 

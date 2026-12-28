@@ -21,7 +21,7 @@ const RETTI = PISTE.map(({ ordine, dati, strada, terreno, oggetti, bozza, ...sch
 
   const tracciato = tracciatoLibero(strada);
   DATI[scheda.id] = { tracciato, strada, terreno, oggetti };
-  return schedaPista({ strada, ...scheda }, tracciato);
+  return schedaPista({ strada, terreno, ...scheda }, tracciato);
 });
 const DRAGDEF = RETTI.find(r => r.id === 'drag');
 const PIOPPO = DATI.drag;
@@ -50,6 +50,38 @@ const u16 = b => {
   }
 
   return a;
+};
+
+// quote su una griglia, scritte in base64: rende la quota in un punto qualsiasi. cl: fuori dalla
+// griglia rende null, altrimenti vale il bordo
+const grigliaQuote = (o, cl) => {
+  const d = u16(o.b);
+  const h = Math.round(d.length / o.w);
+  const x0 = o.r ? -o.r : o.x;
+  const z0 = o.r ? -o.r : o.z;
+
+  return (x, z) => {
+    const u = (x - x0) / o.d;
+    const v = (z - z0) / o.d;
+
+    if (cl && (u < 0 || v < 0 || u > o.w - 1 || v > h - 1)) {
+      return null;
+    }
+
+    const U = clamp(u, 0, o.w - 1.001);
+    const V = clamp(v, 0, h - 1.001);
+    const i = U | 0;
+    const j = V | 0;
+    const a = U - i;
+    const b = V - j;
+    const q = j * o.w + i;
+    return (
+      ((d[q] * (1 - a) + d[q + 1] * a) * (1 - b) +
+        (d[q + o.w] * (1 - a) + d[q + o.w + 1] * a) * b) /
+        o.k +
+      o.o
+    );
+  };
 };
 
 // d positivo = lato destro nel senso di marcia (corsia del giocatore). s = 0 alla partenza
@@ -85,38 +117,8 @@ class DragRoad {
       this.impalcato();
     }
 
-    const g = (o, cl) => {
-      const d = u16(o.b);
-      const h = Math.round(d.length / o.w);
-      const x0 = o.r ? -o.r : o.x;
-      const z0 = o.r ? -o.r : o.z;
-
-      return (x, z) => {
-        const u = (x - x0) / o.d;
-        const v = (z - z0) / o.d;
-
-        if (cl && (u < 0 || v < 0 || u > o.w - 1 || v > h - 1)) {
-          return null;
-        }
-
-        const U = clamp(u, 0, o.w - 1.001);
-        const V = clamp(v, 0, h - 1.001);
-        const i = U | 0;
-        const j = V | 0;
-        const a = U - i;
-        const b = V - j;
-        const q = j * o.w + i;
-        return (
-          ((d[q] * (1 - a) + d[q + 1] * a) * (1 - b) +
-            (d[q + o.w] * (1 - a) + d[q + o.w + 1] * a) * b) /
-            o.k +
-          o.o
-        );
-      };
-    };
-
-    const fa = g(PIOPPO.far);
-    this.near = g(D.near, true);
+    const fa = grigliaQuote(PIOPPO.far);
+    this.near = grigliaQuote(D.near, true);
     this.far = (x, z) => fa(x + fx, z + fz);
 
     if (D.sal) {
@@ -418,6 +420,109 @@ class PistaLibera extends DragRoad {
     const L = Math.hypot(x[n] - x[0], z[n] - z[0]) || 1;
     this.u = [(x[n] - x[0]) / L, (z[n] - z[0]) / L];
     this.g = (y[n] - y[0]) / L;
+    // strada con i tornanti: passa accanto a se stessa, quindi serve più precisione
+    this.torna = raggio < 60;
+
+    if (this.torna) {
+      this.passo = 2.5;
+      this.h = x.map((_, i) => {
+        const p = Math.max(0, i - 1);
+        const q = Math.min(n, i + 1);
+        return Math.atan2(z[q] - z[p], x[q] - x[p]);
+      });
+    }
+
+    // rilievo vero: quote del terreno, e quanto se ne scosta la strada in ogni punto
+    if (D.terreno.rilievo) {
+      this.ril = grigliaQuote(D.terreno.rilievo);
+      this.sc = x.map((v, i) => y[i] - this.ril(v, z[i]));
+    }
+  }
+
+  curv(s) {
+    if (!this.torna) {
+      return super.curv(s);
+    }
+
+    const [i] = this.ix(s);
+    const a = Math.max(0, i - 2);
+    const b = Math.min(this.N - 1, i + 2);
+    return angD(this.h[b], this.h[a]) / ((b - a) * this.ds);
+  }
+
+  // nei tornanti cinque metri di strada non sono un pezzo dritto: si passa da un punto all'altro
+  // con una curva
+  at(s, d = 0) {
+    if (!this.torna) {
+      return super.at(s, d);
+    }
+
+    const [i, t] = this.ix(s);
+    const [h0, h1] = [this.h[i], this.h[i + 1]];
+    const h = h0 + angD(h1, h0) * t;
+    const u = 1 - t;
+    const tra = (p, q, m, n) =>
+      p * (1 + 2 * t) * u * u +
+      m * this.ds * t * u * u +
+      q * t * t * (3 - 2 * t) -
+      n * this.ds * t * t * u;
+    return {
+      x: tra(this.x[i], this.x[i + 1], Math.cos(h0), Math.cos(h1)) - Math.sin(h) * d,
+      z: tra(this.z[i], this.z[i + 1], Math.sin(h0), Math.sin(h1)) + Math.cos(h) * d,
+      h,
+      y: this.Y(s),
+    };
+  }
+
+  loc(x, z) {
+    if (!this.torna) {
+      return super.loc(x, z);
+    }
+
+    // il punto della strada più vicino si cerca solo fra quelli possibili per quel riquadro di 40 m
+    const LATO = 40;
+    const [i, j] = [Math.floor(x / LATO), Math.floor(z / LATO)];
+    const vicini = ((this.zone ||= {})[i + '_' + j] ||= this.zona(
+      (i + 0.5) * LATO,
+      (j + 0.5) * LATO,
+    ));
+    let b = 0;
+    let m = 1e18;
+
+    for (const k of vicini) {
+      const q = (x - this.x[k]) ** 2 + (z - this.z[k]) ** 2;
+
+      if (q < m) {
+        m = q;
+        b = k;
+      }
+    }
+
+    // poi due passi verso il punto più vicino della curva
+    let s = b * this.ds - this.A;
+    let d = 0;
+
+    for (let k = 0; k < 3; k++) {
+      const p = this.at(s);
+      const [dx, dz] = [x - p.x, z - p.z];
+      const [c, n] = [Math.cos(p.h), Math.sin(p.h)];
+      d = dz * c - dx * n;
+
+      if (k < 2) {
+        const capo = b === 0 || b === this.N - 1;
+        const passo = (dx * c + dz * n) / Math.max(0.5, 1 - this.curv(s) * d);
+        s += capo ? passo : clamp(passo, -4, 4);
+      }
+    }
+
+    // lontano dalla strada conta la distanza vera
+    return { s, d: Math.sign(d || 1) * Math.max(Math.abs(d), Math.sqrt(m) - 3) };
+  }
+
+  zona(x, z) {
+    const D = this.x.map((v, i) => Math.hypot(v - x, this.z[i] - z));
+    const limite = Math.min(...D) + 58;
+    return D.flatMap((v, i) => (v < limite ? [i] : []));
   }
 
   taglio() {
@@ -441,6 +546,15 @@ class PistaLibera extends DragRoad {
 
     if (k <= 0) {
       return y - 0.12;
+    }
+
+    if (this.ril) {
+      const [i, t] = this.ix(q.s);
+      const n =
+        this.ril(x, z) +
+        lerp(this.sc[i], this.sc[i + 1], t) * (1 - sm(k / 70)) +
+        colline * sm((k - 6) / 50) * (rumore(x / 47 + 9, z / 47) - 0.5);
+      return lerp(y - 0.12, n, sm(k / 9));
     }
 
     const piano = this.y[0] + this.g * ((x - this.x[0]) * this.u[0] + (z - this.z[0]) * this.u[1]);

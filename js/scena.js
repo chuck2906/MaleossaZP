@@ -469,7 +469,7 @@ Object.assign(Drag.prototype, {
   basi(K) {
     const { T, rnd, R, tex, noise } = K;
 
-    K.fr = (a, b, st = 5, ex = []) => {
+    K.fr = (a, b, st = T.passo || 5, ex = []) => {
       const S = new Set([a, b, ...ex]);
 
       for (let v = Math.ceil(a / st) * st; v < b; v += st) {
@@ -565,7 +565,7 @@ Object.assign(Drag.prototype, {
   // alto: 1 le montagne vere, meno di 1 le schiaccia (pianura)
   sfondo(K, quota, ox = 0, oz = 0, giu = (x, z, r) => (r < 650 ? 25 : 0), alto = 1) {
     const { mesh, rnd } = K;
-    const o = PIOPPO.far;
+    const o = this.T.D.terreno?.panorama || PIOPPO.far;
     const w = o.w;
     const d = u16(o.b);
     const p = [];
@@ -1800,7 +1800,8 @@ Object.assign(Drag.prototype, {
             o.computeBoundingSphere();
             g.add(o);
           });
-          boschi.push({ a: P.a, b: P.b, ms });
+          const { center: c, radius: r } = ms[2].boundingSphere;
+          boschi.push({ a: P.a, b: P.b, ms, ...(T.torna ? { c, r } : {}) });
         }
 
         if (lon.length) {
@@ -2159,12 +2160,19 @@ const BOSCO = [
   [130, 340],
 ];
 
-function bosco(B, s, q, tutti) {
+// f.c: sulle strade con i tornanti conta quanto è lontana davvero, perché il tratto di sotto si vede
+function bosco(B, s, q, tutti, occhio) {
   const [v, m] = BOSCO[q];
 
   for (const f of B) {
-    const d = s < f.a ? f.a - s : s > f.b ? s - f.b : 0;
-    const via = !tutti && f.b < s - 14;
+    const d = f.c
+      ? Math.max(0, f.c.distanceTo(occhio) - f.r)
+      : s < f.a
+        ? f.a - s
+        : s > f.b
+          ? s - f.b
+          : 0;
+    const via = !f.c && !tutti && f.b < s - 14;
     const l = via ? -1 : d < v && f.ms[0] ? 0 : d < m ? 1 : 2;
 
     if (f.l === l) {

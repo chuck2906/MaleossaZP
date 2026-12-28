@@ -40,18 +40,18 @@ Object.assign(Drag.prototype, {
     this.verdeP(K, D.terreno);
   },
 
-  // terreno: strisce parallele alla strada, poi una griglia. Con le curve strette le strisce si
-  // accorciano, altrimenti all'interno si accavallano
-  terrenoP(K, terreno) {
-    const { T, g, mesh, rnd, s0, s1 } = K;
+  // colore del terreno in un punto, a metri dall'asse della strada
+  tintaP(K, terreno) {
+    const { T, rnd } = K;
     const { base, chiaro, scuro, bordo } = Object.fromEntries(
       Object.entries(TERRE[terreno.tipo]).map(([k, v]) => [k, C3(v)]),
     );
     const boschi = K.di('bosco');
+    const roccia = C3('#aaa394');
     K.tela = () => this.telaPrato(K);
     const cc = new THREE.Color();
 
-    const col = (x, z, a) => {
+    return (x, z, a) => {
       const n = rumore(x / 38, z / 38);
       cc.copy(base).lerp(n > 0.5 ? chiaro : scuro, Math.abs(n - 0.5) * 1.5);
 
@@ -59,10 +59,222 @@ Object.assign(Drag.prototype, {
         cc.lerp(scuro, 0.6);
       }
 
+      // dove il fianco è ripido affiora la roccia
+      if (T.ril) {
+        const ripido = Math.hypot(
+          T.ril(x + 12, z) - T.ril(x - 12, z),
+          T.ril(x, z + 12) - T.ril(x, z - 12),
+        );
+        const macchia = rumore(x / 17 + 40, z / 17) + rumore(x / 61, z / 61 + 40) - 1;
+        cc.lerp(roccia, clamp(ripido / 24 - 0.35 + macchia * 1.1, 0, 0.75));
+      }
+
       return cc
         .lerp(bordo, 0.7 * clamp(1 - (a - T.hw) / 4, 0, 1))
         .multiplyScalar(0.92 + rnd() * 0.16);
     };
+  },
+
+  // Terreno con il rilievo vero. Accanto alla strada strisce larghe quanto lo spazio che c'è: nei
+  // tornanti si fermano prima del tratto accanto. Il resto è una griglia, quattro volte più fitta
+  // vicino alla strada
+  terrenoR(K, col) {
+    const { T, g, mesh, rnd, s0, s1 } = K;
+    const passo = T.passo || 5;
+    const nS = Math.floor((s1 - s0) / passo);
+    const MINIMO = T.hw + 1.7;
+
+    const largo = [-1, 1].map(e => {
+      const W = Array.from({ length: nS + 1 }, (_, j) => {
+        let w = MINIMO;
+
+        for (const prova of [6.5, 8, 10, 12, 14]) {
+          const p = T.at(s0 + j * passo, e * prova);
+
+          if (Math.abs(T.loc(p.x, p.z).d) < prova - 0.5) {
+            break;
+          }
+
+          w = prova;
+        }
+
+        return w;
+      });
+      const tra = (r, f) => (_, j) => f(W2.slice(Math.max(0, j - r), j + r + 1));
+      let W2 = W;
+      W2 = W2.map(tra(5, v => Math.min(...v)));
+      return W2.map(tra(4, v => v.reduce((a, b) => a + b) / v.length));
+    });
+
+    const p = [];
+    const u = [];
+    const c = [];
+    const ix = [];
+    const punto = (s, d, giu = 0) => {
+      const P = T.at(s, d);
+      const k = col(P.x, P.z, Math.abs(d));
+      p.push(P.x, T.ground(P.x, P.z, { s, d }) - giu, P.z);
+      u.push(P.x / 6, P.z / 6);
+      c.push(k.r, k.g, k.b, 1);
+    };
+
+    [-1, 1].forEach((e, l) => {
+      const frazioni = [0, 0.12, 0.28, 0.46, 0.64, 0.82, 1];
+      const da = T.hw + 1.2;
+      const w = frazioni.length + 1;
+      const q0 = p.length / 3;
+
+      for (let j = 0; j <= nS; j++) {
+        punto(s0 + j * passo, e * (T.hw - 0.3));
+        frazioni.forEach(f => punto(s0 + j * passo, e * lerp(da, largo[l][j], f)));
+      }
+
+      // orlo che scende sotto la griglia, così non restano fessure
+      const q1 = p.length / 3;
+
+      for (let j = 0; j <= nS; j++) {
+        punto(s0 + j * passo, e * largo[l][j]);
+        punto(s0 + j * passo, e * (largo[l][j] + 0.5), 2);
+      }
+
+      const quadro = (a, b, c2, d) =>
+        e > 0 ? ix.push(a, b, c2, b, d, c2) : ix.push(b, a, c2, b, c2, d);
+
+      for (let j = 0; j < nS; j++) {
+        for (let i = 0; i < w - 1; i++) {
+          const q = q0 + j * w + i;
+          quadro(q, q + 1, q + w, q + w + 1);
+        }
+
+        const q = q1 + j * 2;
+        quadro(q, q + 1, q + 2, q + 3);
+      }
+    });
+
+    const pieno = this.terrenoK(K);
+    const vicino = mesh(p, u, ix, pieno);
+    vicino.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
+    vicino.renderOrder = 0.5;
+
+    const GRANDE = 24;
+    const N = 4; // celle piccole per lato in una grande
+    const [x0, z0, x1, z1] = K.riquadro;
+    const nx = Math.ceil((x1 - x0) / GRANDE);
+    const nz = Math.ceil((z1 - z0) / GRANDE);
+    const fitte = new Uint8Array(nx * nz);
+
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const q = T.loc(x0 + (i + 0.5) * GRANDE, z0 + (j + 0.5) * GRANDE);
+        fitte[j * nx + i] = Math.abs(q.d) < 50 ? 1 : 0;
+      }
+    }
+
+    const fitta = (i, j) => i < 0 || j < 0 || i >= nx || j >= nz || fitte[j * nx + i];
+    const quote = new Map();
+    const quota = (I, J) => {
+      const k = J * (nx * N + 1) + I;
+      let y = quote.get(k);
+
+      if (y == null) {
+        const x = x0 + (I * GRANDE) / N;
+        const z = z0 + (J * GRANDE) / N;
+        const q = T.loc(x, z);
+        const j = clamp(Math.round((q.s - s0) / passo), 0, nS);
+        const w = largo[q.d > 0 ? 1 : 0][j];
+        // sotto le strisce la griglia si abbassa, così non le buca
+        const giu =
+          q.s > s0 + 5 && q.s < s1 - 5 ? 2.6 * clamp((w + 1 - Math.abs(q.d)) / 3, 0, 1) : 0;
+        y = T.ground(x, z, q) - giu;
+        quote.set(k, y);
+      }
+
+      return y;
+    };
+
+    const p2 = [];
+    const u2 = [];
+    const c2 = [];
+    const messi = new Map();
+    const vertice = (I, J) => {
+      const k = J * (nx * N + 1) + I;
+      let n = messi.get(k);
+
+      if (n == null) {
+        n = p2.length / 3;
+        messi.set(k, n);
+        const x = x0 + (I * GRANDE) / N;
+        const z = z0 + (J * GRANDE) / N;
+        const [i, j, a, b] = [Math.floor(I / N), Math.floor(J / N), I % N, J % N];
+        let y;
+
+        // sul confine con una cella grande il lato resta dritto, altrimenti si apre una fessura
+        if (!a && b && !(fitta(i - 1, j) && fitta(i, j))) {
+          y = lerp(quota(I, j * N), quota(I, (j + 1) * N), b / N);
+        } else if (!b && a && !(fitta(i, j - 1) && fitta(i, j))) {
+          y = lerp(quota(i * N, J), quota((i + 1) * N, J), a / N);
+        } else {
+          y = quota(I, J);
+        }
+
+        const t = col(x, z, 99);
+        p2.push(x, y, z);
+        u2.push(x / 6, z / 6);
+        c2.push(t.r, t.g, t.b, clamp(Math.min(I, nx * N - I, J, nz * N - J) / (4 * N), 0, 1));
+      }
+
+      return n;
+    };
+
+    const dentro = [];
+    const fuori = [];
+
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const lista = Math.min(i, nx - 1 - i, j, nz - 1 - j) < 4 ? fuori : dentro;
+        const salto = fitte[j * nx + i] ? 1 : N;
+
+        for (let J = j * N; J < (j + 1) * N; J += salto) {
+          for (let I = i * N; I < (i + 1) * N; I += salto) {
+            const [a, b, c3, d] = [
+              vertice(I, J),
+              vertice(I + salto, J),
+              vertice(I, J + salto),
+              vertice(I + salto, J + salto),
+            ];
+            lista.push(a, c3, b, b, c3, d);
+          }
+        }
+      }
+    }
+
+    this.grigliaP(K, mesh, p2, u2, c2, dentro, fuori, pieno);
+  },
+
+  // griglia del terreno: il centro è pieno, il bordo sfuma nelle montagne
+  grigliaP(K, mesh, p, u, c, dentro, fuori, pieno) {
+    const lontano = mesh(p, u, [...dentro, ...fuori], this.terrenoK(K, { transparent: true }));
+    lontano.renderOrder = -1;
+    const G = lontano.geometry;
+    G.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
+    const O = G.clone();
+    G.setIndex(fuori);
+    O.setIndex(dentro);
+    const m = new THREE.Mesh(O, pieno);
+    m.receiveShadow = true;
+    m.renderOrder = 0.5;
+    K.g.add(m);
+  },
+
+  // terreno: strisce parallele alla strada, poi una griglia. Con le curve strette le strisce si
+  // accorciano, altrimenti all'interno si accavallano
+  terrenoP(K, terreno) {
+    const { T, g, mesh, rnd, s0, s1 } = K;
+    const col = this.tintaP(K, terreno);
+
+    if (T.ril) {
+      return this.terrenoR(K, col);
+    }
 
     const W = clamp(T.raggio * 0.75, 18, 58);
     const mezzi = [0.6, 1.2, 2.2, 3.6, 5.5, 8, 11, 15, 20, 26, 33, 41, 50]
@@ -99,7 +311,6 @@ Object.assign(Drag.prototype, {
     vicino.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
     vicino.renderOrder = 0.5;
 
-    // griglia: il centro è pieno, il bordo sfuma nelle montagne
     const [x0, z0, x1, z1] = K.riquadro;
     const E = Math.max(14, Math.sqrt(((x1 - x0) * (z1 - z0)) / 13000));
     const nx = Math.ceil((x1 - x0) / E) + 1;
@@ -142,17 +353,7 @@ Object.assign(Drag.prototype, {
       }
     }
 
-    const lontano = mesh(p2, u2, [...dentro, ...fuori], this.terrenoK(K, { transparent: true }));
-    lontano.renderOrder = -1;
-    const G = lontano.geometry;
-    G.setAttribute('color', new THREE.Float32BufferAttribute(c2, 4));
-    const O = G.clone();
-    G.setIndex(fuori);
-    O.setIndex(dentro);
-    const m = new THREE.Mesh(O, pieno);
-    m.receiveShadow = true;
-    m.renderOrder = 0.5;
-    g.add(m);
+    this.grigliaP(K, mesh, p2, u2, c2, dentro, fuori, pieno);
   },
 
   asfaltoP(K, strada) {
@@ -193,7 +394,7 @@ Object.assign(Drag.prototype, {
     const { stendi, posa } = this.gomme(K);
     const fine = this.def.dist.at(-1);
 
-    for (let i = 0; i < rappezzi; i++) {
+    for (let i = 0; i < rappezzi * clamp(fine / 1500, 1, 4); i++) {
       const a = R(-30, fine + 120);
       const k = (rnd() * 4) | 0;
       const d = (rnd() < 0.5 ? -1 : 1) * R(0.6, hw - 1.4);
@@ -763,8 +964,26 @@ Object.assign(Drag.prototype, {
       }
     }
 
+    // alberi contati sulle foto aeree: una cifra per ogni quadrato, riga dopo riga lungo la strada
+    if (terreno.alberi) {
+      const { da, passo, n, righe } = terreno.alberi;
+
+      for (let i = 0; i < righe.length; i++) {
+        for (let k = +righe[i]; k > 0; k--) {
+          const s = da + (Math.floor(i / n) + rnd()) * passo;
+          const p = T.at(s, ((i % n) - n / 2 + rnd()) * passo);
+
+          if (!K.occupato(p.x, p.z, 1.5)) {
+            metti(p.x, p.z, true, R(0.55, 1.1), 2.4);
+          }
+        }
+      }
+    }
+
+    // le strade lunghe hanno più piante, in proporzione
+    const lunga = clamp(this.def.dist.at(-1) / 1500, 1, 4);
     F.sort((a, b) => a[2] - b[2]);
-    F.length = Math.min(F.length, [900, 2000, 3400][q]);
+    F.length = Math.min(F.length, [900, 2000, 3400][q] * Math.min(lunga, 3));
     const { pianta, fette } = this.piante(K, mat, mal);
     fette(
       F,
@@ -800,7 +1019,13 @@ Object.assign(Drag.prototype, {
       Array.from({ length: Math.round(n) }, () => lato(...d)).filter(Boolean);
     const tinta = c => c.setHSL(R(0.12, 0.24), R(0.1, 0.28), R(0.55, 0.9));
 
-    pianta('cespuglio', tanti([130, 340, 560][q] * erba, 2.2, 24), () => R(0.4, 1.3), tinta, 0);
+    pianta(
+      'cespuglio',
+      tanti([130, 340, 560][q] * erba * lunga, 2.2, 24),
+      () => R(0.4, 1.3),
+      tinta,
+      0,
+    );
     pianta(
       'cespuglio',
       K.di('cespuglio').map(o => [o.x, o.z, 0, 0, T.loc(o.x, o.z), 0, o.g || 1]),
@@ -810,7 +1035,7 @@ Object.assign(Drag.prototype, {
 
     pianta(
       'erba',
-      tanti([700, 2400, 4600][q] * erba, 0.7, 7),
+      tanti([700, 2400, 4600][q] * erba * lunga, 0.7, 7),
       () => R(0.45, 1.3),
       c =>
         secco

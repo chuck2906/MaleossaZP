@@ -128,6 +128,9 @@ const limiteInCurva = (T, c, M, g = 1) => {
   return T.lim(m * 0.94, Math.min(c.brake * 9.6, m) * 0.65);
 };
 
+// sotto questa velocità (m/s) nessuna curva è un problema
+const AIUTO_CURVE = 6;
+
 // --- guida del pilota: la usano chi gioca e, in js/previsione.js, gli avversari online
 // velocità a cui gli aiuti pieni chiudono il gas prima di una curva
 const limiteAlGas = ({ T, met }, c, aiuti) => {
@@ -780,6 +783,10 @@ class Drag {
       }
     }
 
+    for (let km = 1; km * 1000 < this.dist - 200; km++) {
+      sign(km * 1000, String(km), 'km');
+    }
+
     const arch = (v, t, bg) => {
       const p = T.at(v);
       const y = p.y;
@@ -1025,7 +1032,7 @@ class Drag {
     // curve vere: con tutti gli aiuti si chiude il gas da solo, altrimenti si avvisa per tempo
     this.cv = 0;
 
-    if (cu && !P.done && P.v > 12) {
+    if (cu && !P.done && P.v > AIUTO_CURVE) {
       const L = limiteAlGas(this, c, as);
       const v = L(P.s);
 
@@ -1785,9 +1792,9 @@ class Drag {
     for (const rivale of this.riv) {
       if (!rivale.done && !rivale.remote) {
         let secondi = this.t;
-        rivale.thr = 1;
 
         while (rivale.s < this.dist && secondi < 900) {
+          rivale.thr = 1; // le curve glielo tolgono
           this.corri(rivale, 0.01);
           rivale.s += rivale.v * 0.01;
           secondi += 0.01;
@@ -1958,13 +1965,13 @@ class Drag {
       }
 
       if (this.boschi) {
-        bosco(this.boschi, P.s, GFX.q, this.omb.tutti);
+        bosco(this.boschi, P.s, GFX.q, this.omb.tutti, c.position);
       }
 
       this.omb.prima(P, this.riv);
     } else {
       if (this.boschi) {
-        bosco(this.boschi, P.s, GFX.q);
+        bosco(this.boschi, P.s, GFX.q, false, c.position);
       }
 
       this.sun.position.set(P.x + this.sunV.x * 90, P.y + this.sunV.y * 90, P.z + this.sunV.z * 90);
@@ -2136,15 +2143,15 @@ class Drag {
     }
 
     const ctx = elemento('map').getContext('2d');
-    const pianta = this.def.curve && (this.pn ||= this.T.pianta(this.dist));
+    const pianta = this.def.curve && (this.pn ||= this.piantaHUD());
     const ascissa = pianta
-      ? spazio => 14 + (pianta(spazio)[0] / pianta.n) * 272
+      ? spazio => pianta(spazio)[0]
       : spazio => 14 + (spazio / this.dist) * 272;
     const profilo = this.prf || (this.prf = UI.profilo(this.T, this.dist));
     const base = profilo.lo;
     const altezza = profilo.top;
     const ordinata = pianta
-      ? spazio => 100 - (pianta(spazio)[1] / pianta.n) * 272
+      ? spazio => pianta(spazio)[1]
       : spazio => 176 - ((this.T.Y(spazio) - base) / altezza) * 120;
 
     if (!this.prc) {
@@ -2164,19 +2171,22 @@ class Drag {
 
       if (pianta) {
         pennello.beginPath();
-        pennello.roundRect?.(0, 40, 300, 120, 12);
+        pennello.roundRect?.(0, pianta.alto, 300, 200 - pianta.alto * 2, 12);
       }
 
       pennello.fillStyle = 'rgba(18,18,18,.6)';
       pennello.fill();
       pennello.beginPath();
 
-      for (let spazio = 0; spazio <= this.dist + 0.1; spazio += this.dist / 40) {
+      const tratti = Math.max(40, Math.round(this.dist / 15));
+
+      for (let i = 0; i <= tratti; i++) {
+        const spazio = (i / tratti) * this.dist;
         pennello.lineTo(ascissa(spazio), ordinata(spazio));
       }
 
       pennello.strokeStyle = '#fff';
-      pennello.lineWidth = pianta ? 8 : 5;
+      pennello.lineWidth = pianta ? pianta.riga : 5;
       pennello.stroke();
     }
 
@@ -2193,6 +2203,30 @@ class Drag {
       ctx.strokeStyle = '#111';
       ctx.stroke();
     }
+  }
+
+  // strada vista dall'alto, rimpicciolita finché sta nella mappa anche con i tornanti
+  piantaHUD() {
+    const pianta = this.T.pianta(this.dist);
+    const [X, Y] = [[], []];
+
+    for (let s = 0; s <= this.dist; s += 5) {
+      const [x, y] = pianta(s);
+      X.push(x);
+      Y.push(y);
+    }
+
+    const [x0, x1, y0, y1] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+    const k = Math.min(272 / (x1 - x0), 164 / Math.max(1, y1 - y0));
+    const tornanti = this.T.torna;
+    const [cx, cy] = tornanti ? [(x0 + x1) / 2, (y0 + y1) / 2] : [pianta.n / 2, 0];
+    return Object.assign(
+      s => {
+        const [x, y] = pianta(s);
+        return [150 + (x - cx) * k, 100 - (y - cy) * k];
+      },
+      { alto: tornanti ? 0 : 40, riga: tornanti ? 5 : 8 },
+    );
   }
 
   dispose() {
@@ -2516,7 +2550,14 @@ Object.assign(UI, {
 
     if (percorso.curve) {
       const pianta = tracciato.pianta(lunghezza);
-      const scala = 396 / pianta.n;
+      const lati = [];
+
+      for (let spazio = 0; spazio <= lunghezza; spazio += 5) {
+        lati.push(pianta(spazio)[0]);
+      }
+
+      const sinistra = Math.min(...lati);
+      const scala = 396 / (Math.max(...lati) - sinistra);
       const punti = [];
       let raggioMinimo = 1e9;
       let alto = 0;
@@ -2524,7 +2565,7 @@ Object.assign(UI, {
 
       for (let spazio = 0; spazio <= lunghezza; spazio += 5) {
         const [x, y] = pianta(spazio);
-        punti.push((2 + x * scala).toFixed(1) + ' ' + (-y * scala).toFixed(1));
+        punti.push((2 + (x - sinistra) * scala).toFixed(1) + ' ' + (-y * scala).toFixed(1));
         alto = Math.min(alto, -y * scala);
         basso = Math.max(basso, -y * scala);
 
@@ -2540,8 +2581,8 @@ Object.assign(UI, {
       curve =
         `<svg class="dprof" viewBox="0 ${(alto - 12).toFixed(1)} ` +
         `400 ${(basso - alto + 24).toFixed(1)}" role="img" aria-label="Strada vista dall'alto">` +
-        `<path d="M${punti.join('L')}" fill="none" stroke="#171717" stroke-width="7"/>` +
-        `<circle cx="${Math.min(392, 2 + x * scala).toFixed(1)}" cy="${(-y * scala).toFixed(1)}" ` +
+        `<path d="M${punti.join('L')}" fill="none" stroke="#171717" stroke-width="${tracciato.torna ? 4 : 7}"/>` +
+        `<circle cx="${Math.min(392, 2 + (x - sinistra) * scala).toFixed(1)}" cy="${(-y * scala).toFixed(1)}" ` +
         `r="6" fill="#ff3b12"/></svg>`;
 
       if (raggioMinimo < 400) {

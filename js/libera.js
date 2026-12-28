@@ -261,6 +261,8 @@ function schedaPista(pista, tracciato) {
     },
     // sotto i 700 m di raggio le curve contano: limitano la velocità
     ...(tracciato.raggio < 700 ? { curve: 1 } : {}),
+    // dalle strade di montagna si vede lontano: meno foschia
+    ...(pista.terreno?.rilievo ? { luce: { ...cielo.luce, foschia: [80, 9000] } } : {}),
     frena: 0.8,
     // sulle strade lunghe un TMAX arriva a 280 km/h: gli servono più di 270 m per fermarsi
     fine: dist.at(-1) + (dist.at(-1) > 700 ? 340 : 230),
