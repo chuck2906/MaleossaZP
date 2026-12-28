@@ -1275,7 +1275,7 @@ const UI = {
 
   home() {
     return (
-      `<section class="panel home"><h1>Maleossa ZP</h1>` +
+      `<section class="panel home"><h1>Maleossa ZP <small>Versione ${VERSIONE_GIOCO}</small></h1>` +
       `<p>Drag race tra scooter: strade vere, dodici sfidanti, soldi in palio.</p>\n    ` +
       Avviso.riquadro() +
       (salvataggio.persa && !gara
