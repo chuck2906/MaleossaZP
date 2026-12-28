@@ -227,8 +227,10 @@ service cloud.firestore {
     }
 
     function valida(tab, chi, d) {
-      return d.keys().hasOnly(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q'])
+      return d.keys().hasOnly(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q', 'sc'])
         && d.keys().hasAll(['n', 's', 'x', 'm', 'cc', 'cv', 'v', 't', 'd', 'q'])
+        // fatto in scia a un altro: c'è solo se è vero
+        && d.get('sc', 1) == 1
         && d.n == get(/databases/$(database)/documents/utenti/$(chi)).data.n
         && d.s is string && d.s.matches('^[a-z0-9-]{2,16}$')
         && d.x is int && d.x >= 100 && d.x <= 6000

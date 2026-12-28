@@ -169,7 +169,19 @@ La quarta di serie della Smallframe è 22/46, [2,09](https://www.getriebesalat.d
 
 Con le corse lunghe Kingwelle il cilindro resta lo stesso e cresce la cilindrata: M1X da 172 a 181 cc, M244 da 244 a 252 o 261 cc. In catalogo sono cilindri a parte, con potenza stimata.
 
-Oltre 120 km/h chi ha freni e ammortizzatori di serie serpeggia: di un terzo per ogni pezzo ancora di serie, al massimo da 155 km/h. Non toglie velocità, ma lo scooter va tenuto nella corsia. L’avviso è nella pagina della gara.
+Oltre 120 km/h chi ha freni e ammortizzatori di serie serpeggia: di un terzo per ogni pezzo ancora di serie, al massimo da 155 km/h. Non toglie velocità, ma lo scooter va tenuto dritto. L’avviso è nella pagina della gara.
+
+## Scia, sorpassi e contatti
+
+Si parte affiancati e dopo il verde la strada è tutta libera. Restano bordi, guardrail e partenza anticipata.
+
+Chi sta dietro trova meno aria: fino al 30% in meno a 2 m dalla coda, poi cala fino a zero a 25 m. Di lato è piena entro 0,4 m e finisce a 1,2 m. Conta il cx di chi sta davanti, e con due davanti solo la scia più forte. Entra ed esce in 0,3 secondi. In scia il motore scalda un po’ di più. Senza nessuno davanti la fisica non cambia.
+
+Chi tocca un altro perde velocità, e dopo i primi 60 m cade se la differenza è molta (18 km/h). Chi è davanti non può chiudere di colpo su chi ha a meno di 3 m. Gli aiuti pieni mettono in scia, fanno passare ed evitano il contatto; i medi allineano appena.
+
+I numeri sono in cima a `js/scia.js` (`SCIA` e `CONTATTO`). `Scia` decide solo quanta aria manca, e `suStrada` in `js/drag.js` moltiplica la resistenza.
+
+Online ogni telefono manda la sua posizione vera (`d`) e la scia, e tutti contano lo stesso verde (`Semaforo` in `js/previsione.js`). Ognuno decide solo delle proprie cadute, e con la rete lenta il contatto rallenta e basta. I tempi fatti in scia hanno il campo `sc` e una piccola icona accanto.
 
 ## Strade
 
@@ -343,9 +355,9 @@ Officina: `js/officina.js` ha quattro pagine. Ispezione mostra lo scooter di fia
 
 Usura: `js/usura.js`. La condizione di ogni pezzo sta in `salvataggio.usura` e cala a fine gara, solo contro avversari. Toglie potenza, rendimento, presa e tenuta dentro `calc`, tramite il campo `us` del montaggio. Regolazioni automatiche, limiti dell’antitrucco e dati mandati online usano invece lo scooter senza usura. Sotto il 75% il pezzo entra nel tagliando, sotto il 20% può cedere in gara. La lucidatura vale solo per i cilindri e riporta al 90%.
 
-Team corsa: `js/team.js` disegna stemmi, livree dello Zip e toppa del pilota, e dà il nome al meccanico. Il team viaggia nello stato della stanza (`te`), i punti squadra li tiene il direttore di gara (`tp`).
+Team corsa: `js/team.js` disegna stemma, livrea dello Zip e toppa del pilota, e dà il nome al meccanico. C’è il Team Beep Beep, e ogni giocatore può creare il suo (`js/squadra.js`): nome, colori, disegno e logo caricato da un file, ridotto sul dispositivo a 256 pixel e 30.000 caratteri. Sta in `salvataggio.sq`. In stanza il team viaggia nello stato (`te` e `sq`) e il logo a parte, una volta sola e mai durante una gara. I punti squadra li tiene il direttore di gara (`tp`), per nome: con lo stesso nome si corre per la stessa squadra.
 
-In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), stringe le corsie e mette il semaforo su un portale. Online `dividiInBatterie` in `js/net.js` divide i piloti in gare da tre e da due. Corre solo chi ha la stessa versione delle regole (`vg`).
+In tre: `Drag` accetta due avversari (`foe` come lista, poi `riv`), fa partire tutti più vicini e mette il semaforo su un portale. Online `dividiInBatterie` in `js/net.js` divide i piloti in gare da tre e da due. Corre solo chi ha la stessa versione delle regole (`vg`).
 
 Pubblicazione: la pagina carica solo `gioco.js`, generato dai sorgenti in `js/`. Dopo ogni modifica va rigenerato con `node strumenti/pacchetto.js <versione>`, che aggiorna anche i `?v=` di `index.html`.
 

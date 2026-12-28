@@ -257,7 +257,6 @@ function schedaPista(pista, tracciato) {
       cor: Math.min(2.6, Math.max(1.4, hw * 0.465)),
       bor: hw - 0.35,
       riga: hw - 0.7,
-      inv: hw < 5 ? 0.1 : 0.25,
     },
     // sotto i 700 m di raggio le curve contano: limitano la velocità
     ...(tracciato.raggio < 700 ? { curve: 1 } : {}),

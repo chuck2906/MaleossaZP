@@ -27,6 +27,8 @@ const STATO_MOTORE = [
   ['fri', 0, 1, 2],
   ['innesto', -1, 5, 0],
   ['tInn', 0, 1, 3],
+  ['psi', -0.3, 0.3, 3], // di quanto è girato rispetto alla strada
+  ['scia', 0, SCIA.max, 3], // parte d'aria che gli toglie chi ha davanti (js/scia.js)
 ];
 
 const Previsione = {
@@ -124,6 +126,7 @@ const Previsione = {
       brucia: 0,
       t: stato.t,
       s: stato.s,
+      d: stato.d,
       v: stato.v,
       peso: stato.cp,
       pitch: Math.max(0, stato.q),
@@ -185,6 +188,14 @@ const Previsione = {
     guida(gara, c, X, aiuti, X.pw * gara.met.dens, dt);
     X.v = Math.min(X.v, rivale.vMassima);
     X.s += X.v * dt;
+    // di lato va avanti così ancora un attimo, poi si raddrizza
+    X.d = clamp(X.d + X.v * Math.sin(X.psi) * dt, -gara.T.bor, gara.T.bor);
+    X.psi *= 1 - Math.min(1, dt * 2.5);
+
+    // passato un po' dal suo ultimo pacchetto, la scia si ricava da dove si vede lui adesso
+    if (X.t - rivale.base.t > 0.3) {
+      Scia.segui(X, rivale.scia || 0, dt);
+    }
   },
 
   // stato dell'avversario all'istante adesso, dal suo ultimo pacchetto
@@ -206,6 +217,8 @@ const Previsione = {
       gi: X.rpm,
       g: X.thr,
       tuck: X.tuck,
+      d: X.d,
+      psi: X.psi,
     };
   },
 
@@ -222,5 +235,97 @@ const Previsione = {
     }
 
     rivale.s = stima.s + errore - recupero * dt;
+  },
+};
+
+// Il verde online scatta insieme per tutti. Il primo della sfida fa partire il conto alla rovescia
+// quando si sono fatti sentire tutti, gli altri regolano il proprio orologio sul suo. Quanto ci mette
+// un pacchetto si misura con l'eco: ognuno rimanda agli altri l'ultima ora ricevuta e da quanto ce l'ha.
+//   ot ora di chi scrive (ms), ec eco per ognuno della sfida, cn sta contando
+const Semaforo = {
+  FERMO: -1.6, // da qui in poi le luci si accendono e l'orologio non si tocca più
+
+  primo: gara => {
+    const id = gara.posti.find(
+      posto => posto === gara.io || gara.riv.some(b => b.peer === posto && !b.gone),
+    );
+    return gara.riv.find(b => b.peer === id) || null; // null: sono io
+  },
+
+  scrivi(gara) {
+    const ora = Math.round(performance.now());
+    return {
+      ot: ora,
+      cn: gara.wt === 0 ? 1 : 0,
+      ec: gara.posti.map(id => {
+        const b = gara.riv.find(x => x.peer === id);
+        return b?.ot != null ? [b.ot, ora - b.sentito] : 0;
+      }),
+    };
+  },
+
+  leggi(gara, rivale, messaggio) {
+    const { ot, ec, t, cn } = messaggio;
+
+    // la stanza ripete anche i pacchetti già visti
+    if (!Number.isFinite(ot) || ot === rivale.ot) {
+      return;
+    }
+
+    const ora = performance.now();
+    rivale.ot = ot;
+    rivale.sentito = Math.round(ora);
+    const eco = Array.isArray(ec) && ec[gara.posti.indexOf(gara.io)];
+
+    if (!Array.isArray(eco) || !eco.every(Number.isFinite)) {
+      return;
+    }
+
+    const giro = (ora - eco[0] - eco[1]) / 1000;
+
+    if (!(giro >= 0 && giro < 10)) {
+      return;
+    }
+
+    // per la rete lenta conta com'è adesso, per l'orologio la misura migliore
+    rivale.rtt = rivale.rtt == null ? giro : rivale.rtt + (giro - rivale.rtt) * 0.2;
+
+    if (cn === 1 && Number.isFinite(t) && t < 0 && !(giro > rivale.orologio?.giro)) {
+      rivale.orologio = { giro, scarto: clamp(t, -9, 0) + giro / 2 - ora / 1000 };
+    }
+  },
+
+  // chi si sta aspettando: tutti, e poi il conto di chi dà il via
+  manca(gara) {
+    const muto = gara.riv.find(b => !b.ready && !b.gone);
+
+    if (muto || gara.wt === 0) {
+      return muto;
+    }
+
+    const primo = this.primo(gara);
+    return primo && !primo.orologio ? primo : null;
+  },
+
+  allinea(gara) {
+    const orologio = this.primo(gara)?.orologio;
+
+    if (gara.t < this.FERMO && orologio) {
+      const suo = orologio.scarto + performance.now() / 1000;
+
+      // arrivato quando le luci erano già accese: conta da solo, come chi corre senza rete
+      if (suo < this.FERMO) {
+        gara.t = suo;
+        gara.pari = 1;
+      }
+    }
+
+    if (!gara.verde && gara.t >= this.FERMO) {
+      gara.verde = 1;
+
+      for (const b of gara.riv) {
+        b.pari = gara.pari || !this.primo(gara);
+      }
+    }
   },
 };

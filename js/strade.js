@@ -5,7 +5,7 @@
 // stanno in "dati". Le altre si fanno con l'editor: vedi js/libera.js e js/paesaggio.js.
 // Campi della scheda:
 // sez: sezione della strada se diversa dalla statale (hw mezza larghezza, cor centro corsia, bor
-// limite del bordo, riga riga bianca, inv soglia di invasione).
+// limite del bordo, riga riga bianca).
 // curve: le curve vere limitano la velocità. frena: frenata automatica dopo il traguardo. fine:
 // dove stanno le barriere di fondo
 // temp: °C, alt: quota in metri, um: umidità %, vento: m/s lungo la strada (positivo contro, negativo
@@ -84,13 +84,13 @@ const grigliaQuote = (o, cl) => {
   };
 };
 
-// d positivo = lato destro nel senso di marcia (corsia del giocatore). s = 0 alla partenza
+// d positivo = lato destro nel senso di marcia (posto del giocatore alla partenza). s = 0 alla partenza
 class DragRoad {
   constructor(def = DRAGDEF) {
     this.D = DATI[def.id];
     this.def = def;
     this.ds = 5;
-    Object.assign(this, { hw: 5.6, cor: 2.6, bor: 5.75, riga: 4.9, inv: 0.25 }, def.sez);
+    Object.assign(this, { hw: 5.6, cor: 2.6, bor: 5.75, riga: 4.9 }, def.sez);
     this.x = [];
     this.z = [];
     this.y = [];

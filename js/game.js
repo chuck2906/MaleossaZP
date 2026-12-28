@@ -666,6 +666,19 @@ const HUD = {
     this.fase = null;
   },
 
+  // quanta scia si sta prendendo, accanto alla velocità: più è forte, più l'icona si riempie
+  scia(P) {
+    const parte = clamp((P.scia || 0) / SCIA.max, 0, 1);
+    const quanta = P.v > 6 && !(P.down > 0) && P.scia > SCIA.conta ? Math.ceil(parte * 10) : 0;
+
+    if (quanta !== this.sciaVista) {
+      this.sciaVista = quanta;
+      const n = this.el('scia');
+      n.classList.toggle('on', quanta > 0);
+      n.style.setProperty('--quanta', quanta * 10 + '%');
+    }
+  },
+
   // pulsante del gas sul telefono: resta premuto finché il gas è tenuto aperto
   gasTenuto(si) {
     if (si !== this.gas) {

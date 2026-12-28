@@ -5,7 +5,7 @@
 // migliore possibile. Chi sta sotto è squalificato.
 // Versione delle regole: va alzata quando cambiano catalogo o fisica. Chi ne ha un'altra deve
 // ricaricare la pagina
-const VERSIONE_REGOLE = 73;
+const VERSIONE_REGOLE = 74;
 
 const Guardia = {
   // limiti di una regolazione per lo scooter dato
@@ -150,6 +150,7 @@ const Guardia = {
 
     salvataggio.sfide = intero(salvataggio.sfide, 0, SFIDANTI.length - 1, 0);
     salvataggio.titles = intero(salvataggio.titles, 0, 99, 0);
+    salvataggio.sq = Squadre.leggi(salvataggio.sq) || undefined;
     salvataggio.team = okTeam(salvataggio.team);
 
     if (!Object.hasOwn(DIFF, salvataggio.diff)) {
@@ -212,6 +213,7 @@ const Guardia = {
       const aspetto = scooter.look;
 
       if (aspetto) {
+        aspetto.l = okLivrea(aspetto.l);
         aspetto.c = [0, 1, 2].map(indice =>
           colore(aspetto.c?.[indice], ['#ff3b12', '#ff9d1c', '#b9e51e'][indice]),
         );
@@ -482,8 +484,9 @@ const Guardia = {
   },
 
   // Il meglio che quello scooter può fare su quella strada: via perfetta, curve ignorate.
-  // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa
-  limiteScooter(montaggio, regolazioni, percorso, distanza) {
+  // Il passo è lo stesso della gara: più largo, con le frizioni al limite, dà un'altra corsa.
+  // scia: la massima che può aver trovato, zero per chi corre da solo
+  limiteScooter(montaggio, regolazioni, percorso, distanza, scia = 0) {
     // chi apre meno il gas può non far slittare la frizione: il limite non ne tiene conto
     const prestazioni = frizioneSana(calc(montaggio, regolazioni, percorso));
     const tracciato = via3d(percorso);
@@ -501,6 +504,7 @@ const Guardia = {
       while (spazio < distanza && orologio < 240) {
         const passo = 1 / 120;
         stato.tuck = 1;
+        stato.scia = scia;
         suStrada(
           prestazioni,
           stato,
@@ -558,7 +562,7 @@ const Guardia = {
           dichiarato.m === dati.lk?.m &&
           (part('cil', scooter.m.cil).cc || 70) === (+dati.lk?.cc || 70)
         ) {
-          limite = this.limiteScooter(scooter.m, scooter.a, percorso, distanza);
+          limite = this.limiteScooter(scooter.m, scooter.a, percorso, distanza, SCIA.max);
         }
       } catch (e) {}
 

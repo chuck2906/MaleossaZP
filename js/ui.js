@@ -981,6 +981,7 @@ const aspettoPilota = () => ({
   num: salvataggio.num,
   name: salvataggio.name,
   te: okTeam(salvataggio.team),
+  ...Squadre.aspettoProva(),
 });
 
 const percorsoDi = strada;
@@ -1216,6 +1217,10 @@ const UI = {
   stradaRegolazioni: null,
 
   go(pagina) {
+    if (pagina !== 'squadra') {
+      Squadre.chiudiProva();
+    }
+
     if (pagina !== 'garage') {
       this.confermaVendita = 0;
     }
@@ -1306,9 +1311,7 @@ const UI = {
       ) +
       pulsante(
         'go',
-        `Team corsa<small>` +
-          (TEAM[okTeam(salvataggio.team)]?.n || 'Scegli la squadra') +
-          `</small>`,
+        `Team corsa<small>` + esc(ilMioTeam()?.n || 'Scegli la squadra o crea la tua') + `</small>`,
         '',
         'team',
       ) +
@@ -1527,6 +1530,15 @@ const UI = {
           [1, 'Mostra fps'],
         ],
         opzioni.fps ? 1 : 0,
+      ) +
+      `<h3>Loghi dei team degli altri</h3>` +
+      scelte(
+        'loghi',
+        [
+          [1, 'Mostra'],
+          [0, 'Nascondi'],
+        ],
+        opzioni.loghi === 0 ? 0 : 1,
       ) +
       `\n      ` +
       `<h3><label for="vol">Volume</label></h3>` +
@@ -2004,22 +2016,24 @@ const UI = {
           `</p>`) +
       (`\n      ` +
         `<h3>Livrea</h3><div class="livs">` +
-        LIVERIES.map((livrea, indice) =>
-          livrea.l &&
-          (salvataggio.mount.m !== 'zip' ||
-            (livrea.l !== okTeam(salvataggio.team) &&
-              livrea.l !== aspetto.l &&
-              livrea.l !== MIEI[salvataggio.garage[salvataggio.sc].mio]?.l))
-            ? ''
-            : `<button data-a="liv" data-v="${indice}" ` +
-              (`aria-pressed="` +
-                (livrea.l
-                  ? aspetto.l === livrea.l
-                  : !aspetto.l && livrea.c.join() === aspetto.c.join()) +
-                `">`) +
-              `<i style="background:linear-gradient(100deg,${livrea.c[0]} 45%,${livrea.c[1]} 45% ` +
-              `75%,${livrea.c[2]} 75%)"></i>${livrea.name}</button>`,
-        ).join('') +
+        livree()
+          .map((livrea, indice) =>
+            livrea.l &&
+            (salvataggio.mount.m !== 'zip' ||
+              (livrea.l !== okTeam(salvataggio.team) &&
+                livrea.l !== aspetto.l &&
+                livrea.l !== MIEI[salvataggio.garage[salvataggio.sc].mio]?.l))
+              ? ''
+              : `<button data-a="liv" data-v="${indice}" ` +
+                (`aria-pressed="` +
+                  (livrea.l
+                    ? aspetto.l === livrea.l
+                    : !aspetto.l && livrea.c.join() === aspetto.c.join()) +
+                  `">`) +
+                `<i style="background:linear-gradient(100deg,${livrea.c[0]} 45%,${livrea.c[1]} 45% ` +
+                `75%,${livrea.c[2]} 75%)"></i>${esc(livrea.name)}</button>`,
+          )
+          .join('') +
         `</div>` +
         (salvataggio.mount.m === 'zip' && !salvataggio.team
           ? `<p class="fine">Le livree complete dei team si sbloccano entrando in una ` +
@@ -2066,10 +2080,10 @@ const UI = {
         `<p>Crea una stanza e passa il codice agli amici, oppure entra nella loro. Si corre ` +
         `in due o in tre insieme, con tabellone fino a dodici piloti, ognuno con il proprio ` +
         `scooter.</p><div class="cols">${Conto.campo('onn', 'Il tuo nome')}</div><p>` +
-        (salvataggio.team
+        (ilMioTeam()
           ? stemmaImg(okTeam(salvataggio.team), 40) +
             ' Corri per <b>' +
-            TEAM[okTeam(salvataggio.team)].n +
+            esc(ilMioTeam().n) +
             '</b>.'
           : 'Corri senza squadra.') +
         ` ` +
@@ -2094,7 +2108,7 @@ const UI = {
     }
 
     const sonoDirettore = rete.isHost;
-    const pronti = rete.piloti.length - rete.versioniVecchie().length;
+    const pronti = rete.piloti.filter(pilota => pilota.raw.vg === VERSIONE_REGOLE).length;
     return (
       `<section class="panel"><header>${pulsante('leave', 'Esci', 'back')}` +
       `<h1>Stanza ${esc(rete.code.toUpperCase())}</h1></header><div class="scroller">` +
@@ -2106,7 +2120,7 @@ const UI = {
             `<li><i style="background:linear-gradient(100deg,${pilota.look.c[0]} 55%,${pilota.look.c[1]} ` +
             `55% 80%,${pilota.look.c[2]} 80%);color:${inkOn(pilota.look.c[0])}">${pilota.look.num}</i>` +
             `${stemmaImg(pilota.look.te, 48)}<span><b>${esc(pilota.look.name)}, ${pilota.look.cc} cc</b>` +
-            `${pilota.look.te ? TEAM[pilota.look.te].n + '. ' : ''}${pilota.me ? 'Tu' : ''}` +
+            `${okTeam(pilota.look.te) ? esc(squadraDi(pilota.look.te).n) + '. ' : ''}${pilota.me ? 'Tu' : ''}` +
             (pilota === rete.direttore
               ? pilota.me
                 ? ', direttore di gara'
@@ -2125,6 +2139,10 @@ const UI = {
         )
         .join('') +
       `</ul>\n      ` +
+      (rete.versioniVecchie().length
+        ? `<p role="status"><b>Versioni diverse del gioco.</b> Prima del via e della posta deve ` +
+          `ricaricare la pagina: ${esc(rete.daRicaricare())}.</p>`
+        : '') +
       `${Sfide.nellaStanza()}${this.squadre()}${this.tabellone()}${this.posta()}` +
       (rete.tabellone && this.comandiDirettore()
         ? `<div class="row">${this.comandiDirettore()}</div>`
@@ -2139,17 +2157,6 @@ const UI = {
             ],
             this.scelteGara.pilotiInPista || 3,
           ) +
-          (rete.versioniVecchie().length
-            ? `<p><b>` +
-              esc(
-                rete
-                  .versioniVecchie()
-                  .map(pilota => pilota.look.name)
-                  .join(', '),
-              ) +
-              `</b>: versione vecchia del gioco. Per correre bisogna ricaricare la pagina e ` +
-              `rientrare.</p>`
-            : '') +
           `<h3>Posta a testa</h3>` +
           scelte(
             'opost',
@@ -2758,8 +2765,9 @@ const AZIONI = {
   },
 
   liv(indice) {
-    salvataggio.look.c = [...LIVERIES[indice].c];
-    salvataggio.look.l = LIVERIES[indice].l || 0;
+    const livrea = livree()[indice];
+    salvataggio.look.c = [...livrea.c];
+    salvataggio.look.l = livrea.l || 0;
     salva();
     garage.refresh();
     UI.ridisegna();
@@ -2830,6 +2838,12 @@ const AZIONI = {
     salvataggio.opt.fps = +scelta;
     salva();
     document.getElementById('fps').hidden = !+scelta;
+    UI.ridisegna();
+  },
+
+  loghi(scelta) {
+    salvataggio.opt.loghi = +scelta;
+    salva();
     UI.ridisegna();
   },
 

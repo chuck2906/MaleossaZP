@@ -121,6 +121,7 @@ const Recupero = {
       name: ora.name === 'Pilota' ? vecchio.name : ora.name,
       num: ora.name === 'Pilota' ? vecchio.num : ora.num,
       team: ora.team || vecchio.team,
+      sq: ora.sq || vecchio.sq,
       sfide: Math.max(ora.sfide | 0, vecchio.sfide | 0),
       titles: Math.max(ora.titles | 0, vecchio.titles | 0),
       vinti: unione(vecchio.vinti, ora.vinti),

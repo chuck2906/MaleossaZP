@@ -560,7 +560,7 @@ function pathText(x, t, px, py, h, col, o = {}) {
     x.strokeStyle = o.st;
     x.lineWidth = h * 0.14;
     x.lineJoin = 'round';
-    x.strokeText(t, 0, 0);
+    x.strokeText(t, 0, 0, o.max);
   }
 
   x.fillText(t, 0, 0, o.max);
@@ -595,7 +595,7 @@ function drawAtlas(look, size) {
   };
 
   const plate = lum(c1) > 0.7 && lum(c2) > 0.7 ? '#ffd400' : '#ffffff';
-  const team = !FORME[look.f] && okLivrea(look.l);
+  const team = !FORME[look.f] && livreaDi(look);
   const ottica = team === LIVREA_OTTICA;
   const te = okTeam(look.te);
 
@@ -889,7 +889,7 @@ function drawAtlas(look, size) {
         );
         pathText(x, 'MALOSSI', X(0.72), H * 0.88, 34, i2, { sx: 1.2, max: 180 });
 
-        if (te) {
+        if (te && !Adesivo.serve(look)) {
           stemma(x, te, X(0.73), H * 0.555, 45);
         }
       });
@@ -1169,10 +1169,15 @@ function drawAtlas(look, size) {
 
       if (ottica) {
         logoOttica(x, q[0], q[1] - 5, look.f === 1 ? 142 : 104);
+      } else if (team && Squadre.pronto(squadraDi(team))) {
+        x.save();
+        x.translate(q[0], q[1] - 2);
+        Squadre.figura(x, squadraDi(team), look.f === 1 ? 92 : 70);
+        x.restore();
       } else {
         pathText(
           x,
-          team ? TEAM[team].n.toUpperCase() : 'MALOSSI',
+          team ? squadraDi(team).n.toUpperCase() : 'MALOSSI',
           q[0],
           q[1],
           look.f === 1 ? 34 : 24,
@@ -1589,6 +1594,8 @@ class Scooter {
         p.scale.z = 1 - i * 0.03;
       }
     }
+
+    Adesivo.metti(this, mo);
 
     if (this.rider) {
       this.body.add(this.rider);

@@ -111,7 +111,7 @@ const Classifica = {
         k,
         typeof v === 'string'
           ? { stringValue: v }
-          : ['x', 'cc', 'd', 'g'].includes(k)
+          : ['x', 'cc', 'd', 'g', 'sc'].includes(k)
             ? { integerValue: String(Math.round(v)) }
             : { doubleValue: v },
       ]),
@@ -142,8 +142,9 @@ const Classifica = {
       for (const distanza of percorso.dist) {
         for (const o of salvataggio.tempi[percorso.id + '_' + distanza] || []) {
           if (o.m) {
-            const { m, cc, cv, v, t, d } = o;
-            prova({ s: percorso.id, x: distanza, m, cc, cv: cv || 0, v: v || 0, t, d });
+            const { m, cc, cv, v, t, d, sc } = o;
+            const riga = { s: percorso.id, x: distanza, m, cc, cv: cv || 0, v: v || 0, t, d };
+            prova(sc ? { ...riga, sc: 1 } : riga);
           }
         }
       }
@@ -229,6 +230,12 @@ const Classifica = {
     } catch (e) {
       if (e.message !== 'PERMISSION_DENIED') {
         throw e;
+      }
+
+      // regole di Firestore non ancora aggiornate: il tempo vale lo stesso, senza l'icona
+      if (riga.sc) {
+        const { sc, ...senza } = riga;
+        return this.scrivi(nome, senza);
       }
 
       // rifiutato: ce n'è già uno più veloce, o non è credibile. In ogni caso non si insiste
@@ -393,13 +400,13 @@ const Classifica = {
       ? `<ol class="tempi">` +
           buone
             .map(
-              ({ n, id, m, cc, cv, v, t, d }, indice) =>
+              ({ n, id, m, cc, cv, v, t, d, sc }, indice) =>
                 `<li><b>${indice + 1}</b><span>${esc(n)}` +
                 `${id === Conto.dati.u ? ' (tu)' : ''}<small>` +
                 `${MODELLI[m].n}, ${Math.round(cc)} cc, ${decimale(cv)} CV, uscita a ` +
                 `${Math.round(v)} km/h. ${new Date(d).toLocaleDateString('it-IT')}</small></span>` +
                 (Capo.suo() && id !== Conto.dati.u ? this.togliRiga(nome, id, n) : '') +
-                `<em>${fmt(t)}</em></li>`,
+                `<em>${fmt(t)}${sc === 1 ? Scia.icona : ''}</em></li>`,
             )
             .join('') +
           `</ol>`

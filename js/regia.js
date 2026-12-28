@@ -285,6 +285,99 @@ class Scie {
   }
 }
 
+// Fili d'aria ai due lati di chi è in scia: trattini sottili che scorrono indietro, più visibili
+// quando la scia è forte. Un solo disegno, niente quando non serve
+class Fili {
+  constructor(g) {
+    const N = (this.N = 7);
+    const r = mulberry(31);
+    // lato, distanza dallo scooter, altezza, lunghezza, punto di partenza
+    this.L = [...Array(N * 2)].map((_, i) => [
+      i % 2 ? 1 : -1,
+      0.62 + r() * 0.4,
+      0.35 + ((i >> 1) / N) * 1.25 + r() * 0.1,
+      0.7 + r() * 0.8,
+      r(),
+    ]);
+    const G = (this.G = new THREE.BufferGeometry());
+    this.p = new THREE.BufferAttribute(new Float32Array(N * 24), 3).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    this.c = new THREE.BufferAttribute(new Float32Array(N * 16), 2).setUsage(
+      THREE.DynamicDrawUsage,
+    );
+    G.setAttribute('position', this.p);
+    G.setAttribute('uv', this.c);
+    G.setIndex([...Array(N * 2)].flatMap((_, i) => [0, 1, 2, 1, 3, 2].map(k => i * 4 + k)));
+    this.m = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+      vertexShader:
+        'varying vec2 u;void main(){u=uv;' +
+        'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        'varying vec2 u;void main(){float e=1.-u.x*u.x;' +
+        'gl_FragColor=vec4(vec3(.9,.95,1.),e*u.y);\n#include ' +
+        '<tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    });
+    this.o = new THREE.Mesh(G, this.m);
+    this.o.frustumCulled = false;
+    this.o.renderOrder = 6;
+    this.o.visible = false;
+    this.t = 0;
+    g.add(this.o);
+  }
+
+  agg(cam, P, dt) {
+    const forza =
+      P.down > 0 ? 0 : clamp((P.scia || 0) / SCIA.max, 0, 1) * clamp((P.v - 8) / 14, 0, 1);
+    this.o.visible = forza > 0.08;
+
+    if (!this.o.visible) {
+      return;
+    }
+
+    // con meno movimento restano, più tenui e quasi fermi
+    const calmo = ridotto();
+    this.t += dt * (calmo ? 0.25 : 0.9 + P.v * 0.035);
+    const c = Math.cos(P.h);
+    const s = Math.sin(P.h);
+    let j = 0;
+
+    for (const [lato, largo, alto, lungo, da] of this.L) {
+      const k = (this.t + da) % 1;
+      const f = 1.9 - k * 3.6; // dal muso a dietro la coda
+      const vede = forza * Math.sin(k * Math.PI) * (calmo ? 0.16 : 0.34);
+      const l = lato * (largo + k * k * 0.25);
+
+      for (const [avanti, luce] of [
+        [f, vede],
+        [f - lungo, 0],
+      ]) {
+        _r1.set(P.x + c * avanti - s * l, P.y + alto, P.z + s * avanti + c * l);
+        _r2.set(c, 0, s).cross(_r3.subVectors(cam.position, _r1)).normalize().multiplyScalar(0.009);
+        this.p.setXYZ(j, _r1.x + _r2.x, _r1.y + _r2.y, _r1.z + _r2.z);
+        this.c.setXY(j++, -1, luce);
+        this.p.setXYZ(j, _r1.x - _r2.x, _r1.y - _r2.y, _r1.z - _r2.z);
+        this.c.setXY(j++, 1, luce);
+      }
+    }
+
+    this.p.needsUpdate = this.c.needsUpdate = true;
+  }
+
+  dispose() {
+    this.G.dispose();
+    this.m.dispose();
+  }
+}
+
 const _r1 = new THREE.Vector3();
 const _r2 = new THREE.Vector3();
 const _r3 = new THREE.Vector3();
@@ -292,9 +385,12 @@ const _r3 = new THREE.Vector3();
 class Regia {
   constructor(r) {
     this.r = r;
+    // le riprese prima del via sono disegnate per chi parte a destra: a sinistra si specchiano
     this.kd = r.T.cor / 2.6;
+    this.lato = r.mio < 0 ? -1 : 1;
     this.pv = new Polveri(r.g, GFX.q, r.def.sunC);
     this.sc = new Scie(r.g, r.bikes);
+    this.fili = new Fili(r.g);
     this.d = r.P.d;
     this.ac = 0;
     this.vp = 0;
@@ -652,6 +748,7 @@ class Regia {
 
     if (!k && r.cm === 1 && !(P.down > 0)) {
       this.sc.agg(c, P, false, dt);
+      this.fili.agg(c, P, dt);
       return false;
     }
 
@@ -662,21 +759,27 @@ class Regia {
     const lungo = r.cm === 2;
     const vk = 1 - Math.exp(-P.v / 26);
 
-    const v =
+    // sul telefono la visuale si sposta verso gli avversari: da che parte sono lo dice r.versoRivali
+    const largo =
       r.R && por ? (r.a3 ? lerp(this.kd < 1 ? 1.85 : 2.5, r.cor / 2, dolce(P.v / 9)) : 1.85) : 0;
+    const v = largo * r.versoRivali(dt);
 
     const D =
       (lungo ? 6.1 : 3.5) +
-      v * 2.4 -
+      largo * 2.4 -
       vk * 0.35 +
       (r.a3 ? (por ? 1.2 : 0.9) * (1 - vk) : 0) +
       this.ac * 0.065;
 
-    const H = (lungo ? 2.35 : 1.34) + v * 0.35 - vk * 0.08;
+    const H = (lungo ? 2.35 : 1.34) + largo * 0.35 - vk * 0.08;
     const o = T.at(P.s - D, this.d - v);
     const l = T.at(P.s + 5 + vk * 5, (this.d + P.d) / 2 - v);
     const x = this.tv;
-    const am = (0.0042 * Math.min(1.5, (P.v / 36) ** 1.6) + this.urto * this.urto * 0.05) * rid;
+    // vicino alla coda di chi sta davanti l'aria è mossa e la visuale trema appena
+    const mossa = clamp((P.scia || 0) / SCIA.max - 0.55, 0, 0.45) * Math.min(1, P.v / 25);
+    const am =
+      (0.0042 * Math.min(1.5, (P.v / 36) ** 1.6) + this.urto * this.urto * 0.05 + mossa * 0.012) *
+      rid;
     let fov = 55 + 30 * vk + clamp(this.ac, 0, 8) * 0.45 + (por ? 13 : 0);
     this.pos.set(o.x, o.y + H, o.z);
     this.occ.set(l.x, l.y + 0.42, l.z);
@@ -685,7 +788,7 @@ class Regia {
     if (k) {
       const kd = this.kd;
 
-      const f = (p, q, g, k = kd) => {
+      const f = (p, q, g, k = kd * this.lato) => {
         const a = T.at(p[0], p[1] * k);
         const b = T.at(q[0], q[1] * k);
         return [
@@ -789,6 +892,7 @@ class Regia {
     _r1.y -= s1 * A * 1.2;
     c.lookAt(_r1);
     this.sc.agg(c, P, !!k, dt);
+    this.fili.agg(c, P, dt);
     return true;
   }
 
@@ -798,5 +902,6 @@ class Regia {
     removeEventListener('keydown', this.giu, true);
     this.pv.dispose();
     this.sc.dispose();
+    this.fili.dispose();
   }
 }

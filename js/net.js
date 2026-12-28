@@ -18,10 +18,10 @@ const dividiInBatterie = (piloti, perGara) => {
 
 // Campi trasmessi nella stanza. Restano brevi perché li leggono anche gli altri browser: cambiarli
 // rompe l'online con chi ha un'altra versione.
-//   k nome, lk aspetto (te team, zv zavorra), ho quando è nata la stanza, vg versione delle regole
+//   k nome, lk aspetto (te team, sq quello creato dal giocatore, zv zavorra), ho quando è nata la stanza, vg versione delle regole
 //   rid gara in corso, tk tipo, st strada, ds distanza, rd turno, nc piloti per gara, gr iscritti
 //   bt posta chiesta, bg posta della gara, pk posta accettata, pr gara a cui vale, fo chiudi il turno
-//   tp punti dei team, ch chat, cf scooter dichiarato, uz condizione dei suoi pezzi
+//   tp punti dei team (nome: punti), ch chat, cf scooter dichiarato, uz condizione dei suoi pezzi
 //   sc e sm strada e distanza scelte dal direttore, mo comandi e stato del motore (previsione.js)
 //   bf firma del proprietario (capo.js), og gara di cui sta ancora guardando pista o risultati,
 //   rv gara di cui vuole la rivincita
@@ -96,6 +96,7 @@ const Net = {
         np: aspetto.np ? 1 : 0,
         l: okLivrea(aspetto.l),
         te: okTeam(aspetto.te),
+        sq: this.squadraMia(),
         zv: aspetto.zv || 0,
         mc: aspetto.mc ? 1 : 0,
         fr: fuoriRegola(salvataggio.mount) ? 1 : 0,
@@ -115,6 +116,12 @@ const Net = {
       },
     );
     Chat.apri();
+  },
+
+  // il team creato da me, senza logo: quello parte una volta sola (p2p.js)
+  squadraMia() {
+    const T = okTeam(salvataggio.team) === TEAM_MIO && Squadre.mia();
+    return T ? { n: T.n, c: T.c, g: T.g } : null;
   },
 
   // direttore è solo chi ha aperto la stanza: lo dice il collegamento, non il messaggio
@@ -146,7 +153,12 @@ const Net = {
         tb: aspetto.tb === 1 ? 1 : 0,
         np: aspetto.np === 1 ? 1 : 0,
         l: okLivrea(aspetto.l),
-        te: okTeam(aspetto.te),
+        te:
+          aspetto.te === TEAM_MIO
+            ? Squadre.registra(aspetto.sq, voce.logo)
+            : aspetto.te === 1
+              ? 1
+              : 0,
         zv: clamp(Math.round(+aspetto.zv) || 0, 0, 20),
         mc: aspetto.mc === 1 ? 1 : 0,
         fr: aspetto.fr === 1 ? 1 : 0,
@@ -264,6 +276,21 @@ const Net = {
   postaRichiesta() {
     const importo = +this.direttore?.raw.bt || 0;
     return [50, 100, 250, 500, 1000].includes(importo) ? importo : 0;
+  },
+
+  // con chi ha un'altra versione non si parte e non si mette posta: prima si ricarica
+  // Rende i nomi di chi ha la più vecchia
+  daRicaricare() {
+    if (!this.versioniVecchie().length) {
+      return '';
+    }
+
+    const versione = pilota => +pilota.raw.vg || 0;
+    const ultima = Math.max(...this.piloti.map(versione));
+    return this.piloti
+      .filter(pilota => pilota.raw.k && versione(pilota) < ultima)
+      .map(pilota => (pilota.me ? 'tu' : pilota.look.name))
+      .join(', ');
   },
 
   accettaPosta(pilota) {
@@ -577,13 +604,30 @@ const Net = {
 
   // chi ha un'altra versione non si può controllare: non corre
   versioniVecchie() {
-    return this.piloti.filter(pilota => pilota.raw.vg !== VERSIONE_REGOLE);
+    return this.piloti.filter(pilota => pilota.raw.k && pilota.raw.vg !== VERSIONE_REGOLE);
   },
 
   // solo: chi corre la rivincita. Altrimenti tutta la stanza, tranne chi è ancora ai risultati
-  nuovoTabellone(strada, distanza, solo) {
+  nuovoTabellone(strada, distanza, solo, attesa = 0) {
+    clearTimeout(this.attesaVia);
     if (salvataggio.posta) {
       UI.toast('C’è ancora una posta in gioco: aspetta la fine della gara');
+      return;
+    }
+
+    if (this.daRicaricare()) {
+      UI.toast('Versioni diverse del gioco. Deve ricaricare la pagina: ' + this.daRicaricare());
+      return;
+    }
+
+    // chi è appena entrato non ha ancora detto chi è: lo si aspetta un attimo
+    if (attesa < 10 && this.piloti.some(pilota => !pilota.raw.k)) {
+      const { collegamento } = this;
+      this.attesaVia = setTimeout(() => {
+        if (collegamento && this.collegamento === collegamento && this.isHost) {
+          this.nuovoTabellone(strada, distanza, solo, attesa + 1);
+        }
+      }, 300);
       return;
     }
 

@@ -3,7 +3,9 @@
 // di 1621 x 576: [colore, forma], oppure [[x0, y0, x1, y1, colori della sfumatura], forma]
 const LIVREA_OTTICA = 90;
 
-const okLivrea = l => (l === LIVREA_OTTICA ? l : okTeam(l));
+const okLivrea = l => (l === LIVREA_OTTICA || l === 1 || l === TEAM_MIO ? l : 0);
+// la livrea del proprio team vale solo per chi ci corre
+const livreaDi = ({ l, te }) => (l === TEAM_MIO ? (te === 1 ? 0 : okTeam(te)) : okLivrea(l));
 
 const LOGO_OTTICA = [
   [

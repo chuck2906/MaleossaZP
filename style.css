@@ -920,6 +920,13 @@ input[type='color'] {
     0 1px 2px #000,
     0 0 9px #000c;
 }
+/* la spiegazione della prima gara: una riga sola anche sul telefono */
+#warn.riga {
+  text-wrap: balance;
+}
+.touch #warn.riga {
+  font-size: 17px;
+}
 #msgs p {
   display: table;
   margin: 2px auto;
@@ -995,6 +1002,38 @@ input[type='color'] {
 #spd {
   font-size: 42px;
   line-height: 1;
+}
+/* quanta scia si prende, sopra a km/h: si riempie da sinistra */
+.vals span:first-child {
+  position: relative;
+}
+#scia {
+  position: absolute;
+  right: -14px;
+  bottom: 22px;
+  padding: 1px 6px 1px 5px;
+  border: 1px solid var(--lime);
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--lime) var(--quanta, 0%), #0008 var(--quanta, 0%));
+  color: #fff;
+  font: italic 800 12px/1.2 var(--t);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 2px #000,
+    0 0 3px #000;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#scia.on {
+  opacity: 1;
+}
+/* accanto ai tempi fatti con la scia */
+.iscia {
+  width: 0.85em;
+  height: 0.7em;
+  margin-left: 5px;
+  vertical-align: baseline;
+  opacity: 0.75;
 }
 .hot {
   color: #ff6a4a;
@@ -2189,6 +2228,15 @@ input[type='color'] {
   color: var(--ink);
   padding: 2px 8px;
 }
+.sqtesta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.sqtesta > div {
+  flex: 1;
+  min-width: 0;
+}
 .squadre {
   list-style: none;
   margin: 0;
@@ -2966,6 +3014,12 @@ button.link {
   }
   .mychron #spd {
     font-size: 32px;
+  }
+  .mychron #scia {
+    right: -8px;
+    bottom: 17px;
+    padding: 0 4px;
+    font-size: 9px;
   }
   .mychron .scale {
     font-size: 11px;

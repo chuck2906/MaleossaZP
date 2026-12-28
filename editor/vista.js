@@ -77,7 +77,7 @@
       st: def.id,
       a3: false,
       cor: T.cor,
-      inv: T.inv,
+      mio: T.cor,
       rnd: mulberry(1),
       bikes: [],
       riv: [],

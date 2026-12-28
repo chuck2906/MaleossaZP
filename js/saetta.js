@@ -297,13 +297,13 @@ const alt = (() => {
   return v => lineare(T, v);
 })();
 
-// Sfondo della fiancata per gli altri team: bandiera a scacchi, onde sonore, graffi
-function sfondoTeam(x, te, c) {
+// Sfondo della fiancata per il team del giocatore. g: 0 solo linee, 1 bandiera a scacchi, 2 onde, 3 graffi
+function sfondoTeam(x, g, c) {
   x.save();
   x.lineCap = 'round';
   x.lineJoin = 'round';
 
-  if (te === 2) {
+  if (g === 1) {
     x.transform(1, 0.24, -0.35, 1, 452, 300);
 
     for (let i = 0; i < 4; i++) {
@@ -313,7 +313,7 @@ function sfondoTeam(x, te, c) {
         x.fillRect(-i * 17, j * 15, 17, 15);
       }
     }
-  } else if (te === 3) {
+  } else if (g === 2) {
     x.strokeStyle = c[1];
 
     for (let i = 0; i < 5; i++) {
@@ -323,7 +323,7 @@ function sfondoTeam(x, te, c) {
       x.arc(560, 476, 96 + i * 30, 2.55, 4.1);
       x.stroke();
     }
-  } else {
+  } else if (g === 3) {
     x.fillStyle = c[2];
 
     for (let i = 0; i < 4; i++) {
@@ -369,7 +369,8 @@ function fiancoTeam(X, reg, look) {
     x.restore();
   };
 
-  const te = okLivrea(look.l) || 1;
+  const te = livreaDi(look) || 1;
+  const T = squadraDi(te); // null per Ottica Vaccaro
 
   const testo = (t, a, b, H, col, o) => {
     x.save();
@@ -421,15 +422,13 @@ function fiancoTeam(X, reg, look) {
 
     if (te === 1) {
       scia(x, 470, 486, 250, 340, 30, 74);
+      x.translate(519, 470);
+      x.rotate(0.06);
+      x.scale(0.86, 0.86);
+      saetta(x, c);
     } else {
-      sfondoTeam(x, te, c);
+      sfondoTeam(x, T.g, c);
     }
-
-    x.translate(519, 470);
-    x.rotate(te === 1 ? 0.06 : 0.1);
-    const g = te === 1 ? 0.86 : 0.92;
-    x.scale(g, g);
-    FIGURE[te](x, c, mir);
   });
 
   if (te === LIVREA_OTTICA) {
@@ -438,29 +437,21 @@ function fiancoTeam(X, reg, look) {
     x.scale(k, k);
     logoOttica(x, mir ? w - (458 - ox) : 458 - ox, 430 - oy, 258, mir ? -0.2 : 0.2);
     x.restore();
+  } else if (te === 1) {
+    const [a, b] = T.r;
+    testo(a, 366, 386, 36, c[0], { rot: 0.24, sx: 1.2, max: 140 });
+    testo(b, 378, 425, 48, '#d3151d', { rot: 0.24, sx: 1.05, max: 140, st: '#fff' });
   } else {
-    const [a, b] = TEAM[te].r;
-
-    const k = [
-      0,
-      [c[0], '#d3151d', '#fff', 48],
-      ['#fff', '#fff', _O, te === 2 ? 74 : 62],
-      ['#fff', c[1], _O, 58],
-      ['#fff', c[2], _O, 66],
-    ][te];
-
-    testo(a, 366, te === 1 ? 386 : 382, 36, k[0], {
-      rot: 0.24,
-      sx: 1.2,
-      max: 140,
-      ...(te > 1 ? { st: _O } : {}),
-    });
-    testo(b, 378, te === 1 ? 425 : 430, k[3], k[1], {
-      rot: 0.24,
-      sx: te === 2 ? 1.5 : 1.05,
-      max: 140,
-      st: k[2],
-    });
+    // anche il logo del team, sopra al disegno
+    x.save();
+    x.scale(k, k);
+    x.translate(mir ? w - (532 - ox) : 532 - ox, 466 - oy);
+    x.rotate(mir ? -0.1 : 0.1);
+    Squadre.figura(x, T, 182);
+    x.restore();
+    const [a, b] = T.r;
+    testo(a, 366, 382, 36, '#fff', { rot: 0.24, sx: 1.2, max: 140, st: _O });
+    testo(b, 376, 430, 60, '#fff', { rot: 0.24, sx: 1.05, max: 128, st: _O });
   }
 
   if (te !== LIVREA_OTTICA) {

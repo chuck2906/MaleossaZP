@@ -145,6 +145,10 @@ const P2P = {
     const dice = t => this.dice?.(t);
     const data = new Map();
     const conns = new Map();
+    // Loghi dei team, uno per pilota: pesano, quindi passano una volta sola e mai durante una gara. In
+    // stanza l'aspetto non cambia: è quello con cui si entra
+    const loghi = new Map();
+    const mioLogo = () => (Net.squadraMia() && Squadre.mia().logo) || '';
     let peer = null;
     let me = null;
     let cb = null;
@@ -175,6 +179,7 @@ const P2P = {
             sameTab: id === me,
             kind: 'viewer',
             presence: d,
+            logo: id === me ? mioLogo() : loghi.get(id),
           })),
         });
       }
@@ -293,8 +298,10 @@ const P2P = {
 
       conns.delete(id);
       data.delete(id);
+      loghi.delete(id);
 
       for (const o of conns.values()) {
+        o.loghi.delete(id);
         o.dirty.delete(id);
         o.gone.push(id);
       }
@@ -485,12 +492,29 @@ const P2P = {
           }
 
           verificata = true;
+
+          if (mioLogo()) {
+            c.send({ g: mioLogo() });
+          }
+
+          return;
+        }
+
+        if (m.g) {
+          const [chi, logo] = Array.isArray(m.g) ? m.g : [];
+
+          if (data.has(chi) && chi !== me && Squadre.logoValido(logo)) {
+            loghi.set(chi, logo);
+            fire();
+          }
+
           return;
         }
 
         for (const x of Array.isArray(m.x) ? m.x : []) {
           if (x !== me) {
             data.delete(x);
+            loghi.delete(x);
           }
         }
 
@@ -604,6 +628,7 @@ const P2P = {
             conns.set(c.peer, {
               c,
               dirty: new Set(data.keys()),
+              loghi: new Set([me, ...loghi.keys()].filter(id => id !== c.peer)),
               gone: v ? v.gone : [],
               seen: Date.now(),
             });
@@ -625,6 +650,20 @@ const P2P = {
 
             if (m.bye) {
               return drop(c.peer);
+            }
+
+            // il suo logo: vale il primo
+            if (m.g && !o.logo && Squadre.logoValido(m.g)) {
+              o.logo = true;
+              loghi.set(c.peer, m.g);
+
+              for (const [k, altro] of conns) {
+                if (k !== c.peer) {
+                  altro.loghi.add(c.peer);
+                }
+              }
+
+              fire();
             }
 
             if (small(m.d)) {
@@ -708,6 +747,21 @@ const P2P = {
           }
 
           if (!o.c?.open || (o.c.dataChannel?.bufferedAmount || 0) > CODA_MASSIMA) {
+            continue;
+          }
+
+          // un logo per volta, a fila vuota e dopo che chi lo riceve conosce già quel pilota
+          if (o.loghi.size && !gara && !o.dirty.size && !o.c.dataChannel?.bufferedAmount) {
+            const [id] = o.loghi;
+            const logo = id === me ? mioLogo() : loghi.get(id);
+            o.loghi.delete(id);
+
+            if (logo) {
+              try {
+                o.c.send({ g: [id, logo] });
+              } catch (e) {}
+            }
+
             continue;
           }
 

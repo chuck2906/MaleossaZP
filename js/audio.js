@@ -597,8 +597,14 @@ const Snd = {
       P.down > 0 ? 0.06 : 0.42 + 0.2 * P.thr,
     );
     this.turbo(P.bo || 0, P.thr);
-    this.wind.g.gain.setTargetAtTime(Math.min(0.3, (P.v / 40) ** 2 * 0.3), t, 0.1);
-    this.wind.b.frequency.setTargetAtTime(300 + P.v * 22, t, 0.1);
+    // in scia il vento cala: più piano e più cupo
+    const scia = (P.scia || 0) / SCIA.max;
+    this.wind.g.gain.setTargetAtTime(
+      Math.min(0.3, (P.v / 40) ** 2 * 0.3) * (1 - 0.55 * scia),
+      t,
+      0.1,
+    );
+    this.wind.b.frequency.setTargetAtTime((300 + P.v * 22) * (1 - 0.3 * scia), t, 0.1);
 
     const sq =
       P.down > 0 && P.v > 2

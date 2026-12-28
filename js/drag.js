@@ -3,7 +3,6 @@
 const MOTIVI_STOP = [
   'Fermo',
   'Partenza anticipata',
-  'Invasione di corsia',
   'Caduta!',
   'Ribaltato!',
   'Ritirato',
@@ -52,7 +51,7 @@ function scooterSfidante(sfidante) {
 }
 
 // Un passo di fisica su strada: stessa funzione per giocatore, rivali e quota. o: comandi e pilota;
-// g: aderenza del giorno; w: vento
+// g: aderenza del giorno; w: vento. X.scia: parte dell'aria tolta da chi sta davanti (js/scia.js)
 const suStrada = (c, X, o, M, gr, w, h, g = 1) => {
   const v = X.v;
   const a = c.grip * M.grip * g * 0.9;
@@ -63,7 +62,8 @@ const suStrada = (c, X, o, M, gr, w, h, g = 1) => {
       ter: g,
       ade: F => a * (G * 0.6 + 0.5 * Math.min(F, 11)),
       res:
-        aria((0.52 - 0.1 * (X.tuck ?? 1)) * c.cx, v + (v > 1 ? w : 0), M) / c.mass +
+        aria((0.52 - 0.1 * (X.tuck ?? 1)) * c.cx * (1 - (X.scia || 0)), v + (v > 1 ? w : 0), M) /
+          c.mass +
         0.18 +
         G * Math.sin(Math.atan(gr)),
       ...o,
@@ -244,7 +244,8 @@ function quota(sfidante, prestazioniMie) {
     tempoSfidante(scooterSfidante(sfidante), sfidante.k, distanza) +
     (sfidante.riflessi ? sfidante.riflessi + 0.03 : 0.27) +
     (1 - sfidante.k) * 2;
-  const probabilita = 1 / (1 + Math.exp((tempoMio - tempoSuo) / (0.35 + 0.0011 * distanza)));
+  const distacco = Scia.accorcia(tempoMio - tempoSuo, distanza, Scia.arte(sfidante));
+  const probabilita = 1 / (1 + Math.exp(distacco / (0.35 + 0.0011 * distanza)));
   return (
     Math.round(
       clamp(
@@ -388,11 +389,12 @@ class Drag {
     const D = (this.def = strada(this.st));
     const T = (this.T = via3d(D));
     const q = GFX.q;
-    // in tre: corsie più strette, la mia sempre a destra. cor: centro della mia corsia, inv: dove
-    // comincia quella accanto
+    // si parte affiancati, in tre più stretti. cor: quanto è di lato il posto più esterno, mio: il mio
+    // posto. Contro il computer il mio è a destra, online è uguale per tutti: l'ordine del tabellone
     this.a3 = foes.length === 2;
     this.cor = this.a3 ? (T.hw < 5 ? Math.max(1.75, T.hw * 0.54) : 2.7) : T.cor;
-    this.inv = this.a3 ? this.cor / 2 : T.inv;
+    const posto = i => (this.a3 ? [-this.cor, 0, this.cor] : [-this.cor, this.cor])[i];
+    this.mio = this.net ? posto(this.posti.indexOf(this.io)) : this.cor;
     this.rnd = mulberry((Math.random() * 1e9) | 0);
     const L = this.apriScena(D, q);
     const s = this.scene;
@@ -417,7 +419,13 @@ class Drag {
 
     this.setup ||= regolazioniDi(D.id);
     this.c = calc(Usura.monta(salvataggio.mount), this.setup, D);
-    this.lm = Guardia.limiteScooter(salvataggio.mount, this.setup, D, this.dist);
+    this.lm = Guardia.limiteScooter(
+      salvataggio.mount,
+      this.setup,
+      D,
+      this.dist,
+      foes.length ? SCIA.max : 0,
+    );
     const P = (this.P = new Bike(
       { id: 'me', name: salvataggio.name, num: salvataggio.num },
       mk(aspettoPilota(), 1),
@@ -427,6 +435,7 @@ class Drag {
     P.temp = 62;
     P.pow = this.met.dens;
     P.psi = 0;
+    P.linea = this.mio;
     P.peso = 0;
     inizio(this.c, P);
     P.rpm = 1900;
@@ -512,7 +521,9 @@ class Drag {
     this.capo &&= !!this.R;
     this.P.salva = this.capo;
     this.riv.forEach((b, i) => {
-      b.cs = i ? 0 : -this.cor;
+      b.cs = this.net ? posto(this.posti.indexOf(b.peer)) : i ? 0 : -this.cor;
+      b.linea = b.cs;
+      b.arte = Scia.arte(foes[i], this.diff || salvataggio.diff);
       b.margine = this.margine + i * 0.9;
 
       if (!this.net) {
@@ -522,7 +533,7 @@ class Drag {
 
     for (const b of this.bikes) {
       b.s = 0;
-      b.d = b === P ? this.cor : b.cs;
+      b.d = b === P ? this.mio : b.cs;
       b.split = {};
       b.slide = 0;
       b.t0 = null;
@@ -537,6 +548,15 @@ class Drag {
 
     this.tmax = Math.max(60, 30 + this.dist / 8);
     this.t = this.net ? -(4.6 + (this.rid % 17) / 10) : -(4.4 + this.rnd() * 1.6);
+
+    // alla prima gara con qualcuno una riga spiega la strada libera e la scia, prima di come si parte
+    if (this.riv.length && !salvataggio.opt.scia) {
+      salvataggio.opt.scia = 1;
+      salva();
+      this.spiega = -4;
+      this.t -= this.net ? 0 : 3;
+    }
+
     this.L = 0;
     this.cm = salvataggio.opt.cam === 1 ? 1 : salvataggio.opt.cam;
     this.camH = P.h;
@@ -877,13 +897,13 @@ class Drag {
         pezzo('portale-pannello', l);
 
         for (let i = 0; i < 5; i++) {
-          luce(i, l > 0 ? 1 : -1, -0.1, 3.2, l + (i - 2) * 0.31, 1.1);
+          luce(i, l === this.mio ? 1 : -1, -0.1, 3.2, l + (i - 2) * 0.31, 1.1);
         }
       }
 
       const corsie = [];
 
-      for (const d of [-this.inv, this.inv]) {
+      for (const d of [-this.cor / 2, this.cor / 2]) {
         for (let v = 0; v < this.dist; v += 5) {
           corsie.push(K.steso(v, { lungo: 5, d, y: 0.018, stira: true }));
         }
@@ -895,7 +915,7 @@ class Drag {
 
       for (let i = 0; i < 5; i++) {
         for (const e of [-1, 1]) {
-          luce(i, e, -0.09, 2.33 - i * 0.34, e * 0.16);
+          luce(i, this.mio > 0 ? e : -e, -0.09, 2.33 - i * 0.34, e * 0.16);
         }
       }
     }
@@ -1046,6 +1066,7 @@ class Drag {
       }
     }
 
+    [thr, brk] = Scia.comandi(this, thr, brk);
     muoviComandi(P, thr, brk, dt);
     thr = P.thr;
     brk = P.brk;
@@ -1120,16 +1141,27 @@ class Drag {
 
     if (c.marce && !P.done && Marce.serpeggia(P, c, this.t, dt, as) > 0.1 && !P.balla) {
       P.balla = 1;
-      this.msg('Instabile: tienilo nella corsia!', 'bad');
+      this.msg('Instabile: tienilo dritto!', 'bad');
     }
 
     P.psi *= 1 - Math.min(1, dt * (fuo ? 0.3 : st ? 1.2 : as === 0 ? 4 : as === 1 ? 2.2 : 0.5));
 
-    if (as === 0 && !st) {
-      P.psi += clamp((this.cor - P.d) * 0.02, -0.03, 0.03) * dt * 4;
+    P.psi += Scia.aiuta(this, st, dt, as);
+    P.psi = clamp(P.psi, -0.3, 0.3);
+
+    if (this.assist === 0) {
+      P.psi = Scia.lontanoDagliAltri(this, Scia.lontanoDalBordo(this, P.psi));
     }
 
-    P.psi = clamp(P.psi, -0.3, 0.3);
+    if (P.v > 3) {
+      const laterale = P.v * Math.sin(P.psi);
+      const ammessa = Scia.chiusura(this, P, laterale);
+
+      if (ammessa !== laterale) {
+        P.psi = Math.asin(ammessa / P.v);
+      }
+    }
+
     P.lean +=
       (clamp(st * (su ? 0.16 : 0.28) * Math.min(1, P.v / 9), -0.4, 0.4) - P.lean) *
       Math.min(1, dt * 7);
@@ -1138,40 +1170,29 @@ class Drag {
     P.s += P.v * Math.cos(P.psi) * dt;
     P.d += P.v * Math.sin(P.psi) * dt;
 
-    if (P.d > T.bor) {
-      P.d = T.bor;
+    // il bordo è uguale dalle due parti. Da soli quello a sinistra resta com'è sempre stato: si rimbalza
+    // senza perdere niente, e i tempi di prima si possono confrontare
+    if (Math.abs(P.d) > T.bor) {
+      const lato = Math.sign(P.d);
+      const duro = lato > 0 || !!this.R;
+      P.d = lato * T.bor;
 
-      if (P.psi * P.v > 3.2 && !this.capo) {
+      if (duro && P.psi * lato * P.v > 3.2 && !this.capo) {
         this.fall('Caduta!');
-      } else {
-        P.psi = -Math.abs(P.psi) * 0.35;
+      } else if (duro) {
+        P.psi = -lato * Math.abs(P.psi) * 0.35;
 
         P.v *= 0.985;
         this.fx.hit = 1;
+      } else {
+        P.psi = Math.abs(P.psi) * 0.3;
       }
-    } else if (P.d < this.inv && this.capo) {
-      P.d = this.inv;
-      P.psi = Math.abs(P.psi) * 0.3;
-    } else if (P.d < this.inv && !P.done && !P.lost && this.R) {
-      P.lost = 1;
-      this.why = 'Invasione di corsia';
-      this.msg('Invasione di corsia!', 'bad');
+
+      P.linea = P.d;
     }
 
-    if (P.d < -T.bor) {
-      P.d = -T.bor;
-      P.psi = Math.abs(P.psi) * 0.3;
-    }
-
-    if (
-      !P.inv &&
-      !this.capo &&
-      this.riv.some(b => !b.remote && Math.abs(P.s - b.s) < 1.5 && Math.abs(P.d - b.d) < 0.65)
-    ) {
-      this.fall('Contatto!');
-    }
-
-    const tt = 48 + (c.heat - 48) * (0.45 + 0.6 * thr) + 3;
+    // in scia arriva meno aria anche al motore
+    const tt = 48 + (c.heat - 48) * (0.45 + 0.6 * thr) * (1 + SCIA.caldo * (P.scia || 0)) + 3;
     P.temp += ((tt - P.temp) * dt) / 16;
     sforzo(P, c, dt, this);
 
@@ -1227,8 +1248,9 @@ class Drag {
     }
   }
 
-  // online: ognuno si vede nella corsia destra. Conta reazione + tempo misurati sul proprio
-  // dispositivo, così il ritardo di rete non toglie nulla
+  // Online i posti sulla strada sono uguali per tutti e il verde scatta insieme (Semaforo in
+  // js/previsione.js), quindi reazione + tempo dice chi taglia prima il traguardo. Ognuno misura il
+  // proprio sul suo dispositivo: il ritardo di rete non toglie nulla
   packet() {
     const pilota = this.P;
     const arrotonda = (x, scala) => Math.round(x * scala) / scala;
@@ -1252,6 +1274,7 @@ class Drag {
       cp: arrotonda(pilota.peso, 10),
       dn: pilota.down > 0 ? 1 : 0,
       mo: Previsione.scrivi(this),
+      ...Semaforo.scrivi(this),
       f: esito,
       hi: null,
       hk: null,
@@ -1288,6 +1311,7 @@ class Drag {
     }
 
     rivale.ready = 1;
+    Semaforo.leggi(this, rivale, messaggio);
     const capo = Capo.riconosciuto(rivale.peer);
     const limite = Guardia.limiteAvversario(messaggio, this.rid, this.def, this.dist, capo);
     rivale.vMassima = limite?.v || 0;
@@ -1300,7 +1324,7 @@ class Drag {
       t: numero('t', -9, 900),
       s: numero('s', 0, 4500),
       v: numero('v', 0, limite?.v || 0),
-      d: numero('d', -6, 6),
+      d: numero('d', -this.T.bor, this.T.bor),
       l: numero('l', -1, 1),
       q: numero('q', -0.2, 1.2),
       g: messaggio.g ? 1 : 0,
@@ -1376,7 +1400,12 @@ class Drag {
       const dopo = storia[i];
       const frazione = dopo.t > prima.t ? clamp((adesso - prima.t) / (dopo.t - prima.t), 0, 1) : 0;
       stato = dopo;
-      stima = { ...dopo, s: lerp(prima.s, dopo.s, frazione), v: lerp(prima.v, dopo.v, frazione) };
+      stima = {
+        ...dopo,
+        s: lerp(prima.s, dopo.s, frazione),
+        v: lerp(prima.v, dopo.v, frazione),
+        d: lerp(prima.d, dopo.d, frazione),
+      };
     } else if (rivale.c && ultimo.mo) {
       stima = Previsione.stima(rivale, this, ultimo, adesso);
     } else {
@@ -1387,12 +1416,10 @@ class Drag {
     rivale.v += (stima.v - rivale.v) * Math.min(1, dt * 14);
     Previsione.avvicina(rivale, stima, dt);
 
-    {
-      const alCentro = rivale.cs === 0;
-      rivale.d += ((alCentro ? clamp(stato.d - this.cor, -1, 1) : -stato.d) - rivale.d) * morbido;
-      rivale.lean += ((alCentro ? stato.l : -stato.l) - rivale.lean) * morbido;
-    }
-
+    // di lato non salta mai: dopo un vuoto di rete ci torna in fretta, ma si vede arrivare
+    rivale.d += clamp((stima.d - rivale.d) * morbido, -dt * 8, dt * 8);
+    rivale.lean += (stato.l - rivale.lean) * morbido;
+    rivale.psi = (rivale.psi || 0) + ((stima.psi ?? 0) - (rivale.psi || 0)) * morbido;
     rivale.pitch += (stima.q - rivale.pitch) * morbido;
     rivale.thr = stima.g;
     rivale.peso = (rivale.peso || 0) + (stato.cp - (rivale.peso || 0)) * morbido;
@@ -1448,6 +1475,7 @@ class Drag {
       rivale.thr = 0;
     } else {
       rivale.thr = partito ? 1 : this.t > -1.2 ? 1 : 0.35 + 0.3 * Math.sin(this.t * 9);
+      rivale.thr = Scia.gasRivale(this, rivale, rivale.thr);
     }
 
     const velocitaPrima = rivale.v;
@@ -1480,6 +1508,7 @@ class Drag {
     rivale.tuck +=
       ((rivale.thr && rivale.v > 12 && rivale.pitch <= 0 ? 1 : 0) - rivale.tuck) *
       Math.min(1, dt * 4);
+    Scia.guidaRivale(this, rivale, dt);
     this.start(rivale);
     this.put(rivale);
 
@@ -1524,16 +1553,16 @@ class Drag {
   tick(dt) {
     this.step = dt;
 
-    if (
-      this.net &&
-      (this.wb = this.riv.find(rivale => !rivale.ready && !rivale.gone)) &&
-      (this.w0 = (this.w0 || 0) + dt) < 20
-    ) {
+    if (this.net && (this.wb = Semaforo.manca(this)) && (this.w0 = (this.w0 || 0) + dt) < 20) {
       this.wt = 1;
       return;
     }
 
     this.wt = 0;
+
+    if (this.net) {
+      Semaforo.allinea(this);
+    }
 
     // online strada e distanza non si vedono prima: si dicono al semaforo
     if (this.net && !this.presentata) {
@@ -1554,6 +1583,7 @@ class Drag {
       Snd.beep(1040, 0.45);
     }
 
+    Scia.aggiorna(this, dt);
     this.player(dt, this.test ? this.auto() : this.tieniGas(Input.read()));
 
     // da qui la gara è partita davvero: si paga la puntata
@@ -1568,6 +1598,8 @@ class Drag {
     for (const rivale of this.riv) {
       this.rival(dt, rivale);
     }
+
+    Scia.contatti(this);
 
     if (this.fx.crash) {
       Snd.thud(1.3);
@@ -1680,7 +1712,7 @@ class Drag {
     const P = this.P;
     return {
       steer: clamp(
-        (this.cor - P.d) * 0.4 -
+        (this.mio - P.d) * 0.4 -
           P.psi * 6 +
           (this.def.curve
             ? (this.T.curv(P.s) *
@@ -1769,6 +1801,7 @@ class Drag {
         cv: +picco(this.c).toFixed(1),
         v: Math.round(pilota.vf || 0),
         d: Date.now(),
+        ...(Scia.aiutato(pilota) ? { sc: 1 } : {}),
       });
     }
 
@@ -1793,6 +1826,7 @@ class Drag {
     for (const rivale of this.riv) {
       if (!rivale.done && !rivale.remote) {
         let secondi = this.t;
+        rivale.scia = 0;
 
         while (rivale.s < this.dist && secondi < 900) {
           rivale.thr = 1; // le curve glielo tolgono
@@ -1930,9 +1964,10 @@ class Drag {
         }
 
         this.camH += angD(P.h, this.camH) * Math.min(1, dt * 6);
-        const v = this.R && innerWidth < innerHeight ? 2.6 : 0;
-        const D = (this.cm === 2 ? 6.4 : 3.9) + v * 1.35;
-        const H = (this.cm === 2 ? 2.5 : 1.7) + v * 0.35;
+        const largo = this.R && innerWidth < innerHeight ? 2.6 : 0;
+        const v = largo * this.versoRivali(dt);
+        const D = (this.cm === 2 ? 6.4 : 3.9) + largo * 1.35;
+        const H = (this.cm === 2 ? 2.5 : 1.7) + largo * 0.35;
         const a = this.camH;
         const X = P.x + Math.sin(a) * v;
         const Z = P.z - Math.cos(a) * v;
@@ -2006,6 +2041,20 @@ class Drag {
     this.hud();
   }
 
+  // Da che parte sono gli altri: 1 a sinistra, -1 a destra, 0 davanti o da tutti e due i lati
+  versoRivali(dt) {
+    const altri = this.riv.filter(b => !b.gone);
+
+    if (!altri.length) {
+      return 1;
+    }
+
+    const media = altri.reduce((somma, b) => somma + b.d, 0) / altri.length;
+    const verso = clamp((this.P.d - media) / Math.min(2, this.cor), -1, 1);
+    this.verso = lerp(this.verso ?? verso, verso, Math.min(1, dt * 1.6));
+    return this.verso;
+  }
+
   hud() {
     if (((this.n = (this.n || 0) + 1), this.n % 3)) {
       return;
@@ -2028,6 +2077,7 @@ class Drag {
     }
 
     scrivi('spd', String(Math.round(pilota.v * 3.6)));
+    HUD.scia(pilota);
     scrivi('rpmn', (Math.round(pilota.rpm / 100) / 10).toFixed(1).replace('.', ','));
     const ledAccesi = clamp((pilota.rpm / 1000 - HUD.zero(this.c)) / 9, 0, 1) * 28;
 
@@ -2064,6 +2114,10 @@ class Drag {
       'finale',
       !pilota.done && this.dist - pilota.s < Math.max(60, pilota.v * 2.5),
     );
+    HUD.el('warn').classList.toggle(
+      'riga',
+      !!this.spiega && this.t < -1.6 && (!!this.regia?.c || this.t < this.spiega),
+    );
     scrivi(
       'warn',
       this.wt
@@ -2071,9 +2125,11 @@ class Drag {
         : this.foul
           ? ''
           : this.t < -1.6
-            ? this.c.marce && this.assist === 2
-              ? HUD.invitoFrizione(pilota)
-              : invitoPartenza()
+            ? this.spiega && (this.regia?.c || this.t < this.spiega)
+              ? 'Corsia libera: stai in scia, poi esci e passa'
+              : this.c.marce && this.assist === 2
+                ? HUD.invitoFrizione(pilota)
+                : invitoPartenza()
             : this.t < 0 && !this.foul
               ? pilota.folle && this.assist === 2
                 ? HUD.invitoFrizione(pilota)
@@ -2380,13 +2436,15 @@ Object.assign(UI, {
           )) +
       `\n    ` +
       `<p class="fine">${invitoPartenza()}. Più tieni il gas, più i giri salgono. Se ` +
-      `ti muovi prima, partenza anticipata. Resta nella corsia destra: ` +
+      `ti muovi prima, partenza anticipata. Dopo il verde la strada è tutta libera: dietro a ` +
+      `un altro scooter trovi meno aria e vai più forte, poi esci di lato e lo superi. Se lo ` +
+      `tocchi rallenti, e se arrivi molto più veloce cadi. ` +
       [
-        'con gli aiuti pieni lo scooter tiene la linea da solo e, se si impenna, il pilota ' +
-          'chiude quanto basta.',
-        'con gli aiuti medi correggi tu la direzione. Se si impenna non ti ribalti, ma col ' +
+        'Con gli aiuti pieni lo scooter tiene la linea da solo, si allinea alla scia e, se si ' +
+          'impenna, il pilota chiude quanto basta.',
+        'Con gli aiuti medi correggi tu la direzione. Se si impenna non ti ribalti, ma col ' +
           'gas spalancato resta su e perdi tempo.',
-        'senza aiuti, se si impenna, modula il gas o ti ribalti.',
+        'Senza aiuti fai tutto tu: se si impenna, modula il gas o ti ribalti.',
       ][salvataggio.opt.assist] +
       `</p><p>Record ${voce()} cc su ${distanza} m: <b>` +
       `${record ? fmt(record) + ' s' : 'da stabilire'}</b>` +
@@ -2459,7 +2517,7 @@ Object.assign(UI, {
           `${tempoFatto.cc} cc, ${formatta(tempoFatto.cv, 1)} CV, uscita a ${tempoFatto.v} ` +
           `km/h. ${new Date(tempoFatto.d).toLocaleDateString('it-IT')}`
         : tempoFatto.cc + ' cc') +
-      `</small></span><em>${fmt(tempoFatto.t)}</em></li>`;
+      `</small></span><em>${fmt(tempoFatto.t)}${tempoFatto.sc ? Scia.icona : ''}</em></li>`;
 
     return (
       `<section class="panel">${intestazione('Migliori tempi')}<div class="scroller">` +
@@ -2781,7 +2839,6 @@ Object.assign(UI, {
         {
           'Partenza anticipata': 'Hai lasciato il freno prima del verde.',
           'Rimasto fermo': `Dopo il verde devi dare gas: tieni ${tasti().gas}.`,
-          'Invasione di corsia': 'Hai superato la riga di mezzo: resta nella corsia destra.',
         }[motivo] || ''
       );
     }
@@ -2996,9 +3053,8 @@ Object.assign(UI, {
   // turno insieme
   avviaGaraOnline() {
     const tabellone = Net.tabellone;
-    const avversari = (
-      tabellone.hs.find(batteria => batteria.some(pilota => pilota.me)) || []
-    ).filter(pilota => !pilota.me);
+    const batteria = tabellone.hs.find(piloti => piloti.some(pilota => pilota.me)) || [];
+    const avversari = batteria.filter(pilota => !pilota.me);
 
     if (!avversari.length) {
       if (!gara) {
@@ -3030,6 +3086,8 @@ Object.assign(UI, {
       mode: 'drag',
       net: true,
       rid: tabellone.rid,
+      posti: batteria.map(pilota => pilota.id),
+      io: batteria.find(pilota => pilota.me).id,
       track: 'drag',
       st: tabellone.st,
       dist: tabellone.ds,
@@ -3150,6 +3208,13 @@ Object.assign(UI, {
       (rete.tabellone && !rete.campione() && !rete.sfide().every(sfida => sfida.conclusa))
     ) {
       return '';
+    }
+
+    if (rete.daRicaricare()) {
+      return (
+        `<h3>Posta: ${euro(importo)} a testa</h3><p>Prima di accettare ricaricate la pagina: ` +
+        `versioni diverse del gioco (${esc(rete.daRicaricare())}).</p>`
+      );
     }
 
     const accettano = rete.piloti.filter(pilota => rete.accettaPosta(pilota)).length;

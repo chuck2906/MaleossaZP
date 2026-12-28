@@ -1976,7 +1976,7 @@ const Marce = {
       o.push(
         `Instabile oltre 120 km/h, e qui arrivi a ${Math.round(arrivo)}: ` +
           `${nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' : ''}${nomi.at(-1)} di serie. ` +
-          `Lo scooter serpeggia e va tenuto nella corsia.`,
+          `Lo scooter serpeggia e va tenuto dritto.`,
       );
     }
 

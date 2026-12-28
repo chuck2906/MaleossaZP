@@ -14,6 +14,7 @@ Object.assign(UI, {
       `giocatori non vedono l’email; chi gestisce il gioco sì. La password non la vede nessuno.</li>` +
       `<li><b>Nickname</b>: lo vedono tutti.</li>` +
       `<li><b>Progressi</b>: garage, soldi, ricambi e tempi, per ritrovarli su un altro telefono.</li>` +
+      `<li><b>Il tuo team</b>: nome, colori e logo si salvano con i progressi.</li>` +
       `<li><b>Classifica</b>: nickname, scooter, tempo, velocità e data, visibili a tutti. In ` +
       `Nickname puoi scegliere di non partecipare.</li>` +
       `<li><b>Giocatori online e sfide</b>: gli altri registrati vedono che stai giocando.</li>` +
@@ -26,7 +27,7 @@ Object.assign(UI, {
       `<li><b>GoatCounter</b> conta visite e gare avviate, senza cookie e senza nickname.</li>` +
       `<li>Nelle stanze i telefoni si collegano fra loro con <b>PeerJS</b> ed <b>ExpressTURN</b>. ` +
       `Chi è in stanza con te può risalire al tuo indirizzo IP: passa il codice solo a chi ` +
-      `conosci. La chat della stanza non viene salvata.</li></ul>` +
+      `conosci. Vede anche nome e logo del tuo team. La chat della stanza non viene salvata.</li></ul>` +
       `<p>Come ogni sito, questi servizi ricevono il tuo indirizzo IP.</p>` +
       `<h3>Se hai meno di 14 anni</h3><p>Prima di registrarti chiedi a un genitore. Per giocare ` +
       `da solo non serve registrarsi.</p>` +
@@ -34,6 +35,7 @@ Object.assign(UI, {
       `<li>Niente insulti, minacce o contenuti per adulti.</li>` +
       `<li>Non scrivere nome vero, indirizzo, scuola, telefono o altri dati personali, tuoi o di ` +
       `altri.</li>` +
+      `<li>Come logo del team usa solo immagini tue. Quelli degli altri si nascondono da Opzioni.</li>` +
       `<li>Se qualcuno esagera, in Piazza tocca il suo nome: puoi segnalarlo o nasconderlo. Chi ` +
       `gestisce il gioco può cancellare i messaggi e bloccare il giocatore.</li>` +
       `<li>Le corse sono solo nel gioco. Per strada si rispettano le regole.</li></ul>` +

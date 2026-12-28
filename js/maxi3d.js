@@ -182,7 +182,7 @@ function atlasMaxi(look, size) {
         tx('300i', 0.57, 0.585, 17, inkOn(c1), { max: 40 });
         tx('MALOSSI', 0.85, 0.22, 20, inkOn(c3), { sx: 1.3, max: 110 });
 
-        if (okTeam(look.te)) {
+        if (okTeam(look.te) && !Adesivo.serve(look)) {
           const q = m(0.145, 0.742);
           stemma(x, look.te, q[0], q[1], 19);
         }
@@ -1189,7 +1189,7 @@ function atlasFine(look, size) {
     tx('cc', '560', 112, inkOn(c2), { sx: 1.25 });
   }
 
-  if (okTeam(look.te)) {
+  if (okTeam(look.te) && !Adesivo.serve(look)) {
     const T = look.te;
     r('cc', (W, H) => {
       x.clearRect(-W / 2, -H / 2, W, H);
