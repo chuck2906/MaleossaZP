@@ -502,7 +502,7 @@ const Squadre = {
 const Adesivo = {
   // dove va: centro (x, y), larghezza e altezza, in metri
   POSTI: {
-    free: [0.38, 0.5, 0.24, 0.16],
+    free: [0.385, 0.6, 0.2, 0.13],
     scarabeo: [0.38, 0.5, 0.24, 0.16],
     sfera: [0.35, 0.5, 0.26, 0.17],
     runner: [0.72, 0.43, 0.24, 0.16],

@@ -341,7 +341,7 @@ const FORME = {
     ],
   },
   free: {
-    R: [0.242, 0.242],
+    R: [0.25, 0.25],
     fx: 0.05,
     sh: [
       [206, 872, 862, 0.1, 824, 0],
@@ -574,6 +574,124 @@ const lum = h => {
 
 const inkOn = h => (lum(h) > 0.22 ? '#111' : '#fff');
 
+function comeTexture(cv) {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Free: scudo, fianchi e fascia a tinta unita, l'ovale sui fianchi e il numero piccolo.
+// Le misure sono in metri sul modello, come la MAPPA di strumenti/free.js.
+function livreaFree(x, reg, look, plate) {
+  const [c1, c2, c3] = look.c;
+  const te = okTeam(look.te);
+
+  const tinta = (k, col) =>
+    reg(k, (W, H) => {
+      x.fillStyle = col;
+      x.fillRect(0, 0, W, H);
+    });
+
+  const numero = r => {
+    x.fillStyle = plate;
+    x.strokeStyle = '#15171a';
+    x.lineWidth = r * 0.09;
+    x.beginPath();
+    x.ellipse(0, 0, r * 1.15, r, 0, 0, 7);
+    x.fill();
+    x.stroke();
+    pathText(x, String(look.num), 0, r * 0.06, r * 1.3, '#111', { max: r * 1.75 });
+  };
+
+  // disegna attorno a un punto, in millimetri: px e py sono i pixel per metro della zona
+  const inMm = (a, b, px, py, giri, fn) => {
+    x.save();
+    x.translate(a * px, b * py);
+    x.scale(px / 1000, py / 1000);
+    x.rotate(giri);
+    fn();
+    x.restore();
+  };
+
+  tinta('hb', c1);
+  tinta('ff', c2);
+  tinta('fl', c3);
+  reg('sh', (W, H) => {
+    x.fillStyle = c1;
+    x.fillRect(0, 0, W, H);
+    inMm(0.19, 0.86 - 0.8, W / 0.38, H / 0.67, 0, () => numero(24));
+  });
+
+  for (const [k, mir] of [
+    ['br', false],
+    ['bl', true],
+  ]) {
+    reg(k, (W, H) => {
+      const dove = (mx, my, giri, fn) =>
+        inMm(mir ? 0.6 - mx : mx + 0.06, 0.715 - my, W / 0.66, H / 0.425, giri, fn);
+      x.fillStyle = c2;
+      x.fillRect(0, 0, W, H);
+      dove(0.443, 0.447, mir ? -0.27 : 0.27, () => ovaleFree(x));
+      dove(0.155, 0.6, mir ? -0.38 : 0.38, () => numero(19));
+
+      if (te && !Adesivo.serve(look)) {
+        dove(0.5, 0.335, 0, () => stemma(x, te, 0, 0, 24));
+      }
+    });
+  }
+}
+
+// ovale crema con la scritta a mano: un solo tratto per lettera
+function ovaleFree(x) {
+  const lettere = () => {
+    x.beginPath();
+    // f
+    x.moveTo(-9, -37);
+    x.bezierCurveTo(-20, -44, -24, -26, -25, -8);
+    x.bezierCurveTo(-26, 12, -28, 30, -37, 33);
+    x.moveTo(-41, -5);
+    x.quadraticCurveTo(-26, -11, -10, -9);
+    // r
+    x.moveTo(-7, -11);
+    x.quadraticCurveTo(-9, 4, -13, 16);
+    x.moveTo(-10, 1);
+    x.quadraticCurveTo(-3, -13, 7, -9);
+
+    // e, e
+    for (const a of [19, 43]) {
+      x.moveTo(a - 9, 5);
+      x.bezierCurveTo(a + 5, 5, a + 13, -4, a + 5, -10);
+      x.bezierCurveTo(a - 5, -14, a - 13, 0, a - 9, 9);
+      x.bezierCurveTo(a - 5, 19, a + 6, 16, a + 13, 9);
+    }
+  };
+
+  x.lineCap = x.lineJoin = 'round';
+
+  // ombra grigia, fondo crema e poi la scritta
+  for (const [col, d] of [
+    ['#7d8b90', 3],
+    ['#f1edc6', 0],
+  ]) {
+    x.save();
+    x.translate(d, d);
+    x.fillStyle = x.strokeStyle = col;
+    x.beginPath();
+    x.ellipse(0, 1, 63, 26, 0, 0, 7);
+    x.fill();
+    x.lineWidth = 17;
+    lettere();
+    x.stroke();
+    x.restore();
+  }
+
+  x.strokeStyle = '#47738e';
+  x.lineWidth = 7;
+  lettere();
+  x.stroke();
+}
+
 function drawAtlas(look, size) {
   // look:{f,r,c:[c1,c2,c3],num,name}
   const cv = document.createElement('canvas');
@@ -598,6 +716,11 @@ function drawAtlas(look, size) {
   const team = !FORME[look.f] && livreaDi(look);
   const ottica = team === LIVREA_OTTICA;
   const te = okTeam(look.te);
+
+  if (look.f === 'free') {
+    livreaFree(x, reg, look, plate);
+    return comeTexture(cv);
+  }
 
   if (FORME[look.f]) {
     // livrea degli altri modelli: niente sponsor dello Zip, nome del modello e tabelle
@@ -896,10 +1019,7 @@ function drawAtlas(look, size) {
 
     lato('br', false);
     lato('bl', true);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
+    return comeTexture(cv);
   }
 
   // --- scudo: coordinate (z in metri, py) proiettate sul parametro di sezione

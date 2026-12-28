@@ -332,10 +332,10 @@ class Garage {
     this.ombra();
   }
 
-  // sotto la pedana bassa degli scooter a marce il cavalletto si accorcia
+  // sotto la pedana bassa degli scooter a marce e del Free il cavalletto si accorcia
   regolaCavalletto() {
     for (const m of this.cavalletto) {
-      m.scale.y = conMarce(this.sc.look.m) ? 0.78 : 1;
+      m.scale.y = conMarce(this.sc.look.m) ? 0.78 : this.sc.look.m === 'free' ? 0.77 : 1;
     }
   }
 

@@ -1430,6 +1430,9 @@ const PIC = {};
     PIC[k] = { ...PIC.zip, R: FORME[k].R, fx: FORME[k].fx };
   }
 
+  // misure di strumenti/free.js: manubrio e pedana sono più bassi
+  PIC.free.pil = { h: [0.2, 0.88], g: [0.777, 1, 0.285], f: [0.665, 0.355, 0.1] };
+
   // scooter a marce: misure di strumenti/smallframe.js e strumenti/largeframe.js
   PIC.small = {
     ...PIC.zip,
@@ -1623,35 +1626,6 @@ const FORI = {
       t: 'faro',
       l: [[0, 154, 0.0295]],
       lar: 1,
-    },
-  ],
-  free: [
-    {
-      P: [
-        [0.108, 296],
-        [0.142, 290],
-        [0.152, 306],
-        [0.118, 316],
-      ],
-      t: 'freccia',
-      mir: 1,
-    },
-    {
-      r: 'hb',
-      P: [
-        [0, 130],
-        [0.044, 130],
-        [0.055, 134],
-        [0.053, 168],
-        [0.042, 172],
-        [0, 172],
-        [-0.042, 172],
-        [-0.053, 168],
-        [-0.055, 134],
-        [-0.044, 130],
-      ],
-      t: 'faro',
-      l: [[0, 151, 0.027]],
     },
   ],
   sh300: [
