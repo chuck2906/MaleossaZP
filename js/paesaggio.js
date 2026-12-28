@@ -34,6 +34,8 @@ Object.assign(Drag.prototype, {
     );
     this.terrenoP(K, D.terreno);
     this.asfaltoP(K, D.strada);
+    this.accantoP(K);
+    this.cavalcaviaP(K, D.strada.cavalcavia || []);
     this.trattiP(K);
     this.binariP(K);
     this.oggettiP(K);
@@ -156,6 +158,7 @@ Object.assign(Drag.prototype, {
     vicino.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
     vicino.renderOrder = 0.5;
 
+    const sotto = T.accanto.length ? 0.7 : 2.6;
     const GRANDE = 24;
     const N = 4; // celle piccole per lato in una grande
     const [x0, z0, x1, z1] = K.riquadro;
@@ -166,7 +169,7 @@ Object.assign(Drag.prototype, {
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
         const q = T.loc(x0 + (i + 0.5) * GRANDE, z0 + (j + 0.5) * GRANDE);
-        fitte[j * nx + i] = Math.abs(q.d) < 50 ? 1 : 0;
+        fitte[j * nx + i] = Math.abs(q.d) < Math.max(50, T.piano(q.s, q.d) + 25) ? 1 : 0;
       }
     }
 
@@ -184,7 +187,7 @@ Object.assign(Drag.prototype, {
         const w = largo[q.d > 0 ? 1 : 0][j];
         // sotto le strisce la griglia si abbassa, così non le buca
         const giu =
-          q.s > s0 + 5 && q.s < s1 - 5 ? 2.6 * clamp((w + 1 - Math.abs(q.d)) / 3, 0, 1) : 0;
+          q.s > s0 + 5 && q.s < s1 - 5 ? sotto * clamp((w + 1 - Math.abs(q.d)) / 3, 0, 1) : 0;
         y = T.ground(x, z, q) - giu;
         quote.set(k, y);
       }
@@ -473,6 +476,189 @@ Object.assign(Drag.prototype, {
     }
   },
 
+  // Carreggiate accanto: quella opposta e quelle laterali, con le loro righe. Nessuno ci corre
+  accantoP(K) {
+    const { T, g, s0, s1 } = K;
+
+    if (!T.accanto.length) {
+      return;
+    }
+
+    const fondo = new Nastro();
+    const righe = new Nastro();
+    const ciglio = new Nastro();
+
+    for (const [i, c] of T.accanto.entries()) {
+      const giu = i * 0.008; // dove due carreggiate si toccano una sta sopra l'altra
+      const [a, b] = [Math.max(s0, c.da), Math.min(s1, c.a)];
+
+      if (b - a < 5) {
+        continue;
+      }
+
+      const F = K.fr(a, b);
+      const meta = c.w / 2;
+      const fascia = (d0, d1, y) => p => [
+        [c.dove(p.s) + d0, y - giu],
+        [c.dove(p.s) + d1, y - giu],
+      ];
+      fondo.add(F, fascia(-meta, meta, -0.03), {
+        uv: (l, d) => [(d - c.dove(l)) / c.w + 0.5, l / 24],
+      });
+
+      for (const e of [-1, 1]) {
+        ciglio.add(F, fascia(e * meta, e * (meta + 0.7), -0.06), { k: 3 });
+      }
+
+      // dove una carreggiata entra in un'altra la riga si interrompe
+      const libera = (s, d) =>
+        Math.abs(d) > T.hw + 0.2 &&
+        !T.accanto.some(
+          (v, k) => k < i && s >= v.da && s <= v.a && Math.abs(v.dove(s) - d) < v.w / 2 + 0.2,
+        );
+      const riga = (da, fino, d) => {
+        let pezzo = [];
+        const chiudi = () => {
+          if (pezzo.length > 1) {
+            righe.add(pezzo, fascia(d - 0.06, d + 0.06, 0.012), {
+              uv: (l, x) => [(x - c.dove(l) - d) / 0.12 + 0.5, l / 5],
+            });
+          }
+
+          pezzo = [];
+        };
+
+        for (const p of K.fr(da, fino)) {
+          if (libera(p.s, c.dove(p.s) + d)) {
+            pezzo.push(p);
+          } else {
+            chiudi();
+          }
+        }
+
+        chiudi();
+      };
+      riga(a, b, 0.4 - meta);
+      riga(a, b, meta - 0.4);
+
+      for (let v = a; c.corsie > 1 && v < b - 4; v += 12) {
+        riga(v, v + 4.5, 0);
+      }
+    }
+
+    fondo.mesh(K.asf6, g).renderOrder = 0.4;
+    ciglio.mesh(K.La('#a39a84', { side: THREE.DoubleSide, map: K.con }), g);
+    righe.mesh(
+      new THREE.MeshLambertMaterial({
+        map: this.vernice(K),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      }),
+      g,
+    ).renderOrder = 1;
+  },
+
+  // Cavalcavia sopra la strada: impalcato, parapetti, piloni e una rampa per parte. s: dove passa,
+  // giro: gradi rispetto alla perpendicolare, da e a: metri a sinistra e a destra dove l'impalcato
+  // finisce sulle rampe, h: altezza libera
+  cavalcaviaP(K, elenco) {
+    const { T, g, q } = K;
+    const N = new Nastro();
+    const asfalto = new Nastro();
+    const pali = new Geo();
+    const SPESSO = 1.3;
+
+    for (const o of elenco) {
+      const centro = T.at(o.s);
+      const h = centro.h + Math.PI / 2 + (o.giro * Math.PI) / 180;
+      const meta = o.w / 2;
+      const alto = centro.y + o.h + SPESSO;
+      const rampa = o.h * 11;
+      const punto = v => [centro.x + Math.cos(h) * v, centro.z + Math.sin(h) * v];
+      const sm = t => t * t * (3 - 2 * t);
+      // quota della carreggiata a v metri dalla strada sotto
+      const quota = v => {
+        const oltre = Math.max(o.da - v, v - o.a, 0);
+        const [x, z] = punto(v);
+        const terra = T.ground(x, z) + 0.15;
+        return oltre ? lerp(alto, terra, sm(clamp(oltre / rampa, 0, 1))) : alto;
+      };
+      const tratto = (a, b) => {
+        const n = Math.max(1, Math.ceil((b - a) / 5));
+        return Array.from({ length: n + 1 }, (_, i) => {
+          const v = lerp(a, b, i / n);
+          const [x, z] = punto(v);
+          return { x, z, y: quota(v), h, l: v, s: v };
+        });
+      };
+      const tutto = tratto(o.da - rampa, o.a + rampa);
+      asfalto.add(
+        tutto,
+        [
+          [-meta, 0],
+          [meta, 0],
+        ],
+        { uv: (l, d) => [d / o.w + 0.5, l / 24] },
+      );
+      const fianco = (F, giu) => {
+        for (const e of [-1, 1]) {
+          N.add(F, [
+            [e * meta, 0],
+            [e * meta, 0.95],
+            [e * (meta + 0.35), 0.95],
+            [e * (meta + 0.35), -giu],
+          ]);
+        }
+      };
+      fianco(tratto(o.da, o.a), SPESSO);
+      N.add(tratto(o.da, o.a), [
+        [-meta - 0.35, -SPESSO],
+        [meta + 0.35, -SPESSO],
+      ]);
+      // rampe chiuse da muri fino a terra
+      fianco(tratto(o.da - rampa, o.da), o.h + 5);
+      fianco(tratto(o.a, o.a + rampa), o.h + 5);
+
+      for (const v of [o.da, o.a]) {
+        const [x, z] = punto(v);
+        pali.add(
+          box(0.6, o.h + 5, o.w + 0.7),
+          '#bdb7aa',
+          M(x, alto - (o.h + 5) / 2 - 0.2, z, 0, -h, 0),
+        );
+      }
+
+      for (const v of o.piloni || []) {
+        const [x, z] = punto(v);
+        const terra = T.ground(x, z) - 0.5;
+        const cima = alto - SPESSO;
+        pali.add(box(1.5, 0.8, o.w * 0.9), '#b5afa2', M(x, cima - 0.4, z, 0, -h, 0));
+
+        for (const e of [-1, 1]) {
+          const [a, b] = [x - Math.sin(h) * e * o.w * 0.28, z + Math.cos(h) * e * o.w * 0.28];
+          pali.add(
+            cyl(0.55, 0.55, cima - terra, 14),
+            '#b5afa2',
+            M(a, (cima + terra) / 2, b, 0, 0, 0),
+          );
+        }
+      }
+    }
+
+    if (elenco.length) {
+      asfalto.mesh(K.asf6, g);
+      N.mesh(K.cls, g, 1, q > 0);
+      const m = new THREE.Mesh(pali.build(), K.mat('tinta'));
+      m.castShadow = q > 0;
+      m.receiveShadow = true;
+      g.add(m);
+    }
+  },
+
   // Ferrovia accanto alla strada: massicciata con binari e traverse disegnati, e i pali della linea
   // aerea. d0 e d1 sono i metri fra l'asse della strada e il primo binario, all'inizio e alla fine
   binariP(K) {
@@ -715,6 +901,7 @@ Object.assign(Drag.prototype, {
     };
     K.occupato = (x, z, m = 0) =>
       (binari.length && suiBinari(x, z)) ||
+      (T.accanto.length > 0 && T.suAccanto(T.loc(x, z), m + 0.5)) ||
       K.di('casa', 'capannone', 'cartellone').some(
         o => Math.hypot(o.x - x, o.z - z) < (o.l ? Math.hypot(o.l, o.w) / 2 : 2.5) + m,
       );
@@ -964,9 +1151,19 @@ Object.assign(Drag.prototype, {
       }
     }
 
+    // alberi in fila, negli spartitraffico: distanza dal centro in ogni punto, negativa a sinistra
+    for (const { punti, passo, specie, g = 1 } of terreno.filari || []) {
+      const dove = quotaPerPunti(punti);
+
+      for (let s = punti[0][0]; s <= punti.at(-1)[0]; s += passo * R(0.8, 1.25)) {
+        const p = T.at(s, dove(s) + R(-0.5, 0.5));
+        metti(p.x, p.z, specie === 'pino', g * R(0.8, 1.2), 0.8);
+      }
+    }
+
     // alberi contati sulle foto aeree: una cifra per ogni quadrato, riga dopo riga lungo la strada
     if (terreno.alberi) {
-      const { da, passo, n, righe } = terreno.alberi;
+      const { da, passo, n, righe, specie } = terreno.alberi;
 
       for (let i = 0; i < righe.length; i++) {
         for (let k = +righe[i]; k > 0; k--) {
@@ -974,7 +1171,7 @@ Object.assign(Drag.prototype, {
           const p = T.at(s, ((i % n) - n / 2 + rnd()) * passo);
 
           if (!K.occupato(p.x, p.z, 1.5)) {
-            metti(p.x, p.z, true, R(0.55, 1.1), 2.4);
+            metti(p.x, p.z, specie !== 'ulivo', R(0.55, 1.1), 2.4);
           }
         }
       }
@@ -983,7 +1180,7 @@ Object.assign(Drag.prototype, {
     // le strade lunghe hanno più piante, in proporzione
     const lunga = clamp(this.def.dist.at(-1) / 1500, 1, 4);
     F.sort((a, b) => a[2] - b[2]);
-    F.length = Math.min(F.length, [900, 2000, 3400][q] * Math.min(lunga, 3));
+    F.length = Math.min(F.length, Math.round([900, 2000, 3400][q] * Math.min(lunga, 3)));
     const { pianta, fette } = this.piante(K, mat, mal);
     fette(
       F,

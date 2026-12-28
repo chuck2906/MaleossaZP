@@ -192,6 +192,8 @@ Dati de La Montagna (Via Piana degli Albanesi, da Palermo verso Altofonte): trac
 
 Dati di Bellolampo (SP1, da Via Castellana alla cima): tracciato, edifici e incroci © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), con un tornante ridisegnato dalle foto aeree Esri; rilievo attorno alla strada dalla media di EU-DEM (Copernicus) e SRTM (NASA), raccordato alla carreggiata; panorama su Palermo e sul mare SRTM; alberi contati sulle foto aeree Esri. Sono stime: la larghezza della strada (7 m), l’altezza delle case, muretti, guardrail e lampioni. Le strade laterali non ci sono.
 
+Dati di Viale Regione (Viale Regione Siciliana Sud Est, dal Baby Luna al Bar Coccinella): carreggiate, strade laterali, edifici e cavalcavia © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); rilievo dalla media di EU-DEM (Copernicus) e SRTM (NASA), lisciata lungo la strada; panorama SRTM; alberi degli spartitraffico e dei campi ricavati dalle foto aeree Esri. Si corre sulla carreggiata centrale verso Catania. Sono stime: la larghezza delle carreggiate (10 m, 7 m le laterali), l’altezza degli edifici, i raccordi con le laterali, guardrail, lampioni e forma dei cavalcavia. Il Ponte Corleone è un tratto in piano sopra il vallone dell’Oreto, senza le arcate; svincoli e strade che si staccano non ci sono.
+
 Foto delle superfici: [Poly Haven](https://polyhaven.com), licenza CC0, ridotte in `foto/`. Asfalto: `clean_asphalt`, `asphalt_01`, `road_damaged_clean`. Muri, terreno e alberi: `white_plaster_02`, `concrete_wall_007`, `dry_ground_rocks`, `forrest_ground_01`, `pine_bark`, `white_sandstone_bricks_03`, `ceramic_roof_01`. Garage e tuta: `garage_floor`, `leather_white`.
 
 ## Creare una pista
@@ -214,7 +216,9 @@ Dietro le piste si vedono le montagne vere attorno a Palermo. `monti`, nel `terr
 
 Una strada con i tornanti ha bisogno del terreno vero, altrimenti i suoi tratti vicini si coprono a vicenda. Bellolampo lo porta nel `terreno` del file: `rilievo` (griglia di quote attorno alla strada), `panorama` (griglia larga per l’orizzonte) e `alberi` (quanti alberi in ogni quadretto lungo la strada). Sono dati calcolati: l’editor li conserva ma non li modifica, quindi spostando la strada il rilievo resta dov’era.
 
-La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`: sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in una funzione come `minimiBellolampo`, richiamata da `minimi`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`). Via Corleone, La Montagna e Bellolampo sono anche in `DA_PUBBLICARE`: il gioco le accende da solo quando sul server trova le regole nuove (le riconosce da `regole/piste`), quindi si può mettere online prima di pubblicarle.
+Una strada a più carreggiate, come Viale Regione, ha tre campi in più, anche questi solo nel file: `accanto`, nella `strada` (carreggiate parallele, dove nessuno corre), `cavalcavia`, sempre nella `strada`, e `filari`, nel `terreno` (alberi in fila). Le posizioni sono coppie di metri dalla partenza e metri dal centro della strada, negativi a sinistra. Il terreno resta in piano fino all’ultima carreggiata.
+
+La classifica di tutti accetta solo le strade scritte in `strumenti/firestore.rules`: sulle altre valgono i record sul dispositivo e le gare online. Per aggiungerne una servono i suoi tempi minimi in una funzione come `minimiBellolampo`, richiamata da `minimi`, le regole pubblicate su Firestore e l’id in `SUL_SERVER` (`js/classifica.js`). Via Corleone, La Montagna, Bellolampo e Viale Regione sono anche in `DA_PUBBLICARE`: il gioco le accende da solo quando sul server trova le regole nuove (le riconosce da `regole/piste`, e per Viale Regione da `regole/regione`), quindi si può mettere online prima di pubblicarle.
 
 ## Modelli 3D
 

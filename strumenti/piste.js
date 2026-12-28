@@ -122,6 +122,54 @@ function controlla(p) {
       'strada: quote non valide',
     ),
   ].every(Boolean);
+  // [metri dalla partenza, metri dal centro], in ordine lungo la strada
+  const profilo = v =>
+    Array.isArray(v) &&
+    v.length >= 2 &&
+    v.length <= 200 &&
+    v.every(
+      (q, i) =>
+        Array.isArray(q) &&
+        numero(q[0], -2000, 8000) &&
+        numero(q[1], -150, 150) &&
+        (!i || q[0] > v[i - 1][0]),
+    );
+  vuole(
+    s.accanto == null ||
+      (Array.isArray(s.accanto) &&
+        s.accanto.length <= 20 &&
+        s.accanto.every(c => profilo(c?.punti) && numero(c.w, 3, 14))),
+    'strada: carreggiate accanto non valide',
+  );
+  vuole(
+    s.cavalcavia == null ||
+      (Array.isArray(s.cavalcavia) &&
+        s.cavalcavia.length <= 10 &&
+        s.cavalcavia.every(
+          c =>
+            numero(c?.s, -200, 8000) &&
+            numero(c.giro, -60, 60) &&
+            numero(c.w, 4, 20) &&
+            numero(c.da, -150, -8) &&
+            numero(c.a, 8, 150) &&
+            numero(c.h, 4, 12) &&
+            (c.piloni || []).every(v => numero(v, -150, 150)),
+        )),
+    'strada: cavalcavia non valido',
+  );
+  vuole(
+    t.filari == null ||
+      (Array.isArray(t.filari) &&
+        t.filari.length <= 60 &&
+        t.filari.every(
+          f =>
+            profilo(f?.punti) &&
+            numero(f.passo, 3, 60) &&
+            ['pino', 'ulivo'].includes(f.specie) &&
+            numero(f.g ?? 1, 0.3, 3),
+        )),
+    'terreno: filari di alberi non validi',
+  );
   vuole(numero(s.larghezza, 6, 12), 'strada: larghezza fra 6 e 12 m');
   vuole(Object.hasOwn(FONDI, s.asfalto), 'asfalto: ' + Object.keys(FONDI).join(', '));
   vuole(LINEE.includes(s.centro), 'riga in mezzo: ' + LINEE.join(', '));
@@ -204,7 +252,7 @@ function controlla(p) {
 
         if (o.t === 'casa') {
           vuole(
-            numero(o.l, 4, 50) && numero(o.w, 4, 40) && numero(o.h, 2.5, 16),
+            numero(o.l, 4, 90) && numero(o.w, 4, 60) && numero(o.h, 2.5, 45),
             dove + ': misure non valide',
           );
         }

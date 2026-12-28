@@ -1901,7 +1901,8 @@ const UI = {
       percorsoDi(this.stradaRegolazioni),
     );
     const potenza = prestazioni.curve;
-    const cavalliMax = Math.max(12, Math.ceil(prestazioni.P / 6) * 6);
+    // con un tetto: le righe del grafico si disegnano una per una
+    const cavalliMax = clamp(Math.ceil(prestazioni.P / 6) * 6 || 0, 12, 600);
     const quattroTempi = prestazioni.t4;
     const giriMin = quattroTempi || prestazioni.marce ? 1500 : 3000;
     const giriMax = quattroTempi ? 11000 : prestazioni.marce ? 13000 : 16000;

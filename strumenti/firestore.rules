@@ -176,12 +176,35 @@ service cloud.firestore {
       };
     }
 
+    // Viale Regione
+    function minimiRegione() {
+      return {
+        '150': {
+          'zip': 5.22, 'free': 5.17, 'scarabeo': 5.21, 'sfera': 5.18, 'runner125': 5.33, 'runner': 5.34,
+          'phantom': 4.96, 'sh300': 4.78, 'tmax500': 4.48, 'tmax560': 4.42, 'small': 5.38, 'large': 5.47
+        },
+        '201': {
+          'zip': 6.29, 'free': 6.23, 'scarabeo': 6.26, 'sfera': 6.24, 'runner125': 6.45, 'runner': 6.46,
+          'phantom': 5.91, 'sh300': 5.71, 'tmax500': 5.37, 'tmax560': 5.29, 'small': 6.49, 'large': 6.58
+        },
+        '402': {
+          'zip': 10.02, 'free': 9.93, 'scarabeo': 9.99, 'sfera': 9.93, 'runner125': 10.35, 'runner': 10.37,
+          'phantom': 9.11, 'sh300': 8.89, 'tmax500': 8.42, 'tmax560': 8.24, 'small': 10.23, 'large': 10.42
+        },
+        '3668': {
+          'zip': 61.18, 'free': 61.06, 'scarabeo': 61.88, 'sfera': 60.68, 'runner125': 62.5, 'runner': 62.55,
+          'phantom': 51.53, 'sh300': 50.14, 'tmax500': 46.87, 'tmax560': 45.14, 'small': 63.83, 'large': 65.57
+        }
+      };
+    }
+
     function minimi(st) {
       return st == 'drag' ? minimiDrag()
         : st == 'linea' ? minimiLinea()
         : st == 'corleone' ? minimiCorleone()
         : st == 'montagna' ? minimiMontagna()
         : st == 'bellolampo' ? minimiBellolampo()
+        : st == 'regione' ? minimiRegione()
         : {};
     }
 
@@ -251,6 +274,11 @@ service cloud.firestore {
     // Vuoto: serve al gioco per sapere che queste regole sono pubblicate. Se risponde "non trovato" le
     // strade di Classifica.DA_PUBBLICARE sono accettate, se risponde "negato" non ancora
     match /regole/piste {
+      allow get: if true;
+    }
+
+    // Lo stesso per Viale Regione, aggiunta dopo
+    match /regole/regione {
       allow get: if true;
     }
 

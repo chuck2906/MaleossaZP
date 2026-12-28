@@ -432,11 +432,51 @@ class PistaLibera extends DragRoad {
       });
     }
 
+    // carreggiate accanto alla strada: distanza dal centro in ogni punto, negativa a sinistra
+    this.accanto = (D.strada.accanto || []).map(c => ({
+      ...c,
+      da: c.punti[0][0],
+      a: c.punti.at(-1)[0],
+      dove: quotaPerPunti(c.punti),
+    }));
+    // fin dove il terreno resta in piano con la strada, a sinistra e a destra. Ai capi di una
+    // carreggiata si restringe poco per volta
+    this.piani = [-1, 1].map(lato => {
+      const largo = x.map((_, i) => {
+        const s = i * 5 - a;
+        const bordi = this.accanto
+          .filter(c => s >= c.da && s <= c.a && Math.sign(c.dove(s)) === lato)
+          .map(c => Math.abs(c.dove(s)) + c.w / 2 + 5);
+        return Math.max(this.hw + 1.2, ...bordi);
+      });
+
+      for (let i = 1; i <= n; i++) {
+        largo[i] = Math.max(largo[i], largo[i - 1] - 2);
+        largo[n - i] = Math.max(largo[n - i], largo[n - i + 1] - 2);
+      }
+
+      return largo;
+    });
+
     // rilievo vero: quote del terreno, e quanto se ne scosta la strada in ogni punto
     if (D.terreno.rilievo) {
       this.ril = grigliaQuote(D.terreno.rilievo);
       this.sc = x.map((v, i) => y[i] - this.ril(v, z[i]));
     }
+  }
+
+  // metri in piano dal centro della strada, dal lato di d
+  piano(s, d) {
+    const [i, t] = this.ix(s);
+    const largo = this.piani[d > 0 ? 1 : 0];
+    return lerp(largo[i], largo[i + 1], t);
+  }
+
+  // vero sull'asfalto di una carreggiata accanto, più il margine
+  suAccanto({ s, d }, margine = 0) {
+    return this.accanto.some(
+      c => s > c.da && s < c.a && Math.abs(c.dove(s) - d) < c.w / 2 + margine,
+    );
   }
 
   curv(s) {
@@ -542,7 +582,7 @@ class PistaLibera extends DragRoad {
     const { sinistra = 0, destra = 0, colline = 0 } = this.D.terreno;
     const sm = t => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t));
     const y = this.Y(q.s);
-    const k = Math.abs(q.d) - this.hw - 1.2;
+    const k = Math.abs(q.d) - this.piano(q.s, q.d);
 
     if (k <= 0) {
       return y - 0.12;
@@ -554,7 +594,9 @@ class PistaLibera extends DragRoad {
         this.ril(x, z) +
         lerp(this.sc[i], this.sc[i + 1], t) * (1 - sm(k / 70)) +
         colline * sm((k - 6) / 50) * (rumore(x / 47 + 9, z / 47) - 0.5);
-      return lerp(y - 0.12, n, sm(k / 9));
+      // accanto a una strada larga la scarpata è dolce: più alta è, più si allunga
+      const scarpata = this.accanto.length ? 9 + Math.abs(n - y) * 1.6 : 9;
+      return lerp(y - 0.12, n, sm(k / scarpata));
     }
 
     const piano = this.y[0] + this.g * ((x - this.x[0]) * this.u[0] + (z - this.z[0]) * this.u[1]);

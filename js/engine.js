@@ -348,7 +348,8 @@ function calc2(mount, a, trk) {
     alb.m *
     acc.m;
   P += acc.cv || 0;
-  P *= (1 - 0.005 * dA * dA) * (dR > 0 ? 1 + (T ? 0 : 0.018 * dR) : 1 + 0.045 * dR);
+  // un anticipo assurdo lascia un filo di potenza, mai negativa: i calcoli dopo non lo reggono
+  P *= Math.max(0.05, 1 - 0.005 * dA * dA) * (dR > 0 ? 1 + (T ? 0 : 0.018 * dR) : 1 + 0.045 * dR);
   P *=
     (T ? 1 : 1 - 0.12 * Math.pow(a.sq - 0.6, 2)) *
     (1 - 0.02 * Math.min(25, det * det)) *
