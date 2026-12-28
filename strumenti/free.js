@@ -219,6 +219,14 @@ const puntoRetro = (y, k) => {
   return [mix(schiena(y), bordo(y) - 0.0015, q ** 4.2), y, k * w];
 };
 
+// contorno dello sportello, più stretto in basso; u, v nel quadrato, angoli tondi
+const sportello = (u, v, k = 1) => {
+  const m = Math.max(Math.abs(u), Math.abs(v));
+  const g = m ? m / (Math.abs(u) ** 4.5 + Math.abs(v) ** 4.5) ** (1 / 4.5) : 0;
+  const y = 0.5875 + v * g * (0.1395 + k * 0.008);
+  return [y, u * g * (mix(0.07, 0.098, F.clamp((y - 0.44) / 0.295, 0, 1)) + (k - 1) * 0.008)];
+};
+
 function retroscudo() {
   const Q = passi(-1, 1, 26).map(k => elevato(k, 0.72));
   const righe = [...passi(0.264, 0.82, 18), 0.832, 0.842, 0.85];
@@ -229,15 +237,14 @@ function retroscudo() {
     { fuori },
   );
   // bauletto: sportello in rilievo, più stretto in basso
-  const sport = passi(0, 1, 14).map(t => {
-    const y = mix(0.44, 0.735, t);
-    const w = mix(0.07, 0.098, t) * (1 - 0.9 * Math.abs(2 * t - 1) ** 9) ** 0.5;
-    return passi(-1, 1, 14).map(k => {
-      const b = 0.011 * (1 - Math.abs(k) ** 10) ** 0.5 * (1 - Math.abs(2 * t - 1) ** 12) ** 0.5;
-      const z = k * w;
-      return [puntoRetro(y, z / (largo(y) - 0.0045))[0] - 0.0005 - b, y, z];
-    });
-  });
+  const sport = passi(-1, 1, 14).map(v =>
+    passi(-1, 1, 14).map(u => {
+      const m = Math.max(Math.abs(u), Math.abs(v));
+      const [y, z] = sportello(u, v);
+      const x = puntoRetro(y, z / (largo(y) - 0.0045))[0];
+      return [x - 0.0005 - 0.011 * (1 - m ** 8) ** 0.5, y, z];
+    }),
+  );
   const tetto = curva([
     [-1, 0.846],
     [0, 0.853],
@@ -245,7 +252,10 @@ function retroscudo() {
   ]);
   const cima = guscio(
     passi(0, 1, 4).map(t =>
-      passi(-1, 1, 16).map(k => [mix(0.89, 0.938, t), tetto(k), k * mix(0.05, 0.049, t)]),
+      Q.map(k => {
+        const a = puntoRetro(0.85, k);
+        return [mix(a[0], 0.938, t), mix(0.85, tetto(k), t), mix(a[2], k * 0.049, t)];
+      }),
     ),
     0.003,
     { fuori: () => [0, 1, 0] },
@@ -618,8 +628,8 @@ function portatarga() {
   // dorso e bordo del fianco, dal telaio alla punta
   const P = percorso(
     [
-      [0.075, 0.6, 0.075, 0.553],
-      [0.01, 0.63, 0.01, 0.561],
+      [0.075, 0.606, 0.075, 0.598],
+      [0.01, 0.63, 0.01, 0.583],
       [-0.055, 0.64, -0.045, 0.56],
       [-0.105, 0.617, -0.092, 0.543],
       [-0.138, 0.567, -0.133, 0.516],
@@ -712,15 +722,16 @@ function parafango() {
     [1.366, 0.031],
     [1.386, 0.014],
   ]);
-  const X = [...passi(1.02, 1.36, 24), 1.37, 1.378, 1.384, 1.386];
+  const X = [...passi(1.02, 1.35, 22), 1.36, 1.369, 1.377, 1.383, 1.3857];
   const G = X.map(x =>
     passi(-1, 1, 24).map(k => {
       const q = Math.abs(k);
+      const tondo = Math.sqrt(1 - Math.max(0, (x - 1.35) / 0.036) ** 2);
       const cresta = 0.004 * Math.exp(-((q / 0.16) ** 2)) * liscio(1.1, 1.22, x) * liscio(1.375, 1.31, x);
       return [
         x,
-        mix(cima(x), orlo(x), q ** 2.3) + cresta,
-        sgn(k) * larga(x) * Math.sin(q * 1.5708) ** 0.95,
+        mix(cima(x), orlo(x), q ** 2.3 * tondo) + cresta,
+        sgn(k) * larga(x) * tondo * Math.sin(q * 1.5708) ** 0.95,
       ];
     }),
   );
@@ -1665,41 +1676,388 @@ function telaio() {
   ];
 }
 
+// ---- dettagli: si aggiungono ai pezzi già fatti qui sopra
+
+const FUGA = '#08090a';
+const specchio = L => L.map(([x, y, z]) => [x, y, -z]);
+const filo = (P, r, lati = 4) => tubo(P, r, { lati });
+const due = L => [L, specchio(L)];
+const vitina = (c, dir, r = 0.0038) =>
+  tornio(
+    [
+      [-0.001, r],
+      [r * 0.4, r * 0.85],
+      [r * 0.45, r * 0.4],
+      [r * 0.2, 0.0001],
+    ],
+    c,
+    dir,
+    8,
+  );
+
+// punto dello scudo alzato di h
+const suScudo = (y, z, h) => {
+  const e = 0.002;
+  const n = unita(
+    croce(
+      meno(puntoScudo(y + e, z), puntoScudo(y - e, z)),
+      meno(puntoScudo(y, z + e), puntoScudo(y, z - e)),
+    ),
+  );
+  return piu(puntoScudo(y, z), n, n[0] < 0 ? -h : h);
+};
+
+// presa d'aria nostra: due tagli che scendono verso il centro, con il labbro in tinta
+function presa() {
+  const labbri = [];
+  const fondi = [];
+
+  for (const l of [1, -1]) {
+    const dove = (u, v, h) =>
+      suScudo(0.722 + 0.024 * u + 0.0075 * v * (0.55 + 0.45 * u), l * mix(0.012, 0.082, u), h);
+    const giro = percorso(
+      [
+        [0, 0],
+        [0.06, 0.9],
+        [0.5, 1],
+        [0.95, 1],
+        [1, 0],
+        [0.95, -1],
+        [0.5, -1],
+        [0.06, -0.9],
+      ],
+      24,
+      true,
+    );
+    labbri.push(tubo(giro.map(([u, v]) => dove(u, v, 0.0008)), 0.0021, { lati: 5, chiuso: true }));
+    fondi.push(
+      rete(passi(0.02, 0.98, 10).map(u => [-0.94, 0, 0.94].map(v => dove(u, v * Math.min(1, 6 * u, 8 * (1 - u) + 0.3), 0.0006)))),
+    );
+  }
+
+  const f = unisci(labbri);
+  f.u = f.p.map(dentro(MAPPA.scudo));
+  return [pezzo('livrea', '#ffffff', f, 60), pezzo('plastica (fondo)', FUGA, fondi, 40)];
+}
+
+// fughe tra i pannelli della fascia: davanti sugli spigoli e prima della coda
+function fughe() {
+  const linea = (j, da, a) =>
+    passi(da, a, 10).map(t => {
+      const q = puntoFianco(j, t);
+      return j < NASO ? [q[0] + 0.0002, q[1], q[2] + 0.0002] : [q[0], q[1], q[2] + 0.0002];
+    });
+  const coda = NASO + 22;
+  const perno = puntoFianco(NASO + 1, 0.09);
+  return [
+    pezzo('plastica (fuga)', FUGA, [...due(linea(4, 0.01, 0.99)), ...due(linea(coda, 0.02, 0.98))].map(L => filo(L, 0.0009)), 60),
+    pezzo('metallo (viti)', '#8b9097', coppia(vitina([perno[0], perno[1], perno[2]], [0, 0, 1])), 40),
+  ];
+}
+
+// cuciture della sella, bordino in basso, gancio di chiusura davanti
+function cuciture() {
+  const taglio = (x, dx) =>
+    passi(4, 176, 22).map(g => {
+      const [co, se] = [Math.cos(g * F.GRADI), Math.sin(g * F.GRADI)];
+      const X = x + dx * se;
+      const [a, b] = [sottoSella(X), sopraSella(X)];
+      const m = mix(a, b, 0.42);
+      return [X, m + (b - m) * elevato(se, 0.78) + 0.0004, elevato(co, 0.62) * (largaSella(X) + 0.0004)];
+    });
+  const bordino = passi(0.03, 0.536, 26).map(x => {
+    const [a, b] = [sottoSella(x), sopraSella(x)];
+    return [x, mix(a, b, 0.1), largaSella(x) + 0.0002];
+  });
+  return [
+    pezzo('sella (cuciture)', '#4a4a4c', [filo(taglio(0.018, -0.012), 0.0011), filo(taglio(0.536, 0.012), 0.0011)], 60),
+    pezzo('sella (bordino)', '#0e0e10', due(bordino).map(L => filo(L, 0.0022, 5)), 60),
+    pezzo(
+      'plastica (ghiera)',
+      NERO,
+      tornio(
+        [
+          [-0.004, 0.0165],
+          [0.002, 0.0165],
+          [0.0035, 0.0145],
+          [0.0035, 0.009],
+        ],
+        [0.052, 0.785, 0.1205],
+        [0, 0.1, 1],
+        20,
+      ),
+      40,
+    ),
+  ];
+}
+
+function gancio() {
+  const tappi = [
+    [0.3, 0.626],
+    [0.335, 0.618],
+  ];
+  return [
+    pezzo('plastica (gancio)', NERO, [F.scatola([0.533, 0.655, 0], [0.012, 0.052, 0.024], 0.004), filo(percorso([[0.537, 0.64, 0], [0.551, 0.632, 0], [0.553, 0.648, 0]], 6), 0.0035, 6)], 40),
+    pezzo(
+      'plastica (tappini)',
+      '#15171a',
+      coppia(unisci(tappi.map(([x, y]) => vitina([x, y, zetaSotto(x, y)], [0, 0.1, 1], 0.0068)))),
+      40,
+    ),
+  ];
+}
+
+// larghezza del sottosella nel punto x, y: la stessa interpolazione di sottosella()
+function zetaSotto(x, y) {
+  let meglio = [1, 0];
+
+  for (let j = NASO; j < COLONNE.length; j++) {
+    const p = puntoFianco(j, 0.93);
+    const X = Math.min(0.5, p[0] - 0.004);
+    const alto = sottoSella(X) + 0.014;
+    const t = F.clamp((y - p[1]) / (alto - p[1]), 0, 1);
+    const e = liscio(0, 1, t) * 0.5 + t * 0.5;
+    const giu = p[2] - 0.0095;
+    const d = Math.abs(mix(p[0], X, e) - x);
+
+    if (d < meglio[0]) {
+      meglio = [d, mix(giu, Math.min(giu - 0.002, mix(0.098, 0.112, liscio(0.5, 0.3, X))), e)];
+    }
+  }
+
+  return meglio[1];
+}
+
+// retroscudo: fuga e serratura dello sportello, tappo del serbatoio, chiavi
+function chiavi() {
+  const k = (y, z) => puntoRetro(y, z / (largo(y) - 0.0045))[0];
+  const giro = passi(0, 360, 44).map(g => {
+    const [a, b] = [Math.cos(g * F.GRADI), Math.sin(g * F.GRADI)];
+    const m = Math.max(Math.abs(a), Math.abs(b));
+    return sportello(a / m, b / m, 2);
+  });
+  const anello = passi(0, 360, 14).map(g => [0.874, 0.762 + Math.sin(g * F.GRADI) * 0.013, 0.055 + Math.cos(g * F.GRADI) * 0.013]);
+  return [
+    pezzo('plastica (fuga)', FUGA, tubo(giro.map(([y, z]) => [k(y, z) - 0.0006, y, z]), 0.0016, { lati: 4, chiuso: true }), 60),
+    pezzo(
+      'metallo (chiavi)',
+      '#c9cdd1',
+      [
+        F.scatola([0.878, 0.787, 0.055], [0.022, 0.012, 0.0022], 0.001),
+        tubo(anello, 0.0011, { lati: 4, chiuso: true }),
+        F.scatola([0.872, 0.731, 0.057], [0.0022, 0.038, 0.009], 0.001),
+        vitina([k(0.715, 0) - 0.0115, 0.715, 0], [-1, 0, 0], 0.007),
+      ],
+      35,
+    ),
+    pezzo(
+      'plastica (tappo)',
+      NERO,
+      tornio(
+        [
+          [-0.012, 0.021],
+          [0.004, 0.0215],
+          [0.009, 0.0195],
+          [0.01, 0.0001],
+        ],
+        [0.888, 0.822, -0.066],
+        [-0.8, 0.5, -0.1],
+        20,
+      ),
+      40,
+    ),
+  ];
+}
+
+// manubrio: fuga tra i due gusci, viti incassate, interruttori
+function comandi() {
+  const fuga = l =>
+    passi(0.085, 0.244, 12).map(z => {
+      const S = sezioneManubrio(z);
+      return [S[8][0] + 0.0002, S[8][1], l * z];
+    });
+  const dietro = (y, z) => {
+    const S = sezioneManubrio(z).slice(16);
+    const q = S.reduce((a, b) => (Math.abs(b[1] - y) < Math.abs(a[1] - y) ? b : a));
+    return [q[0], q[1], z];
+  };
+  const viti = [
+    [0.9, 0.05],
+    [0.945, 0.085],
+    [0.985, 0.13],
+  ].flatMap(([y, z]) => [1, -1].map(l => vitina(dietro(y, l * z), [-1, 0, 0], 0.0045)));
+  return [
+    pezzo('plastica (fuga)', FUGA, [fuga(1), fuga(-1)].map(L => filo(L, 0.0009)), 60),
+    pezzo('plastica (viti)', '#1a1b1d', viti, 40),
+  ];
+}
+
+const tasti = () => [
+  pezzo('plastica (giallo)', '#f2c414', F.scatola([0.772, 1.006, -0.205], [0.012, 0.011, 0.024], 0.003), 40),
+  pezzo('plastica (rosso)', '#b3121b', F.scatola([0.772, 1.006, 0.205], [0.012, 0.011, 0.02], 0.003), 40),
+];
+
+// righe del vetro del faro
+const righeFaro = () => [
+  pezzo(
+    'metallo (righe del vetro)',
+    '#cfd8de',
+    passi(-0.06, 0.06, 8).map(a => filo(passi(-0.026, 0.026, 4).map(b => sulMuso(a * (1 + b * 4), b, 0.0125)), 0.0006, 3)),
+    60,
+  ),
+];
+
+// coda: viti del fanale, della targa, nervatura del portapacchi
+const vitiFanale = () => [
+  pezzo('metallo (viti)', '#6d7278', [0.055, -0.055].map(z => vitina([-0.0878, 0.678, z], [-1, 0, 0], 0.0042)), 40),
+];
+const vitiTarga = () => {
+  const su = unita([0.52, 0.86, 0]);
+  const n = unita([-0.86, 0.52, 0]);
+  return [
+    pezzo(
+      'metallo (viti)',
+      '#a9aeb3',
+      [
+        [0.058, 0.049],
+        [-0.058, 0.049],
+        [0.058, -0.049],
+        [-0.058, -0.049],
+      ].map(([z, b]) => vitina([-0.2385 + su[0] * b + n[0] * 0.019, 0.476 + su[1] * b + n[1] * 0.019, z], n, 0.0034)),
+      40,
+    ),
+  ];
+};
+
+// valvole con i tappini rossi
+function valvola(c, g, i) {
+  const a = g * F.GRADI;
+  const d = [Math.cos(a), Math.sin(a), 0];
+  const p = r => [c + d[0] * r, R + d[1] * r, 0.0];
+  const fuori = i ? -0.55 : 0.45;
+  const v = unita([-d[0], -d[1], fuori]);
+  const base = p(0.165);
+  return [
+    pezzo('gomma (valvola)', GOMMA, asta(base, piu(base, v, 0.017), 0.0038, 8), 40),
+    pezzo('metallo (tappino)', '#c0141c', asta(piu(base, v, 0.016), piu(base, v, 0.029), 0.0042, 8), 40),
+  ];
+}
+
+// staffe e viti della pinza sullo stelo destro
+function staffe() {
+  const c = [ANT - 0.108, R + 0.008];
+  const orecchie = [0.034, -0.03].map(b => {
+    const a = [c[0] + 0.012, c[1] + b, 0.0775];
+    return asta(a, [lungoStelo(a[1]) - 0.0145, a[1] + 0.004, 0.0775], 0.0072, 10);
+  });
+  return [
+    pezzo('metallo (staffe)', GRIGIO, orecchie, 40),
+    pezzo('metallo (viti)', '#8b9097', [[0.034, 0.012], [-0.03, 0.012]].map(([b, a]) => vite([c[0] + a, c[1] + b, 0.0835], [0, 0, 1], 0.0052)), 35),
+  ];
+}
+
+// marmitta: giunta saldata dei gusci, viti, staffa e codino
+function finiMarmitta() {
+  const bordo = morbido([
+    [0.236, 0.374],
+    [0.19, 0.3865],
+    [0.1, 0.4035],
+    [-0.02, 0.4225],
+    [-0.0605, 0.41],
+    [-0.0765, 0.37],
+    [-0.0705, 0.334],
+    [-0.031, 0.3095],
+    [0.06, 0.2755],
+    [0.15, 0.2435],
+    [0.206, 0.2295],
+    [0.2245, 0.2535],
+    [0.2395, 0.31],
+  ]).map(([x, y]) => [x, y + MOT, 0.088]);
+  return [
+    pezzo('metallo (giunta)', '#111113', tubo([...bordo, bordo[0]], 0.0028, { lati: 5, chiuso: true }), 50),
+    pezzo(
+      'metallo (viti)',
+      '#6b6f74',
+      [
+        [-0.022, 0.382, 0.1345],
+        [0.075, 0.322, 0.1345],
+        [0.195, 0.345, 0.1345],
+      ]
+        .map(p => vite([p[0], p[1] + MOT, p[2]], [0, 0, 1], 0.0042))
+        .concat([vite([0.25, 0.212, 0.107], [0, 0, 1], 0.004), vite([0.39, 0.2065, 0.1], [0, 0, 1], 0.004)]),
+      35,
+    ),
+    pezzo('metallo (codino)', '#141416', tubo([[-0.05, 0.36, 0.07], [-0.088, 0.352, 0.07]], 0.0085, { lati: 12, tappi: false }), 40),
+  ];
+}
+
+// motore: alette sul basamento, tappo dell'olio, tirante del freno dietro, tubo benzina
+function finiMotore() {
+  const dove = (a, b, h) => [a, b + MOT, h];
+  const nervo = (a, b) => rilievo([a, b, [b[0], b[1] - 0.004], [a[0], a[1] - 0.004]], -0.146, -0.1505, dove, 0.001);
+  return [
+    pezzo(
+      'metallo (nervature)',
+      '#a4aab0',
+      [nervo([0.115, 0.318], [0.265, 0.336]), nervo([0.115, 0.309], [0.25, 0.3255])],
+      35,
+    ),
+    pezzo('metallo (tirante)', '#23262a', filo([[-0.03, 0.166, -0.062], [0.12, 0.17, -0.062], [0.4, 0.194, -0.066]], 0.0028, 6), 50),
+    pezzo('metallo (registro)', '#b9bec3', asta([-0.045, 0.1655, -0.062], [-0.018, 0.1665, -0.062], 0.0045, 6), 35),
+  ];
+}
+const tuboBenzina = () => [
+  pezzo(
+    'gomma (tubo benzina)',
+    '#8d8a72',
+    filo(percorso([[0.12, 0.585, 0.05], [0.155, 0.53, 0.066], [0.2, 0.478, 0.07], [0.262, 0.44, 0.052], [0.315, 0.425, 0.02]], 18), 0.0036, 6),
+    50,
+  ),
+];
+const vitiVolano = () => [
+  pezzo(
+    'metallo (viti)',
+    '#6b6f74',
+    [40, 160, 280].map(g => vite([0.322 + Math.cos(g * F.GRADI) * 0.069, 0.324 + Math.sin(g * F.GRADI) * 0.069, 0.1045], [0, 0, 1], 0.004)),
+    35,
+  ),
+];
+
 // ---- file
 
 const verniciato = f => pezzo('livrea', '#ffffff', f, 40);
 
 const pezzi = {
-  'scudo': [verniciato(scudo())],
-  'retroscudo': retroscudo(),
+  'scudo': [verniciato(scudo()), ...presa()],
+  'retroscudo': [...retroscudo(), ...chiavi()],
   'pedana': pedana(),
-  'fiancate': [verniciato([fiancate(), fascia()])],
-  'sottosella': sottosella(),
-  'sella': sella(),
+  'fiancate': [verniciato([fiancate(), fascia()]), ...fughe()],
+  'sottosella': [...sottosella(), ...gancio()],
+  'sella': [...sella(), ...cuciture()],
   'portapacchi': portapacchi(),
-  'fanale-posteriore': fanale(),
+  'fanale-posteriore': [...fanale(), ...vitiFanale()],
   'fari': frecceDietro(),
-  'portatarga__targa': portatarga(),
-  'telaio': telaio(),
-  'carter': carter(),
+  'portatarga__targa': [...portatarga(), ...vitiTarga()],
+  'telaio': [...telaio(), ...tuboBenzina()],
+  'carter': [...carter(), ...finiMotore()],
   'cilindro': cilindro(),
   'filtro-aria': filtro(),
-  'volano': volano(),
-  'marmitta': marmitta(),
+  'volano': [...volano(), ...vitiVolano()],
+  'marmitta': [...marmitta(), ...finiMarmitta()],
   'ammortizzatore': ammortizzatore(),
   'sterzo-parafango': parafango(),
-  'sterzo-coprimanubrio': coprimanubrio(),
-  'sterzo-manubrio': manubrio(),
-  'sterzo-fari': faroDavanti(),
+  'sterzo-coprimanubrio': [...coprimanubrio(), ...comandi()],
+  'sterzo-manubrio': [...manubrio(), ...tasti()],
+  'sterzo-fari': [...faroDavanti(), ...righeFaro()],
   'sterzo-strumenti__senza-mychron': strumenti(),
   'sterzo-sede-mychron__mychron': sedeMychron(),
   'sterzo-forcella': forcella(),
-  'sterzo-pinza-freno': pinza(),
+  'sterzo-pinza-freno': [...pinza(), ...staffe()],
   'ruota-anteriore-gomma': gomma(ANT, 0),
-  'ruota-anteriore-cerchio': cerchioRuota(ANT, 0, [60, 180, 300]),
+  'ruota-anteriore-cerchio': [...cerchioRuota(ANT, 0, [60, 180, 300]), ...valvola(ANT, 122, 0)],
   'ruota-anteriore-disco': discoDavanti(),
   'ruota-posteriore-gomma': gomma(0, 1),
-  'ruota-posteriore-cerchio': cerchioRuota(0, 1, [50, 170, 290]),
+  'ruota-posteriore-cerchio': [...cerchioRuota(0, 1, [50, 170, 290]), ...valvola(0, 232, 1)],
   'ruota-posteriore-disco': tamburo(),
 };
 
