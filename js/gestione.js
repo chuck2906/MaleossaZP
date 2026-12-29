@@ -39,7 +39,7 @@ const Gestione = {
 
     this.occupato = false;
 
-    if (UI.pagina === 'gestione') {
+    if (['gestione', 'amici'].includes(UI.pagina)) {
       UI.ridisegna();
     } else if (this.messaggio) {
       UI.toast(this.messaggio);
@@ -270,6 +270,7 @@ const Gestione = {
       ...['utenti', 'salvataggi', 'online', 'inviti', 'doni'].map(raccolta => raccolta + '/' + u),
       ...(suo ? ['nick/' + suo.n.toLowerCase()] : []),
     ]);
+    await this.cancella(['richieste/' + u, 'amici/' + u]).catch(() => {});
     return suo?.n || '';
   },
 
@@ -380,7 +381,16 @@ Object.assign(UI, {
     return (
       testata +
       messaggio +
-      `<h3>Segnalazioni</h3>` +
+      `<div class="row">` +
+      pulsante(
+        'go',
+        Amici.richieste.length
+          ? `Chi può giocare: ${Amici.richieste.length} in attesa`
+          : 'Chi può giocare',
+        'main',
+        'amici',
+      ) +
+      `</div><h3>Segnalazioni</h3>` +
       (Gestione.segnalazioni.length
         ? `<ul class="parts">` +
           Gestione.elencoSegnalazioni()

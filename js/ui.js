@@ -1233,6 +1233,11 @@ const UI = {
   stradaRegolazioni: null,
 
   go(pagina) {
+    // chi non può ancora giocare trova solo l'ingresso (js/porta.js)
+    if (Porta.ferma(pagina)) {
+      pagina = 'porta';
+    }
+
     if (pagina !== 'squadra') {
       Squadre.chiudiProva();
     }
@@ -1265,6 +1270,11 @@ const UI = {
 
     if (pagina === 'gestione') {
       Gestione.apri();
+    }
+
+    if (pagina === 'amici') {
+      Amici.cercato = '';
+      Gestione.fai(() => Amici.apri());
     }
 
     const pannello = app.querySelector('.panel');
@@ -1351,7 +1361,16 @@ const UI = {
       pulsante('go', 'Piazza<small>Chatta con tutti</small>', '', 'piazza') +
       `${pulsante('go', 'Piloti', '', 'piloti')}${pulsante('go', 'Codici', '', 'codici')}` +
       `${pulsante('go', 'Opzioni', '', 'opzioni')}` +
-      (Capo.suo() ? pulsante('go', 'Gestione<small>Solo per te</small>', '', 'gestione') : '') +
+      (Capo.suo()
+        ? pulsante(
+            'go',
+            `Gestione<small>${
+              Amici.richieste.length ? Amici.richieste.length + ' in attesa' : 'Solo per te'
+            }</small>`,
+            Amici.richieste.length ? 'main' : '',
+            'gestione',
+          )
+        : '') +
       `<a class="tg" href="${CANALE}" target="_blank" rel="noopener">Seguici su Telegram` +
       `<small>Nuovi veicoli, ricambi e tracciati</small></a></nav><footer>` +
       `${WEB ? '' : '<claude-share></claude-share> '}Gioco amatoriale non ufficiale, senza ` +

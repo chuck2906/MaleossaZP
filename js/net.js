@@ -71,7 +71,9 @@ const Net = {
     }
 
     await this.esci();
-    this.collegamento = await this.room.join('zip-' + code, host);
+    const indirizzo = await Stanze.indirizzo(code, host);
+    this.collegamento = await this.room.join(indirizzo, host);
+    this.sala = indirizzo;
     this.code = code;
     this.host = host;
     this.idGara = 0;
@@ -133,7 +135,7 @@ const Net = {
     return {
       id: voce.peer,
       me: voce.sameTab,
-      ho: WEB && voce.peer !== 'trofeozip26-zip-' + this.code ? 0 : +dati.ho || 0,
+      ho: WEB && voce.peer !== 'trofeozip26-' + this.sala ? 0 : +dati.ho || 0,
       look: {
         cc:
           aspetto.cs === 50
@@ -734,6 +736,7 @@ const Net = {
     this.smettiAscolto = null;
     const collegamento = this.collegamento;
     this.collegamento = null;
+    Stanze.lascia();
     this.piloti = [];
     this.tabellone = null;
 

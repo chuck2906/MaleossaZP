@@ -3,7 +3,6 @@
   const cv = document.getElementById('view');
 
   const boot = () => {
-    Conto.avvia();
     Snd.vol = salvataggio.opt.vol;
     GFX.init(cv);
     garage = new Garage();
@@ -25,7 +24,7 @@
         UI.codiceInvito = h[1].toUpperCase();
       }
 
-      UI.go(h ? 'online' : 'home');
+      Porta.entra();
     }
 
     document.getElementById('load').hidden = true;
@@ -54,18 +53,17 @@
       }
 
       // non si ripete quando la pagina si riapre con i progressi salvati online
-      a.hidden = !!Conto.dati.preso && !dono;
-      a.querySelector('button:not([hidden])').focus();
+      a.hidden = (!!Conto.dati.preso && !dono) || !Porta.aperta();
+
+      if (!a.hidden) {
+        a.querySelector('button:not([hidden])').focus();
+      }
     }
 
-    avviaCloud();
-    Classifica.avvia();
     Nuvola.avvia();
     Capo.avvia();
-    Avviso.avvia().catch(() => {});
-    Sfide.avvia();
-    Piazza.avvia();
     Aggiorna.avvia();
+    Porta.avviaDopo();
 
     if (ripreso) {
       UI.toast('Salvataggio modificato a mano: ho ripreso l’ultima copia buona');
@@ -88,7 +86,10 @@
           Net.invia(gara, now);
         }
       } else {
-        garage.frame(dt);
+        // chi è fermo all'ingresso non vede il garage
+        if (Porta.aperta()) {
+          garage.frame(dt);
+        }
       }
 
       GFX.js = (GFX.js || 0) * 0.95 + (performance.now() - j) * 0.05;
@@ -148,7 +149,8 @@
       'Garage',
     ]);
 
-    Promise.all([modelli, caratteri]).then(
+    Conto.avvia();
+    Promise.all([modelli, caratteri, Porta.avvia()]).then(
       () => {
         try {
           boot();

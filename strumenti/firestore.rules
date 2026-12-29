@@ -28,6 +28,35 @@ service cloud.firestore {
         ];
     }
 
+    // Gioco privato (js/porta.js). Quando gestione/porta dice che è chiuso, leggono e scrivono solo gli
+    // account che chi gestisce il gioco ha ammesso, riconosciuti dal codice utente. Gli altri vedono
+    // solo le loro schede: richiesta, risposta e nickname. Aperto, o senza quel documento, è come prima
+    function scheda(chi) {
+      return /databases/$(database)/documents/amici/$(chi);
+    }
+
+    function amico(chi) {
+      return exists(scheda(chi)) && get(scheda(chi)).data.s == 'si';
+    }
+
+    function aperto() {
+      let porta = /databases/$(database)/documents/gestione/porta;
+      return !exists(porta) || get(porta).data.c != 'si';
+    }
+
+    function ammesso() {
+      return gestore() || (request.auth != null && amico(request.auth.uid)) || aperto();
+    }
+
+    // chi è stato riammesso ricomincia da lì: i tempi di prima sono stati cancellati
+    function dopoIlRientro(chi, d) {
+      return !exists(scheda(chi)) || d.d >= get(scheda(chi)).data.get('da', 0);
+    }
+
+    function nomeGiusto(n) {
+      return n is string && n.matches('^[A-Za-z0-9][A-Za-z0-9_]{1,14}[A-Za-z0-9]$');
+    }
+
     function scooter(d) {
       return potenza(d.m) > 0 && d.cc is int && d.cc > 0 && d.cc < 1000;
     }
@@ -249,15 +278,17 @@ service cloud.firestore {
     // cambiano: si cancellano, tutti e due insieme, solo quando il giocatore elimina l'account, o da chi
     // gestisce il gioco. Serve l'email confermata. Mai l'email qui dentro
     match /nick/{nick} {
-      allow get: if true;
+      allow get: if ammesso();
+      // a gioco chiuso lo assegna chi gestisce, quando accetta la richiesta
       allow create: if request.auth != null
-        && request.auth.token.email_verified == true && emailBuona()
+        && (gestore() || (request.resource.data.u == request.auth.uid
+          && request.auth.token.email_verified == true && emailBuona() && ammesso()))
         && request.resource.data.keys().hasOnly(['u', 'n'])
-        && request.resource.data.u == request.auth.uid
-        && request.resource.data.n.matches('^[A-Za-z0-9][A-Za-z0-9_]{1,14}[A-Za-z0-9]$')
+        && request.resource.data.u is string
+        && nomeGiusto(request.resource.data.n)
         && request.resource.data.n.lower() == nick
-        && !exists(/databases/$(database)/documents/utenti/$(request.auth.uid))
-        && getAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)).data.n
+        && !exists(/databases/$(database)/documents/utenti/$(request.resource.data.u))
+        && getAfter(/databases/$(database)/documents/utenti/$(request.resource.data.u)).data.n
           == request.resource.data.n;
       allow delete: if gestore() || (request.auth != null && resource.data.u == request.auth.uid
         && !existsAfter(/databases/$(database)/documents/utenti/$(request.auth.uid)));
@@ -265,9 +296,10 @@ service cloud.firestore {
 
     match /utenti/{chi} {
       allow get: if sono(chi) || gestore();
+      allow list: if gestore() && request.query.limit <= 1000;
       allow delete: if gestore() || (sono(chi)
         && !existsAfter(/databases/$(database)/documents/nick/$(resource.data.n.lower())));
-      allow create: if sono(chi)
+      allow create: if (sono(chi) || gestore())
         && request.resource.data.keys().hasOnly(['n'])
         && getAfter(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())).data
           == {'u': chi, 'n': request.resource.data.n};
@@ -285,22 +317,29 @@ service cloud.firestore {
     }
 
     match /classifica/{tab}/tempi/{chi} {
-      allow get: if true;
-      allow list: if request.query.limit <= 20;
-      allow create: if sono(chi) && emailBuona() && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
-      allow update: if sono(chi) && emailBuona() && valida(tab, chi, request.resource.data)
+      allow get: if ammesso();
+      allow list: if request.query.limit <= 20 && ammesso();
+      allow create: if sono(chi) && emailBuona() && ammesso()
+        && dopoIlRientro(chi, request.resource.data) && valida(tab, chi, request.resource.data) && !bloccato(request.resource.data.n.lower());
+      allow update: if sono(chi) && emailBuona() && ammesso()
+        && dopoIlRientro(chi, request.resource.data) && valida(tab, chi, request.resource.data)
         && (request.resource.data.t < resource.data.t || fuoriLimite(resource.data))
         && !bloccato(request.resource.data.n.lower());
       allow delete: if sono(chi) || gestore();
     }
 
+    // Tutti i tempi insieme: l'ultima attività di ognuno e le copie di sicurezza, in Gestione
+    match /{percorso=**}/tempi/{chi} {
+      allow list: if gestore() && request.query.limit <= 1000;
+    }
+
     // progressi di ogni giocatore (js/nuvola.js): li legge e li scrive solo lui
     match /salvataggi/{chi} {
-      allow get: if sono(chi);
+      allow get: if sono(chi) && ammesso();
       allow delete: if sono(chi) || gestore();
       // il primo solo a chi ha un nickname: dopo aver eliminato l'account un altro telefono ancora
       // collegato non lo riscrive
-      allow create, update: if sono(chi)
+      allow create, update: if sono(chi) && ammesso()
         && (resource != null || exists(/databases/$(database)/documents/utenti/$(chi)))
         && request.resource.data.keys().hasOnly(['j', 'g', 'q'])
         && request.resource.data.j is string && request.resource.data.j.size() < 400000
@@ -310,9 +349,9 @@ service cloud.firestore {
 
     // Chi ha il gioco aperto (js/sfide.js). Lo vede solo chi è registrato
     match /online/{chi} {
-      allow get: if request.auth != null;
-      allow list: if request.auth != null && request.query.limit <= 30;
-      allow create, update: if sono(chi) && emailBuona()
+      allow get: if request.auth != null && ammesso();
+      allow list: if request.auth != null && request.query.limit <= 30 && ammesso();
+      allow create, update: if sono(chi) && emailBuona() && ammesso()
         && request.resource.data.keys().hasOnly(['n', 'm', 'cc', 's', 'g', 'q'])
         && scooter(request.resource.data)
         && request.resource.data.s in ['libero', 'gara', 'stanza']
@@ -325,9 +364,10 @@ service cloud.firestore {
 
     // Una sfida alla volta per giocatore: quella di prima deve avere una risposta o un minuto
     match /inviti/{a} {
-      allow get: if sono(a)
-        || (request.auth != null && (resource == null || resource.data.da == request.auth.uid));
+      allow get: if request.auth != null && ammesso()
+        && (sono(a) || resource == null || resource.data.da == request.auth.uid);
       allow create, update: if request.auth != null && emailBuona() && request.auth.uid != a
+        && ammesso()
         && request.resource.data.keys().hasOnly(['da', 'n', 'c', 'm', 'cc', 'q'])
         && scooter(request.resource.data)
         && request.resource.data.da == request.auth.uid
@@ -340,12 +380,12 @@ service cloud.firestore {
         && mioNome(request.auth.uid, request.resource.data.n)
         && !bloccato(request.resource.data.n.lower())
         && exists(/databases/$(database)/documents/online/$(a));
-      allow update: if sono(a)
+      allow update: if sono(a) && ammesso()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
         && request.resource.data.r in ['si', 'no'];
       // chi lo ha mandato lo ritira: per un minuto non ne può mandare un altro allo stesso giocatore,
       // così non gli tiene occupato il posto
-      allow update: if request.auth != null && resource.data.da == request.auth.uid
+      allow update: if request.auth != null && ammesso() && resource.data.da == request.auth.uid
         && !('r' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['r'])
         && request.resource.data.r == 'via';
@@ -353,11 +393,11 @@ service cloud.firestore {
         && resource.data.q < request.time - duration.value(60, 's'));
     }
 
-    // Messaggi della Piazza (js/piazza.js): 5 posti a testa, che chiunque sia registrato può cancellare
+    // Messaggi della Piazza (js/piazza.js): 5 posti a testa, che chiunque possa giocare può cancellare
     // dopo 15 minuti
     match /piazza/{posto} {
-      allow list: if request.auth != null && request.query.limit <= 50;
-      allow create, update: if request.auth != null && emailBuona()
+      allow list: if request.auth != null && request.query.limit <= 50 && ammesso();
+      allow create, update: if request.auth != null && emailBuona() && ammesso()
         && request.resource.data.keys().hasOnly(['u', 'n', 't', 'q'])
         && request.resource.data.u == request.auth.uid
         && posto in [request.auth.uid + '_0', request.auth.uid + '_1', request.auth.uid + '_2',
@@ -371,7 +411,7 @@ service cloud.firestore {
       allow delete: if gestore() || request.auth != null && (resource == null
         || (resource.data.u == request.auth.uid
           && resource.data.q < request.time - duration.value(8, 's'))
-        || resource.data.q < request.time - duration.value(15, 'm'));
+        || (resource.data.q < request.time - duration.value(15, 'm') && ammesso()));
     }
 
     // Messaggi della Piazza segnalati: li legge solo chi gestisce il gioco. 5 posti a testa, e il testo
@@ -387,7 +427,7 @@ service cloud.firestore {
       }
 
       allow list: if gestore() && request.query.limit <= 50;
-      allow create, update: if mioPosto() && emailBuona()
+      allow create, update: if mioPosto() && emailBuona() && ammesso()
         && request.resource.data.keys().hasOnly(['da', 'p', 'u', 'n', 't', 'q'])
         && request.resource.data.da == request.auth.uid
         && request.resource.data.u != request.auth.uid
@@ -403,14 +443,72 @@ service cloud.firestore {
     // Pannello di chi gestisce il gioco (js/gestione.js): nickname da nascondere, tutto minuscolo, e
     // avviso per tutti
     match /gestione/bloccati {
-      allow get: if true;
+      allow get: if ammesso();
       allow create, update: if gestore()
         && request.resource.data.keys().hasOnly(['nomi'])
         && request.resource.data.nomi is list && request.resource.data.nomi.size() <= 500;
     }
 
-    match /gestione/avviso {
+    // 'si': gioco privato, solo gli ammessi. 'no': aperto a tutti. Lo leggono tutti, perché è la prima
+    // cosa che il gioco chiede: dentro non c'è niente dei giocatori
+    match /gestione/porta {
       allow get: if true;
+      allow create, update: if gestore()
+        && request.resource.data.keys().hasOnly(['c', 'q'])
+        && request.resource.data.c in ['si', 'no']
+        && request.resource.data.q == request.time;
+    }
+
+    // Una scheda per ogni account deciso da chi gestisce il gioco, che è l'unico a scriverle: 'si'
+    // ammesso, 'no' escluso, 'rif' richiesta rifiutata. da: da quando valgono i suoi tempi.
+    // Chi gestisce entra sempre e non può escludersi
+    match /amici/{chi} {
+      allow get: if sono(chi) || gestore();
+      allow list: if gestore() && request.query.limit <= 1000;
+      allow create, update: if gestore() && !sono(chi)
+        && request.resource.data.keys().hasOnly(['n', 's', 'da', 'q'])
+        && request.resource.data.n is string && request.resource.data.n.size() <= 16
+        && request.resource.data.s in ['si', 'no', 'rif']
+        && request.resource.data.get('da', 0) is int
+        && request.resource.data.q == request.time;
+      allow delete: if sono(chi) || gestore();
+    }
+
+    // Chi chiede di entrare: nickname e chi dice di essere. Una sola aperta per account, dopo aver
+    // confermato l'email. Chi non ha ancora un nickname ne propone uno libero
+    match /richieste/{chi} {
+      allow get: if sono(chi) || gestore();
+      allow list: if gestore() && request.query.limit <= 300;
+      allow create: if sono(chi) && request.auth.token.email_verified == true && emailBuona()
+        && request.resource.data.keys().hasOnly(['n', 't', 'q'])
+        && request.resource.data.t is string
+        && request.resource.data.t.size() >= 2 && request.resource.data.t.size() <= 60
+        && request.resource.data.q == request.time
+        && (!exists(scheda(chi)) || get(scheda(chi)).data.s == 'no')
+        && nomeGiusto(request.resource.data.n)
+        && (exists(/databases/$(database)/documents/utenti/$(chi))
+          ? mioNome(chi, request.resource.data.n)
+          : !exists(/databases/$(database)/documents/nick/$(request.resource.data.n.lower())));
+      allow delete: if sono(chi) || gestore();
+    }
+
+    // Stanze a gioco chiuso (js/stanze.js): il codice di quattro lettere porta a un indirizzo lungo e a
+    // caso, che legge solo chi è ammesso. Dopo 12 ore il codice si può riusare
+    match /stanze/{codice} {
+      allow get: if request.auth != null && ammesso();
+      allow create, update: if request.auth != null && ammesso()
+        && codice.matches('^[a-z0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['i', 'u', 'q'])
+        && request.resource.data.u == request.auth.uid
+        && request.resource.data.i is string && request.resource.data.i.matches('^[0-9a-f]{32}$')
+        && request.resource.data.q == request.time
+        && (resource == null || resource.data.u == request.auth.uid
+          || resource.data.q < request.time - duration.value(12, 'h'));
+      allow delete: if gestore() || (request.auth != null && resource.data.u == request.auth.uid);
+    }
+
+    match /gestione/avviso {
+      allow get: if ammesso();
       allow create, update: if gestore()
         && request.resource.data.keys().hasOnly(['t', 'q'])
         && request.resource.data.t is string && request.resource.data.t.size() <= 240
@@ -420,7 +518,8 @@ service cloud.firestore {
 
     // soldi regalati a un giocatore: li ritira lui alla prossima apertura
     match /doni/{chi} {
-      allow get, delete: if sono(chi) || gestore();
+      allow get: if (sono(chi) && ammesso()) || gestore();
+      allow delete: if sono(chi) || gestore();
       allow create, update: if gestore()
         && request.resource.data.keys().hasOnly(['e', 'k', 'q'])
         && request.resource.data.e is int

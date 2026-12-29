@@ -19,7 +19,12 @@ const Sfide = {
   visto: '',
   errore: '',
 
-  attivo: () => Conto.attivo && !!Conto.nick && !Conto.daSistemare && salvataggio.opt.on !== 0,
+  attivo: () =>
+    Conto.attivo &&
+    Porta.aperta() &&
+    !!Conto.nick &&
+    !Conto.daSistemare &&
+    salvataggio.opt.on !== 0,
   ora: () => Date.now() + Sfide.scarto,
   documento: (raccolta, id) => `${Classifica.RADICE}/${raccolta}/${id}`,
 

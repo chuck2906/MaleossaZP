@@ -74,7 +74,7 @@ const Nuvola = {
     return (this.coda = (this.coda || Promise.resolve()).then(async () => {
       // Mentre la pagina si riapre in memoria ci sono ancora i progressi di prima: scriverli
       // cancellerebbe quelli appena presi
-      if (!Conto.nick || fermaSalva) {
+      if (!Conto.nick || fermaSalva || !Porta.aperta()) {
         return;
       }
 

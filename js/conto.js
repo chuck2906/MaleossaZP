@@ -37,7 +37,9 @@ const Conto = {
 
       // stava aspettando di confermare l'email, e intanto la pagina si è chiusa
       if (this.dati.att?.r && this.dati.att.u) {
-        this.sospeso = { ...this.dati.att, conferma: 1 };
+        // o l'ha già confermata e aspetta di essere ammesso (js/porta.js)
+        const { ok, ...att } = this.dati.att;
+        this.sospeso = ok ? att : { ...att, conferma: 1 };
       }
     }
 
@@ -118,7 +120,8 @@ const Conto = {
 
     try {
       // prima di creare l'utente, così chi trova il nickname preso ne prova subito un altro
-      if (nuovo && !(await this.libero(nick))) {
+      // a gioco chiuso si sa solo mandando la richiesta
+      if (nuovo && !Porta.chiusa && !(await this.libero(nick))) {
         return this.ERRORI.PRESO;
       }
 
@@ -143,6 +146,11 @@ const Conto = {
         if (problema) {
           this.sospeso = null;
           return problema;
+        }
+
+        if (this.confermata && Porta.chiusa) {
+          this.aspetta();
+          return '';
         }
 
         return this.confermata
@@ -231,8 +239,21 @@ const Conto = {
 
     const { nick } = this.sospeso;
     delete this.sospeso.conferma;
+
+    if (Porta.chiusa) {
+      this.aspetta();
+      return '';
+    }
+
     delete this.sospeso.nick;
     return nick ? this.prendiNick(nick) : 'Email confermata. Manca solo il nickname: sceglilo qui.';
+  },
+
+  // email confermata, ma il gioco è chiuso: il nickname lo riceve insieme all'accesso
+  aspetta() {
+    const { u, e, r, nick } = this.sospeso;
+    this.dati.att = { u, e, r, nick, ok: 1 };
+    this.conserva();
   },
 
   // Chi si era registrato prima con un indirizzo non accettato: resta fuori da classifica, Piazza e
@@ -322,7 +343,7 @@ const Conto = {
             scrivi('utenti/' + u, { n: nick }),
           ],
         },
-        this.gettone,
+        await this.permessoSospeso(),
       );
       this.entra(nick);
       return '';
@@ -505,6 +526,8 @@ const Conto = {
         `nick/${n.toLowerCase()}`,
         ...posti.map(i => `segnalazioni/${u}_${i}`),
       ]);
+      // con le regole vecchie queste schede non si possono toccare, ma nemmeno esistono
+      await via([`richieste/${u}`, `amici/${u}`]).catch(() => {});
       await this.chiedi(FIREBASE.accesso + 'delete', { idToken });
       Classifica.tabelle.clear();
       this.esci();
@@ -584,7 +607,9 @@ Object.assign(UI, {
         (Nuvola.scelta
           ? Nuvola.bivio()
           : `<h3>I tuoi progressi</h3><p>${this.riassuntoNick()}</p>` +
-            `<p id="nvstato" role="status">${Nuvola.stato()}</p>` +
+            (Porta.aperta()
+              ? `<p id="nvstato" role="status">${Nuvola.stato()}</p>`
+              : '<p>Restano tuoi: si aggiornano online quando vieni ammesso.</p>') +
             `<p class="fine">Si salvano da soli. Su un altro telefono scegli “Sono già ` +
             `registrato” ed entra con email e password: ritrovi tutto.</p>`) +
         `<h3>Il tuo nome</h3><p>È il nome che si vede in gara, online e nella classifica di tutti. Non si può cambiare.</p>` +
@@ -640,8 +665,11 @@ Object.assign(UI, {
         messaggio +
         `<div class="row">${pulsante('nkfatto', 'Ho confermato', 'main')}` +
         `${pulsante('nkancora', 'Manda di nuovo')}${pulsante('nkaltra', 'Usa un’altra email')}` +
-        `</div><p class="fine">Se non arriva entro qualche minuto guarda nello spam. Intanto puoi ` +
-        `giocare: i progressi restano su questo dispositivo.</p></div></section>`
+        `</div><p class="fine">Se non arriva entro qualche minuto guarda nello spam. ` +
+        (Porta.aperta()
+          ? 'Intanto puoi giocare: i progressi restano su questo dispositivo.'
+          : 'I progressi che hai già restano su questo dispositivo.') +
+        `</p></div></section>`
       );
     }
 
@@ -710,6 +738,14 @@ Object.assign(UI, {
   // registrato o rientrato: si allineano progressi e tempi
   async dentro() {
     this.nickScritto = '';
+    await Porta.controlla();
+
+    if (!Porta.aperta()) {
+      document.activeElement?.blur();
+      this.go('porta');
+      return;
+    }
+
     await Nuvola.allinea();
     Classifica.aggiornaMia();
 
@@ -901,6 +937,13 @@ Object.assign(AZIONI, {
   },
 
   async nkesci() {
+    // chi non è ammesso non ha niente da salvare online
+    if (!Porta.aperta()) {
+      AZIONI.pesci();
+      UI.go('porta');
+      return;
+    }
+
     // prima si mette al sicuro quello che c'è
     if (!Nuvola.scelta) {
       await Nuvola.manda();
@@ -917,7 +960,13 @@ Object.assign(AZIONI, {
 
     Conto.esci();
     UI.nickNuovo = false;
-    UI.ridisegna();
+
+    if (Porta.chiusa) {
+      Porta.stato = 'fuori';
+      UI.go('nick');
+    } else {
+      UI.ridisegna();
+    }
   },
 });
 

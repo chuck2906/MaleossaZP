@@ -32,6 +32,9 @@ claude-share {
   --claude-background: #121212;
   --claude-color: #fff;
 }
+body.chiuso #view {
+  visibility: hidden;
+}
 #view {
   transform: translateZ(0);
   position: fixed;
@@ -2265,6 +2268,21 @@ input[type='color'] {
   font-weight: 600;
   padding: 10px 14px;
   margin: 0 0 12px;
+}
+.esito {
+  font-size: 20px;
+  font-weight: 700;
+}
+.amici li {
+  gap: 8px;
+}
+.amici li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.amici li[hidden] {
+  display: none;
 }
 .home .dono {
   position: relative;

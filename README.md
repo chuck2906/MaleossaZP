@@ -309,7 +309,7 @@ Il gioco moltiplica la foto per il colore del pezzo: una foto chiara e poco satu
 
 Per ogni strada e distanza restano i 5 tempi migliori di ogni cilindrata. Sono salvati nel browser e, per chi ha un nickname, anche online.
 
-Sotto c’è la “Classifica di tutti” (`js/classifica.js`), su Firestore: i dieci più veloci per strada, distanza e modello, con il tempo migliore di ognuno. La leggono tutti; ci entra chi ha registrato un nickname. Montaggio e regolazioni non viaggiano. Chi sceglie “Non partecipo” viene tolto.
+Sotto c’è la “Classifica di tutti” (`js/classifica.js`), su Firestore: i dieci più veloci per strada, distanza e modello, con il tempo migliore di ognuno. La leggono tutti, o solo gli ammessi quando il gioco è privato; ci entra chi ha registrato un nickname. Montaggio e regolazioni non viaggiano. Chi sceglie “Non partecipo” viene tolto.
 
 ## Nickname e progressi online
 
@@ -318,6 +318,16 @@ Ci si registra con nickname, email e password (`js/conto.js`, Firebase Authentic
 Si accettano solo fornitori di posta veri, elencati in `js/email.js` e in `emailBuona()` di `strumenti/firestore.rules`: i due elenchi vanno cambiati insieme. Il nickname si prende solo dopo aver toccato il collegamento mandato da Firebase. Chi si era registrato prima con un altro indirizzo resta fuori da classifica, Piazza e giocatori online finché non lo cambia; i progressi continuano a salvarsi.
 
 Gestione (`js/gestione.js`): l’account che gestisce il gioco ha nel menu un pannello per bloccare e sbloccare un giocatore (`gestione/bloccati`), toglierne i tempi o tutti i dati, regalargli soldi (`doni`, li ritira alla prossima apertura), scrivere un avviso a tutti (`gestione/avviso`) e accendere “Imbattibile”. In Piazza, toccando un nome, cancella il messaggio o blocca chi l’ha scritto. La voce si vede solo con quell’account, ma a decidere sono le regole di Firestore (`gestore()`).
+
+Gioco privato: in Gestione, “Chi può giocare” (`js/amici.js`) chiude e riapre il gioco e decide chi entra. Da chiuso gioca solo chi è stato ammesso, riconosciuto dal codice utente e non dal nickname; gli altri si fermano alla pagina `porta` (`js/porta.js`), dove accedono, si registrano e mandano una richiesta. Chi gestisce entra sempre e le regole gli impediscono di escludersi. Su Firestore: `gestione/porta` (`c` vale `si` quando è chiuso), `amici/{utente}` (`si` ammesso, `no` escluso, `rif` richiesta rifiutata) e `richieste/{utente}`, una sola per account e con l’email confermata. Chi è nuovo riceve il nickname insieme all’accesso.
+
+A decidere sono le regole di Firestore (`ammesso()`): da chiuso classifica, Piazza, sfide, giocatori online, salvataggi e stanze li legge e li scrive solo chi è ammesso. Gli altri vedono solo la propria richiesta, la risposta e il proprio nickname, e possono eliminare il proprio account. Finché il gioco è aperto, o `gestione/porta` non esiste, le regole si comportano come prima.
+
+Escludere non elimina: nickname, garage e soldi restano e tornano con la riammissione. Tempi e messaggi degli esclusi si cancellano a parte, dallo stesso pannello, solo dopo averne scaricato una copia. La copia contiene nickname e messaggi: non va messa nel repository. Chi viene riammesso manda in classifica solo i tempi fatti da quel momento (campo `da`).
+
+Da chiuso le stanze non stanno più all’indirizzo ricavabile dal codice: il codice di quattro lettere porta a un indirizzo lungo e a caso in `stanze/{codice}`, che legge solo chi è ammesso (`js/stanze.js`).
+
+L’accesso si ricontrolla ogni 5 minuti e prima di ogni stanza, mai durante una gara. Se il server non risponde, chi era entrato su quel dispositivo gioca ancora per 7 giorni. Il codice è pubblico e gira sul dispositivo di chi gioca: una copia modificata si può sempre aprire da soli, ma non arriva ai dati, alla classifica e alle stanze degli amici.
 
 Account da eliminare: in Gestione, Controllo account si incolla la tabella di Authentication copiata dalla console: trova i domini inesistenti e cancella nickname, progressi e tempi. L’account si elimina poi dalla console.
 

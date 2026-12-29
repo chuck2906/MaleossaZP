@@ -71,6 +71,11 @@ const Classifica = {
   async chiedi(percorso, corpo, permesso, { keepalive } = {}) {
     let risposta;
 
+    // a gioco chiuso anche classifica e avvisi li legge solo chi è ammesso
+    if (!permesso && Porta.chiusa && Conto.nick) {
+      permesso = await Conto.permesso().catch(() => '');
+    }
+
     try {
       risposta = await fetch(`${FIREBASE.dati}${percorso}?key=${FIREBASE.chiave}`, {
         method: corpo ? 'POST' : 'GET',
@@ -111,7 +116,7 @@ const Classifica = {
         k,
         typeof v === 'string'
           ? { stringValue: v }
-          : ['x', 'cc', 'd', 'g', 'sc'].includes(k)
+          : ['x', 'cc', 'd', 'g', 'sc', 'da'].includes(k)
             ? { integerValue: String(Math.round(v)) }
             : { doubleValue: v },
       ]),
@@ -127,7 +132,7 @@ const Classifica = {
     const migliori = new Map();
 
     const prova = riga => {
-      if (riga.d < Math.max(this.DAL, Conto.dati.dal || 0) || !this.credibile(riga)) {
+      if (riga.d < Math.max(this.DAL, Conto.dati.dal || 0, Porta.da) || !this.credibile(riga)) {
         return;
       }
 
@@ -163,7 +168,8 @@ const Classifica = {
   },
 
   async invia() {
-    if (!this.attiva || !Conto.nick || Conto.daSistemare || !this.partecipo()) {
+    // chi aspetta di entrare li manda dopo: rifiutati una volta, non si riprovano
+    if (!this.attiva || !Conto.nick || Conto.daSistemare || !this.partecipo() || !Porta.aperta()) {
       return;
     }
 
@@ -181,6 +187,13 @@ const Classifica = {
       }
 
       Conto.dati.tetto = TETTO_CV;
+      Conto.conserva();
+    }
+
+    // riammesso: i tempi mandati prima dell'esclusione non ci sono più
+    if (Porta.da > (Conto.dati.da || 0)) {
+      Conto.dati.da = Porta.da;
+      Conto.dati.inviati = {};
       Conto.conserva();
     }
 
