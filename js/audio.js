@@ -17,8 +17,8 @@ const VOCE = {
   125: { l: 1.65, d: 1.8, b: 3.5, m: 10, g: 1.1, ir: 1.4 },
   180: { l: 2, d: 2.1, b: 5, m: 11.5, g: 1.25, ir: 1.6 },
   // Cristofolini a più cilindri: suono ricostruito dalle misure (vedi MISURE)
-  160: { b: 3, m: 0, g: 1.9, ordini: 'due' },
-  344: { b: 3, m: 0, g: 2.1, ordini: 'quattro' },
+  160: { b: 0, m: 0, g: 1.75, ordini: 'due' },
+  344: { b: 0, m: 0, g: 1.75, ordini: 'quattro' },
   // 4 tempi. Il mono dell'SH ne fa uno ogni due giri, il bicilindrico del TMAX
   // uno per giro
   300: { l: 2.5, d: 1.7, b: 7, m: 7, g: 1.15, ir: 0.8, sc: 0.5 },
@@ -43,43 +43,96 @@ const VOCE = {
   }
 }
 
-// Phantom TCR a quattro cilindri, misurato su una ripresa ai box: sgasate da 6.500 a 15.000 giri.
-// Livelli in dB a terzi d'ottava, da 100 Hz a 8 kHz. righe: armoniche del giro, fondo: rumore fra
-// una e l'altra (scoppi irregolari, aspirazione). Sotto i 200 Hz sono rialzati, perché il
-// microfono della ripresa lì non sentiva
+// Phantom TCR a quattro cilindri, misurato giro per giro su una ripresa ai box: 22 sgasate da 7.000 a
+// 15.000 giri. Nel gioco ci sono solo le misure. Livelli in dB sotto il fondo scala, due cifre per
+// voce, a cinque regimi con il gas aperto e chiuso. righe: armoniche del giro, dalla prima. alone:
+// quanto ognuna trema da un giro all'altro, misurato a un sesto di giro da lei. fondo: rumore per
+// hertz, a terzi d'ottava da 100 Hz a 12,8 kHz
 const MISURE = {
-  gas: {
-    righe: [
-      -48, -47, -46, -44, -43, -42, -42, -41, -38, -39, -44, -44, -43, -43, -42, -44, -50, -50, -50,
-      -54,
-    ],
-    fondo: [
-      -55, -54, -53, -51, -51, -51, -50, -49, -48, -48, -49, -49, -48, -47, -44, -45, -51, -50, -51,
-      -53,
-    ],
-  },
-  rilascio: {
-    righe: [
-      -48, -44, -39, -34, -33, -34, -35, -36, -34, -34, -37, -37, -38, -38, -40, -43, -47, -47, -47,
-      -49,
-    ],
-    fondo: [
-      -57, -55, -53, -51, -52, -52, -51, -50, -49, -49, -49, -48, -47, -46, -46, -47, -50, -51, -52,
-      -54,
-    ],
-  },
+  gas: [
+    {
+      giri: 7600,
+      righe:
+        '463934315838334338404444434852454150434448464653485150554940435051394552515555596154625747475148',
+      alone: '4165504144504955505559565549465248505147565048525453566053534946',
+      fondo: '67676970696561575758596061616163646463616059',
+    },
+    {
+      giri: 9300,
+      righe:
+        '392737273927364040414234364141373843424443415350545053514862574544443941403943434342454440464344',
+      alone: '3434373544354338433842434047444141384343464850515053545153586052',
+      fondo: '45465052514950525151535658585859606059585654',
+    },
+    {
+      giri: 10900,
+      righe:
+        '402137223427353340383435363333343547525149464645424651534841453536373541424141413944454243404444',
+      alone: '3932373242354436413742364437404343504947464948485253515051474743',
+      fondo: '43434344454647515454555555555657585959595654',
+    },
+    {
+      giri: 12400,
+      righe:
+        '321726213124292431323034293639374239413846524448484145424545464444393637383938364443464544434543',
+      alone: '4133353540343436353538323535454648444947494950504545514449454846',
+      fondo: '45454545464748484848495152525355565656565554',
+    },
+    {
+      giri: 14100,
+      righe:
+        '391323242540314034403343435243454452465155514550464648484746433835373634363639454344424544434041',
+      alone: '5531393837424038393638384747434046474747524947454645505050434143',
+      fondo: '57606364625957555453535353535557575755535251',
+    },
+  ],
+  rilascio: [
+    {
+      giri: 7600,
+      righe:
+        '383334384134404444444360595052496060645961595464616259596158485848515560555663575654575158576159',
+      alone: '6251515459444648454652485249474750535049556059616163625962595853',
+      fondo: '88889091888276716866666666656464636465646362',
+    },
+    {
+      giri: 9000,
+      righe:
+        '363729303535355139445040416046464746575058545854585557584752576053515150484649504850535456585154',
+      alone: '6043434245424352444552474551464949504854595558605557585556565557',
+      fondo: '96959185776864626161616162626262626262615856',
+    },
+    {
+      giri: 10500,
+      righe:
+        '352735373536363437443740454546495051575356565755616063686661555639484549435153556158635754555354',
+      alone: '6649505453454746454743444339434349495250515255575355566064555345',
+      fondo: '85858687888580746967676666676766646261615958',
+    },
+    {
+      giri: 12000,
+      righe:
+        '324239353932353938374041384845495655515451515658615753495151474539414144444849464848464548514650',
+      alone: '5651515650464647474244474144474848534852535354565855535149474939',
+      fondo: '86868889888377716766666667676665646259585756',
+    },
+    {
+      giri: 13700,
+      righe:
+        '293328423034393738424343414642515247495253555552514454485448444540384237404038424347474543434344',
+      alone: '5449485145464647464847454851525152514849565855525050524849454441',
+      fondo: '71716966646467686664615959585860616057555454',
+    },
+  ],
+  // fasi delle armoniche a gas aperto, in gradi: danno la forma del colpo
+  fasi: [-9, -17, -71, -100, 15, 44, 123, -62, -13, -121, -54, -151, -159, 114, 134, 91],
 };
 
-// Quanto ogni armonica del giro si stacca dalle altre, in dB. Nel quattro cilindri la seconda è la
-// più forte; intorno alla 32ª c'è il sibilo dell'ingranaggio, più netto quando si chiude il gas
-const BASSE = [0, 0, 3, -2.5, 1, 0.5, 1.5, 1];
-const SIBILO = { 29: 2, 30: 5, 31: 5, 32: 10, 33: 5, 34: 7, 35: 3, 36: 2 };
+// Il quattro cilindri dà due colpi a giro: con il gas aperto comandano le armoniche pari. Nel
+// bicilindrico, due scoppi uguali a mezzo giro, le dispari quasi spariscono
+const ORDINI = { quattro: () => 0, due: n => (n % 2 ? -6 : 1) };
 
-const ORDINI = {
-  quattro: (n, load) => (SIBILO[n] ? SIBILO[n] * (load ? 0.3 : 1) : (BASSE[n] ?? 0)),
-  // due cilindri uguali a mezzo giro: restano soprattutto le armoniche pari
-  due: n => (n % 2 ? -7 : 2),
-};
+// livello numero i di una riga di misure
+const letto = (t, i) => -Number(t.slice(i * 2, i * 2 + 2));
 
 // trasformata di Fourier sul posto, la lunghezza è una potenza di due
 function trasformata(re, im) {
@@ -204,6 +257,13 @@ const Snd = {
   banco(cc) {
     const k = VOCE[cc];
 
+    if (k.ordini) {
+      return (this.banchi[cc] ||= {
+        on: MISURE.gas.map(m => this.renderMisurato(m, 1, k)),
+        off: MISURE.rilascio.map(m => this.renderMisurato(m, 0, k)),
+      });
+    }
+
     return (this.banchi[cc] ||= {
       on: this.RP.map(r => this.render(r, 1, k)),
       off: this.RP.map(r => this.render(r, 0, k)),
@@ -244,38 +304,41 @@ const Snd = {
     this.voices = motori.map((x, i) => this.voice(i === 0, x));
   },
 
-  // Motore a più cilindri: costruisce lo spettro misurato, armoniche da una parte e rumore
-  // dall'altra, e con una sola trasformata ne ricava le due onde
-  renderMisurato(rpm, load, k) {
-    const N = 32768;
+  // Motore a più cilindri: costruisce lo spettro misurato a quel regime, armoniche da una parte e
+  // tremolio e rumore dall'altra, e con una sola trasformata ne ricava le due onde
+  renderMisurato(M, load, k) {
+    const N = load ? 65536 : 32768;
     const sr = this.ctx.sampleRate;
-    const giri = Math.round(((rpm / 60) * N) / sr);
+    const giri = Math.round(((M.giri / 60) * N) / sr);
     const f1 = (giri * sr) / N;
-    const M = load ? MISURE.gas : MISURE.rilascio;
     const ordine = ORDINI[k.ordini];
+    const righe = M.righe.length / 2;
+    const aloni = M.alone.length / 2;
+    const fondi = M.fondo.length / 2;
     // sempre le stesse irregolarità: il timbro è uguale a ogni avvio e per tutti
-    const casuale = mulberry(344 + rpm + load);
+    const casuale = mulberry(344 + M.giri + load);
     const fasi = mulberry(9);
     const re = new Float32Array(N);
     const im = new Float32Array(N);
-
-    // oltre gli 8 kHz la ripresa non arriva: si scende di 6 dB per volta
-    const livello = (t, f) => {
-      const u = Math.max(0, Math.log2(f / 100) * 3);
-      const i = Math.min(t.length - 2, u | 0);
-      return u > t.length - 1
-        ? t[t.length - 1] - (u - t.length + 1) * 6
-        : t[i] + (t[i + 1] - t[i]) * (u - i);
-    };
-
     const alto = Math.min(15000, sr * 0.45);
+
+    // fuori dai terzi d'ottava misurati si scende di 4 dB per volta
+    const fondo = f => {
+      const u = Math.log2(f / 100) * 3;
+
+      if (u <= 0 || u >= fondi - 1) {
+        return letto(M.fondo, u <= 0 ? 0 : fondi - 1) - 4 * (u <= 0 ? -u : u - fondi + 1);
+      }
+
+      return lerp(letto(M.fondo, u | 0), letto(M.fondo, (u | 0) + 1), u % 1);
+    };
 
     // armoniche nella parte reale dell'onda. Stesse fasi a ogni regime, così i campioni si
     // mescolano senza cancellarsi
-    for (let n = 1; n * f1 < alto; n++) {
-      const dB = livello(M.righe, n * f1) + ordine(n, load) + (casuale() - 0.5) * 6;
-      const a = 10 ** (dB / 20) / 2;
-      const fase = fasi() * 2 * Math.PI;
+    for (let n = 1; n <= righe && n * f1 < alto; n++) {
+      const a = 10 ** ((letto(M.righe, n - 1) + ordine(n)) / 20) * Math.SQRT1_2;
+      const caso = fasi() * 2 * Math.PI;
+      const fase = MISURE.fasi[n - 1] == null ? caso : (MISURE.fasi[n - 1] * Math.PI) / 180;
       const j = n * giri;
       re[j] += a * Math.cos(fase);
       im[j] += a * Math.sin(fase);
@@ -283,13 +346,18 @@ const Snd = {
       im[N - j] -= a * Math.sin(fase);
     }
 
-    // rumore nella parte immaginaria. Le misure valgono su una finestra di dieci giri
+    // tremolio e rumore nella parte immaginaria
     for (let j = Math.ceil((60 * N) / sr); (j * sr) / N < alto; j++) {
       const f = (j * sr) / N;
-      const a =
-        Math.sqrt(((10 ** (livello(M.fondo, f) / 10) * 4.8) / f1) * 2 * (sr / N)) *
-        Math.sqrt(-Math.log(1 - casuale() * 0.999)) *
-        0.5;
+      const n = Math.round(f / f1);
+      let forza = 10 ** (fondo(f) / 10);
+
+      if (n > 0 && n <= aloni) {
+        const via = (Math.abs(f / f1 - n) / 0.07) ** 2;
+        forza += (10 ** ((letto(M.alone, n - 1) + ordine(n)) / 10) * 60) / f1 / (1 + via);
+      }
+
+      const a = Math.sqrt(forza * (sr / N) * -Math.log(1 - casuale() * 0.999)) * Math.SQRT1_2;
       const fase = casuale() * 2 * Math.PI;
       const c = a * Math.cos(fase);
       const d = a * Math.sin(fase);
@@ -319,19 +387,16 @@ const Snd = {
       segue += ((re[q] / forza) ** 2 - segue) * 0.03;
 
       if (i >= 0) {
-        o[i] = re[i] + im[i] * (0.6 + 0.4 * segue);
+        // il livello resta quello misurato: a gas chiuso il suono crolla
+        o[i] = clamp(re[i] + im[i] * (0.7 + 0.3 * segue), -1, 1);
       }
     }
 
     b.giri = f1 * 60;
-    return this.pareggia(b);
+    return b;
   },
 
   render(rpm, load, k = VOCE[70]) {
-    if (k.ordini) {
-      return this.renderMisurato(rpm, load, k);
-    }
-
     // un secondo circa di motore a regime costante, chiuso su un numero intero di cicli
     const sr = this.ctx.sampleRate;
     const f = (rpm / 60) * (k.sc || 1);
@@ -476,7 +541,7 @@ const Snd = {
         const giri = b.giri || this.RP[i];
         s.playbackRate.value = 6000 / giri;
         s.start(0, inPasso ? 0 : Math.random() * b.duration);
-        return { s, q, giri };
+        return { s, q, giri, regime: b.giri || this.RP[i] };
       });
 
     const V = { cc, g, f, lo, me, eq, out, pan, inPasso, on: mk(B.on), off: mk(B.off), u: null };
@@ -486,7 +551,6 @@ const Snd = {
   drive(V, rpm, load, vol, pan = 0, dop = 1) {
     const t = this.ctx.currentTime;
     const T = 0.03;
-    const R = this.RP;
     const { cc } = V;
     const K = VOCE[cc];
     const vera = this.mode === 'user' && this.user;
@@ -522,26 +586,31 @@ const Snd = {
       }
     }
 
-    for (let i = 0; i < R.length; i++) {
-      const a = i ? R[i - 1] : 0;
-      const b = R[i];
-      const e = i < R.length - 1 ? R[i + 1] : 1e6;
-      let w =
-        i === 0 && rpm < b
-          ? 1
-          : rpm <= a || rpm >= e
-            ? 0
-            : rpm < b
-              ? (rpm - a) / (b - a)
-              : i === R.length - 1
-                ? 1
-                : (e - rpm) / (e - b);
-      w = us ? 0 : V.inPasso ? w ** 0.7 : Math.sqrt(w);
-      V.on[i].q.gain.setTargetAtTime(w * load, t, T);
-      V.off[i].q.gain.setTargetAtTime(w * (1 - load) * 0.6, t, T);
-      const r = clamp((rpm * dop) / V.on[i].giri, 0.05, 10);
-      V.on[i].s.playbackRate.setTargetAtTime(r, t, T);
-      V.off[i].s.playbackRate.setTargetAtTime(r, t, T);
+    for (const [L, forza] of [
+      [V.on, load],
+      // nei motori misurati quanto cala il volume a gas chiuso è già nei campioni
+      [V.off, (1 - load) * (V.inPasso ? 1 : 0.6)],
+    ]) {
+      const ultimo = L.length - 1;
+
+      L.forEach((x, i) => {
+        const b = L[i].regime;
+        const a = i ? L[i - 1].regime : 0;
+        const e = i < ultimo ? L[i + 1].regime : 1e6;
+        let w =
+          i === 0 && rpm < b
+            ? 1
+            : rpm <= a || rpm >= e
+              ? 0
+              : rpm < b
+                ? (rpm - a) / (b - a)
+                : i === ultimo
+                  ? 1
+                  : (e - rpm) / (e - b);
+        w = us ? 0 : V.inPasso ? w ** 0.7 : Math.sqrt(w);
+        x.q.gain.setTargetAtTime(w * forza, t, T);
+        x.s.playbackRate.setTargetAtTime(clamp((rpm * dop) / x.giri, 0.05, 10), t, T);
+      });
     }
   },
 
@@ -1016,6 +1085,7 @@ const Tara = {
       }
 
       const g = this.gioco();
+      const R0 = Snd.on.map((b, i) => b.giri || Snd.RP[i]);
       const R = BANDE.map(() => 0);
       const A = BANDE.map(() => 0);
       const giri = [];
@@ -1028,12 +1098,12 @@ const Tara = {
         const ok = q.c > 0.45;
         b.forEach((v, i) => (R[i] += v / t));
         n++;
-        let k = [3, 4, 5];
+        let k = R0.length > 5 ? [3, 4, 5] : [2, 3, 4];
 
         if (ok) {
           const r = q.f * 60;
           giri.push(r);
-          k = [Snd.RP.reduce((a, v, i) => (Math.abs(v - r) < Math.abs(Snd.RP[a] - r) ? i : a), 0)];
+          k = [R0.reduce((a, v, i) => (Math.abs(v - r) < Math.abs(R0[a] - r) ? i : a), 0)];
         }
 
         for (const j of k) {
